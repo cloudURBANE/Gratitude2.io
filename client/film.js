@@ -1,7 +1,7 @@
 // The intro film. playFilm() always settles ('ended' | 'skipped' | 'failed'), never throws and leaves nothing behind.
 // While it runs <body> has the class "film": the 3D scene must not be drawn then, old phones cannot decode and render at once.
 import { opt } from './state.js';
-const URL_ = 'film/intro.mp4?v=1', POSTER = 'film/poster.jpg?v=1', STALL = 3000, RATIO = 16 / 9, KEEP = 0.68;      // KEEP: how much of the width a tall screen must still show
+const URL_ = 'film/intro.mp4?v=1', POSTER = 'film/poster.jpg?v=1', STALL = 3000, RATIO = 16 / 9, KEEP = 0.74;      // KEEP: how much of the width a tall screen must still show
 let got = null;                                                // the download under way: { blob, part, stop, done }
 const thrifty = () => { const c = navigator.connection; return !!(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) || matchMedia('(prefers-reduced-motion: reduce)').matches; };
 

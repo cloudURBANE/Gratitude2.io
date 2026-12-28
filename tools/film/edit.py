@@ -8,7 +8,7 @@ def around(src, seed, n, life=(14, 40), t=(0, 1), r=.2, v=(0, 0, 1), dv=.8):    
 def grains(src, seed, n, t, r, up_, spread, life=(8, 22), col=(5, 4, 3), size=(.004, .014), rise=-2.6, swirl=.0): E, f, sd, m = around(src, seed, n, life, t, r, (0, 0, up_), spread); return E(m, f, sd, rise=rise, swirl=swirl, size=size, col=col, drag=.8)
 def radial(p, k, up_=0): return [lambda s, i=i: (s.g[i] - p[i]).reshape([-1 if j == i else 1 for j in range(3)]) * k for i in (0, 1)] + [up_]
 def shake(f, evs, amp, seed=3): a = sum(g * hit(f, e, d) for e, g, d in evs) * amp; r = np.random.default_rng(seed + int(f) * 7).normal(size=2); return (float(r[0] * a), float(r[1] * a))
-MIST = dict(col=(.018, .032, .075), suncol=(.30, .42, .70)); MOONW = (1.3, 1.75, 2.5)
+GLOW = dict(chalk=V(.07, .5, .21), tweed=V(.07, .5, .21), coach=V(.6, .26, .03), marrow=V(.25, .14, .75)); MIST = dict(col=(.018, .032, .075), suncol=(.30, .42, .70)); MOONW = (1.3, 1.75, 2.5)
 class Base:
     g = {}
     def __init__(s, metas): s.m = metas
@@ -37,7 +37,7 @@ class rise(Base):
             elif 5 <= a < 20: s.fl.puff((x, y, .05), (.6 * u, .6 * u, .25), .30, 0, radial((x, y), 1.4, .7), .5)
         for _ in range(2): s.fl.step(1 / 48, buoy=0, weight=1.1, vort=.5, fade=.55, wind=(-.5, 0, 0))
     def draw(s, I, D, c, f):
-        eyes = [((x, y - .5, 1.25 if k != 'marrow' else 1.7), np.array((.10, .5, .08)) * clamp((f - T.IGNITE[k]) / 2), .3) for k, (x, y) in s.P.items()]; [p.draw(I, D, c, f) for p in s.g_]; volume(I, D, c, s.fl, (.62, .46, .32), 1.5, [((-.12, .93, .40), MOONW)], eyes + [((4.5, -17, 2.2), (9, 5, 2.4), 1.0)], (.03, .045, .08), f=f); fog(I, D, c, .016, .30, 0, sun=(-.12, .93, .40), g=.7, **MIST); shafts(I, D, c, (-.30, .93, .40), .35, far=399)
+        eyes = [((x, y - .5, 1.25 if k != 'marrow' else 1.7), GLOW[k] * clamp((f - T.IGNITE[k]) / 2), .3) for k, (x, y) in s.P.items()]; [p.draw(I, D, c, f) for p in s.g_]; volume(I, D, c, s.fl, (.62, .46, .32), 1.5, [((-.12, .93, .40), MOONW)], eyes + [((4.5, -17, 2.2), (9, 5, 2.4), 1.0)], (.03, .045, .08), f=f); fog(I, D, c, .016, .30, 0, sun=(-.12, .93, .40), g=.7, **MIST); shafts(I, D, c, (-.30, .93, .40), .35, far=399)
     def grade(s, f): return dict(expo=1.15, zoom=1.03, shift=shake(f, [(T.RISE[k], .8, 3) for k in T.RISE] + [(T.IGNITE['marrow'], .8, 2)], .0032))
 class glare(Base):
     def __init__(s, m): super().__init__(m); s.a = Embers(200, lambda r, n: (r.uniform(-30, 18, n), np.stack([r.uniform(-.8, .8, n), r.uniform(-1.1, 1.2, n), r.uniform(1.1, 2.1, n)], 1), r.normal(0, .06, (n, 3)), r.uniform(24, 60, n)), 5, rise=-.03, swirl=.06, size=(.001, .003), col=(2.2, 2.6, 3.4)); s.d = grains(lambda f: (0, -.02, 1.92), 6, 420, (2, 12), .06, .1, .22, (10, 22), (2.4, 2.2, 1.9), (.0012, .004), rise=-1.2)
@@ -112,16 +112,22 @@ class roar(Base):
 class title(Base):
     def __init__(s, m):
         super().__init__(m); s.fl = Fluid((-7.4, -1.9, -4.4), (14.8, 6.0, 8.4), .115); X = s.fl.g[0][:, None, None]; Z = s.fl.g[2][None, None, :]; s.r = np.random.default_rng(6); s.fl.t += (1.15 * np.clip(1.25 - np.hypot(X / 7, Z / 4.6), 0, 1) ** .6).astype(F4) * s.fl.edge; s.fl.d += .5 * s.fl.t; s.fl.U[2] += 14; s.fl.U += np.stack([ndi.zoom(s.r.normal(size=(9, 5, 7)), [q / p for q, p in zip(s.fl.n, (9, 5, 7))], order=1)[:s.fl.n[0], :s.fl.n[1], :s.fl.n[2]] for _ in range(3)]).astype(F4) * 26
-        s.e = Embers(1500, lambda r, n: (r.uniform(-20, 58, n), np.stack([r.uniform(-7, 7, n), r.uniform(-7, 3, n), r.uniform(-4.6, 1.5, n)], 1), r.normal(0, .5, (n, 3)) + [.3, 0, .8], r.uniform(24, 60, n)), 9, rise=.9, swirl=.7, size=(.006, .022), col=(70, 22, 3.5)); W = dict(ninjas=(-.9, 1.7, 1.5), vs=(1.8, 1.7, .6), mega=(0, .2, 2.4), dragons=(0, -1.4, 3.0)); s.W = W
-        s.s_ = [grains(lambda f, w=w: (s.r.uniform(-w[2], w[2]) + w[0], -.15, w[1] + s.r.choice([-.5, .5])), 50 + i, 420, (T.SLAM[k], T.SLAM[k] + .8), .05, 0, 2.6, (6, 20), (60, 26, 6), (.005, .016), rise=-2.5) for i, (k, w) in enumerate(W.items())]; s.z = grains(lambda f: s.mark('b0', T.SLASH + 1) * (1 - (q := s.r.uniform())) + s.mark('b1', T.SLASH + 1) * q, 60, 900, (T.SLASH - 2, T.SLASH + 1), .03, .6, 2.4, (6, 22), (75, 48, 20), (.004, .014), rise=-2.5)
+        s.e = Embers(1500, lambda r, n: (r.uniform(-20, 58, n), np.stack([r.uniform(-7, 7, n), r.uniform(-7, 3, n), r.uniform(-4.6, 1.5, n)], 1), r.normal(0, .5, (n, 3)) + [.3, 0, .8], r.uniform(24, 60, n)), 9, rise=.9, swirl=.7, size=(.006, .022), col=(70, 22, 3.5)); W = dict(ninjas=(-1.75, 1.0, 1.2), vs=(-1.85, .43, .5), mega=(1.6, .82, 1.8), dragons=(.2, -.42, 3.1)); s.W = W
+        s.s_ = [grains(lambda f, w=w: (s.r.uniform(-w[2], w[2]) + w[0], -.15, w[1] + s.r.choice([-.5, .5])), 50 + i, 420, (T.SLAM[k], T.SLAM[k] + .8), .05, 0, 2.6, (6, 20), (60, 26, 6), (.005, .016), rise=-2.5) for i, (k, w) in enumerate(W.items())]; s.z = grains(lambda f: s.mark('c0', 0) + (s.mark('c1', 0) - s.mark('c0', 0)) * T.cut_at(f), 60, 1500, (T.SLASH - 2, T.SLASH + 2.5), .03, .6, 2.6, (6, 24), (75, 48, 20), (.004, .014), rise=-2.5)
     def sim(s, f):
         for _ in range(5): s.fl.puff((s.r.uniform(-6, 6), 2.2, -4.0), (1.2, .9, .8), .25, .80 + .3 * s.r.uniform(), (0, 0, 4.5), .8)
         for k, w in s.W.items():
             if 0 <= f - T.SLAM[k] < 2:
                 for q in np.linspace(-w[2], w[2], 5): s.fl.puff((w[0] + q, .45, w[1]), (.9, .5, .8), .65 if w[2] > 2 else .35, 0, [lambda g, w=w: (g.g[0] - w[0]).reshape(-1, 1, 1) * 1.9, 0, lambda g, w=w: (g.g[2] - w[1]).reshape(1, 1, -1) * 3.5], .9)
         for _ in range(2): s.fl.step(1 / 48, buoy=7, vort=.6, cool=1.5 if f < 14 else 1.0, fade=1.0, drag=.2)
-    def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.42, .36, .34), .75, [((-.4, -.6, .6), (.7, .55, .42))], [((0, 1.5, -3.6), (20, 6.5, 1.3), 1.5)], (.010, .009, .012), fire=.55, f=f, nf=.27, na=1.0, soot=1.0); s.e.draw(I, D, c, f); [g.draw(I, D, c, f) for g in s.s_]; s.z.draw(I, D, c, f); w = max(0, 1 - f / 5); I += V(9, 3.4, .7) * w ** 2
-    def grade(s, f): return dict(expo=1.2, zoom=1.04 - .012 * f / 60, shift=shake(f, [(T.SLAM['ninjas'], 1.5, 1.6), (T.SLAM['vs'], 1, 1.5), (T.SLAM['mega'], 4, 2.2), (T.SLAM['dragons'], 4, 2.4), (T.SLASH, 1.6, 1.8)], .0036), fade=1 - ease(f, LEN['title'] - 7, LEN['title'] - 1, 2), warm=.8)
+    def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.42, .36, .34), .75, [((-.4, -.6, .6), (.7, .55, .42))], [((0, 1.5, -3.6), (20, 6.5, 1.3), 1.5)], (.010, .009, .012), fire=.55, f=f, nf=.27, na=1.0, soot=1.0); s.e.draw(I, D, c, f); [g.draw(I, D, c, f) for g in s.s_]; s.z.draw(I, D, c, f); s.split(I, c, f); w = max(0, 1 - f / 5); I += V(9, 3.4, .7) * w ** 2
+    def split(s, I, c, f):                                     # the picture parts along the cut, exactly as far as the menu's logo stays apart
+        t = T.cut_at(f)
+        if t <= 0: return
+        px = lambda p: V(*[float(q[0]) for q in c.project(p)[:2]]); a, b = px(s.mark('c0', 0)), px(s.mark('c1', 0)); L = np.linalg.norm(b - a); d = (b - a) / L; X, Y = np.meshgrid(np.arange(c.w), np.arange(c.h)); u = (X - a[0]) * d[0] + (Y - a[1]) * d[1]; v = (X - a[0]) * d[1] - (Y - a[1]) * d[0]; k = T.spring(f, T.SLASH + 1.5, 1.1, .28) if f > T.SLASH + 1 else 0; m = L / 716; sx, sy = 4.6 * m * k, 4.0 * m * k
+        if k: up_, dn = (np.stack([ndi.shift(I[..., i], (g * sy, -g * sx), order=1, mode='nearest') for i in range(3)], -1) for g in (-1, 1)); q = np.clip(v / 1.5 + .5, 0, 1)[..., None]; I[:] = up_ * q + dn * (1 - q)
+        age = np.clip((f - T.SLASH + 2) / 4.5 - u / L, 0, 9) * 4.5; on = ((u / L < t) & (u > 0)) * np.exp(-age / 3.2) * np.clip((L - u) / L * 9, 0, 1) * np.clip(u / L * 9, 0, 1); I += (np.exp(-np.abs(v) / (.9 * m)) * on * 30)[..., None] * V(1, .82, .55) + (np.exp(-np.abs(v) / (9 * m)) * on * 1.1)[..., None] * V(1, .45, .12)
+    def grade(s, f): return dict(expo=1.2, zoom=1.04 - .012 * f / 66, shift=shake(f, [(T.SLAM['ninjas'], 1.5, 1.6), (T.SLAM['vs'], 1, 1.5), (T.SLAM['mega'], 4, 2.2), (T.SLAM['dragons'], 4, 2.4), (T.SLASH, 1.6, 1.8)], .0036), warm=.8)
 if __name__ == '__main__':
     src, dst = sys.argv[1:3]; names = sys.argv[3].split(',') if len(sys.argv) > 3 and sys.argv[3] else T.ORDER; step = int(sys.argv[4]) if len(sys.argv) > 4 else 1; size = tuple(int(x) for x in sys.argv[5].split('x')) if len(sys.argv) > 5 else (1280, 720); os.makedirs(dst, exist_ok=True)
     for k in names:
