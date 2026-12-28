@@ -59,3 +59,10 @@ def pistol():
     # cartridge brass
     c = grey(0.90 + 0.10 * (slow - 0.5) + 0.02 * ring, (1.0, 0.80, 0.43)); put(BRASS, c, slope(ring * 0.03 + noise(20, 61, 3) * 0.25, 1.0), 0.24 + 0.16 * (slow - 0.4) + 0.02 * ring, 1.0)
     return a.clip(0, 1), n, r.clip(0.05, 1), m
+
+# Photographed ground and rock: gain, saturation, shade between the grains
+SCANS = {'gravelly_sand': ((1.25, 1.2, 1.12), 0.72, 0.7), 'rock_face_03': ((1.3, 1.18, 1.06), 0.9, 0.8)}
+def scan(folder, name):
+    def im(k, mode): return np.asarray(Image.open(f'{folder}/{name}_{k}.jpg').convert(mode).resize((N, N), Image.LANCZOS), np.float32) / 255
+    gain, sat, ao = SCANS[name]; d = im('diff', 'RGB'); l = d.mean(-1, keepdims=True); d = ((l + (d - l) * sat) * np.array(gain, np.float32) * im('ao', 'L')[..., None] ** ao).clip(0, 1)
+    return d, im('nor', 'RGB')[..., :2] * 2 - 1, im('rough', 'L').clip(0.05, 1), np.zeros((N, N), np.float32)

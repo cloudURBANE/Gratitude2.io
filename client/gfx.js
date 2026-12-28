@@ -21,12 +21,14 @@ const bytes = async (name, step) => {
   else for (let i = 0; !b; i++) try { b = await grab(`${name}?v=${__TAGS__[name]}`); } catch (e) { if (e.stale || i >= 4) throw e; await new Promise(r => setTimeout(r, 400 * 2 ** i)); }
   step(); return b;
 };
+const TONE = { 0: [1.12, 1.06, 1, 0.85], 2: [1.14, 1.08, 1.04, 0.85], 3: [1.02, 1.02, 1.04, 0.72], 4: [1.08, 1.08, 1.08, 0.85], 5: [1.12, 1.1, 1.08, 0.72], 12: [1.0, 1.02, 0.92, 0.72], 22: [1.05, 1, 0.95, 0.8] };      // gain and saturation per material, applied once while unpacking
+function tone(l, d) { const q = TONE[l]; if (q) for (let i = 0; i < d.length; i += 4) { const g = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; for (let k = 0; k < 3; k++) d[i + k] = (g + (d[i + k] - g) * q[3]) * q[k]; } }
 const image = b => createImageBitmap(new Blob([b], { type: 'image/webp' }));
 const pixels = (im, x, y, w, h, W = w, H = h) => { const c = pixels.c ||= document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y, w, h, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
 const rest = () => new Promise(r => setTimeout(r));
 
 export async function load(progress, size, upload) {
-  let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (8 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky'].map(s => s + '.webp');
+  let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (9 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky', 'ground'].map(s => s + '.webp');
   const [bin, ...files] = await Promise.all(['world.bin', ...names].map(q => bytes(q, step)));
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {
@@ -34,7 +36,7 @@ export async function load(progress, size, upload) {
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(get('U', 4)), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
     if (h.B) { g.setAttribute('aB', new THREE.BufferAttribute(new Uint8Array(get('B', 4)), 4, false)); g.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(get('W', 4)), 4, true)); }
     const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; A.mesh[name] = g;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.r || h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; if (h.b) g.boundingBox = new THREE.Box3(new THREE.Vector3(...h.b), new THREE.Vector3(...h.b.slice(3))); A.mesh[name] = g;
   }
   const S = size, px = S * S * 4;
   const arr = (data, an) => { const t = new THREE.DataArrayTexture(data, S, S, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; upload(t); return t; };
@@ -45,7 +47,7 @@ export async function load(progress, size, upload) {
       const im = await image(files[k]); files[k] = null;
       for (let l = 0; l < LAYERS; l++) {
         const d = pixels(im, l % COLS * CELL, (l / COLS | 0) * CELL, CELL, CELL, S, S), o = l * px;
-        if (c < 0) for (let i = 0; i < px; i += 4) { to[o + i] = d[i]; to[o + i + 1] = d[i + 1]; to[o + i + 2] = d[i + 2]; } else for (let i = 0; i < px; i += 4) to[o + i + c] = d[i];
+        if (c < 0) { tone(l, d); for (let i = 0; i < px; i += 4) { to[o + i] = d[i]; to[o + i + 1] = d[i + 1]; to[o + i + 2] = d[i + 2]; } } else for (let i = 0; i < px; i += 4) to[o + i + c] = d[i];
         step(0.2); if (l % 8 === 7) await rest();
       }
       im.close();
@@ -58,6 +60,7 @@ export async function load(progress, size, upload) {
   const vol = d => { const t = new THREE.Data3DTexture(d, V.nx, V.nz, V.ny); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uVol.value = vol(a); U.uDir.value = vol(b); A.vol = a;
   U.uVo.value.set(V.x0 - V.step / 2, V.z0 - V.step / 2, V.y0 - V.stepY / 2); U.uVs.value.set(1 / (V.nx * V.step), 1 / (V.nz * V.step), 1 / (V.ny * V.stepY)); U.uSun.value.set(...M.sun); U.uSunC.value.set(...M.sunc);
   lm.close(); pixels.c.width = pixels.c.height = 0; pixels.c = null; const im = await image(files[6]), sc = document.createElement('canvas'); sc.width = im.width; sc.height = im.height; sc.getContext('2d').drawImage(im, 0, 0); im.close(); const sky = new THREE.CanvasTexture(sc); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.needsUpdate = true; sky.onUpdate = () => { sc.width = sc.height = 0; }; U.uSky.value = sky; A.light = V;
+  const gm = await image(files[7]), gr = document.createElement('canvas'); gr.width = gm.width; gr.height = gm.height; gr.getContext('2d').drawImage(gm, 0, 0); gm.close(); const mk = new THREE.CanvasTexture(gr); mk.flipY = false; mk.premultiplyAlpha = false; mk.onUpdate = () => { gr.width = gr.height = 0; }; U.uMask.value = mk;
 }
 // Average light at a spot, used for eye adaptation and dust colour
 export function lightAt(x, y, z) { const V = A.light, i = Math.round((x - V.x0) / V.step), j = Math.round((z - V.z0) / V.step), k = Math.min(V.ny - 1, Math.max(0, Math.round((y - V.y0) / V.stepY))); if (i < 0 || j < 0 || i >= V.nx || j >= V.nz) return [0.4, 0.35, 0.3]; const q = (i + V.nx * (j + V.nz * k)) * 4; return [0, 1, 2].map(m => (A.vol[q + m] / 255) ** 2 * V.max); }
@@ -66,14 +69,17 @@ const v3 = () => ({ value: new THREE.Vector3() });
 export const U = {
   uAlb: { value: null }, uNrm: { value: null }, uVol: { value: null }, uDir: { value: null }, uSky: { value: null }, uVo: v3(), uVs: v3(), uSun: v3(), uSunC: v3(), uEye: v3(), uT: { value: 0 }, uExp: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShD: { value: null }, uShDM: { value: new THREE.Matrix4() }, uFlash: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkyRot: { value: 0 },
+  uMask: { value: null }, uFine: { value: 1 }, uLamp: { value: new THREE.Vector4(-1.5, 2.5, 14.6, 0) },      // ground mask; fine detail on or off; the schoolroom lamp and how far it has flickered
 };
-const COMMON = `
-vec3 film(vec3 c){ c*=uExp; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=clamp(c,0.,1.); c=sqrt(c); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,.92); c+=vec3(-.012,.0,.016)*(1.-l)*(1.-l); vec2 q=gl_FragCoord.xy/uRes-.5; return c*(1.-dot(q,q)*.62); }
+export const COMMON = `
+vec3 film(vec3 c){ c=c*uExp*1.12; float p=max(c.r,max(c.g,c.b)); c=mix(c,vec3(p),smoothstep(1.2,9.,p)*.55); c=c*(c*6.2+.5)/(c*(c*6.2+1.7)+.06); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.06); c+=vec3(-.014,.002,.022)*(1.-l)*(1.-l)*smoothstep(0.,.25,l+.08)+vec3(.016,.006,-.014)*l; vec2 q=gl_FragCoord.xy/uRes-.5; return c*(1.-dot(q,q)*.42); }      // soft toe and shoulder, highlights bleach, shadows lean cool
 vec2 skyUV(vec3 d){ return vec2(atan(d.z,d.x)*.1591549+uSkyRot, 1.-min(.998,acos(clamp(d.y,-1.,1.))/1.8151424)); }
-vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; c*=c; float l=dot(c,vec3(.3,.59,.11)); return max(mix(vec3(l),c,1.45),0.)*vec3(1.06,.97,.9)*.8; }
-vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float s=max(dot(r,uSun),0.); float f=1.-exp(-max(d-9.,0.)*.0062*exp(-max(uEye.y+r.y*d*.5,0.)*.06)); vec3 fc=vec3(.44,.36,.3)+vec3(.8,.46,.2)*pow(s,6.); return mix(c,fc,f); }`;
+vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; c*=c; float l=dot(c,vec3(.3,.59,.11)); return max(mix(vec3(l),c,1.12),0.)*vec3(1.04,.98,.93)*.92; }
+vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.45,.43,.44)+vec3(.24,.12,.02)*s*s+vec3(.85,.52,.26)*pow(s,9.); }
+vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-10.,0.)*.0074*exp(-max(uEye.y+r.y*d*.5,0.)*.075)); return mix(c,haze(r),f); }      // dust hangs low, glows toward the sun and turns blue-grey away from it
+`;
 const VERT = `
-attribute vec4 aCol; attribute float aAO; uniform vec4 uFit; uniform float uUS; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,vFlag;
+attribute vec4 aCol; attribute float aAO; uniform vec4 uFit; uniform float uUS,uT; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,vFlag;
 #ifdef SKIN
 attribute vec4 aB,aW; uniform sampler2D uBones; flat varying vec4 vC0,vC1,vC2,vC3; varying float vPh;
 vec4 bt(int i,int r){ return texelFetch(uBones,ivec2(4+i*3+r,gl_InstanceID),0); }
@@ -97,6 +103,9 @@ void main(){
   vec4 w=m*vec4(p,1.); n=mat3(m)*n;
 #endif
   vW=w.xyz; vN=n; vUv=uv*uUS*vec2(1.,-1.); float a=floor(aCol.a+.5); vFlag=floor(a/32.); vL=a-vFlag*32.; vTint=vec4(aCol.rgb/127.5,aAO);
+#ifndef SKIN
+  if(vFlag==4.){ float k=aAO, q=w.x*.9+w.z*.7; vec3 g=vec3(sin(uT*1.6+q)+.5*sin(uT*3.7+q*2.3), .5*sin(uT*2.3+q*1.7), cos(uT*1.3+q*.8)+.5*sin(uT*4.1+q*2.9+w.y)); w.xyz+=g*k*vec3(.13,.05,.17)+vec3(.12,0.,.08)*k; vW=w.xyz; vN=n+vec3(cos(uT*1.6+q),0.,-sin(uT*2.1+q))*k*.4; vTint.a=1.; }      // cloth and grass: weight in place of occlusion
+#endif
 #ifdef TINTED
   if(vFlag>1.5&&vFlag<2.5) vTint.rgb=uTeam*1.5;
 #endif
@@ -105,7 +114,7 @@ void main(){
 const FRAG = `
 precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
 uniform sampler2DArray uAlb,uNrm; uniform sampler3D uVol,uDir; uniform sampler2D uSky; uniform sampler2DShadow uSh,uShD; uniform mat4 uShM,uShDM;
-uniform vec3 uVo,uVs,uSun,uSunC,uEye; uniform vec4 uFlash; uniform vec2 uRes; uniform float uExp,uT,uSkyRot;
+uniform vec3 uVo,uVs,uSun,uSunC,uEye; uniform vec4 uFlash; uniform vec2 uRes; uniform float uExp,uT,uSkyRot,uFine; uniform sampler2D uMask; uniform vec4 uLamp;
 varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,vFlag;
 #ifdef SKIN
 flat varying vec4 vC0,vC1,vC2,vC3; varying float vPh;
@@ -125,7 +134,34 @@ void main(){
   float dist=length(V); V/=dist; vec3 N=normalize(vN); float flag=vFlag;
   vec4 t=texture(uAlb,vec3(vUv,vL)); vec3 m=texture(uNrm,vec3(vUv,vL)).xyz; vec3 tint=vTint.rgb; float ao=vTint.a;
 #ifdef GROUND
-  vec4 t1=texture(uAlb,vec3(vUv*1.13+.3,1.)); vec3 m1=texture(uNrm,vec3(vUv*1.13+.3,1.)).xyz; float hz=(t.g-t1.g)*1.6; float g=smoothstep(.35,.65,vTint.r+hz*.5); vec4 big=texture(uAlb,vec3(vUv*.13,0.)); t=mix(t,t1,g)*(.72+big.g*.95); m=mix(m,m1,g); tint=vec3(vTint.g); 
+  vec4 t1=texture(uAlb,vec3(vUv*1.13+.3,1.)); 
+#ifdef LOW
+  vec3 m1=m;
+#else
+  vec3 m1=texture(uNrm,vec3(vUv*1.13+.3,1.)).xyz;
+#endif
+  float hz=(t.g-t1.g)*1.6; float g=smoothstep(.35,.65,vTint.r+hz*.5); vec4 big=texture(uAlb,vec3(vUv*.13,0.)); t=mix(t,t1,g)*(.74+big.g*.95); m=mix(m,m1,g); tint=vec3(vTint.g);
+  vec3 k=texture(uMask,(vW.xz-vec2(-23.,-28.))/vec2(62.,56.)).rgb; float ds=smoothstep(.36,.68,k.g*.92+(.36-t.g)*1.5+(big.g-.27)*.9);      // blown sand lies in the low places first
+  t.rgb*=1.-k.b*.42; m.z=mix(m.z,.96,ds); ao*=k.r;
+#ifdef LOW
+  t.rgb=mix(t.rgb,vec3(.74,.6,.45)*(.72+big.g*.4+t.g*.5),ds*.88);
+#else
+  vec3 sq=vec3(vW.xz*.41,19.); t.rgb=mix(t.rgb,texture(uAlb,sq).rgb*(.98+big.g*.75),ds*.94); m.xy=mix(m.xy,texture(uNrm,sq).xy,ds);
+  float rp=dot(vW.xz,vec2(7.,4.3))+sin(vW.x*1.3+vW.z*.7)*1.4+sin(vW.z*2.1-vW.x*.6)*.8, rf=ds*smoothstep(26.,5.,dist); m.xy=mix(m.xy,vec2(.5)+vec2(.42,-.26)*cos(rp)*.42*smoothstep(.35,.9,ds),rf*.75); t.rgb*=1.+sin(rp)*.045*rf;
+#endif
+#endif
+#if !defined(SKIN)&&!defined(GUN)&&!defined(GROUND)
+  if(flag<2.5){ float up=smoothstep(.45,.9,N.y), h=max(vW.y,0.);
+#ifdef LOW
+    float ds=(1.-up)*smoothstep(.34,.02,h+(t.g-.35)*.5)*.7; t.rgb=mix(t.rgb,vec3(.68,.55,.41),ds);
+#else
+    vec3 k=texture(uMask,(vW.xz-vec2(-23.,-28.))/vec2(62.,56.)).rgb, s1=texture(uAlb,vec3(vW.xz*.23+vW.y*vec2(.21,.17),7.)).rgb; float on=step(h,.1)*up, room=step(abs(vW.x),7.8)*step(abs(vW.z-14.),5.8)*step(h,3.2);
+    t.rgb*=mix(.74+s1.g*.85,1.,room*.4);      // broad patches of wear, so no two repeats of a texture match
+    float n1=(s1.g-.3)*1.6+(t.g-.36)*.7, ds=mix((1.-up)*smoothstep(.62,.04,h*(1.5+room*3.)+n1*.55)*.85, mix(smoothstep(.28,.75,.42+n1)*.62*(1.-room*.8), smoothstep(.3,.72,k.g+(.4-t.g)*.8),on), up)*(vL>13.5?.35:1.);      // sand banks up against walls and settles on ledges
+    t.rgb=mix(t.rgb*(1.-k.b*on*.45),vec3(.72,.585,.44)*(.8+s1.g*.55),ds); m.xy=mix(m.xy,vec2(.5),ds*.7); m.z=mix(m.z,.96,ds)-k.b*on*.25; t.a*=1.-ds; ao*=mix(1.,k.r,on)*(1.-.42*exp(-h*7.)*(1.-up));
+    if(uFine>.5&&(vL<4.5||vL==7.||vL==21.)){ vec3 q=vec3(vUv*(vL==2.?6.3:4.1)+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(vL==2.?48.:17.,3.,dist); t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.5*f*(1.-ds); m.xy+=(texture(uNrm,q).xy-.5)*.75*f; }      // a second, finer grain close up
+#endif
+  }
 #endif
   float metal=t.a, rough=clamp(m.z,.05,1.); if(vL==9.) rough=.5+rough*.5;
 #ifdef SKIN
@@ -142,7 +178,11 @@ void main(){
 #else
   vec3 wp=vW,nw=n,Vw=V,Nw=N;
 #endif
-  vec3 vq=(wp+Nw*.22-uVo.xzy)*uVs.xzy; vec3 L0=texture(uVol,vq.xzy).rgb; L0*=L0*5.; L0+=vec3(.05,.045,.045); float lum=dot(L0,vec3(.34));
+  vec3 vq=(wp+Nw*.22-uVo.xzy)*uVs.xzy; vec3 L0=texture(uVol,vq.xzy).rgb; L0*=L0*5.; L0+=vec3(.05,.045,.045);
+#ifndef LOW
+  vec3 lq=wp-uLamp.xyz; L0*=1.+uLamp.w/(1.+dot(lq,lq)*.05);
+#endif
+  float lum=dot(L0,vec3(.34));
 #ifdef LOW
   vec3 amb=L0*(.9+.25*nw.y);
 #else
@@ -153,7 +193,7 @@ void main(){
 #ifdef LOW
     sh=texture(uSh,c);
 #else
-    float an=hash(gl_FragCoord.xy)*6.283; vec2 o=vec2(cos(an),sin(an))*.00055; sh=(texture(uSh,c+vec3(o,0.))+texture(uSh,c-vec3(o,0.))+texture(uSh,c+vec3(-o.y,o.x,0.)*.6)+texture(uSh,c+vec3(o.y,-o.x,0.)*.6))*.25;
+    float an=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; vec2 o=vec2(cos(an),sin(an))*.0007; sh=(texture(uSh,c+vec3(o,0.))+texture(uSh,c-vec3(o,0.))+texture(uSh,c+vec3(-o.y,o.x,0.)*.6)+texture(uSh,c+vec3(o.y,-o.x,0.)*.6))*.25;
     vec3 e=(uShDM*vec4(q,1.)).xyz*.5+.5; if(sh>0.&&all(greaterThan(e.xy,vec2(.01)))&&all(lessThan(e,vec3(.99)))) sh*=texture(uShD,e);
 #endif
     sh*=ndl*smoothstep(-.1,.12,gn);
@@ -171,7 +211,10 @@ void main(){
   ins=mix(ins,.97,smoothstep(1.5,2.3,uExp)); Fe=mix(F0,Fe,.45);      // eyes opened wide means we are indoors: no sky to mirror
 #endif
   vec3 env=mix(skyC(R,rough*8.),room,ins)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
-  vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*mix(ao,1.,.2)*(1.-rough*.45)+F0*pt*.6;
+  vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.)*(1.-rough*.45)+F0*pt*.6;
+#if !defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+  vec3 Hb=normalize(Vw+normalize(D+vec3(0.,.001,0.))); float hb=max(dot(nw,Hb),0.), db=hb*hb*(a2q-1.)+1.; c+=F0*L0*length(D)*min(a2q/(db*db),9.)*1.1*ao;      // glints from lamps and windows, out of the baked light's direction
+#endif
   if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;
 #ifdef SKIN
   float rim=pow(1.-nv,3.); c+=dif*rim*(sun*.0+amb*.8); c+=vC3.rgb*vC3.rgb*glow*(flag==1.?3.2:4.)*(flag==1.?.75+.25*nv:1.); c+=vec3(1.,.42,.25)*vC0.a*(.05+rim*.4);
@@ -193,7 +236,7 @@ export function material(name, defines = {}, extra = {}, depth = false) {
 }
 export const mesh = (name, defines, extra) => { const m = new THREE.Mesh(geo(name), material(name, defines, extra)); return m; };
 export const fixed = m => { m.updateMatrix(); m.matrixAutoUpdate = false; return m; };
-export const skyMesh = () => { const s = new THREE.Mesh(new THREE.SphereGeometry(300, 40, 24, 0, 6.2832, 0, 1.79), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); }', fragmentShader: `uniform sampler2D uSky; uniform vec2 uRes; uniform vec3 uSun,uEye; uniform float uExp,uT,uSkyRot; varying vec3 d; ${COMMON} void main(){ vec3 n=normalize(d); vec3 c=skyC(n,0.); float s=max(dot(n,uSun),0.); c+=vec3(1.,.62,.3)*(pow(s,12.)*.35+pow(s,900.)*14.); float h=1.-smoothstep(-.05,.28,n.y); c=mix(c,vec3(.44,.36,.3)+vec3(.8,.46,.2)*pow(s,6.),h*.42); gl_FragColor=vec4(film(c),1.); }` })); s.renderOrder = -10; s.frustumCulled = false; return s; };
+export const skyMesh = () => { const s = new THREE.Mesh(new THREE.SphereGeometry(300, 40, 24, 0, 6.2832, 0, 1.79), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); }', fragmentShader: `uniform sampler2D uSky; uniform vec2 uRes; uniform vec3 uSun,uEye; uniform float uExp,uT,uSkyRot; varying vec3 d; ${COMMON} void main(){ vec3 n=normalize(d); vec3 c=skyC(n,0.); float s=max(dot(n,uSun),0.); c+=vec3(1.,.72,.42)*(pow(s,24.)*.22+pow(s,220.)*.9+smoothstep(.99965,.9998,s)*26.); float h=1.-smoothstep(-.04,.2,n.y); c=mix(c,haze(n),h*.62); gl_FragColor=vec4(film(c),1.); }` })); s.renderOrder = -10; s.frustumCulled = false; return s; };
 
 /* Sun shadows. The map of the buildings is drawn once and redrawn only when a gate opens; creatures get a small one each frame. */
 export class Shadow {

@@ -5,6 +5,7 @@ The scans are CC0 from polyhaven.com. Dragon scales, gun steel, bone and cactus 
 import sys, os
 import numpy as np
 from PIL import Image, ImageFilter
+import layers
 SRC, OUT = sys.argv[1], sys.argv[2]
 N = 512
 rng = np.random.default_rng(7)
@@ -70,14 +71,13 @@ def bone():
     g = noise(8, 41, 6); f = noise(30, 42, 4); cr = np.abs(noise(6, 43, 4) - 0.5); k = (1 - cr * 26).clip(0, 1); c = (0.72 + 0.3 * (g - 0.5) - 0.3 * k * (g > 0.5))[..., None] * np.array([1, 0.93, 0.78]); return c, slope(g * 0.4 + f * 0.2 - k * 0.2, 4), 0.5 + 0.35 * g, np.zeros((N, N))
 def cloth():
     a, n, r, m = scan('hessian_230', sat=0.0); a = a / a.mean() * 0.5; g = noise(5, 51, 5); return (a * (0.75 + 0.5 * g)[..., None]).clip(0, 1), n * 0.8, np.full((N, N), 0.93), m
-warm = (1.05, 0.98, 0.9)
 LAYERS = [
     scan('dry_ground_rocks', (0.98, 0.88, 0.78), 0.86), scan('mud_cracked_dry_riverbed_002', (1.0, 0.94, 0.84), 1.1), scan('cliff_side', (1.0, 0.9, 0.84), 0.8), scan('sandstone_blocks_05', (0.98, 0.88, 0.74), 1.1),
     scan('damaged_plaster', (0.86, 0.8, 0.7), 0.8), scan('weathered_brown_planks', (1.05, 1, 0.92)), scan('rusty_metal_04', metal=lambda d: (1 - (d[..., 0] - d[..., 2]) * 3).clip(0, 0.8), sat=0.85), scan('concrete_floor_damaged_01', (1.25, 1.12, 0.95)),
     cloth(), scan('fabric_leather_02', sat=0.25), scales(), steel(),
-    cactus(), bone(), model('service_pistol', gamma=0.85), model('bolt_action_rifle_7_62', gamma=0.85),
-    model('bolt_action_rifle_7_62', 'bolt_action_rifle_7_62_accesories', gamma=0.85), model('antique_katana_01'), model('barrel_03', sat=0.8), model('wooden_crate_02', gain=warm),
-    model('treasure_chest'), model('namaqualand_boulder_04', gain=(1.02, 0.94, 0.86)), model('old_military_crate'), model('dead_quiver_trunk'),
+    cactus(), bone(), layers.pistol(), model('bolt_action_rifle_7_62', gamma=0.85),
+    model('bolt_action_rifle_7_62', 'bolt_action_rifle_7_62_accesories', gamma=0.85), model('antique_katana_01'), model('barrel_03', sat=0.8), layers.scan(SRC + '/tex', 'gravelly_sand'),
+    model('treasure_chest'), layers.scan(SRC + '/tex', 'rock_face_03'), model('old_military_crate'), model('dead_quiver_trunk'),
 ]
 W, H = 4, (len(LAYERS) + 3) // 4; A = np.zeros((H * N, W * N, 3), np.float32); X = np.full((H * N, W * N), 0.5, np.float32); Y = X.copy(); R = X.copy(); M = X * 0
 for i, (a, n, r, m) in enumerate(LAYERS):
