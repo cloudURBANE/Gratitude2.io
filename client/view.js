@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { A, U, load, lightAt, setLow, mesh, material, geo, depthOf, fixed, skyMesh, Shadow, LOW } from './gfx.js';
 import { Zoo } from './creatures.js';
 import { Particles, Beams, GroundRing, Stains, lit, canvas, SOFT, SMOKE, SPARK, SPECK } from './fx.js';
+import { Scenery } from './scenery.js';
 import { store } from './state.js';
 import { NINJA, ELEMENT } from './palette.js';
 import { GUNS, POWER } from '../shared/guns.js';
 import { SHOTS } from '../shared/sim.js';
 import { DOORS, WINDOWS, WALLBUYS, BOXES, TURRET_AT, FORGE_AT, terrain, ground, raycast, clamp, lerp } from '../shared/world.js';
 const SHOT_KEYS = Object.keys(SHOTS), SHOT_COL = { fire: [1, 0.45, 0.1], ice: [0.45, 0.85, 1], rock: [0.62, 0.46, 0.3], chalk: [0.95, 0.93, 0.85] }, R = Math.random, rgb = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255], O = new THREE.Object3D(), M4 = new THREE.Matrix4(), DUST = [0.62, 0.45, 0.3], STONE = [0.5, 0.43, 0.36];
-const STATIC = ['bunker', 'court', 'canyon', 'cliff', 'ground'], BY = i => 1.12 + i * 0.275;
+const STATIC = ['bunker2', 'bunker', 'court', 'court2', 'canyon', 'canyon2', 'cliff', 'cliff2', 'ground'], BY = i => 1.12 + i * 0.275;
 export class View {
   constructor(el) {
     const r = this.r = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance', stencil: false }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.info.autoReset = false; r.setClearColor(0x6b5138);
@@ -20,7 +21,7 @@ export class View {
   world() {
     const s = this.scene, m = n => { const q = fixed(mesh(n, n === 'ground' ? { GROUND: '' } : {})); s.add(q); return q; }; U.uSkyRot.value = 0.9826; s.add(skyMesh()); this.stat = Object.fromEntries(STATIC.map(n => [n, m(n)]));
     this.sun = new Shadow(2048, 41, 1, 130); this.dyn = new Shadow(1024, 13, 1, 70); U.uSh.value = this.sun.rt.depthTexture; U.uShD.value = this.dyn.rt.depthTexture;
-    for (const n of ['bunker', 'court', 'canyon', 'cliff']) this.sun.scene.add(fixed(new THREE.Mesh(geo(n), depthOf(n)))); for (const q of this.sun.scene.children) q.frustumCulled = false;
+    for (const n of [...STATIC.slice(1, -1), 'cloth']) this.sun.scene.add(fixed(new THREE.Mesh(geo(n), depthOf(n)))); for (const q of this.sun.scene.children) q.frustumCulled = false;
     this.doors = DOORS.map(d => { const q = mesh('door'); q.position.set(d.x, 0, d.z); q.rotation.y = d.axis === 'x' ? 0 : Math.PI / 2; const c = new THREE.Mesh(geo('door'), depthOf('door')); c.position.copy(q.position); c.rotation.copy(q.rotation); this.sun.scene.add(c); s.add(q); return { q, c, t: 0, y: 0, d }; });
     const nb = WINDOWS.length * 5 + 12; this.planks = new THREE.InstancedMesh(geo('board'), material('board'), nb); this.planks.frustumCulled = false; s.add(this.planks); this.plankC = new THREE.InstancedMesh(geo('board'), depthOf('board'), nb); this.plankC.instanceMatrix = this.planks.instanceMatrix; this.plankC.frustumCulled = false; this.sun.scene.add(this.plankC); this.wins = WINDOWS.map(() => ({ n: 5, t: [1, 1, 1, 1, 1] }));
     for (const w of WALLBUYS) { const g = this.gunModel(w.gun); g.rotation.set(0, w.rot + Math.PI / 2, 0); g.position.set(w.x + Math.sin(w.rot) * 0.09, w.y + 0.02, w.z + Math.cos(w.rot) * 0.09); g.scale.setScalar(1.3); const c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()); g.position.x += (w.x - c.x) * Math.abs(Math.cos(w.rot)); g.position.z += (w.z - c.z) * Math.abs(Math.sin(w.rot)); s.add(g); g.traverse(q => { q.updateMatrix(); q.matrixAutoUpdate = false; });
@@ -31,7 +32,7 @@ export class View {
     this.orbs = Array.from({ length: 6 }, () => { const t = { value: new THREE.Vector3() }, q = this.ball(t), g = new THREE.Group(), tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); q.scale.setScalar(0.24); q.visible = true; tag.renderOrder = 7; tag.scale.set(0.95, 0.475, 1); tag.position.y = 0.42; g.add(q, tag); g.visible = false; s.add(g); return { g, t, tag, q }; }); this.tags = POWER.map(p => this.label({ ammo: 'MAX AMMO', insta: 'INSTA KILL', double: 'DOUBLE', nuke: 'NUKE', death: 'DEATH' }[p.id], '#' + p.color.toString(16).padStart(6, '0'), 44));
     this.balls = Array.from({ length: 14 }, () => { const q = this.ball({ value: new THREE.Vector3() }); s.add(q); return q; });
     this.contact = new Stains(s, 70, 1); this.marks = new Stains(s, 90, 2); this.fx = new Particles(520); s.add(this.fx.obj); this.beams = new Beams(80); s.add(this.beams.obj); this.zones = Array.from({ length: 10 }, () => new GroundRing(s, [0.42, 0.1, 0.95], true)); this.waves = Array.from({ length: 3 }, () => new GroundRing(s, [0.5, 0.1, 0.08])); this.zoo = new Zoo(s, this.dyn.scene); this.dirty = true;
-    this.embers = A.meta.lamps.map(l => l.p); this.layout();
+    this.embers = A.meta.lamps.map(l => l.p); this.layout(); this.air = new Scenery(this);
   }
   ball(c) { const q = new THREE.Mesh(this.sphere ||= new THREE.IcosahedronGeometry(1, 3), new THREE.ShaderMaterial({ uniforms: { c, uT: U.uT }, vertexShader: 'varying vec3 n,p; void main(){ p=position; n=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 n,p; uniform vec3 c; uniform float uT; void main(){ float f=max(n.z,0.),w=.5+.5*sin(p.x*6.+uT*5.+sin(p.y*7.-uT*4.)*2.+sin(p.z*5.+uT*3.)); gl_FragColor=vec4(c*c*(.25+w*.5)+c*pow(1.-f,2.)*.9+vec3(.8)*pow(w*f,4.),1.); }' })); q.visible = false; return q; }
   gunModel(id, up) { const g = new THREE.Group(), D = A.meta.guns[id]; g.add(mesh(id)); if (A.mesh[id + '_s']) { const q = g.spin = mesh(id + '_s'); if (id === 'magnum') q.position.y = D.spinAt[1]; g.add(q); } if (A.mesh[id + '_m']) g.add(mesh(id + '_m')); void up; return g; }
@@ -106,11 +107,11 @@ export class View {
     for (const n of this.ninjas.values()) { if (!n.on || !n.P) continue; const id = n.gunName; for (const k in n.guns) n.guns[k].visible = false; const g = n.guns[id] ||= (() => { const q = this.gunModel(id); q.matrixAutoUpdate = false; n.g.add(q); return q; })(); g.visible = !n.turret && !(n.down && 0); g.matrix.copy(n.gunM); g.matrixWorldNeedsUpdate = true; const d = Math.hypot(eye.x - n.x, eye.y - n.y - 2, eye.z - n.z), k = Math.max(0.4, d * 0.055); n.tag.position.set(n.x, n.y + (n.down ? 1.1 : 2.02) + k * 0.1, n.z); n.tag.scale.set(k * 2.4, k * 1.2, 1); }
     // contact shadows
     const S = this.contact; let i = 0; const blob = (p, r, k) => { if (i >= S.n) return; const g = ground(p[0], p[2], p[1] + 0.2), h = p[1] - g; if (h > 5) return; S.set(i++, p[0], g + 0.015, p[2], 0, 1, 0, r * (2.2 + h * 0.3), k * (1 - h / 5), 0); }; for (const e of [...this.enemies.values(), ...this.zoo.dead]) { const P = e.rag ? e.rag.P : e.P; if (!P || e.dead > 2.4) continue; if (e.rig === 'naga') { blob(P[17] || P[0], 0.42, 0.85); blob(P[19] || P[0], 0.3, 0.7); if (e.dead) blob(P[2], 0.4, 0.8); } else if (e.dragon) blob([e.x, e.y, e.z], 1.8 * e.size, 0.7); else for (const q of [5, 8, 11]) blob(P[q], e.k === 'principal' ? 0.5 : 0.33, 0.8); } for (const n of this.ninjas.values()) if (n.on && n.P) { blob(n.P[15] || n.P[0], 0.24, 0.8); blob(n.P[18] || n.P[0], 0.24, 0.8); blob([n.x, n.y, n.z], 0.4, 0.55); } S.m.count = i; S.touch();
-    this.world2(dt, t, arms); this.fx.mat.uniforms.uH.value = this.h * this.res / (2 * Math.tan(cam.fov * Math.PI / 360)); this.fx.update(dt); this.beams.update(dt, eye);
+    this.world2(dt, t, arms); this.air.frame(dt, t); this.fx.mat.uniforms.uH.value = this.h * this.res / (2 * Math.tan(cam.fov * Math.PI / 360)); this.fx.update(dt); this.beams.update(dt, eye);
     // draw
     const r = this.r; r.info.reset(); this.shade -= dt; if (this.dirty && this.shade <= 0) { this.dirty = false; this.shade = 0.25; for (const d of this.doors) d.c.visible = d.t === 0 && !(this.open >> DOORS.indexOf(d.d) & 1); this.sun.draw(r, 8, 2, 0, U.uShM.value); }
     if (!LOW) { const f = 7, y = this.yaw ?? cam.rotation.y; this.dyn.draw(r, eye.x - Math.sin(y) * f, 0.5, eye.z - Math.cos(y) * f, U.uShDM.value); }
-    r.clear(); r.render(this.scene, cam); if (arms) { r.clearDepth(); r.render(this.gunScene, this.gunCam); }
+    r.clear(); r.render(this.scene, cam); if (arms) { r.clearDepth(); r.render(this.gunScene, this.gunCam); } this.air.after(r);
   }
   world2(dt, t, arms) {
     this.layout(dt); this.doors.forEach((d, i) => { const op = this.open >> i & 1; if (op && !d.t) d.t = 0.001; if (!op) d.t = 0; if (d.t) d.t += dt; const u = clamp(d.t / 1.1, 0, 1); d.q.visible = u < 1; d.q.position.y = -u * u * 3; d.q.rotation.x = Math.sin(u * 18) * 0.02 * (1 - u); });

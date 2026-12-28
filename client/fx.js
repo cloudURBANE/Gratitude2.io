@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { terrain } from '../shared/world.js';
 import { U, lightAt } from './gfx.js';
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
-const R = Math.random, film = c => { c *= U.uExp.value; return Math.sqrt(Math.min(1, Math.max(0, c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14)))); };
+const R = Math.random, film = c => { c *= U.uExp.value * 1.12; return Math.min(1, Math.max(0, c * (c * 6.2 + 0.5) / (c * (c * 6.2 + 1.7) + 0.06))); };
 // What a dusty surface looks like in the light at that spot, already tone mapped
 export const lit = (alb, x, y, z, k = 1) => { const l = lightAt(x, y, z); return alb.map((a, i) => film(a * (l[i] * 1.5 + 0.04) * k)); };
 // four sprites: soft glow, smoke puff, spark, speck
