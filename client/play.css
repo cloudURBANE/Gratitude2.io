@@ -61,4 +61,5 @@ body:not(.touch) #useText::before{content:"F  ";color:var(--gold)}
 
 /* the smallest iPhones, sideways with Safari's bar showing */
 @media(max-height:345px){#map{width:68px;height:68px}#board{left:calc(88px + var(--sl))}#fire2B{bottom:calc(134px + var(--sb))}#feed div:nth-child(n+3){display:none}#swapB{bottom:calc(138px + var(--sb));width:44px;height:44px}#aimB{bottom:calc(110px + var(--sb))}#bladeB{bottom:calc(180px + var(--sb));width:46px;height:46px}#banner{top:14%}#dashB,#reloadB{right:calc(170px + var(--sr))}#ammoBox{right:calc(228px + var(--sr))}#gunname{font-size:13px}#perks{left:calc(94px + var(--sl));bottom:calc(66px + var(--sb))}}
-@media(prefers-reduced-motion:reduce){#banner.show{animation-name:fade}#round.flash,#use.shake{animation:none}}
+@media(max-height:345px){#banner.power{top:25%}#powerBig{top:1px;width:76px;height:76px;margin-left:-38px}}
+@media(prefers-reduced-motion:reduce){#banner.show{animation-name:fade}#round.flash,#use.shake,.pw.on{animation:none}#powerBig.go{animation-name:fade}}
