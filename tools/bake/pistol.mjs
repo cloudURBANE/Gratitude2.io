@@ -146,7 +146,13 @@ function magazine() {
 // a spent case, nose toward -z; with a bullet it is the round on top of the magazine
 export function shell(m = new Part(), live, seg = 12) { m.turn([[4.45, -9.5], [4.9, -9.4], [4.95, 7.4], [4.2, 7.9], [4.2, 8.6], [4.95, 9.0], [4.95, 9.6]], [0, 0], 'brass', { seg, u: 2 }); m.turn([[4.95, 9.6], [2.4, 9.62]], [0, 0], 'brass', { seg, tint: 0.9, u: 2 }); m.turn([[2.4, 9.62], [0, 9.5]], [0, 0], 'brass', { seg, tint: [1.1, 1.1, 1.4], u: 2 }); live ? m.turn([[0, -19.4], [2, -18.8], [3.6, -16.4], [4.45, -12.6], [4.45, -9.5]], [0, 0], 'brass', { seg, tint: [0.95, 0.75, 0.7], hard: 0.3, u: 2 }) : m.turn([[4.4, 5], [4.45, -9.5]], [0, 0], 'brass', { seg, tint: 0.3, u: 2 }); if (!live) m.face(Array.from({ length: seg }, (_, i) => [cos(i / seg * 2 * PI) * 4.4, sin(i / seg * 2 * PI) * 4.4, 5]), [0, 0, -1], () => [0, row('brass', 0.5)], 0.15); return m; }
 
+// The one in other players' hands: a single mesh with the same outline and texture, a tenth of the triangles.
+function far() {
+  const g = frame(420), mid = (Z0 + Z1) / 2; g.block([W * 2, TOP - LOW, Z0 - Z1], [0, (TOP + LOW) / 2, mid], 'slide', { b: 2.6 }); g.block([8, 0.6, 34], [6.4, TOP, -20], 'steel', { b: 0.2 }); g.block([14, 15, 4], [0, -1, Z0 + 1.6], 'steel', { b: 0.8 });
+  g.block([3.4, 5, 4], [0, TOP + 2, Z1 + 8], 'slide', { b: 0.4 }); g.block([20, 5, 6], [0, TOP + 2, Z0 - 8], 'slide', { b: 0.6 }); g.turn([[3, -131], [6.6, -131], [6.8, -112]], [0, 0], 'steel', { seg: 9 }); g.block([2.5, 19, 5], [0, -34, -21], 'poly', { b: 0.4 });
+  const d = 122; g.block([21, 92, 34], [0, -27 + d * AX[0] + 2.8 * AX[1], 24 + d * AX[1] - 2.8 * AX[0]], 'poly', { b: 1.6, rot: [-A, 0, 0] }); return g;
+}
 export function pistol() {
-  const g = frame(3000); trim(g); barrel(g); const s = slide(), m = magazine(); for (const q of [g, s, m]) q.fine = true;
-  return { g, s, m, sight: SIGHT * MM, muzzle: [0, 0, -0.131], port: [0.012, 0.007, -0.018], right: [0, -0.066, 0.045], left: [0, -0.066, 0.045], cup: true, travel: 0.037, down: [0, AX[0], AX[1]] };
+  const g = frame(3000); trim(g); barrel(g); const s = slide(), m = magazine(), l = far(); for (const q of [g, s, m, l]) q.fine = true;
+  return { g, s, m, l, sight: SIGHT * MM, muzzle: [0, 0, -0.131], port: [0.012, 0.007, -0.018], right: [0, -0.066, 0.045], left: [0, -0.066, 0.045], cup: true, travel: 0.037, down: [0, AX[0], AX[1]] };
 }

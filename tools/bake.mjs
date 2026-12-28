@@ -19,6 +19,6 @@ else { const L = await bake(stat.map(k => world[k]), LAMPS, 96); log('light'); w
 const all = { ...world }, meta = { vol: VOL, sun: SUN, sunc: SUNC, lamps: LAMPS, rigs: {}, guns: {} };
 for (const [n, f] of Object.entries({ naga, viper: () => serpent(false), cobra: () => serpent(true), dragon, ninja: () => ninja(dir) })) { const c = f(); all[n] = c.mesh; meta.rigs[n] = c.bones.map(b => [b.a, b.b, b.up].map(v => v.map(x => Math.round(x * 1e4) / 1e4))); }
 all.katana = gltf(dir, 'antique_katana_01', /./, { antique_katana_01: L.katana }, 1100, xform([0, 0, 0], [-Math.PI / 2, 0, 0]));
-all.handR = hand('R'); all.handC = hand('C'); all.handL = hand('L'); all.shell = shell(undefined, false, 9); for (const [id, g] of Object.entries(guns(dir))) { const { g: a, s, m, ...rest } = g; all[id] = a; if (s) all[id + '_s'] = s; if (m) all[id + '_m'] = m; meta.guns[id] = rest; } log('models');
+all.handR = hand('R'); all.handC = hand('C'); all.handL = hand('L'); all.shell = shell(undefined, false, 9); for (const [id, g] of Object.entries(guns(dir))) { const { g: a, s, m, l, ...rest } = g; all[id] = a; if (s) all[id + '_s'] = s; if (m) all[id + '_m'] = m; if (l) all[id + '_l'] = l; meta.guns[id] = rest; } log('models');
 const size = writeWorld(root + 'assets/world.bin', meta, all); log('world.bin', size, 'KB brotli');
 try { log('light.webp', statSync(root + 'assets/light.webp').size >> 10, 'KB'); } catch {}
