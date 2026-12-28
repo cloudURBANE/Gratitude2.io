@@ -15,6 +15,7 @@ import { wirePads, offer as offerPreset, withdraw, G, hit, layout } from './pads
 import * as menu from './menu.js';
 import * as score from './score.js';
 import { NINJA } from './palette.js';
+import { offline, peek } from './offline.js';
 import { KINDS, FIRST_DRAGON, ELEMENTS, cleanName } from '../shared/sim.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, clamp, lerp, angDiff } from '../shared/world.js';
@@ -28,12 +29,12 @@ let net = null, playing = false, paused = false, now = 0, snaps = [], clockOff =
 /* ================= network in ================= */
 function onNet(m) {
   if (m.t === 'hi') {
-    if (m.build && m.build !== __BUILD__ && session.get('built') !== m.build) { session.set('built', m.build); comeBack(); return; }      // the game was updated while we played: fetch the new one and rejoin
-    const back = m.same && latest; me.id = m.id; snaps = []; latest = null; clockOff = null; $('lost').classList.remove('on'); text('lostText', 'Reconnecting'); if (!menu.diving()) view.clear(); if (!back) spawnMe();      // a dropped signal does not send you back to the bunker
+    if (m.build && m.build !== __BUILD__ && !(session.get('built')?.b === m.build && Date.now() - session.get('built').at < 60000)) { session.set('built', { b: m.build, at: Date.now() }); comeBack(true); return; }      // the game was updated while we played: fetch the new one and rejoin
+    const back = m.same && latest; me.id = m.id; snaps = []; latest = null; clockOff = null; unlost(); if (!menu.diving()) view.clear(); if (!back) spawnMe();      // a dropped signal does not send you back to the bunker
   }
   else if (m.t === 'who') { roster = new Map(m.p.map(p => [p[0], p])); for (const id of [...view.ninjas.keys()]) if (id > 0 && !roster.has(id)) view.dropNinja(id); for (const p of m.p) if (p[0] !== me.id && !view.ninjas.has(p[0])) { view.ninja(...p); feed([[p[1], css(NINJA[p[2]])], [' joined']]); } hud.clearBoard(); }
   else if (m.t === 's') onSnap(m);
-  else if (m.t === 'lost') { $('lost').classList.add('on'); if (m.tries > 4) text('lostText', 'Still trying. Check your Wi-Fi.'); if (!latest && !navigator.onLine) { leave(); start(true, store.get('solo')?.game?.wave > 0, true); feed([['No internet. Playing solo.', '#f1c27a']]); } else if (!latest && m.tries >= 3) { leave(); say('Could not reach the game server. You can still play solo.'); } }
+  else if (m.t === 'lost') { if (!latest && (!navigator.onLine || (offline() && m.tries > 1))) { leave(); alone(true); return; } lost(m.tries > 4 ? 'Still trying. Check your Wi-Fi.' : 'Reconnecting', m.tries > 1 || !navigator.onLine); if (!latest && m.tries >= 3) { leave(); say('Could not reach the game server. You can still play solo.'); } }
   else if (m.t === 'full') { leave(); say(`That room is full (${m.max} ninjas).`); }
   else if (m.t === 'bye') { leave(); say('You left the match, or opened it somewhere else.'); }
 }
@@ -134,28 +135,33 @@ function interact(dt) {
 const pending = [], { say } = menu;
 // Coming back: what we were playing is noted every few seconds, so a crash, a reload or a lost graphics context costs seconds, not the match.
 const session = { get(k) { try { return JSON.parse(sessionStorage.getItem('nvd.' + k)); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem('nvd.' + k, JSON.stringify(v)); } catch {} } };
-const note = auto => session.set('back', playing ? { solo: !!net?.solo, room: menu.room(), at: Date.now(), auto: !!auto, n: auto ? (session.get('back')?.n || 0) + 1 : now > 60 ? 0 : session.get('back')?.n || 0 } : null);
-const comeBack = () => { note(true); setTimeout(() => location.reload(), 300); };
+let gone = false;      // a reload is on its way: nothing may overwrite the note it reads
+const note = auto => gone || session.set('back', playing ? { solo: !!net?.solo, room: menu.room(), at: Date.now(), auto: !!auto, n: auto ? (session.get('back')?.n || 0) + 1 : now > 60 ? 0 : session.get('back')?.n || 0 } : null);
+const comeBack = fresh => { if (gone) return; note(true); gone = true; const u = new URL(location.href); if (fresh === true) u.searchParams.set('new', 1); setTimeout(() => fresh === true ? location.replace(u) : location.reload(), 300); };
 const saveGame = s => { store.set('solo', s); menu.offer(); };
 const left = () => { const b = session.get('back'); return b && Date.now() - b.at < 240000 ? b : null; }, crashed = b => !!b && b.auto && b.n <= 3;
 function resume(b) { if (!b.solo) menu.setRoom(b.room); if (b.n > 1) view.quality('low'); start(b.solo, b.solo, true); }      // two crashes in a row: ease off the graphics
+const lost = (t, way) => { text('lostText', t); $('lost').classList.add('on'); $('alone').hidden = !way; const w = store.get('solo')?.game?.wave; $('alone').textContent = w > 0 ? 'Continue solo, round ' + (w + 1) : 'Play solo'; }, unlost = () => { clearTimeout(slowT); $('lost').classList.remove('on'); };
+// No server: carry on alone, from the saved solo match if there is one so it is never overwritten, and say so when the others can be reached again.
+let slowT = 0;
+function alone(quiet) { start(true, store.get('solo')?.game?.wave > 0, quiet); feed([['No internet. Playing solo.', '#f1c27a']]); const mine = net, room = menu.room() || 'DOJO', t = setInterval(async () => { if (net !== mine) clearInterval(t); else if (navigator.onLine && await peek(room) && net === mine) { clearInterval(t); banner('Internet is back', 'Leave the match to play with friends', 'gold'); } }, 10000); }
 function start(solo, cont, quiet) {
   if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = cleanName($('name').value || 'Ninja ' + (10 + Math.random() * 89 | 0)); $('name').value = name; store.set('name', name);
   me.color = color; arms.setColor(color); Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, reload: 0, swap: 0, ads: 0, shots: 0, blade: 0, spin: 0 }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0 }); wave = -1; hud.clearBoard(); latest = null; tips.reset();
   playing = true; paused = false; inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
-  if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, save: cont ? store.get('solo') : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy }, onNet);
+  if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, save: cont ? store.get('solo') : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy }, onNet), slowT = setTimeout(() => { if (net && !net.solo && !latest) lost('Connecting', true); }, 3500);
   savedT = 1; if (!dived && !quiet) menu.ring();
   if (inp.touch && !SOLO_ONLY) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); awake(); hintTurn();
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
 const playerKey = () => { let k = store.get('key'); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); store.set('key', k); } return k; };
-function leave() { net?.close(); net = null; playing = false; session.set('back', null); menu.offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); $('lost').classList.remove('on'); body.classList.remove('playing', 'paused'); withdraw(); document.exitPointerLock?.(); menu.show(); }
+function leave() { unlost(); net?.close(); net = null; playing = false; session.set('back', null); menu.offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); body.classList.remove('playing', 'paused'); withdraw(); document.exitPointerLock?.(); menu.show(); }
 function openMenu(v) { paused = v; body.classList.toggle('paused', v); inp.enabled = !v; inp.reset(); if (v) document.exitPointerLock?.(); }
 let upright = false; const hintTurn = () => $('turn').classList.toggle('on', playing && inp.touch && innerHeight > innerWidth && !upright && !G.tab && !menu.diving());
 function wire() {
   PERKS.forEach((p, i) => { const s = $('perk' + i); s.style.setProperty('--c', css(p.color)); s.title = p.name; });
-  $('again').onclick = () => net?.send(['again']); $('quit').onclick = $('quit2').onclick = leave; $('resume').onclick = () => openMenu(false); $('gear').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); openMenu(true); }, { passive: false }); $('gear').onclick = () => openMenu(true);
+  $('again').onclick = () => net?.send(['again']); $('quit').onclick = $('quit2').onclick = leave; $('alone').onclick = () => { leave(); alone(true); }; $('resume').onclick = () => openMenu(false); $('gear').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); openMenu(true); }, { passive: false }); $('gear').onclick = () => openMenu(true);
   wirePads(); $('sound').checked = opt.sound; $('sound').onchange = () => { opt.sound = $('sound').checked; saveOpt(); snd.setSound(opt.sound); score.sound(opt.sound); }; snd.setSound(opt.sound);
   for (const id of ['easy', 'easy2']) $(id).onchange = () => { opt.easy = $('easy').checked = $('easy2').checked = $(id).checked; saveOpt(); net?.send(['easy', opt.easy ? 1 : 0]); if (net?.q) net.q.set('easy', opt.easy ? 1 : 0); }; $('easy').checked = $('easy2').checked = !!opt.easy;
   $('gfx').value = opt.gfx; $('gfx').onchange = () => { opt.gfx = $('gfx').value; saveOpt(); view.quality(opt.gfx); };
@@ -168,7 +174,7 @@ async function boot() {
   try { view = new View($('c')); } catch (e) { window.bootStop?.('The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'); throw e; }
   try { await view.load(menu.progress); } catch (e) { window.bootFail?.(); throw e; }
   arms = new Arms(view); arms.setColor(menu.pickedColor()); inp = new Input($('play'), () => snd.unlock()); view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); view.quality(opt.gfx); wire(); view.warm(arms);
-  menu.init({ view, on: { start, landed() { inp.reset(); inp.pressed = {}; inp.enabled = playing && !paused; hintTurn(); }, round: () => latest ? latest.w + (latest.ph === 'wait' ? 1 : 0) : net?.game ? net.game.wave + 1 : 1 } });
+  menu.init({ view, on: { start, alone, landed() { inp.reset(); inp.pressed = {}; inp.enabled = playing && !paused; hintTurn(); }, round: () => latest ? latest.w + (latest.ph === 'wait' ? 1 : 0) : net?.game ? net.game.wave + 1 : 1 } });
   window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, menu, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; menu.loaded(again); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); });
   if (again) resume(back); else if (back && !back.solo) say('Your match may still be going. Press Play to jump back in.');
 }
