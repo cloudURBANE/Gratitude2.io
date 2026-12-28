@@ -3,6 +3,7 @@ node_modules/
 .dev.vars
 dist/
 public/game.js
+public/sw.js
 public/game.js.map
 public/index.html
 public/*.webp
