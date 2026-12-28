@@ -49,7 +49,7 @@ export function init(o) {
   const name = $('name'); name.value = store.get('name', ''); $('room').value = roomOf(params.get('room')); roomLabel(); name.oninput = note; note();
   $('form').onsubmit = e => { e.preventDefault(); on.start(SOLO); }; $('solo').onclick = () => on.start(true); $('cont').onclick = () => on.start(true, true); $('replay').onclick = () => film(0); $('replay').hidden = SOLO; $('invite').onclick = $('invite0').onclick = invite;
   if (SOLO) { $('solo').hidden = $('roomRow').hidden = $('invite0').hidden = true; } offer();
-  for (const f of [name, $('room')]) { f.addEventListener('focus', () => { if (!matchMedia('(pointer:coarse)').matches) return; body.classList.add('typing'); body.classList.toggle('inroom', f.id === 'room'); }); f.addEventListener('blur', () => { body.classList.remove('typing', 'inroom'); scrollTo(0, 0); fit(); }); }
+  for (const f of [name, $('room')]) { f.addEventListener('focus', () => { if (!matchMedia('(pointer:coarse)').matches) return; body.classList.add('typing'); body.classList.toggle('inroom', f.id === 'room'); }); f.addEventListener('blur', () => setTimeout(() => { if (document.activeElement === f) return; body.classList.remove('typing', 'inroom'); scrollTo(0, 0); fit(); }, 160)); }      // a moment later, or the button under the thumb moves away before the tap lands
   $('room').oninput = roomLabel; $('room').onchange = () => { $('room').value = room(); $('roomRow').open = false; ask(true); }; $('room').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('room').blur(); } };
   $('menu').addEventListener('pointerdown', e => { const b = e.target.closest('button,label,summary'); if (b && !b.closest('#colors')) score.ui(b.classList.contains('chalky') ? 'chalk' : 'tap'); if (!e.target.closest('#roomRow')) $('roomRow').open = false; });
   $('go').addEventListener('pointerdown', () => score.ui('plank')); nails = new THREE.InstancedMesh(geo('board'), material('board'), N); nails.frustumCulled = nails.visible = false; view.scene.add(nails);
@@ -64,10 +64,10 @@ async function invite(e) {
   try { if (navigator.share) await navigator.share({ title: 'Ninjas vs Mega Dragons', text: 'Come fight dragons with me', url: u.href }); else { await navigator.clipboard.writeText(u.href); b.textContent = 'Link copied'; setTimeout(() => { b.textContent = was; }, 1600); } } catch {}
 }
 export function loaded(resuming) { ready = true; clearInterval(ruleT); body.classList.add('ready'); setTimeout(() => body.classList.add('show3d'), 950); if (resuming || inFilm) return; if (entered || AUTO || store.get('film') || SOLO) show(); else body.classList.add('gate'); }
-export function show() { entered = open = true; touched = performance.now(); $('enter').hidden = true; body.classList.remove('gate'); body.classList.add('inmenu', 'two'); if (dive) end(); note(); view.clear(); cast = null; score.start(); clearInterval(whoT); asked = 0; ask(true); whoT = setInterval(ask, 12000); }
-export function hide() { open = false; clearInterval(whoT); score.stop(1.4); $('name').blur(); $('room').blur(); $('roomRow').open = false; body.classList.remove('gate', 'inmenu'); $('enter').hidden = true; }
+export function show() { entered = open = true; touched = performance.now(); $('enter').hidden = true; body.classList.remove('gate'); body.classList.add('inmenu', 'two'); if (dive) end(); note(); view.clear(); cast = null; score.start(); clearInterval(whoT); asked = 0; if (played) setTimeout(ask, 6000, true); else ask(true); whoT = setInterval(ask, 12000); }
+export function hide() { open = false; played = true; clearInterval(whoT); score.stop(1.4); $('name').blur(); $('room').blur(); $('roomRow').open = false; body.classList.remove('gate', 'inmenu'); $('enter').hidden = true; }
 // Who is already in there? Asked now and then for the first two minutes only, so a phone left on the menu costs nothing.
-let whoT = 0, asked = 0;
+let whoT = 0, asked = 0, played = false;      // coming out of a match, wait until the room has noticed you left
 async function ask(now) {
   if (SOLO || !open || document.hidden || (now !== true && ++asked > 10)) return; const r = room() || 'DOJO', el = $('who');
   try { const q = await fetch('who?room=' + r, { cache: 'no-store' }); if (!q.ok || !open || r !== (room() || 'DOJO')) return; const { p, w, max } = await q.json(), n = p.length, names = n > 3 ? p.slice(0, 2).join(', ') + ` and ${n - 2} more` : p.join(', ').replace(/, ([^,]*)$/, ' and $1');
@@ -87,7 +87,7 @@ export function scene(dt, now) {      // returns the time to draw, or 0 to sit t
 }
 const P0 = new THREE.Vector3(), R0 = new THREE.Vector2(), T = new THREE.Vector3(), lens = () => wide() ? 50 : 66;
 function shot(now) {      // eye level, always gliding, the ninja kept between the logo and the banner
-  const g = still ? 0 : now, s = Math.sin(g * 0.13), w = wide(); P0.set(w ? 1.55 + s * 0.75 : 0.5 + s * 0.6, 1.32 + Math.sin(g * 0.19) * 0.12, w ? 6.75 + Math.cos(g * 0.13) * 0.35 : 7.35); T.set(HOME.x + (w ? 0.95 : 0), w ? 1.72 : 0.35, HOME.z); const dx = T.x - P0.x, dy = T.y - P0.y, dz = T.z - P0.z; R0.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz));
+  const g = still ? 0 : now, s = Math.sin(g * 0.13), w = wide(); P0.set(w ? 1.55 + s * 0.75 : 0.5 + s * 0.6, 1.32 + Math.sin(g * 0.19) * 0.12, w ? 6.75 + Math.cos(g * 0.13) * 0.35 : 7.35); T.set(HOME.x + (w ? 0.95 : 0), w ? 1.72 : 0.58, HOME.z); const dx = T.x - P0.x, dy = T.y - P0.y, dz = T.z - P0.z; R0.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz));
 }
 const rgb = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
 function smoke(n, k) { const c = rgb(NINJA[color]); view.fx.burst(n.x, n.y + 0.9, n.z, 14 * k | 0, 2.6 * k, c.map(v => v * 0.55), 0.55 * k, 0.8, { glow: 0, grow: 1.1, alpha: 0.7, kind: 2, drag: 2.5 }); view.fx.burst(n.x, n.y + 1, n.z, 12 * k | 0, 5, c, 0.09, 0.7, { grav: 5 }); }
@@ -102,10 +102,10 @@ export function go() {      // the match has already been started behind this
   smoke(cast.n, 1.5); score.ui('puff'); score.ui('whoosh', 0.2); for (const e of ['touchstart', 'mousedown', 'keydown']) addEventListener(e, skip, { capture: true }); return true;
 }
 const skip = () => { if (dive && performance.now() - dive.t0 > 350) end(); };
-function end() { dive = null; for (const e of ['touchstart', 'mousedown', 'keydown']) removeEventListener(e, skip, { capture: true }); body.classList.remove('dive', 'leaving'); strike(); on.landed(); if (!$('chalk').classList.contains('on')) chalk(); }
+function end() { dive = null; for (const e of ['touchstart', 'mousedown', 'keydown']) removeEventListener(e, skip, { capture: true }); body.classList.remove('dive', 'leaving'); strike(); on.landed(); if (!open && !$('chalk').classList.contains('on')) chalk(); }
 export const ring = () => { chalk(); score.ui('bell'); };
 export function strike() { nails.visible = false; view.gap = false; view.dirty = true; if (cast) { view.dropNinja(-1); for (const id of [...view.enemies.keys()]) if (id < 0) view.enemies.delete(id); cast = null; } }
-function chalk() { const w = on.round(); $('chalk').innerHTML = svg('ROUND ' + w, { d: 5 }); $('chalk').classList.remove('on'); void $('chalk').offsetWidth; $('chalk').classList.add('on'); setTimeout(() => $('chalk').classList.remove('on'), 1750); }
+function chalk() { const w = on.round(); $('chalk').innerHTML = svg('ROUND ' + w, { d: 5 }).replace('>', '><defs><pattern id="ht" width="7" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 2.500H7M0 6.200H5" stroke="#f6f2e4" stroke-width="2.600"/></pattern></defs>'); $('chalk').classList.remove('on'); void $('chalk').offsetWidth; $('chalk').classList.add('on'); setTimeout(() => $('chalk').classList.remove('on'), 1750); }
 const Q = new THREE.Object3D(), shutIs = () => !(me.open & 1);
 // Called after the player's own camera is placed; bends it back towards the title shot. False once it is over.
 export function diveCam(cam, dt) {
