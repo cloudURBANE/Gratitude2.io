@@ -15,7 +15,7 @@ import { wirePads, offer as offerPreset, withdraw, G, hit, layout } from './pads
 import * as menu from './menu.js';
 import * as score from './score.js';
 import { NINJA } from './palette.js';
-import { KINDS, FIRST_DRAGON, ELEMENTS, cleanName } from '../shared/sim.js';
+import { KINDS, FIRST_DRAGON, ELEMENTS, TICK, cleanName } from '../shared/sim.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, clamp, lerp, angDiff } from '../shared/world.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
@@ -40,6 +40,7 @@ function onNet(m) {
 let wave = -1;
 function onSnap(m) {
   if (!net) return; const o = net.solo ? 0 : m.T - performance.now(); clockOff = clockOff === null || o > clockOff ? o : clockOff + (o - clockOff) * 0.02;
+  if (latest?.ph === 'over' && m.ph !== 'over') { gun.ammo = {}; gun.at = 0; spawnMe(); }      // a new match: back in the bunker, whose gate has just shut, with a full pistol
   latest = m; m.pm = new Map(m.p.map(p => [p[0], p])); m.em = new Map(m.e.map(e => [e[0], e])); snaps.push(m); if (snaps.length > 12) snaps.shift();
   me.open = m.m[0]; me.boards = m.m[1]; view.sync(m); me.turret = m.m[7] === me.id;
   const p = m.pm.get(me.id);
@@ -109,20 +110,21 @@ const oops = e => { if (bad < 5) console.error(e); };
 // One failed frame is skipped, not fatal. If they keep failing, start the page afresh and rejoin.
 function frame(ts) { requestAnimationFrame(frame); try { draw(ts); bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; comeBack(); } } }
 function draw(ts) {
-  const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const dt = Math.min(raw, 0.05); now += dt; view.adapt(raw); const cam = view.cam;
+  const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const still = paused && !!net?.solo, dt = still ? 0 : Math.min(raw, 0.05);      // a solo pause stops everything, reloads and falls too
+  now += dt; view.adapt(raw); const cam = view.cam;
   if (menu.busy()) return; if (!playing) { const d = menu.scene(dt, now); if (d) view.frame(d, now, null); return; }
   if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); } const busy = paused || $('over').classList.contains('on'), h = held();
   inp.poll(raw); const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
   me.yaw -= look.dx; me.pitch = clamp(me.pitch - look.dy, -1.45, 1.45); if (inp.take('menu')) openMenu(!paused);
   lerpWorld(dt); assist(dt, Math.hypot(look.dx, look.dy), inp, view);
-  for (let left = dt; left > 0.0005; left -= 1 / 60) movePlayer(Math.min(left, 1 / 60), inp, view); weapons(dt, inp, view, net, on); interact(dt);
-  fx.shake *= Math.exp(-6 * dt); const q = fx.shake * fx.shake * 0.05, wide = view.w >= view.h, z = gun.ads * gun.ads * (3 - 2 * gun.ads), sway = Math.min(1, me.speed / 4.5) * (me.air ? 0.2 : 1) * (1 - gun.ads * 0.85), run = me.sprint ? 1.7 : 1;
+  for (let left = dt; left > 0.0005; left -= 1 / 60) movePlayer(Math.min(left, 1 / 60), inp, view); if (still) snd.spin(0); else { weapons(dt, inp, view, net, on); interact(dt); }
+  fx.shake *= Math.exp(-6 * dt); const q = fx.shake * fx.shake * 0.05, wide = view.w >= view.h, z = gun.ads * gun.ads * (3 - 2 * gun.ads), sway = me.sway * (1 - gun.ads * 0.85), run = me.pace;
   const base = wide ? clamp(2 * Math.atan(Math.tan(0.72) / cam.aspect) * 57.3, 45, 62) : 72, fov = base * lerp(1, h.def.zoom, z) * (1 + (arms.run || 0) * 0.06 + (me.dash > 0 ? 0.08 : 0)); cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-24 * dt)); cam.updateProjectionMatrix();
   me.fall = lerp(me.fall, me.down ? 1 : 0, 1 - Math.exp(-5 * dt)); const breathe = h.def.scope && gun.ads > 0.8 ? 0.0011 : 0.0004, slash = gun.blade > 0 ? Math.sin(clamp((0.65 - gun.blade) / 0.4, 0, 1) * 3.14) : 0;
   cam.position.set(me.x + Math.cos(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run, me.y + EYE + me.eyeOff - me.land * 0.16 - me.fall * 1.15 - Math.abs(Math.cos(me.bob)) * 0.045 * sway * run, me.z - Math.sin(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run);
   cam.rotation.set(me.pitch + rec.p + (Math.random() - 0.5) * q + Math.sin(now * 1.3) * breathe - me.land * 0.05 + Math.cos(me.bob * 2) * 0.0028 * sway * run, me.yaw + rec.y + (Math.random() - 0.5) * q + Math.sin(now * 0.8) * breathe + slash * 0.05, me.fall * 0.5 + (Math.random() - 0.5) * q - me.lean * 0.016 + Math.sin(me.bob) * 0.0045 * sway * run - slash * 0.05); cam.updateMatrixWorld();
   const dive = menu.diveCam(cam, dt); view.turretAim(me.turret ? me.yaw : null, me.pitch, gun.spin); if (dive === 'bare') arms.shown = null; else arms.frame(dt, now, view); view.frame(dt, now, dive === 'bare' ? null : arms); murmur(now, view.enemies, me); hud.frame(dt, view, aim, inp, latest, roster); tips.frame(dt, latest, look, inp.touch, busy);
-  if ((sendT -= dt) <= 0) { sendT = Math.max(0, sendT + 1 / 15); const f = (gun.ads > 0.5 ? 1 : 0) | (me.sprint ? 2 : 0) | (gun.reload > 0 ? 8 : 0) | (me.air ? 16 : 0) | (gun.blade > 0.2 ? 32 : 0), r = v => Math.round(v * 100) / 100; net.send(['s', r(me.x), r(me.y), r(me.z), r(me.yaw), r(me.pitch + rec.p), f, gun.shots, h.g]); }
+  if ((sendT -= dt) <= 0) { sendT = Math.max(0, sendT + TICK); const f = (gun.ads > 0.5 ? 1 : 0) | (me.sprint ? 2 : 0) | (gun.reload > 0 ? 8 : 0) | (me.air ? 16 : 0) | (gun.blade > 0.2 ? 32 : 0), r = v => Math.round(v * 100) / 100; net.send(['s', r(me.x), r(me.y), r(me.z), r(me.yaw), r(me.pitch + rec.p), f, gun.shots, h.g]); }
 }
 const on = { mark(kind) { hud.pop('hit', kind); snd.play(kind === 'head' ? 'head' : 'hit'); } };
 let useScan = 0;
