@@ -4,6 +4,7 @@ import { Arms } from './arms.js';
 import { Input } from './input.js';
 import { Online, Solo } from './net.js';
 import * as snd from './audio.js';
+import { voice, toss, shatter, pile, murmur } from './voices.js';
 import { me, gun, rec, look, fx, opt, saveOpt, store, held, fill } from './state.js';
 import { movePlayer, assist, weapons, gotGun, aim, dirFrom } from './player.js';
 import * as hud from './hud.js';
@@ -54,9 +55,9 @@ function onSnap(m) {
 const far = (x, y, z) => Math.hypot(x - me.x, y - me.y, z - me.z), jolt = (d, r, k = 0.8) => { fx.shake = Math.max(fx.shake, clamp(k * (1.1 - d / r), 0, k)); };
 function event(v) {
   const [t, a, b, c, d, e, f, g, h, k] = v, nm = id => roster.get(id)?.[1] || 'Ninja', col = id => css(NINJA[roster.get(id)?.[2] || 0]), mine = a === me.id;
-  if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); snd.play(b >= FIRST_DRAGON ? 'roar' : 'die', far(e, f, g)); if (n === 'mega') banner('Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
-  else if (t === 'P') { view.shot(a, b, c, d, e, f, g, h); snd.play(b === 3 ? 'spit' : 'whoosh', far(c, d, e)); }
-  else if (t === 'X') { view.shots.delete(a); view.boom(b, c, d, e); const q = far(c, d, e); if (b === 0 || b === 2) { snd.play('boom', q); jolt(q, 14); } }
+  if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); if (b >= FIRST_DRAGON) snd.play('roar', far(e, f, g)); else voice(n, 'die', far(e, f, g)); if (n === 'mega') banner('Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
+  else if (t === 'P') { view.shot(a, b, c, d, e, f, g, h); if (b === 3) toss(far(c, d, e)); else snd.play('whoosh', far(c, d, e)); }
+  else if (t === 'X') { view.shots.delete(a); view.boom(b, c, d, e); const q = far(c, d, e); if (b === 3) shatter(q); if (b === 0 || b === 2) { snd.play('boom', q); jolt(q, 14); } }
   else if (t === 'E') { view.explode(a, b, c); const q = far(a, b, c); snd.play('boom', q); jolt(q, 12, 0.6); }
   else if (t === 'L') { view.arc(a, b, c, d, e, f, 0.8); snd.play('zap', far(a, b, c)); }
   else if (t === 'Z') { view.zone(a, b, c, d, e); if (far(a, b, c) < 8) snd.play('warn'); }
@@ -71,7 +72,7 @@ function event(v) {
   else if (t === '10') { banner('Round 10', 'Death Machine for everyone. The tower turret is live.', 'red'); snd.play('power'); }
   else if (t === 'O') { text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); snd.play('down'); }
   else if (t === 'G') { snd.play('power', mine ? 0 : 12); const p = POWER[b]; banner(p.name, p.id === 'death' ? nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'nuke') { view.flashSky(); jolt(0, 1, 1); } if (p.id === 'death' && mine) gun.spin = 0; }
-  else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (KINDS[b] === 'mega' ? 0.4 : 1)); else if (Math.random() < 0.55) snd.play('growl', far(c, d, e)); }
+  else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (KINDS[b] === 'mega' ? 0.4 : 1)); else voice(KINDS[b], 'wind', far(c, d, e)); }
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
   else if (t === 'Y') { if (mine) { const own = latest.pm.get(me.id)[18].map(q => q >> 1); gotGun(b, own, 0); snd.play('buy'); } }
   else if (t === 'M') { if (mine) { fill(b); snd.play('buy'); } }
@@ -80,7 +81,7 @@ function event(v) {
   else if (t === 'O!') { snd.play('door'); view.puffDoor(a); feed([[nm(b), col(b)], [' opened ' + DOORS[a].name]]); }
   else if (t === 'W-') { const w = WINDOWS[a]; snd.play('crack', far(w.x, 1, w.z)); view.board(a, b, false); }
   else if (t === 'W+') { if (c === me.id) tips.did$('board'); const w = WINDOWS[a]; snd.play('hammer', far(w.x, 1, w.z)); view.board(a, b, true); }
-  else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, 0, view.boxAt.z)); if (a === 3) { feed([['The box slithered away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) snd.play('perk', far(view.boxAt.x, 0, view.boxAt.z)); }
+  else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, 0, view.boxAt.z)); if (a === 3) { feed([['The box hopped away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) snd.play('perk', far(view.boxAt.x, 0, view.boxAt.z)); }
   else if (t === '?') { if (mine) { snd.play('dry'); hud.pop('use', 'on poor shake'); } }
 }
 function spawnMe() { me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 }); gun.reload = 0; }
@@ -115,7 +116,7 @@ function draw(ts) {
   me.fall = lerp(me.fall, me.down ? 1 : 0, 1 - Math.exp(-5 * dt)); const breathe = h.def.scope && gun.ads > 0.8 ? 0.0011 : 0.0004, slash = gun.blade > 0 ? Math.sin(clamp((0.65 - gun.blade) / 0.4, 0, 1) * 3.14) : 0;
   cam.position.set(me.x + Math.cos(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run, me.y + EYE + me.eyeOff - me.land * 0.16 - me.fall * 1.15 - Math.abs(Math.cos(me.bob)) * 0.045 * sway * run, me.z - Math.sin(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run);
   cam.rotation.set(me.pitch + rec.p + (Math.random() - 0.5) * q + Math.sin(now * 1.3) * breathe - me.land * 0.05 + Math.cos(me.bob * 2) * 0.0028 * sway * run, me.yaw + rec.y + (Math.random() - 0.5) * q + Math.sin(now * 0.8) * breathe + slash * 0.05, me.fall * 0.5 + (Math.random() - 0.5) * q - me.lean * 0.016 + Math.sin(me.bob) * 0.0045 * sway * run - slash * 0.05); cam.updateMatrixWorld();
-  view.turretAim(me.turret ? me.yaw : null, me.pitch, gun.spin); arms.frame(dt, now, view); view.frame(dt, now, arms); hud.frame(dt, view, aim, inp, latest, roster); tips.frame(dt, latest, look, inp.touch, busy);
+  view.turretAim(me.turret ? me.yaw : null, me.pitch, gun.spin); arms.frame(dt, now, view); view.frame(dt, now, arms); murmur(now, view.enemies, me); hud.frame(dt, view, aim, inp, latest, roster); tips.frame(dt, latest, look, inp.touch, busy);
   if ((sendT -= dt) <= 0) { sendT = Math.max(0, sendT + 1 / 15); const f = (gun.ads > 0.5 ? 1 : 0) | (me.sprint ? 2 : 0) | (gun.reload > 0 ? 8 : 0) | (me.air ? 16 : 0) | (gun.blade > 0.2 ? 32 : 0), r = v => Math.round(v * 100) / 100; net.send(['s', r(me.x), r(me.y), r(me.z), r(me.yaw), r(me.pitch + rec.p), f, gun.shots, h.g]); }
 }
 const on = { mark(kind) { hud.pop('hit', kind); snd.play(kind === 'head' ? 'head' : 'hit'); } };
@@ -177,7 +178,7 @@ function wire() {
 async function boot() {
   try { view = new View($('c')); } catch (e) { $('loading').textContent = 'The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'; window.bootDone?.(); throw e; }
   try { await view.load(p => { $('loadbar').style.transform = `scaleX(${p})`; }); } catch (e) { window.bootFail?.(); throw e; }
-  arms = new Arms(view); arms.setColor(color); inp = new Input($('play'), () => snd.unlock()); view.quality(opt.gfx); wire(); view.warm(arms);
+  arms = new Arms(view); arms.setColor(color); inp = new Input($('play'), () => snd.unlock()); view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); view.quality(opt.gfx); wire(); view.warm(arms);
   window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS }; body.classList.add('ready'); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); }); resume();
 }
 boot();

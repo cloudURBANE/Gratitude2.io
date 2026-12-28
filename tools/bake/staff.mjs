@@ -127,7 +127,7 @@ export function tweed() {
   solid(m, mirror([{ a: S.q([0.004, -0.062, -0.112]), b: S.q([0.034, -0.071, -0.104]), ra: 0.0125, rb: 0.012, bone: SKULL, lr: true, ...H }, { a: S.q([0.034, -0.071, -0.104]), b: S.q([0.064, -0.055, -0.08]), ra: 0.011, rb: 0.0035, bone: SKULL, lr: true, ...H }, { a: S.q([0.012, 0.022, -0.1]), b: S.q([0.06, 0.03, -0.075]), ra: 0.0085, rb: 0.006, bone: SKULL, lr: true, ...H }]), { cell: 0.006, tris: 130, tile: 5, round: [S.q([0, -0.1, 0.02]), S.q([0, 0.1, 0.02]), 0.5], color: grey });
   solid(m, mirror([{ c: S.q([0.078, 0.012, 0.035]), r: [0.02, 0.045, 0.045], bone: TOP, lr: true, ...H }, { c: S.q([0.05, -0.005, 0.09]), r: [0.045, 0.045, 0.026], bone: TOP, lr: true, ...H }]), { cell: 0.009, tris: 130, tile: 5, round: [S.q([0, -0.1, 0.02]), S.q([0, 0.1, 0.02]), 0.5], color: grey });
   for (let i = 0; i < 3; i++) { const z = -0.048 + i * 0.038, P = []; for (let j = 0; j <= 5; j++) { const a = -1.05 + j / 5 * 2.1, h = Math.sqrt(max(0.05, 1 - ((z - 0.015) / 0.105) ** 2)); P.push([...S.q([sin(a) * 0.081 * h, 0.043 + cos(a) * 0.0815 * h + 0.002, z + 0.02 * sin(a)]), 0.0105 * (1 - abs(a) * 0.35)]); } m.tube(P, L.cloth, [1.2, 1.15, 1.05], { seg: 3, tile: 0.12, flag: PAINT, flat: 0.7, bones: P.map(() => own(TOP)) }); }
-  map(m, J); return { mesh: m, bones: rig(J), lod: 1600 };
+  map(m, J); return { mesh: m, bones: rig(J), lod: 1650, top: 5000 };
 }
 function map(m, J) {                                          // rolled up, a strap round the middle, sea and coast on the outside
   const g = grip(J), z0 = g[2] + 0.13, z1 = g[2] - J.prop, r = 0.03, sheetAt = (u, v) => { const a = u * 2 * PI * 1.12, R = r * (1 + u * 0.16 + 0.12 * step(0.25, 0, abs(v - 0.0)) + 0.1 * step(0.85, 1, v)); return [g[0] + sin(a) * R, g[1] + cos(a) * R, mix(z0, z1, v), 1]; }, land = p => fbm(p[0] * 30 + 3, p[1] * 30, p[2] * 11, 3);
@@ -164,7 +164,7 @@ export function chalk() {
   m.tube([[...S.q([-0.008, -0.004, -0.116]), 0.0036], [...S.q([0.008, -0.004, -0.116]), 0.0036]], L.leather, [1.6, 0.35, 0.5], { seg: 4, flag: PAINT, cap: false, bones: [own(TOP), own(TOP)] });
   const g = grip(J), z0 = g[2] + 0.1, z1 = g[2] - J.prop; m.box(0.007, 0.05, z0 - z1, L.wood, (p) => { const t = (p[2] - z1) * 100; return [1.9, 1.5, 0.75].map(c => c * (0.9 + 0.1 * sin(t))); }, [g[0], g[1], (z0 + z1) / 2], [0, 0, 0], { flag: PAINT, long: 'z', ...own(PROP) });
   for (let i = 0; i < 14; i++) for (const s of [1, -1]) { const z = z1 + 0.02 + i * 0.036, h = i % 5 === 0 ? 0.024 : 0.013; const id = [[0, 0], [0.003, 0], [0.003, h], [0, h]].map(([a, b]) => m.vert([g[0] + s * 0.0038, g[1] + 0.0245 - b, z + a], [s, 0, 0], [0, 0], [0.25, 0.15, 0.1], L.cloth, { flag: PAINT, ...own(PROP) })); s < 0 ? (m.tri(id[0], id[1], id[2]), m.tri(id[0], id[2], id[3])) : (m.tri(id[0], id[2], id[1]), m.tri(id[0], id[3], id[2])); }
-  return { mesh: m, bones: rig(J), lod: 1500 };
+  return { mesh: m, bones: rig(J), lod: 1650, top: 5000 };
 }
 
 /* ---------- Coach Rattle: visor, track jacket, whistle, shorts over bare knees ---------- */
@@ -190,7 +190,7 @@ export function coach() {
   // visor: towelling band and a long brim
   const band = S.q([0, 0.03, 0.006]), kk = S.k; sheet(m, (u, v) => { const a = u * 2 * PI, r = 0.0865 + 0.004 * sin(v * PI); return [band[0] + sin(a) * r * kk, band[1] + (v * 0.036 - 0.004) * kk, band[2] - cos(a) * (r + 0.019) * kk, 1]; }, 16, 3, { layer: L.cloth, tile: 0.12, wrap: 1, tint: [0, 1.7, 1], bone: TOP });
   sheet(m, (u, v) => { const a = (u - 0.5) * 2.5, r = 0.088 + v * 0.082 * max(0, 1 - (a / 1.32) ** 4); return [band[0] + sin(a) * r * kk, band[1] + (0.008 - v * 0.028 - 0.012 * (a / 1.25) ** 2) * kk, band[2] - cos(a) * (r + 0.019) * kk, 1]; }, 12, 3, { layer: L.leather, out: [0, 1, -0.3], tint: [1, 1.9, 0].map((c, i) => [0.3, 1.9, 0.5][i]), flag: PAINT, bone: TOP, lining: [0.1, 0.55, 0.2], coarse: 1 });
-  return { mesh: m, bones: rig(J), lod: 1500 };
+  return { mesh: m, bones: rig(J), lod: 1650, top: 5000 };
 }
 
 /* ---------- Headmaster Marrow: a third taller, mortarboard, billowing gown over a barrel of ribs, brass hand bell ---------- */
@@ -220,7 +220,7 @@ export function marrow() {
   const chop = { layer: L.cloth, flag: PAINT, k: 0.02 }; solid(m, mirror([{ a: S.q([0.079, 0.02, -0.01]), b: S.q([0.074, -0.07, -0.03]), ra: 0.013, rb: 0.026, bone: SKULL, lr: true, ...chop }, { c: S.q([0.079, -0.062, -0.035]), r: [0.022, 0.045, 0.045], bone: SKULL, lr: true, ...chop }, { a: S.q([0.07, -0.08, -0.03]), b: S.q([0.05, -0.15, -0.05]), ra: 0.026, rb: 0.004, bone: JAW, lr: true, ...chop }, { a: S.q([0.01, 0.018, -0.105]), b: S.q([0.066, 0.045, -0.078]), ra: 0.011, rb: 0.008, bone: SKULL, lr: true, ...chop }]), { cell: 0.0105, tris: 230, tile: 4, round: [S.q([0, -0.1, 0.02]), S.q([0, 0.1, 0.02]), 0.6], color: (p, n, q, ao) => [1.45, 1.42, 1.4].map(c => c * (0.4 + 0.6 * ao) * (0.8 + 0.25 * sin(p[0] * 300 + p[2] * 260 + p[1] * 60))) });
   // the bell: turned handle, brass mouth
   const g = grip(J), bell = own(PROP), prof = (pts, layer, tint, seg) => m.lathe(pts, layer, tint, [g[0], g[1], g[2]], seg, { flag: PAINT, tile: 0.4, ...bell }); prof([[0.001, -0.09], [0.022, -0.075], [0.024, -0.05], [0.014, -0.03], [0.02, 0.0], [0.018, 0.05], [0.024, 0.065], [0.012, 0.08]], L.wood, [1.0, 0.6, 0.42], 8); prof([[0.012, 0.075], [0.05, 0.09], [0.068, 0.13], [0.076, 0.2], [0.095, 0.26], [0.122, 0.295], [0.112, 0.295], [0.07, 0.22], [0.001, 0.13]], L.steel, [1.9, 1.35, 0.42], 12); ball(m, [g[0], g[1], g[2] - 0.27], [0.026, 0.026, 0.026], { layer: L.steel, flag: PAINT, tint: [0.9, 0.65, 0.3], bones: bell }, 6, 4);
-  return { mesh: m, bones: rig(J), lod: 1900 };
+  return { mesh: m, bones: rig(J), lod: 2150, top: 5900 };
 }
 
 /* ---------- Sharpeners: a hand pencil sharpener that grew pencil legs ----------
@@ -245,7 +245,7 @@ export function sharpener() {
     m.tube([[...h, 0.024], [...V.mix(h, k, 0.5), 0.016], [...k, 0.022]], L.steel, [1.6, 1.25, 0.6], { seg: 6, flag: PAINT, bones: [own(i), own(i), own(i)] }); ball(m, h, [0.036, 0.036, 0.036], { layer: L.steel, flag: PAINT, tint: [0.8, 0.8, 0.85], bone: 0 }, 7, 4); ball(m, k, [0.032, 0.032, 0.032], { layer: L.steel, flag: PAINT, tint: [0.8, 0.8, 0.85], bone: i }, 7, 4);
     const seg = (a, b, t) => m.tube([a, b].map(q => [...at(q[0]), q[1]]), L.wood, t, { seg: 6, flag: PAINT, cap: a === P[0], bones: [own(i + 1), own(i + 1)] }); seg(P[0], P[1], tint[0]); seg([P[1][0], 0.0252], [0.0, 0.0252], [1.5, 1.5, 1.55]); seg([0, P[3][1]], P[3], tint[3]); seg(P[3], P[4], tint[4]); seg(P[4], P[5], tint[5]);
   }
-  return { mesh: m, bones, lod: 500 };
+  return { mesh: m, bones, lod: 680 };
 }
 
 /* ---------- the globe Headmaster Marrow throws ---------- */

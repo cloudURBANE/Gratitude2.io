@@ -7,56 +7,7 @@ const caps = (pts, first, o = {}) => pts.slice(0, -1).map((p, i) => ({ a: p.slic
 // Creature vertex colour channels: r = belly mask, g = shading, b = marking mask
 const claw = (m, p, r, bone, layer = L.bone, tint = [0.55, 0.9, 0], seg = 6) => m.tube(p.map((q, i) => [...q, r * (1 - i / (p.length - 1)) + 0.0015]), layer, tint, { seg, tile: 0.4, bones: p.map(() => ({ b: [bone, 0, 0], w: [1, 0, 0] })) });
 
-/* ---------- naga: the horde. A gaunt serpent soldier, upright, dragging its tail ---------- */
-export function naga() {
-  const spine = [[0, 1.0, 0.02, 0.135], [0, 1.2, 0.0, 0.125], [0, 1.45, 0.02, 0.15], [0, 1.62, -0.02, 0.075], [0, 1.74, -0.07, 0.08]];
-  const tail = [[0, 1.0, 0.02, 0.145], [0, 0.68, -0.05, 0.17], [0, 0.36, 0.0, 0.17], [0, 0.16, 0.22, 0.15], [0, 0.125, 0.54, 0.125], [0, 0.105, 0.88, 0.105], [0, 0.085, 1.22, 0.08], [0, 0.06, 1.56, 0.055], [0, 0.03, 1.95, 0.012]];
-  const up = [0, 0, -1], bones = [...chain(spine, up, { wrap: 0.85 }), { a: [0, 1.74, -0.07], b: [0, 1.73, -0.3], up: [0, 1, 0], wrap: 0.5 }, { a: [0, 1.7, -0.08], b: [0, 1.665, -0.28], up: [0, 1, 0], wrap: 0.5 }];       // 0-3 spine, 4 head, 5 jaw
-  const arm = s => [{ a: [s * 0.2, 1.51, 0.01], b: [s * 0.29, 1.23, 0.07], up: [0, 0, 1], wrap: 0.35 }, { a: [s * 0.29, 1.23, 0.07], b: [s * 0.27, 1.02, -0.12], up: [0, 0, 1], wrap: 0.35 }, { a: [s * 0.27, 1.02, -0.12], b: [s * 0.25, 0.93, -0.24], up: [0, 1, 0], wrap: 0.35 }];
-  bones.push(...arm(1), ...arm(-1)); const T = bones.length; bones.push(...chain(tail, up, { wrap: 1 })); for (const b of bones.slice(T + 3)) b.up = [0, 1, 0];
-  const S = mirror([
-    ...caps(spine, 0, { k: 0.09 }), { c: [0, 1.46, 0.03], r: [0.185, 0.155, 0.12], bone: 2, k: 0.08 }, { c: [0.085, 1.47, -0.075], r: [0.085, 0.07, 0.04], rot: [0.2, 0, -0.3], bone: 2, k: 0.04, lr: true }, { a: [0.1, 1.58, 0.03], b: [0.2, 1.52, 0.02], ra: 0.05, rb: 0.062, bone: 2, k: 0.07, lr: true },
-    ...[0, 1, 2, 3].map(i => ({ a: [0.03, 1.38 - i * 0.05, -0.1 + i * 0.004], b: [0.145 - i * 0.008, 1.35 - i * 0.05, -0.02], ra: 0.013, rb: 0.012, bone: 1 + (i < 2), k: 0.022, lr: true })),
-    ...[0, 1, 2].map(i => ({ c: [0.045, 1.2 - i * 0.075, -0.115], r: [0.04, 0.036, 0.024], bone: i ? 0 : 1, k: 0.025, lr: true })),
-    ...caps(tail, T, { k: 0.1 }),
-    // hood: a cobra's ribs flared from skull to shoulder
-    { c: [0.115, 1.63, 0.035], r: [0.12, 0.15, 0.026], rot: [0.18, -0.35, 0.22], bone: [[3, 1], [2, 0.6]], k: 0.05, lr: true }, ...[0, 1, 2, 3].map(i => ({ a: [0.03, 1.72 - i * 0.055, 0.0], b: [0.19 - Math.abs(i - 1) * 0.02, 1.71 - i * 0.05, 0.045], ra: 0.013, rb: 0.007, bone: 3, k: 0.02, lr: true })),
-    // skull
-    { c: [0, 1.775, -0.075], r: [0.092, 0.075, 0.115], bone: 4, k: 0.05 }, { c: [0, 1.755, -0.2], r: [0.066, 0.043, 0.13], bone: 4, k: 0.045 }, { a: [0.075, 1.8, -0.09], b: [0.052, 1.793, -0.2], ra: 0.025, rb: 0.016, bone: 4, k: 0.022, lr: true }, { c: [0.085, 1.735, -0.05], r: [0.035, 0.045, 0.075], bone: 4, k: 0.04, lr: true },
-    { a: [0.055, 1.695, -0.05], b: [0.03, 1.678, -0.27], ra: 0.03, rb: 0.02, bone: 5, k: 0.03, lr: true }, { c: [0, 1.683, -0.2], r: [0.042, 0.02, 0.1], bone: 5, k: 0.03 },
-    { a: [0.09, 1.712, -0.16], b: [0, 1.708, -0.345], ra: 0.012, rb: 0.012, bone: 4, cut: true, k: 0.012, lr: true }, { c: [0.071, 1.772, -0.165], r: [0.02, 0.017, 0.026], bone: 4, cut: true, k: 0.012, lr: true }, { c: [0.022, 1.768, -0.325], r: [0.008, 0.007, 0.012], bone: 4, cut: true, k: 0.006, lr: true },
-    // arms: long and stringy
-    { c: [0.205, 1.5, 0.015], r: [0.068, 0.07, 0.066], bone: 6, k: 0.05, lr: 3 }, { a: [0.21, 1.49, 0.01], b: [0.285, 1.24, 0.065], ra: 0.054, rb: 0.038, bone: 6, k: 0.05, lr: 3 }, { c: [0.255, 1.36, 0.02], r: [0.045, 0.085, 0.05], rot: [0.1, 0, 0.27], bone: 6, k: 0.03, lr: 3 }, { a: [0.29, 1.23, 0.07], b: [0.27, 1.03, -0.115], ra: 0.047, rb: 0.03, bone: 7, k: 0.035, lr: 3 },
-    { c: [0.265, 0.985, -0.165], r: [0.035, 0.028, 0.055], rot: [-0.7, 0, 0], bone: 8, k: 0.03, lr: 3 }, ...[-0.034, 0, 0.034].map((o, i) => ({ a: [0.264 + o * 0.7, 0.965, -0.2], b: [0.262 + o * 1.5, 0.9, -0.262 - (i === 1) * 0.015], ra: 0.015, rb: 0.011, bone: 8, k: 0.012, lr: 3 })), { a: [0.235, 0.985, -0.17], b: [0.212, 0.935, -0.215], ra: 0.014, rb: 0.011, bone: 8, k: 0.012, lr: 3 },
-  ]);
-  const m = sculpt(S, { cell: 0.0165, tris: 2900, bones, soft: 0.03, detail: (x, y, z) => fbm(x * 26, y * 26, z * 26, 2) * 0.004, color: (p, n, q, ao) => { const front = p[1] > 0.3 ? clamp(-n[2] * 1.7 - 0.35) * (Math.abs(p[0]) < 0.13 ? 1 : 0) : clamp(-n[1] * 1.6); return [q.bone === 4 ? clamp((1.735 - p[1]) * 20) : typeof q.bone === 'number' && q.bone >= 6 && q.bone < T ? 0 : front, 0.45 + 0.55 * ao, clamp(fbm(p[0] * 7 + 3, p[1] * 7, p[2] * 7, 3) * 5 + 0.2)]; } });
-  for (const s of [1, -1]) {
-    const e = new Mesh(); e.v = []; const B = 6 + (s < 0 ? 3 : 0); sphere(m, [s * 0.066, 1.773, -0.168], [0.016, 0.014, 0.02], 4, L.steel, [1, 1, 1], GLOW);
-    [-0.034, 0, 0.034].forEach((o, i) => claw(m, [[s * (0.262 + o * 1.5), 0.902, -0.26 - (i === 1) * 0.015], [s * (0.26 + o * 1.8), 0.865, -0.3], [s * (0.255 + o * 1.7), 0.8, -0.31]], 0.0125, B + 2)); claw(m, [[s * 0.212, 0.937, -0.213], [s * 0.2, 0.89, -0.24], [s * 0.2, 0.85, -0.24]], 0.012, B + 2);
-    claw(m, [[s * 0.032, 1.722, -0.29], [s * 0.032, 1.69, -0.3], [s * 0.03, 1.648, -0.288]], 0.009, 4, L.bone, [1, 1, 0]); claw(m, [[s * 0.024, 1.69, -0.26], [s * 0.024, 1.715, -0.268]], 0.006, 5, L.bone, [1, 1, 0]);
-    claw(m, [[s * 0.06, 1.83, -0.04], [s * 0.085, 1.9, 0.02], [s * 0.08, 1.95, 0.11]], 0.018, 4);
-  }
-  for (let i = 0; i < 6; i++) { const y = 1.56 - i * 0.1; claw(m, [[0, y, 0.125 - (i > 2) * 0.012 * (i - 2)], [0, y + 0.005, 0.2 - i * 0.006]], 0.02, i < 2 ? 2 : i < 4 ? 1 : 0, L.bone, [0.2, 0.7, 0], 5); }
-  // rags and a rusted shoulder plate, so they read as something that once wore armour
-  const plate = new Mesh(); sphere(plate, [0.225, 1.545, 0.01], [0.09, 0.07, 0.085], 6, L.rust, [1, 1, 1]); m.add(plate, null, {});
-  return { mesh: m, bones };
-}
 export function sphere(m, c, r, bone, layer, tint, flag, seg = 8, rings = 6) { const id = []; for (let j = 0; j <= rings; j++) for (let i = 0; i <= seg; i++) { const t = j / rings * Math.PI, a = i / seg * 6.28319, n = [Math.sin(t) * Math.cos(a), Math.cos(t), Math.sin(t) * Math.sin(a)]; id.push(m.vert([c[0] + n[0] * r[0], c[1] + n[1] * r[1], c[2] + n[2] * r[2]], V.norm([n[0] / r[0], n[1] / r[1], n[2] / r[2]]), [i / seg, j / rings], tint, layer, { flag, b: [bone, 0, 0], w: [1, 0, 0] })); } for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) { const a = id[j * (seg + 1) + i], b = id[j * (seg + 1) + i + 1], d = id[(j + 1) * (seg + 1) + i], e = id[(j + 1) * (seg + 1) + i + 1]; m.tri(a, b, e); m.tri(a, e, d); } return m; }
-
-/* ---------- big snakes. Laid out straight; the game bends them along the path they crawled ---------- */
-export function serpent(hood) {
-  const N = 13, K = hood ? 1.55 : 1, r = i => K * (i === 0 ? 0.075 : i < 3 ? 0.085 + i * 0.012 : i < 9 ? 0.135 : 0.135 * (1 - (i - 8.5) / 5)), gap = 0.25 * K, pts = Array.from({ length: N + 1 }, (_, i) => [0, 0.14 * K, i * gap, Math.max(0.01, r(i))]);
-  const bones = chain(pts, [0, 1, 0], { wrap: 0.85 * K, tile: hood ? 1.3 : 1 }); const HB = N, J = N + 1, h = 0.14 * K, q = v => [v[0] * K, h + v[1] * K, v[2] * K], R = v => v.map(x => x * K); bones.push({ a: q([0, 0, 0]), b: q([0, 0, -0.34]), up: [0, 1, 0], wrap: 0.6 * K, tile: K }, { a: q([0, -0.03, -0.03]), b: q([0, -0.05, -0.3]), up: [0, 1, 0], wrap: 0.6 * K, tile: K });
-  const S = mirror([
-    ...caps(pts, 0, { k: 0.1 * K }), { c: q([0, 0.02, -0.07]), r: R([hood ? 0.105 : 0.125, 0.078, 0.13]), bone: HB, k: 0.06 * K }, { c: q([0, 0.008, -0.23]), r: R([0.078, 0.048, 0.13]), bone: HB, k: 0.06 * K }, { c: q([0.085, -0.01, -0.03]), r: R([hood ? 0.04 : 0.062, 0.055, 0.1]), rot: [0, 0.25, 0], bone: HB, k: 0.05 * K, lr: true }, { a: q([0.088, 0.062, -0.07]), b: q([0.052, 0.045, -0.24]), ra: 0.026 * K, rb: 0.014 * K, bone: HB, k: 0.022 * K, lr: true },
-    { a: q([0.065, -0.05, -0.02]), b: q([0.028, -0.052, -0.32]), ra: 0.032 * K, rb: 0.018 * K, bone: J, k: 0.03 * K, lr: true }, { c: q([0, -0.055, -0.2]), r: R([0.05, 0.02, 0.12]), bone: J, k: 0.03 * K },
-    { a: q([0.13, -0.026, -0.12]), b: q([0, -0.03, -0.39]), ra: 0.011 * K, rb: 0.011 * K, cut: true, k: 0.01 * K, lr: true }, { c: q([0.083, 0.032, -0.175]), r: R([0.022, 0.018, 0.028]), cut: true, k: 0.01 * K, lr: true }, { c: q([0.03, 0.025, -0.35]), r: R([0.009, 0.008, 0.012]), cut: true, k: 0.006 * K, lr: true },
-    ...(hood ? [{ c: [0.17, h, 0.62], r: [0.2, 0.035, 0.36], rot: [0, 0.12, 0.12], bone: [[1, 1], [2, 0.7]], k: 0.09, soft: 0.12, lr: true }, ...[0, 1, 2, 3, 4].map(i => ({ a: [0.05, h + 0.02, 0.36 + i * 0.13], b: [0.31 - Math.abs(i - 1.6) * 0.035, h + 0.035, 0.34 + i * 0.145], ra: 0.026, rb: 0.012, bone: 1 + (i > 2), k: 0.035, lr: true }))] : []),
-  ]);
-  const m = sculpt(S, { cell: hood ? 0.03 : 0.019, tris: hood ? 2900 : 2300, bones, soft: 0.07 * K, color: (p, n, o, ao) => [clamp(-n[1] * 1.8 - 0.1), 0.45 + 0.55 * ao, p[2] > 0 ? clamp(Math.sin(p[2] / K * 13 + noise3(p[0] * 5, p[2] * 3, 2)) * 2.4 + (hood ? 0.2 : 0.6) - Math.abs(p[0]) / K * 5) : clamp(1 - Math.abs(Math.abs(p[0]) - 0.075 * K) * 40 / K)] });
-  for (const s of [1, -1]) { sphere(m, q([s * 0.078, 0.032, -0.178]), R([0.018, 0.016, 0.022]), HB, L.steel, [1, 1, 1], GLOW); claw(m, [q([s * 0.042, -0.02, -0.31]), q([s * 0.043, -0.07, -0.325]), q([s * 0.04, -0.125, -0.3])], 0.012 * K, HB, L.bone, [1, 1, 0]); claw(m, [q([s * 0.03, -0.045, -0.3]), q([s * 0.03, -0.015, -0.305])], 0.007 * K, J, L.bone, [1, 1, 0]); if (!hood) claw(m, [q([s * 0.085, 0.07, -0.13]), q([s * 0.11, 0.12, -0.1]), q([s * 0.12, 0.155, -0.04])], 0.014, HB, L.bone, [0.3, 0.8, 0]); }
-  return { mesh: m, bones };
-}
 
 /* ---------- dragons ---------- */
 export function dragon() {

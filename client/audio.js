@@ -20,6 +20,8 @@ export function spin(v) { if (!whir) return; whir.og.gain.setTargetAtTime(v * 0.
 const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
 function hiss(t, d, vol, type, f0, f1, q = 0.8, at = 0.002) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, at, vol, d); s.connect(f); f.connect(g); g.connect(out); if (echo) g.connect(wet); s.start(t, Math.random()); s.stop(t + d + 0.1); }
 function tone(t, d, vol, type, f0, f1, at = 0.002) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); env(g, t, at, vol, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.1); }
+export const live = () => (ac && on && ac.state === 'running' ? ac : null);
+export { hiss, tone, throat };
 const S = {
   ar(v, t) { const p = 0.94 + Math.random() * 0.12; hiss(t, 0.09, 0.5 * v, 'bandpass', 2600 * p, 700, 0.6); hiss(t, 0.2, 0.13 * v, 'lowpass', 1500, 250); tone(t, 0.09, 0.55 * v, 'triangle', 210 * p, 55); },
   sniper(v, t) { hiss(t, 0.14, 0.8 * v, 'bandpass', 1900, 350, 0.5); hiss(t + 0.03, 0.95, 0.24 * v, 'lowpass', 1300, 110); tone(t, 0.25, 0.8 * v, 'triangle', 170, 32); },
@@ -31,7 +33,7 @@ const S = {
   magout(v, t) { hiss(t, 0.06, 0.4 * v, 'bandpass', 1100, 600, 2); tone(t, 0.04, 0.2 * v, 'square', 260, 140); }, magin(v, t) { hiss(t, 0.05, 0.5 * v, 'bandpass', 1700, 900, 2); tone(t + 0.03, 0.05, 0.25 * v, 'square', 200, 110); },
   land(v, t) { hiss(t, 0.12, 0.3, 'lowpass', 500, 120); }, swish(v, t) { hiss(t, 0.2, 0.32, 'bandpass', 900, 4200, 1.6, 0.05); }, slice(v, t) { hiss(t, 0.12, 0.6, 'bandpass', 3200, 700, 1); hiss(t + 0.03, 0.16, 0.45, 'lowpass', 700, 200); },
   growl(v, t) { const f = 70 + Math.random() * 50; throat(t, 0.55 + Math.random() * 0.4, 0.34 * v, f, f * 0.62, 23 + Math.random() * 12, 520); hiss(t, 0.5, 0.09 * v, 'highpass', 3600, 6000, 1, 0.1); },
-  die(v, t) { throat(t, 0.5, 0.4 * v, 150, 52, 34, 700); hiss(t, 0.18, 0.3 * v, 'lowpass', 900, 200); }, spit(v, t) { hiss(t, 0.25, 0.4 * v, 'bandpass', 700, 2600, 1.2, 0.03); },
+  die(v, t) { throat(t, 0.5, 0.4 * v, 150, 52, 34, 700); hiss(t, 0.18, 0.3 * v, 'lowpass', 900, 200); },
   crack(v, t) { hiss(t, 0.09, 0.8 * v, 'bandpass', 900, 350, 1.2); tone(t, 0.1, 0.5 * v, 'triangle', 210, 80); hiss(t + 0.07, 0.12, 0.35 * v, 'bandpass', 1500, 500, 1); }, hammer(v, t) { tone(t, 0.07, 0.6 * v, 'triangle', 320, 130); hiss(t, 0.05, 0.5 * v, 'bandpass', 1900, 900, 2); },
   door(v, t) { hiss(t, 0.9, 0.6, 'lowpass', 900, 90); tone(t, 0.6, 0.5, 'sawtooth', 70, 30); hiss(t + 0.15, 0.3, 0.4, 'bandpass', 700, 250); }, buy(v, t) { tone(t, 0.08, 0.22, 'square', 660, 660); tone(t + 0.07, 0.16, 0.22, 'square', 990, 990); hiss(t + 0.05, 0.05, 0.4, 'bandpass', 1800, 900, 2); },
   perk(v, t) { [294, 370, 440, 587].forEach((f, i) => tone(t + i * 0.1, 0.4, 0.2 * v, 'triangle', f, f * 1.01)); }, power(v, t) { for (const f of [110, 165, 220, 277]) tone(t, 1.5, 0.17 * v, 'sawtooth', f * 0.5, f); hiss(t, 1.1, 0.2 * v, 'bandpass', 400, 3000, 1, 0.3); },
@@ -42,7 +44,6 @@ const S = {
   dash(v, t) { hiss(t, 0.26, 0.32, 'bandpass', 500, 3200, 1.4, 0.05); },
   step(v, t) { hiss(t, 0.06, 0.07, 'lowpass', 750, 260); },
   roar(v, t) { const o = ac.createOscillator(), m = ac.createOscillator(), mg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(125, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.95); m.frequency.value = 31; mg.gain.value = 44; m.connect(mg); mg.connect(o.frequency); f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(420, t); f.frequency.linearRampToValueAtTime(1050, t + 0.25); f.frequency.exponentialRampToValueAtTime(240, t + 1); env(g, t, 0.09, 0.75 * v, 0.95); o.connect(f); f.connect(g); g.connect(out); o.start(t); m.start(t); o.stop(t + 1.2); m.stop(t + 1.2); hiss(t, 0.9, 0.2 * v, 'bandpass', 700, 260, 1, 0.12); },
-  hissy(v, t) { hiss(t, 0.45, 0.17 * v, 'highpass', 4200, 6500, 1, 0.08); },
   whoosh(v, t) { hiss(t, 0.5, 0.35 * v, 'bandpass', 900, 240, 1, 0.05); },
   boom(v, t) { hiss(t, 0.6, 0.7 * v, 'lowpass', 1100, 70); tone(t, 0.45, 0.75 * v, 'sine', 115, 28); },
   zap(v, t) { hiss(t, 0.4, 0.7 * v, 'highpass', 1400, 4200, 0.5); tone(t, 0.7, 0.6 * v, 'sawtooth', 90, 30); },
