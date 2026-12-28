@@ -6,7 +6,7 @@ You start in a boarded-up bunker with a pistol. Skeleton school teachers tear th
 
 ## What is in it
 
-- **Ten guns:** Kunai 9, Talon AR, Longfang (sniper), Dustmaker (shotgun), Hailstorm (minigun), Mamba (SMG), Sandstorm (LMG), Ronin 50 (magnum), Dragonfly (exploding crossbow), Storm Caller (chain lightning).
+- **Ten guns:** G19 Switch (full auto), Talon AR, Longfang (sniper), Dustmaker (shotgun), Hailstorm (minigun), Mamba (SMG), Sandstorm (LMG), Ronin 50 (magnum), Dragonfly (exploding crossbow), Storm Caller (chain lightning).
 - **Round 10:** everyone gets a Death Machine and the minigun turret on the tower switches on.
 - **Spend points on:** wall guns, the mystery box, three gates, four perk altars and the forge (double damage).
 - **Power-ups:** Max Ammo, Insta Kill, Double Points, Nuke, Death Machine.

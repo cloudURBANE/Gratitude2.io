@@ -78,7 +78,7 @@ function event(v) {
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
   else if (t === 'Y') { if (mine) { const own = latest.pm.get(me.id)[18].map(q => q >> 1); gotGun(b, own, 0); snd.play('buy'); } }
   else if (t === 'M') { if (mine) { fill(b); snd.play('buy'); } }
-  else if (t === 'F') { view.power.reward(FORGE_AT, 0, [0.35, 0.75, 1]); if (mine) { gun.up[b] = 1; fill(b); banner(GUNS[b].name + ' forged', 'Double damage, bigger magazine', 'power'); } snd.play('power', mine ? 0 : 20); }
+  else if (t === 'F') { view.power.reward(FORGE_AT, 0, [0.35, 0.75, 1]); if (mine) { gun.up[b] = 1; fill(b); banner(GUNS[b].forged || GUNS[b].name + ' forged', 'Double damage, bigger magazine', 'power'); } snd.play('power', mine ? 0 : 20); }
   else if (t === 'S') { const o = SHRINES.find(q => q.perk === b); if (o) view.power.reward(o, 1, PERKS[b].color); if (mine) banner(PERKS[b].name, PERKS[b].note, 'gold'); snd.play('perk', mine ? 0 : 16); }
   else if (t === 'O!') { snd.play('door'); view.puffDoor(a); feed([[nm(b), col(b)], [' opened ' + DOORS[a].name]]); }
   else if (t === 'W-') { const w = WINDOWS[a]; snd.play('crack', far(w.x, 1, w.z)); view.board(a, b, false); }

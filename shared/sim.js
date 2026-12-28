@@ -48,7 +48,7 @@ export class Game {
     });
     for (const p of this.players.values()) this.fresh(p);
   }
-  fresh(p) { Object.assign(p, { hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
+  fresh(p) { Object.assign(p, { hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
   // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
   save() { return { v: SAVE, wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open, box: this.box.at }; }
   restore(s) {
@@ -85,7 +85,7 @@ export class Game {
   }
 
   /* ----- players hurting enemies ----- */
-  // gun: index into GUNS, or 100 blade, 101 turret. Rate limited per weapon; pellets arrive as one hit.
+  // gun: index into GUNS, or 100 blade, 101 turret. Rate limited per weapon; pellets arrive as one hit. A weapon may save up a second and a half of shots, because a phone's signal stalls and then delivers them all at once.
   spend(p, gun) {
     if (gun === 100) { if (p.bladeT > 0) return null; p.bladeT = BLADE.gap * 0.8; return { dmg: BLADE.dmg + this.wave * 25, head: 1 }; }
     if (gun === 101) { if (this.turret.pid !== p.id || p.ammoT[GUN.minigun] < 1) return null; p.ammoT[GUN.minigun]--; return TURRET; }
@@ -112,7 +112,7 @@ export class Game {
   wound(e, p, d, crit, gun) {
     if (e.hp <= 0) return;
     if (this.insta > 0 && !isDragon(e.k)) d = e.hp;
-    e.hp -= d; e.angry = p.id; this.earn(p, PTS.hit);
+    e.hp -= d; e.angry = p.id; if ((p.tip += GUNS[gun]?.pay ?? 1) >= 1) { p.tip--; this.earn(p, PTS.hit); }
     if (e.hp <= 0) return this.kill(e, p, crit, gun);
     if (isDragon(e.k)) { if (crit && d > 400 && e.mode === 'aim' && e.k !== 'mega') { e.mode = 'orbit'; e.t = 2.5; this.ev('Q', e.id); } }
     else if (d > e.max * 0.34 && e.mode !== 'rise' && e.mode !== 'climb' && !(e.stunCd > 0)) { e.mode = e.mode === 'tear' ? 'tear' : 'stun'; e.t = 0.42; e.stunCd = 1.4; e.speed *= 0.3; }
@@ -220,7 +220,7 @@ export class Game {
     this.time += dt; this.insta = Math.max(0, this.insta - dt); this.double = Math.max(0, this.double - dt);
     for (const p of this.players.values()) {
       p.away = this.time - p.seen > 5; p.safe = Math.max(0, p.safe - dt); p.hurtT += dt; p.death = Math.max(0, p.death - dt); p.bladeT -= dt;
-      for (let i = 0; i < GUNS.length; i++) p.ammoT[i] = Math.min(Math.max(2, 0.35 / GUNS[i].gap), p.ammoT[i] + dt * 1.15 / GUNS[i].gap);
+      for (let i = 0; i < GUNS.length; i++) p.ammoT[i] = Math.min(Math.max(2, 1.5 / GUNS[i].gap), p.ammoT[i] + dt * 1.15 / GUNS[i].gap);
       if (!p.down && p.hurtT > (p.easy ? 2.5 : 4) && p.hp < this.maxHp(p)) p.hp = Math.min(this.maxHp(p), p.hp + 45 * dt);
       if (p.down) this.stepDown(p, dt);
     }

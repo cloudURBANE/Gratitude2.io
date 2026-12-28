@@ -1,4 +1,6 @@
 // All sound is synthesised. Nothing to download, and it unlocks on the first tap as iOS requires.
+import { shot as fire, tail, part, SHOT } from './shots.js';
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}      // iOS: a game's sound should not hang on the ring switch
 let ac, out, wet, noiseBuf, whir, wind, on = true, drum = null, beat = 0, heat = 0;
 export function unlock() {
   if (!ac) {
@@ -29,8 +31,8 @@ const S = {
   head(v, t) { S.hit(1, t); tone(t, 0.16, 0.25, 'sine', 2350, 2200); tone(t + 0.012, 0.13, 0.16, 'sine', 3520, 3300); },
   kill(v, t) { S.hit(1, t); tone(t + 0.03, 0.1, 0.22, 'square', 520, 780); tone(t + 0.1, 0.16, 0.2, 'square', 790, 1050); },
   click(v, t) { hiss(t, 0.03, 0.3 * v, 'bandpass', 2300, 1500, 3); tone(t, 0.03, 0.12 * v, 'square', 330, 180); },
-  clack(v, t) { hiss(t, 0.05, 0.42 * v, 'bandpass', 1500, 800, 2); tone(t, 0.05, 0.2 * v, 'square', 210, 120); },
-  magout(v, t) { hiss(t, 0.06, 0.4 * v, 'bandpass', 1100, 600, 2); tone(t, 0.04, 0.2 * v, 'square', 260, 140); }, magin(v, t) { hiss(t, 0.05, 0.5 * v, 'bandpass', 1700, 900, 2); tone(t + 0.03, 0.05, 0.25 * v, 'square', 200, 110); },
+  clack(v) { foley(2, 0.5 * v); },
+  magout(v) { foley(0, 0.55 * v); }, magin(v) { foley(1, 0.8 * v); },
   land(v, t) { hiss(t, 0.12, 0.3, 'lowpass', 500, 120); }, swish(v, t) { hiss(t, 0.2, 0.32, 'bandpass', 900, 4200, 1.6, 0.05); }, slice(v, t) { hiss(t, 0.12, 0.6, 'bandpass', 3200, 700, 1); hiss(t + 0.03, 0.16, 0.45, 'lowpass', 700, 200); },
   growl(v, t) { const f = 70 + Math.random() * 50; throat(t, 0.55 + Math.random() * 0.4, 0.34 * v, f, f * 0.62, 23 + Math.random() * 12, 520); hiss(t, 0.5, 0.09 * v, 'highpass', 3600, 6000, 1, 0.1); },
   die(v, t) { throat(t, 0.5, 0.4 * v, 150, 52, 34, 700); hiss(t, 0.18, 0.3 * v, 'lowpass', 900, 200); },
@@ -56,15 +58,34 @@ const S = {
   clear(v, t) { [294, 440, 587, 880].forEach((f, i) => tone(t + i * 0.12, 0.5, 0.2, 'triangle', f, f)); },
 };
 function throat(t, d, vol, f0, f1, rate, form) { const o = ac.createOscillator(), m = ac.createOscillator(), mg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); m.frequency.value = rate; mg.gain.value = f0 * 0.4; m.connect(mg); mg.connect(o.frequency); f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(form, t); f.frequency.linearRampToValueAtTime(form * 1.7, t + d * 0.35); f.frequency.exponentialRampToValueAtTime(form * 0.5, t + d); env(g, t, 0.05, vol, d); o.connect(f); f.connect(g); g.connect(out); o.start(t); m.start(t); o.stop(t + d + 0.15); m.stop(t + d + 0.15); }
-// crack, body, thump, length per gun
-const BANG = { pistol: [2900, 0.42, 200, 0.07], ar: [2400, 0.5, 185, 0.09], smg: [3100, 0.36, 230, 0.06], lmg: [2000, 0.56, 150, 0.11], minigun: [2300, 0.44, 160, 0.055], shotgun: [1500, 0.85, 120, 0.2], magnum: [1900, 0.8, 140, 0.16], sniper: [1900, 0.95, 130, 0.2] };
+/* Guns. Each has a few takes rendered to buffers (shots.js), so a shot is one or two voices instead of a dozen oscillators. */
+const BUF = {}, near = [], away = []; let jobs = null, rig = null, tick = 0, hall = false, count = 0, tinkT = 0;
+const buf = (key, make) => BUF[key] ||= (() => { const d = make(ac.sampleRate), b = ac.createBuffer(1, d.length, ac.sampleRate); b.getChannelData(0).set(d); return b; })();
+const take = (id, i) => buf(id + i, r => fire(r, id, i)), room = (ins, i) => buf((ins ? 'in' : 'out') + i, r => tail(r, ins, i)), piece = k => buf('part' + k, r => part(r, k));
+// Called every frame. Once sound runs it writes one buffer now and then, the starting pistol first, until all are there. A shot that comes early writes its own.
+export function prep() {
+  if (jobs && !jobs.length || !ac || ac.state !== 'running') return; if (!rig) build(); if (++tick % 4) return;
+  jobs ||= [...Array.from({ length: SHOT.pistol.n }, (_, i) => () => take('pistol', i)), ...[0, 1, 2, 3, 4, 5].map(k => () => piece(k)), ...[0, 1].flatMap(i => [() => room(true, i), () => room(false, i)]), ...Object.keys(SHOT).filter(id => id !== 'pistol').flatMap(id => Array.from({ length: SHOT[id].n }, (_, i) => () => take(id, i)))]; jobs.shift()();
+}
+// Fixed lanes: a new shot takes over the oldest lane, so a long burst can never pile up voices. Everything then runs through a quick limiter and a soft clip, so peaks round off instead of crackling.
+function build() {
+  const lane = (list, n, to) => { for (let i = 0; i < n; i++) { const g = ac.createGain(); g.connect(to); list.push({ g, s: null }); } }, comp = ac.createDynamicsCompressor(), soft = ac.createWaveShaper(), far = ac.createBiquadFilter(), c = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2; c[i] = Math.tanh(x * 1.1) * 0.97; }
+  comp.threshold.value = -13; comp.ratio.value = 3.5; comp.knee.value = 8; comp.attack.value = 0.004; comp.release.value = 0.09; soft.curve = c; const trim = ac.createGain(); trim.gain.value = 0.62; far.type = 'lowpass'; far.frequency.value = 1900; far.Q.value = 0.4; far.connect(out); lane(near, 7, out); lane(away, 5, far); out.disconnect(); out.connect(comp); comp.connect(trim); trim.connect(soft); soft.connect(ac.destination); rig = { n: 0, f: 0, k: 0 };
+}
+function voice(b, t, vol, rate, far) { if (!rig) build(); const list = far ? away : near, L = list[(far ? rig.f++ : rig.n++) % list.length], s = ac.createBufferSource(); if (L.s) try { L.s.stop(t); } catch {} L.s = s; s.buffer = b; s.playbackRate.value = rate; L.g.gain.setValueAtTime(vol, t); s.connect(L.g); s.start(t); s.stop(t + b.duration / rate + 0.02); }
+const foley = (k, vol) => voice(piece(k), ac.currentTime, vol, 0.95 + Math.random() * 0.1);
+export function inside(v) { hall = v; }
 let shotAt = 0;
 export function shot(id, dist = 0, up = 0) {
-  if (!ac || !on || ac.state !== 'running') return; const t = ac.currentTime, v = 1 / (1 + dist * dist / 500); if (v < 0.05 || (dist && t - shotAt < 0.05)) return; shotAt = t; echo = true;
-  if (id === 'storm') { hiss(t, 0.35, 0.6 * v, 'highpass', 900, 5200, 0.6); tone(t, 0.45, 0.5 * v, 'sawtooth', 880, 60); } else if (id === 'crossbow') { tone(t, 0.12, 0.6 * v, 'triangle', 420, 90); hiss(t, 0.16, 0.3 * v, 'bandpass', 1600, 500, 1.5); }
-  else { const [c, b, k, d] = BANG[id] || BANG.ar, j = 0.94 + Math.random() * 0.12; hiss(t, d, b * v, 'bandpass', c * j, c * 0.22, 0.5, 0.001); hiss(t, 0.02, b * 0.6 * v, 'highpass', 5000, 3000, 0.7, 0.001); tone(t, d * 1.2, b * 1.1 * v, 'triangle', k * j, 38); if (b > 0.7) hiss(t + 0.02, 0.5, b * 0.3 * v, 'lowpass', 1100, 90); if (up) tone(t, 0.12, 0.14 * v, 'sawtooth', 1700, 300); } echo = false;
+  if (!ac || !on || ac.state !== 'running') return; const t = ac.currentTime, v = 1 / (1 + dist * dist / 500); if (v < 0.05 || (dist && t - shotAt < 0.05)) return; shotAt = t; const R = Math.random;
+  if (id === 'storm' || id === 'crossbow') { echo = true; if (id === 'storm') { hiss(t, 0.35, 0.6 * v, 'highpass', 900, 5200, 0.6); tone(t, 0.45, 0.5 * v, 'sawtooth', 880, 60); } else { tone(t, 0.12, 0.6 * v, 'triangle', 420, 90); hiss(t, 0.16, 0.3 * v, 'bandpass', 1600, 500, 1.5); } echo = false; return; }
+  const s = SHOT[id] || SHOT.ar, n = SHOT[id] ? id : 'ar', far = dist > 14, slow = s.len > 0.5, i = (count + 1 + (R() * (s.n - 1) | 0)) % s.n; count = i;      // never the same take twice running
+  voice(take(n, i), t + (slow ? 0 : R() * 0.004), v * (0.88 + R() * 0.2), 0.96 + R() * 0.08, far); if (slow || !(++rig.k % 3)) voice(room(hall, R() * 2 | 0), t, v * (slow ? 0.75 : 0.26), 0.9 + R() * 0.2, far); if (up) tone(t, 0.1, 0.12 * v, 'sawtooth', 1700, 300);
 }
 export const kit = () => ac && on && ac.state === 'running' ? { ac, out, wet, noise: noiseBuf, tone, hiss, env } : null;      // for sounds kept in other files
+// The burst is over: what is left is the place answering.
+export function ring(run) { if (ac && on && rig && ac.state === 'running') voice(room(hall, Math.random() * 2 | 0), ac.currentTime, Math.min(0.85, 0.3 + run * 0.05), 0.92 + Math.random() * 0.12); }
+export function tinkle(s) { if (!ac || !on || !rig || ac.currentTime - tinkT < 0.045) return; tinkT = ac.currentTime; voice(piece(3 + (Math.random() * 3 | 0)), tinkT, 0.05 + Math.random() * 0.07, (0.92 + Math.random() * 0.2) / Math.sqrt(s), true); }
 const last = {};
 export function play(name, dist = 0) {
   if (!ac || !on || ac.state !== 'running') return; const t = ac.currentTime, v = 1 / (1 + dist * dist / 900);

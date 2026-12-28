@@ -89,7 +89,7 @@ void main(){
 #endif
   vW=w.xyz; vN=n; vUv=uv*uUS*vec2(1.,-1.); float a=floor(aCol.a+.5); vFlag=floor(a/32.); vL=a-vFlag*32.; vTint=vec4(aCol.rgb/127.5,aAO);
 #ifdef TINTED
-  if(vFlag>2.5) vTint.rgb=uTeam;
+  if(vFlag>1.5&&vFlag<2.5) vTint.rgb=uTeam*1.5;
 #endif
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
@@ -153,7 +153,15 @@ void main(){
   vec3 fl=uFlash.xyz-wp; float fd=dot(fl,fl); vec3 pt=uFlash.w>0.?vec3(1.,.62,.28)*uFlash.w*max(0.,dot(nw,normalize(fl)))/(fd+.6):vec3(0.);
   vec3 F0=mix(vec3(.04),alb,metal), dif=alb*(1.-metal); vec3 H=normalize(Vw+uSun); float nv=max(dot(nw,Vw),.02), nh=max(dot(nw,H),0.), al=rough*rough, a2q=al*al, dn=nh*nh*(a2q-1.)+1.;
   vec3 F=F0+(1.-F0)*pow(1.-max(dot(H,Vw),0.),5.); float spec=a2q/(dn*dn)*.25/max(.1,mix(nv,1.,al)*mix(max(ndl,.05),1.,al)); 
-  vec3 R=reflect(-Vw,nw); vec3 Fe=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); vec3 env=mix(skyC(R,rough*8.),L0*1.1,.35+.4*rough)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
+  vec3 R=reflect(-Vw,nw); vec3 Fe=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); vec3 room=L0*1.1;
+#if defined(GUN)&&!defined(LOW)
+  room*=max(.1,1.+1.2*dot(D,R))*(.2+.7*smoothstep(-.4,.7,R.y));      // held guns mirror the room: bright where its light comes from, dark toward the floor
+#endif
+  float ins=.35+.4*rough;
+#ifdef GUN
+  ins=mix(ins,.97,smoothstep(1.5,2.3,uExp)); Fe=mix(F0,Fe,.45);      // eyes opened wide means we are indoors: no sky to mirror
+#endif
+  vec3 env=mix(skyC(R,rough*8.),room,ins)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
   vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*mix(ao,1.,.2)*(1.-rough*.45)+F0*pt*.6;
   if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;
 #ifdef SKIN
