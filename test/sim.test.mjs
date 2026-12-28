@@ -6,25 +6,25 @@ import { GUNS, GUN, PERKS } from '../shared/guns.js';
 const { rng } = W;
 const run = (g, s, each) => { for (let t = 0; t < s; t += TICK) { for (const p of g.players.values()) p.seen = g.time; each?.(); g.step(TICK); } };
 const at = (p, x, z, y = 0) => Object.assign(p, { x, y, z });
-const quiet = g => { g.phase = 'fight'; g.wave ||= 1; g.queue = ['naga']; g.spawnT = 1e9; };
+const quiet = g => { g.phase = 'fight'; g.wave ||= 1; g.queue = ['teacher']; g.spawnT = 1e9; };
 
-test('twelve rounds run, bosses on 5 and 10, everything stays finite and inside', () => {
+test('twelve rounds run, a robot round on 5, a boss on 10, everything stays finite and inside', () => {
   const g = new Game(rng(1)); g.addPlayer(1, 'Dad', 0); g.addPlayer(2, 'Kid', 1); g.open = 7; const seen = new Set(), bosses = [];
   for (let t = 0; t < 1500 && g.wave < 13; t += TICK) {
     for (const p of g.players.values()) { p.seen = g.time; p.hp = 100; p.down = 0; } g.step(TICK);
     for (const e of g.enemies) { seen.add(e.k); assert.ok([e.x, e.y, e.z, e.yaw].every(Number.isFinite), e.k); assert.ok(Math.hypot(e.x, e.z) < 95); }
     if (g.rand() < 0.08) for (const e of [...g.enemies].slice(0, 3)) g.wound(e, g.players.get(1), 5000, 1, 1);
-    for (const v of g.snapshot(0).ev) if (v[0] === 'W' && v[2]) bosses.push(v[1]);
+    for (const v of g.snapshot(0).ev) if (v[0] === 'W' && v[2]) bosses.push(v[1], v[2]);
   }
-  assert.equal(g.wave, 13); assert.deepEqual(bosses, [5, 10]); assert.equal(seen.size, KINDS.length);
+  assert.equal(g.wave, 13); assert.deepEqual(bosses, [5, 2, 10, 1]); assert.equal(seen.size, KINDS.length);
 });
 test('horde breaks boards, climbs in and hurts someone who stands still; game ends', () => {
   const g = new Game(rng(2)); g.addPlayer(1, 'Solo', 0); let over = false, climbed = false, torn = 0;
   run(g, 260, () => { for (const v of g.events) { if (v[0] === 'O') over = true; if (v[0] === 'W-') torn++; } for (const e of g.enemies) if (e.st === ST.climb) climbed = true; g.events = []; });
   assert.ok(torn >= 5 && climbed && over, `${torn} ${climbed} ${over}`);
 });
-test('snakes reach the player from every burrow and window, round corners and up the tower', () => {
-  for (const [px, pz, py] of [[0, 14, 0], [-14, -20, 0], [30, 18, 0], [1, -9, 4]]) for (const k of ['naga', 'viper', 'cobra']) {
+test('skeletons reach the player from every burrow and window, round corners and up the tower', () => {
+  for (const [px, pz, py] of [[0, 14, 0], [-14, -20, 0], [30, 18, 0], [1, -9, 4]]) for (const k of ['teacher', 'sub', 'principal']) {
     const g = new Game(rng(7)); const p = g.addPlayer(1, 'A', 0); quiet(g); g.open = 7; at(p, px, pz, py);
     for (const b of W.BURROWS) { const e = g.spawn(k, { x: b[1], z: b[2] }); e.top = 5; }
     const left = new Set(g.enemies.map(e => e.id)); run(g, 45, () => { p.hp = 100; p.down = 0; for (const e of g.enemies) if (Math.hypot(e.x - p.x, e.z - p.z) < 4.2 && Math.abs(e.y - p.y) < 1.6) left.delete(e.id); });
@@ -32,7 +32,7 @@ test('snakes reach the player from every burrow and window, round corners and up
   }
 });
 test('an attack is telegraphed and can be dodged', () => {
-  const g = new Game(rng(3)), p = g.addPlayer(1, 'A', 0); quiet(g); at(p, 0, 14); const e = g.spawn('naga', { x: 0, z: 12.6 }); let dodge = true, wound = 0, winds = 0;
+  const g = new Game(rng(3)), p = g.addPlayer(1, 'A', 0); quiet(g); at(p, 0, 14); const e = g.spawn('teacher', { x: 0, z: 12.6 }); let dodge = true, wound = 0, winds = 0;
   run(g, 12, () => { p.safe = 0; if (e.mode === 'wind') { winds++; if (dodge) at(p, 0, e.z > 14 ? e.z - 4 : e.z + 4); } else at(p, e.x, Math.min(18.5, e.z + 1.3)); for (const v of g.events) if (v[0] === 'D') wound++; g.events = []; });
   assert.ok(winds > 0); assert.equal(wound, 0); dodge = false; p.hp = 1e4; run(g, 6, () => { p.safe = 0; for (const v of g.events) if (v[0] === 'D') wound++; g.events = []; }); assert.ok(wound > 0);
 });
@@ -59,8 +59,8 @@ test('the mystery box rolls, offers, hands over and eventually moves', () => {
 test('power ups work and round ten unlocks the death machine and the turret', () => {
   const g = new Game(rng(9)), p = g.addPlayer(1, 'A', 0); g.wave = 9; g.startWave(); assert.ok(p.death > 25 && g.turret.on); quiet(g); p.guns = [{ g: 0, up: 0 }]; const e = g.spawn('fire'); const hp = e.hp; g.message(1, ['h', e.id, 0, GUN.minigun]); assert.ok(e.hp < hp);
   at(p, 0, -6.6, 4); g.message(1, ['u', 'turret']); assert.equal(g.turret.pid, 1); const h2 = e.hp; g.message(1, ['h', e.id, 0, 101]); assert.ok(e.hp < h2);
-  for (let i = 0; i < 4; i++) g.spawn('naga', { x: -14, z: -20 }); g.power(p, 3); assert.equal(g.enemies.filter(q => q.k === 'naga').length, 0);
-  g.power(p, 1); const n = g.spawn('cobra', { x: -14, z: -20 }); g.message(1, ['h', n.id, 0, 0]); assert.ok(!g.enemies.includes(n)); g.power(p, 2); const m = p.pts; g.earn(p, 10); assert.equal(p.pts, m + 20);
+  for (let i = 0; i < 4; i++) g.spawn('teacher', { x: -14, z: -20 }); g.power(p, 3); assert.equal(g.enemies.filter(q => q.k === 'teacher').length, 0);
+  g.power(p, 1); const n = g.spawn('principal', { x: -14, z: -20 }); g.message(1, ['h', n.id, 0, 0]); assert.ok(!g.enemies.includes(n)); g.power(p, 2); const m = p.pts; g.earn(p, 10); assert.equal(p.pts, m + 20);
 });
 test('you only fire guns you own, at their real rate, and bad input is ignored', () => {
   const g = new Game(rng(4)), p = g.addPlayer(1, 'A', 0); quiet(g); const e = g.spawn('mega'); g.message(1, ['h', e.id, 1, GUN.sniper]); assert.equal(e.hp, e.max);
@@ -73,5 +73,5 @@ test('revive, and players cannot leave the map or pass a shut door or window', (
   const r = rng(11), f = W.flow(W.newField(), [{ x: 0, z: 14 }], 0);
   for (let i = 0; i < 400; i++) { const q = { x: 0, y: 0, z: 14 }, d = r() * 6.283; let yaw = d; for (let k = 0; k < 260; k++) { yaw += (r() - 0.5) * 0.5; q.x += Math.cos(yaw) * 0.2; q.z += Math.sin(yaw) * 0.2; W.pushOut(q, 0); } assert.equal(W.zoneOf(q.x, q.z), 0, `${q.x} ${q.z}`); }
   for (let i = 0; i < 400; i++) { const q = { x: 24, y: 0, z: 0 }; let yaw = r() * 6.283; for (let k = 0; k < 400; k++) { yaw += (r() - 0.5) * 0.4; q.x += Math.cos(yaw) * 0.2; q.z += Math.sin(yaw) * 0.2; W.pushOut(q, 7); q.y = W.ground(q.x, q.z, q.y); } assert.ok(q.x > -21 && q.x < 36 && q.z > -26 && q.z < 26, `${q.x} ${q.z}`); }
-  assert.ok(f.some(v => v < 1e8)); assert.ok(STAT.naga.wind > 0.3);
+  assert.ok(f.some(v => v < 1e8)); assert.ok(STAT.teacher.wind > 0.3);
 });

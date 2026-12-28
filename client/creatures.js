@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { A, U, geo, material, depthOf } from './gfx.js';
 import { terrain, ground, clamp, lerp, angDiff } from '../shared/world.js';
-import { STAT, ST, KINDS } from '../shared/sim.js';
+import { STAT, ST, KINDS, FIRST_DRAGON } from '../shared/sim.js';
 const { sin, cos, exp, hypot, min, max, abs, PI } = Math, damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt)), ease = u => u * u * (3 - 2 * u);
 const norm = v => { const l = hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l; v[2] /= l; return v; }, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], mid = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], len = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), off = (a, d, k) => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
 
@@ -65,7 +65,7 @@ function poseNaga(e, dt, t, eye) {
 /* ---------- vipers and the giant cobra ---------- */
 const SERP = { viper: { K: 1, h: 0.86, n: 13, skin: [[0.6, 0.45, 0.27], [0.88, 0.78, 0.58], [0.27, 0.17, 0.11]] }, cobra: { K: 1.55, h: 1.35, n: 13, skin: [[0.3, 0.27, 0.2], [0.88, 0.74, 0.46], [0.14, 0.12, 0.1]] } }, WT = [0.3, 0.95, 1.1, 0.95, 0.6, 0.2];
 function poseSerpent(e, dt, t) {
-  const Q = SERP[e.k], seg = 0.25 * Q.K, u = e.u ||= { ph: e.seed, h: 0.2, st: 0, sp: 0, tr: new Trail(e.x, e.y, e.z, e.yaw, 6), age: 0, lunge: 0, open: 0, wind: 0 }, sp = min(7, hypot(e.x - (u.x ?? e.x), e.z - (u.z ?? e.z)) / max(dt, 0.004)); u.x = e.x; u.z = e.z; u.age += dt; u.sp = damp(u.sp, sp, 8, dt); u.ph += dt * (1.6 + u.sp * 2.6); u.tr.push(e.x, e.y, e.z);
+  const Q = SERP[e.rig], seg = 0.25 * Q.K, u = e.u ||= { ph: e.seed, h: 0.2, st: 0, sp: 0, tr: new Trail(e.x, e.y, e.z, e.yaw, 6), age: 0, lunge: 0, open: 0, wind: 0 }, sp = min(7, hypot(e.x - (u.x ?? e.x), e.z - (u.z ?? e.z)) / max(dt, 0.004)); u.x = e.x; u.z = e.z; u.age += dt; u.sp = damp(u.sp, sp, 8, dt); u.ph += dt * (1.6 + u.sp * 2.6); u.tr.push(e.x, e.y, e.z);
   const wind = e.st === ST.wind, hit = e.st === ST.strike, spit = e.st === ST.aim; u.wind = damp(u.wind, wind || spit ? 1 : 0, 10, dt); u.lunge = damp(u.lunge, hit ? 1 : 0, hit ? 30 : 7, dt); u.open = damp(u.open, wind ? 0.45 : hit || spit ? 0.8 : 0.03 + (sin(t * 3 + e.seed) > 0.93 ? 0.12 : 0), 16, dt); u.h = damp(u.h, e.st === ST.climb ? 0.35 : Q.h * (1 + u.wind * 0.28 - u.lunge * 0.25), 7, dt);
   const sink = e.st === ST.rise ? (1 - ease(min(1, u.age / 1.2))) * (Q.h + 0.6) : 0, sy = sin(e.yaw), cy = cos(e.yaw), sway = sin(u.ph * 0.8) * 0.09 * Q.K, fl = e.hit * 0.15; let a0 = 0, a1 = 1.45; for (let i = 0; i < 9; i++) { const m = (a0 + a1) / 2; let h = 0; for (const w of WT) h += sin(m * w) * seg; h < u.h ? a0 = m : a1 = m; }
   // neck: walk down from the head, then join the ground path
@@ -75,7 +75,7 @@ function poseSerpent(e, dt, t) {
   for (let i = 7; i <= Q.n; i++) { const a = P[i - 1], b = P[i], l = len(a, b) || 1; P[i] = off(a, sub(b, a), seg / l); P[i][1] = max(P[i][1], e.y + 0.03 - sink); }
   const pitch = clamp(-0.12 + u.wind * 0.35 - u.lunge * 0.3, -0.9, 0.6), hf = [-sy * cos(pitch), sin(pitch), -cy * cos(pitch)]; e.right = [cy, 0, -sy]; P.head = off(P[0], hf, 0.34 * Q.K); P.jaw = [P[0][0] + hf[0] * 0.29 * Q.K, P[0][1] + (hf[1] * 0.29 - 0.05 - u.open * 0.2) * Q.K, P[0][2] + hf[2] * 0.29 * Q.K]; return P;
 }
-function writeSerpent(B, r, P, e) { const n = 13, K = SERP[e.k].K; for (let i = 0; i < n; i++) { const z = norm(sub(P[i + 1], P[i])), k = clamp((i - 5) / 2, 0, 1), side = norm(mid(e.right, norm([z[2], 0, -z[0] || 1e-3]), k)); B.bone(r, i, P[i], P[i + 1], cross(z, side), 1); } const f = norm(sub(P.head, P[0])), up = norm(cross(e.right, f)); B.bone(r, n, P[0], P.head, up, 1); B.bone(r, n + 1, off(P[0], up, -0.03 * K), P.jaw, up, 1); }
+function writeSerpent(B, r, P, e) { const n = 13, K = SERP[e.rig].K; for (let i = 0; i < n; i++) { const z = norm(sub(P[i + 1], P[i])), k = clamp((i - 5) / 2, 0, 1), side = norm(mid(e.right, norm([z[2], 0, -z[0] || 1e-3]), k)); B.bone(r, i, P[i], P[i + 1], cross(z, side), 1); } const f = norm(sub(P.head, P[0])), up = norm(cross(e.right, f)); B.bone(r, n, P[0], P.head, up, 1); B.bone(r, n + 1, off(P[0], up, -0.03 * K), P.jaw, up, 1); }
 
 /* ---------- dragons ---------- */
 const DR = [[0, 1.12, -3.35], [0, 0.98, -2.7], [0, 0.6, -2.0], [0, 0.2, -1.3], [0, 0.02, -0.3], [0, 0.05, 0.75], [0, 0.12, 1.65], [0, 0.14, 2.6], [0, 0.13, 3.6], [0, 0.15, 4.6], [0, 0.2, 5.7]];
@@ -125,27 +125,28 @@ export function writeNinja(B, r, P) {
 }
 
 /* ---------- the zoo: owns the batches, poses everyone, feeds the hit test ---------- */
+const RIG = { teacher: 'naga', sub: 'viper', principal: 'cobra', bot: 'viper' };      // stand-ins until the new bodies are in
 export class Zoo {
   constructor(scene, shadow) { const B = (n, m) => new Batch(n, m, scene, shadow); this.naga = B('naga', 34); this.viper = B('viper', 16); this.cobra = B('cobra', 10); this.dragon = B('dragon', 7); this.ninja = B('ninja', 9); this.all = [this.naga, this.viper, this.cobra, this.dragon, this.ninja]; this.dead = []; }
-  spawn(id, ti, x, y, z, yaw) { const k = KINDS[ti]; return { id, k, x, y, z, yaw, hp: 100, st: 0, hit: 0, sph: [], seed: (Math.abs(id) * 1.7) % 6.28, shown: 0, el: 0, dragon: ti >= 3, size: STAT[k].size, skin: NAGA_SKIN[Math.abs(id) % 4] }; }
+  spawn(id, ti, x, y, z, yaw) { const k = KINDS[ti]; return { id, k, rig: RIG[k], x, y, z, yaw, hp: 100, st: 0, hit: 0, sph: [], seed: (Math.abs(id) * 1.7) % 6.28, shown: 0, el: 0, dragon: ti >= FIRST_DRAGON, size: STAT[k].size, skin: NAGA_SKIN[Math.abs(id) % 4] }; }
   kill(e, from, big) {                                       // hand the pose over to physics, shoved away from the shooter
     const P = e.P; if (!P) return; const dx = e.x - from.x, dz = e.z - from.z, l = hypot(dx, dz) || 1, v = big ? 6 : 3.4; e.dead = 0.001; const push = [dx / l * v, 1.6 + Math.random() * 1.4, dz / l * v]; this.dead.push(e); while (this.dead.length > 9) this.dead.shift();
-    if (e.k === 'naga') { e.rag = new Rag(P, NAGA_TIES, push, { rad: NAGA_R, lift: [0.5, 0.8, 1.1, 1.3, 1.5, 1.5, 1.5, 1, 1, 1, 1, 1, 1, 1, 1, 0.3, 0.1, 0, 0, 0, 0, 0, 0] }); e.rag.floor = e.y; }
-    else if (!e.dragon) { const Q = [...P.slice(0, 14), P.head, P.jaw], T = []; for (let i = 0; i < 13; i++) { T.push([i, i + 1]); if (i < 12) T.push([i, i + 2, 0.82]); } T.push([0, 14], [0, 15], [14, 15], [1, 14, 0.8]); e.rag = new Rag(Q, T, push, { rad: Q.map((_, i) => 0.13 * SERP[e.k].K * (i > 9 && i < 14 ? 0.5 : 1)), lift: Q.map((_, i) => i < 6 || i > 13 ? 1.4 - (i % 14) * 0.2 : 0) }); e.rag.floor = e.y; } else e.fy = 1;
+    if (e.rig === 'naga') { e.rag = new Rag(P, NAGA_TIES, push, { rad: NAGA_R, lift: [0.5, 0.8, 1.1, 1.3, 1.5, 1.5, 1.5, 1, 1, 1, 1, 1, 1, 1, 1, 0.3, 0.1, 0, 0, 0, 0, 0, 0] }); e.rag.floor = e.y; }
+    else if (!e.dragon) { const Q = [...P.slice(0, 14), P.head, P.jaw], T = []; for (let i = 0; i < 13; i++) { T.push([i, i + 1]); if (i < 12) T.push([i, i + 2, 0.82]); } T.push([0, 14], [0, 15], [14, 15], [1, 14, 0.8]); e.rag = new Rag(Q, T, push, { rad: Q.map((_, i) => 0.13 * SERP[e.rig].K * (i > 9 && i < 14 ? 0.5 : 1)), lift: Q.map((_, i) => i < 6 || i > 13 ? 1.4 - (i % 14) * 0.2 : 0) }); e.rag.floor = e.y; } else e.fy = 1;
   }
   frame(dt, t, enemies, ninjas, eye, team, guns, onThud) {
     for (const b of this.all) b.begin(); const spots = [];
     const put = (e, P) => {
-      const burn = e.dead ? clamp((e.dead - (e.dragon ? 1.7 : 2.4)) / 1.3, 0, 1) * 1.7 : 0, col = e.dragon ? DSKIN[e.k] : e.k === 'naga' ? e.skin : SERP[e.k].skin, el = e.k === 'mega' ? DSKIN[EL[max(0, e.el)]][3] : e.dragon ? col[3] : e.k === 'cobra' ? [0.7, 1, 0.25] : [1, 0.42, 0.08], B = e.dragon ? this.dragon : this[e.k], g = (e.dead ? max(0, 1 - e.dead * 1.5) : 1) * (e.dragon ? 0.8 + (e.u?.jaw || 0) * 1.8 : 1), r = B.row(col[0], col[1], col[2], el, e.hit * 0.5, g, burn); if (r < 0) return;
-      if (e.k === 'naga') writeNaga(B, r, P); else if (e.dragon) writeDragon(B, r, P, e.size); else writeSerpent(B, r, P, e); if (burn > 0) spots.push([P[0], e.size, el]);
+      const burn = e.dead ? clamp((e.dead - (e.dragon ? 1.7 : 2.4)) / 1.3, 0, 1) * 1.7 : 0, col = e.dragon ? DSKIN[e.k] : e.rig === 'naga' ? e.skin : SERP[e.rig].skin, el = e.k === 'mega' ? DSKIN[EL[max(0, e.el)]][3] : e.dragon ? col[3] : e.rig === 'cobra' ? [0.7, 1, 0.25] : [1, 0.42, 0.08], B = e.dragon ? this.dragon : this[e.rig], g = (e.dead ? max(0, 1 - e.dead * 1.5) : 1) * (e.dragon ? 0.8 + (e.u?.jaw || 0) * 1.8 : 1), r = B.row(col[0], col[1], col[2], el, e.hit * 0.5, g, burn); if (r < 0) return;
+      if (e.rig === 'naga') writeNaga(B, r, P); else if (e.dragon) writeDragon(B, r, P, e.size); else writeSerpent(B, r, P, e); if (burn > 0) spots.push([P[0], e.size, el]);
     };
     for (const e of enemies.values()) {
-      e.hit = max(0, e.hit - dt * 7); e.shown = max(0, e.shown - dt); const P = e.P = e.k === 'naga' ? poseNaga(e, dt, t, eye) : e.dragon ? poseDragon(e, dt, t, eye) : poseSerpent(e, dt, t), h = e.sph = []; const s = (p, r, c = 0) => h.push([p[0], p[1], p[2], r, c]);
-      if (e.k === 'naga') { s(mid(P[4], P[5], 0.3), 0.175, 1); s(P[2], 0.24); s(mid(P[0], P[1], 0.6), 0.22); s(P[15], 0.23); s(P[17], 0.24); s(P[19], 0.18); } else if (e.dragon) { const z = e.size; s(mid(P[0], P.head, 0.35), 0.62 * z, 1); s(P[1], 0.45 * z); s(P[2], 0.5 * z); s(P[4], 0.98 * z); s(P[5], 0.8 * z); s(P[7], 0.4 * z); for (const w of P.wing) { s(w.e, 0.6 * z); s(mid(w.e, w.t[1], 0.4), 0.85 * z); } } else { const K = SERP[e.k].K; s(mid(P[0], P.head, 0.4), 0.21 * K, 1); for (const i of [1, 2, 4, 6, 8, 10]) s(P[i], (i > 9 ? 0.16 : i === 2 && K > 1 ? 0.3 : 0.23) * K); }
+      e.hit = max(0, e.hit - dt * 7); e.shown = max(0, e.shown - dt); const P = e.P = e.rig === 'naga' ? poseNaga(e, dt, t, eye) : e.dragon ? poseDragon(e, dt, t, eye) : poseSerpent(e, dt, t), h = e.sph = []; const s = (p, r, c = 0) => h.push([p[0], p[1], p[2], r, c]);
+      if (e.rig === 'naga') { s(mid(P[4], P[5], 0.3), 0.175, 1); s(P[2], 0.24); s(mid(P[0], P[1], 0.6), 0.22); s(P[15], 0.23); s(P[17], 0.24); s(P[19], 0.18); } else if (e.dragon) { const z = e.size; s(mid(P[0], P.head, 0.35), 0.62 * z, 1); s(P[1], 0.45 * z); s(P[2], 0.5 * z); s(P[4], 0.98 * z); s(P[5], 0.8 * z); s(P[7], 0.4 * z); for (const w of P.wing) { s(w.e, 0.6 * z); s(mid(w.e, w.t[1], 0.4), 0.85 * z); } } else { const K = SERP[e.rig].K; s(mid(P[0], P.head, 0.4), 0.21 * K, 1); for (const i of [1, 2, 4, 6, 8, 10]) s(P[i], (i > 9 ? 0.16 : i === 2 && K > 1 ? 0.3 : 0.23) * K); }
       put(e, P);
     }
     for (const e of this.dead) {
-      e.dead += dt; e.hit = max(0, e.hit - dt * 5); if (e.dragon) { e.vy = (e.vy ?? 1) - 12 * dt; e.y += e.vy * dt; const g = terrain(e.x, e.z) + 0.55 * e.size; if (e.y < g) { if (!e.thud) { e.thud = 1; onThud?.(e); } e.y = g; e.vy = 0; } e.st = ST.walk; const d = e.dead; e.dead = min(1, d); const P = poseDragon(e, dt, t, null); e.dead = d; put(e, P); } else { if (e.dead < 2.6) e.rag.step(dt); const Q = e.rag.P; if (e.k !== 'naga') { Q.head = Q[14]; Q.jaw = Q[15]; } put(e, Q); }
+      e.dead += dt; e.hit = max(0, e.hit - dt * 5); if (e.dragon) { e.vy = (e.vy ?? 1) - 12 * dt; e.y += e.vy * dt; const g = terrain(e.x, e.z) + 0.55 * e.size; if (e.y < g) { if (!e.thud) { e.thud = 1; onThud?.(e); } e.y = g; e.vy = 0; } e.st = ST.walk; const d = e.dead; e.dead = min(1, d); const P = poseDragon(e, dt, t, null); e.dead = d; put(e, P); } else { if (e.dead < 2.6) e.rag.step(dt); const Q = e.rag.P; if (e.rig !== 'naga') { Q.head = Q[14]; Q.jaw = Q[15]; } put(e, Q); }
     }
     this.dead = this.dead.filter(e => e.dead < (e.dragon ? 3 : 3.7));
     for (const n of ninjas.values()) { if (!n.on) continue; const P = n.P = poseNinja(n, dt, t, guns[n.gunName]), c = team[n.ci], r = this.ninja.row([0.33, 0.34, 0.4], [0.9, 0.68, 0.52], [0.27, 0.26, 0.27], c, 0, 0, 0); if (r >= 0) writeNinja(this.ninja, r, P); }

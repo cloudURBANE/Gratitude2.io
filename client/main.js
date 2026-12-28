@@ -13,7 +13,7 @@ import { KINDS, FIRST_DRAGON, ELEMENTS, cleanName } from '../shared/sim.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, TURRET_AT, raycast, clamp, lerp, angDiff } from '../shared/world.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
-const NICE = { naga: 'Serpent', viper: 'Viper', cobra: 'Giant Cobra', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON' };
+const NICE = { teacher: 'Teacher', sub: 'Substitute', principal: 'Principal', bot: 'Robot', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON' };
 const SOLO_ONLY = !!window.SOLO_ONLY;
 
 let view, arms, inp;
@@ -66,12 +66,12 @@ function event(v) {
   else if (t === 'N') { if (mine) snd.play('down'); else feed([[nm(a), col(a)], [' is down, go help']]); }
   else if (t === 'U') { if (mine) { snd.play('up'); if (b && me.y < -5) spawnMe(); } }
   else if (t === 'V') { feed([[nm(a), col(a)], [' revived '], [nm(b), col(b)]]); }
-  else if (t === 'W') { snd.play('gong'); hud.best(a); if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner('Hold the bunker', 'Rebuild windows, earn points, open the gates'); }
+  else if (t === 'W') { snd.play('gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner('Hold the bunker', 'Rebuild windows, earn points, open the gates'); }
   else if (t === 'C') snd.play('clear');
   else if (t === '10') { banner('Round 10', 'Death Machine for everyone. The tower turret is live.', 'red'); snd.play('power'); }
   else if (t === 'O') { text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); snd.play('down'); }
   else if (t === 'G') { snd.play('power', mine ? 0 : 12); const p = POWER[b]; banner(p.name, p.id === 'death' ? nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'nuke') { view.flashSky(); jolt(0, 1, 1); } if (p.id === 'death' && mine) gun.spin = 0; }
-  else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (b === 7 ? 0.4 : 1)); else if (Math.random() < 0.55) snd.play('growl', far(c, d, e)); }
+  else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (KINDS[b] === 'mega' ? 0.4 : 1)); else if (Math.random() < 0.55) snd.play('growl', far(c, d, e)); }
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
   else if (t === 'Y') { if (mine) { const own = latest.pm.get(me.id)[18].map(q => q >> 1); gotGun(b, own, 0); snd.play('buy'); } }
   else if (t === 'M') { if (mine) { fill(b); snd.play('buy'); } }

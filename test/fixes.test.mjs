@@ -7,21 +7,21 @@ import { allowed, perched, ceiling, walkable, flow, newField, cellOf, rng, WALL_
 
 const run = (g, p, secs, each) => { for (let t = 0; t < secs; t += TICK) { p.seen = g.time; each?.(); g.step(TICK); } };
 
-test('standing on a rock is not a safe spot: snakes surround it and bite', () => {
+test('standing on a rock is not a safe spot: skeletons surround it and bite', () => {
   const g = new Game(rng(5)), p = g.addPlayer(1, 'a', 0); g.open = 7; let bites = 0; p.guns = [];
   run(g, p, 60, () => { Object.assign(p, { x: 9.5, z: -9.3, y: 1.6, hp: 100, down: 0, safe: 0 }); bites += g.events.filter(e => e[0] === 'D' && e[5] === 'bite').length; g.events = []; });
   assert.ok(bites > 5, 'only ' + bites + ' bites');
 });
 
-test('a wedged snake digs out and comes back nearer', () => {
+test('a wedged skeleton digs out and comes back nearer', () => {
   const g = new Game(rng(1)), p = g.addPlayer(1, 'a', 0); g.open = 7; g.wave = 3; g.phase = 'fight'; g.queue = [];
-  const e = g.spawn('naga', { x: 5, z: -16 }); e.mode = 'hunt'; Object.assign(p, { x: 25, z: 18 }); const adv = g.advance; g.advance = () => {};   // pretend it cannot move
+  const e = g.spawn('teacher', { x: 5, z: -16 }); e.mode = 'hunt'; Object.assign(p, { x: 25, z: 18 }); const adv = g.advance; g.advance = () => {};   // pretend it cannot move
   run(g, p, 12); assert.ok(Math.hypot(e.x - 5, e.z + 16) > 2, 'never moved'); g.advance = adv; run(g, p, 40, () => { p.hp = 100; p.down = 0; }); assert.ok(Math.hypot(e.x - p.x, e.z - p.z) < 4, 'did not arrive');
 });
 
-test('a snake beside the tower steps walks round to climb them', () => {
+test('a skeleton beside the tower steps walks round to climb them', () => {
   const g = new Game(rng(2)), p = g.addPlayer(1, 'a', 0); g.open = 7; g.wave = 3; g.phase = 'fight'; g.queue = []; Object.assign(p, { x: -1, z: -6.6, y: 4 });
-  const e = g.spawn('naga', { x: -9.5, z: -10.8 }); run(g, p, 30, () => { p.hp = 100; p.down = 0; }); assert.ok(e.y > 3 && Math.hypot(e.x - p.x, e.z - p.z) < 3, `at ${e.x},${e.y},${e.z}`);
+  const e = g.spawn('teacher', { x: -9.5, z: -10.8 }); run(g, p, 30, () => { p.hp = 100; p.down = 0; }); assert.ok(e.y > 3 && Math.hypot(e.x - p.x, e.z - p.z) < 3, `at ${e.x},${e.y},${e.z}`);
 });
 
 test('the bunker roof and shut zones are off limits, the tower is not', () => {

@@ -1,5 +1,6 @@
 // One Worker serves the page, one Durable Object per room runs the match.
 import { DurableObject } from 'cloudflare:workers';
+import { brotliDecompressSync } from 'node:zlib';
 import site, { BUILD } from '../dist/site.js';
 import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
 
@@ -8,7 +9,7 @@ const ROOM = /^[A-Z0-9]{1,12}$/;
 const HOLD = 300000;              // how long a match waits for phones that locked, crashed or lost signal
 const BURST = 90;                 // messages a phone may send at once after a stall; it refills at 12 a tick
 
-// Files are packed into the Worker as ready-gzipped bytes. A free Worker gets 10 ms of CPU, so nothing is decoded here.
+// Files are packed into the Worker as ready-compressed bytes. A free Worker gets 10 ms of CPU, so nothing is decoded here.
 // Asked for by hash they never change. A hash we do not have means the page is older or newer than this Worker.
 function page(req, url) {
   const f = site[url.pathname === '/index.html' ? '/' : url.pathname];
@@ -18,8 +19,10 @@ function page(req, url) {
   if (want && want !== f.tag) return new Response('Different version', { status: 409, headers: { 'Cache-Control': 'no-store' } });
   const headers = { 'Content-Type': f.type, 'Cache-Control': want ? 'public, max-age=31536000, immutable' : 'no-cache', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
   if ((req.headers.get('If-None-Match') || '').includes(f.tag)) return new Response(null, { status: 304, headers });
-  if (!f.gz) return new Response(f.body, { headers });
-  return new Response(f.body, { headers: { ...headers, 'Content-Encoding': 'gzip' }, encodeBody: 'manual' });
+  if (!f.br) return new Response(f.body, { headers });
+  headers.Vary = 'Accept-Encoding';
+  if (!/\bbr\b/.test(req.headers.get('Accept-Encoding') || '')) return new Response(brotliDecompressSync(new Uint8Array(f.body)), { headers });      // only local testing over plain http ends up here
+  return new Response(f.body, { headers: { ...headers, 'Content-Encoding': 'br' }, encodeBody: 'manual' });
 }
 
 export default {

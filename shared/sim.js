@@ -6,21 +6,22 @@ import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 
 export const TICK = 1 / 20;
 export const MAX_PLAYERS = 8;
-export const KINDS = ['naga', 'viper', 'cobra', 'fire', 'ice', 'storm', 'earth', 'mega'];
-export const FIRST_DRAGON = 3;
+export const KINDS = ['teacher', 'sub', 'principal', 'bot', 'fire', 'ice', 'storm', 'earth', 'mega'];
+export const FIRST_DRAGON = 4;             // everything from here on flies
 export const ELEMENTS = ['fire', 'ice', 'storm', 'earth'];
 // reach: how close it must be to strike. wind: seconds of warning before the hit lands.
 export const STAT = {
-  naga: { hp: 1, dmg: 28, size: 1, reach: 1.75, wind: 0.42, rest: 0.95 },
-  viper: { hp: 0.55, dmg: 18, size: 1, reach: 2, wind: 0.55, rest: 1.3 },
-  cobra: { hp: 4, dmg: 38, size: 1.5, reach: 2.3, wind: 0.6, rest: 1.6 },
+  teacher: { hp: 1, dmg: 28, size: 1, reach: 1.75, wind: 0.42, rest: 0.95 },
+  sub: { hp: 0.55, dmg: 18, size: 1, reach: 2, wind: 0.55, rest: 1.3 },
+  principal: { hp: 4, dmg: 38, size: 1.5, reach: 2.3, wind: 0.6, rest: 1.6 },
+  bot: { hp: 0.4, dmg: 13, size: 0.55, reach: 1.35, wind: 0.3, rest: 0.9 },
   fire: { hp: 1500, dmg: 34, speed: 10, size: 1 }, ice: { hp: 1400, dmg: 18, speed: 11, size: 0.95 },
   storm: { hp: 1300, dmg: 40, speed: 12, size: 0.9 }, earth: { hp: 2200, dmg: 40, speed: 8, size: 1.2 },
   mega: { hp: 6000, dmg: 44, speed: 9.5, size: 2.5 },
 };
 export const isDragon = k => KINDS.indexOf(k) >= FIRST_DRAGON;
 export const SHOTS = {                         // speed, gravity, blast radius, body radius
-  fire: { v: 19, g: 5, r: 2.9, s: 0.42 }, ice: { v: 27, g: 0, r: 0.9, s: 0.26 }, rock: { v: 18, g: 11, r: 2.6, s: 0.55 }, venom: { v: 15, g: 6, r: 1.3, s: 0.22 },
+  fire: { v: 19, g: 5, r: 2.9, s: 0.42 }, ice: { v: 27, g: 0, r: 0.9, s: 0.26 }, rock: { v: 18, g: 11, r: 2.6, s: 0.55 }, chalk: { v: 15, g: 6, r: 1.3, s: 0.22 },
 };
 const SHOT_KEYS = Object.keys(SHOTS);
 // What an enemy is doing, sent as one number so phones can pick the animation.
@@ -42,7 +43,7 @@ export class Game {
   constructor(random = Math.random) { this.rand = random; this.players = new Map(); this.time = 0; this.events = []; this.nextId = 1; this.field = newField(); this.reset(7); }
   reset(wait) {
     Object.assign(this, {
-      enemies: [], shots: [], zones: [], rings: [], drops: [], queue: [], wave: 0, phase: 'wait', timer: wait, spawnT: 0, flowT: 0, dropsLeft: 0,
+      enemies: [], shots: [], zones: [], rings: [], drops: [], queue: [], wave: 0, phase: 'wait', timer: wait, spawnT: 0, flowT: 0, dropsLeft: 0, bots: false,
       open: 0, boards: WINDOWS.map(() => BOARDS), box: { at: this.rand() < 0.5 ? 0 : 1, st: 0, t: 0, gun: 0, pid: 0, uses: 0 }, turret: { on: false, pid: 0, ammo: 10 }, insta: 0, double: 0, boards$: new Map(),
     });
     for (const p of this.players.values()) this.fresh(p);
@@ -121,7 +122,8 @@ export class Game {
     if (e.k === 'mega') for (const q of this.players.values()) this.earn(q, PTS.mega); else this.earn(p, pts);
     p.kills++; if (crit) p.heads++;
     this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), p.id, crit, e.x, e.y, e.z, pts * (this.double > 0 ? 2 : 1), gun);
-    if (drag) this.drop(e.x, e.z, e.k === 'mega' ? 'ammo' : null, true);
+    if (this.bots && !this.queue.length && !this.enemies.length) this.drop(e.x, e.z, 'ammo', true);           // the last robot always leaves a Max Ammo
+    else if (drag) this.drop(e.x, e.z, e.k === 'mega' ? 'ammo' : null, true);
     else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z)) { this.dropsLeft--; this.drop(e.x, e.z); }
   }
   remove(e) { const i = this.enemies.indexOf(e); if (i >= 0) this.enemies.splice(i, 1); }
@@ -173,41 +175,43 @@ export class Game {
 
   /* ----- rounds ----- */
   startWave() {
-    const w = ++this.wave, n = this.crowd(), many = 1 + 0.5 * (n - 1), q = this.queue = [], boss = w % 5 === 0;
-    let horde = Math.round(Math.min(5 + (w - 1) * 2.5, 34) * many * (boss ? 0.6 : 1));
-    const cobras = w >= 4 ? Math.round((w - 2) * 0.35 * many) : 0, vipers = w >= 2 ? Math.round(horde * 0.2) : 0;
-    for (let i = 0; i < horde; i++) q.push(i < cobras ? 'cobra' : i < cobras + vipers ? 'viper' : 'naga');
-    for (let i = q.length - 1; i > 0; i--) { const j = (this.rand() * (i + 1)) | 0;[q[i], q[j]] = [q[j], q[i]]; }
-    if (boss) q.unshift('mega'); else if (w >= 2) { const d = Math.min(5, 1 + Math.floor((w - 2) / 4) + (n > 2 ? 1 : 0)); for (let i = 0; i < d; i++) q.splice(2 + (this.rand() * (q.length - 2)) | 0, 0, ELEMENTS[(w - 2 + i) % 4]); }
-    this.phase = 'fight'; this.spawnT = 1.5; this.dropsLeft = 2 + Math.min(3, w >> 2); this.boards$.clear(); this.ev('W', w, boss ? 1 : 0);
+    const w = ++this.wave, n = this.crowd(), many = 1 + 0.5 * (n - 1), q = this.queue = [], boss = w % 10 === 0, bots = w % 10 === 5; this.bots = bots;
+    if (bots) for (let i = Math.round((12 + w * 0.8) * many); i > 0; i--) q.push('bot');                 // rounds 5, 15, 25: nothing but fast little robots
+    else {
+      const horde = Math.round(Math.min(5 + (w - 1) * 2.5, 34) * many * (boss ? 0.6 : 1)), heads = w >= 4 ? Math.round((w - 2) * 0.35 * many) : 0, subs = w >= 2 ? Math.round(horde * 0.2) : 0;
+      for (let i = 0; i < horde; i++) q.push(i < heads ? 'principal' : i < heads + subs ? 'sub' : 'teacher');
+      for (let i = q.length - 1; i > 0; i--) { const j = (this.rand() * (i + 1)) | 0;[q[i], q[j]] = [q[j], q[i]]; }
+      if (boss) q.unshift('mega'); else if (w >= 2) { const d = Math.min(5, 1 + Math.floor((w - 2) / 4) + (n > 2 ? 1 : 0)); for (let i = 0; i < d; i++) q.splice(2 + (this.rand() * (q.length - 2)) | 0, 0, ELEMENTS[(w - 2 + i) % 4]); }
+    }
+    this.phase = 'fight'; this.spawnT = 1.5; this.dropsLeft = 2 + Math.min(3, w >> 2); this.boards$.clear(); this.ev('W', w, boss ? 1 : bots ? 2 : 0);
     if (w === 10) { this.turret.on = true; for (const p of this.players.values()) p.death = 30; this.ev('10'); }
     for (const p of this.players.values()) if (p.down) this.raise(p, 1);
   }
   baseHp() { const w = this.wave; return w <= 10 ? 90 + 36 * (w - 1) : 414 * Math.pow(1.08, w - 10); }
   spawn(k, at) {
     const s = STAT[k], drag = isDragon(k), n = this.crowd(), e = { id: this.nextId++, k, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, t: 1, cd: 0.5, st: 0, n: 0, still: 0, dir: this.rand() < 0.5 ? -1 : 1, px: 1e9, pz: 1e9, seed: this.rand() * 6.28, speed: 0, win: -1 };
-    e.el = k === 'mega' ? ELEMENTS[((this.wave / 5 | 0) + 3) % 4] : k;
+    e.el = k === 'mega' ? ELEMENTS[((this.wave / 10 | 0) + 3) % 4] : k;
     if (drag) {
       const a = this.rand() * 6.283; Object.assign(e, { x: Math.cos(a) * 70, z: Math.sin(a) * 70, y: 24, t: 3.5, mode: 'orbit', ang: a });
-      e.max = e.hp = Math.round(s.hp * (k === 'mega' ? Math.pow(this.wave / 5, 0.85) * (1 + 0.65 * (n - 1)) : (1 + (this.wave - 2) * 0.16) * (1 + 0.15 * (n - 1))));
+      e.max = e.hp = Math.round(s.hp * (k === 'mega' ? Math.pow(this.wave / 6, 0.85) * (1 + 0.65 * (n - 1)) : (1 + (this.wave - 2) * 0.16) * (1 + 0.15 * (n - 1))));
     } else {
-      e.max = e.hp = Math.round(this.baseHp() * s.hp * (k === 'cobra' ? 1 + 0.2 * (n - 1) : 1));
+      e.max = e.hp = Math.round(this.baseHp() * s.hp * (k === 'principal' ? 1 + 0.2 * (n - 1) : 1));
       // Rounds 1 and 2 shamble, then more of them jog, then more of them run.
       const w = this.wave, r = this.rand(), run = clamp((w - 6) * 0.1, 0, 0.7), jog = clamp((w - 1) * 0.13, 0, 1);
-      e.top = k === 'cobra' ? 1.9 + Math.min(1, w * 0.05) : k === 'viper' ? 2.9 + Math.min(1.2, w * 0.08) : r < run ? 4.5 + this.rand() * 0.5 : r < jog ? 2.7 + this.rand() * 0.6 : 1.45 + this.rand() * 0.45;
+      e.top = k === 'bot' ? 4.6 + Math.min(1.4, w * 0.05) + this.rand() * 0.5 : k === 'principal' ? 1.9 + Math.min(1, w * 0.05) : k === 'sub' ? 2.9 + Math.min(1.2, w * 0.08) : r < run ? 4.5 + this.rand() * 0.5 : r < jog ? 2.7 + this.rand() * 0.6 : 1.45 + this.rand() * 0.45;
       if (at) Object.assign(e, { x: at.x, z: at.z, mode: 'rise', t: 1.5 }); else this.place(e);
       const p = this.target(e); if (p) e.yaw = Math.atan2(e.x - p.x, e.z - p.z);
     }
     this.enemies.push(e); this.ev('A', e.id, KINDS.indexOf(k), e.x, e.y, e.z); return e;
   }
-  // Puts a snake at a window or burrow near the players, coming up out of the ground.
+  // Puts a walker at a window or burrow near the players, coming up out of the ground.
   place(e) {
     Object.assign(e, { y: 0, win: -1, inside: false, next: null, speed: 0, still: 0, px: 1e9, pz: 1e9 });
     // Come from somewhere near the action: windows if anyone is in the bunker, burrows in open zones
     const zs = new Set(this.live().map(p => zoneOf(p.x, p.z))), spots = []; if (zs.has(0) || !this.open) WINDOWS.forEach((v, i) => spots.push(['w', i], ['w', i])); for (const b of BURROWS) if (zs.has(b[0]) && this.zoneOpen(b[0]) && !this.live().some(p => Math.hypot(p.x - b[1], p.z - b[2]) < 6)) spots.push(['b', b]);
     if (!spots.length) for (const b of BURROWS) if (this.zoneOpen(b[0])) spots.push(['b', b]);
     const [t, v] = spots.length ? spots[(this.rand() * spots.length) | 0] : ['w', 0];
-    if (t === 'w' && e.k !== 'cobra') { const o = WINDOWS[v], j = (this.rand() - 0.5) * 2.4; Object.assign(e, { x: o.from[0] + (o.nz ? j : 0), z: o.from[1] + (o.nx ? j : 0), win: v, mode: 'rise', t: 1.3, next: 'window' }); } else { const b = t === 'b' ? v : BURROWS.find(q => this.zoneOpen(q[0])) || [0, 0, 11]; Object.assign(e, { x: b[1] + this.rand() - 0.5, z: b[2] + this.rand() - 0.5, mode: 'rise', t: 1.6 }); }
+    if (t === 'w' && e.k !== 'principal') { const o = WINDOWS[v], j = (this.rand() - 0.5) * 2.4; Object.assign(e, { x: o.from[0] + (o.nz ? j : 0), z: o.from[1] + (o.nx ? j : 0), win: v, mode: 'rise', t: 1.3, next: 'window' }); } else { const b = t === 'b' ? v : BURROWS.find(q => this.zoneOpen(q[0])) || [0, 0, 11]; Object.assign(e, { x: b[1] + this.rand() - 0.5, z: b[2] + this.rand() - 0.5, mode: 'rise', t: 1.6 }); }
   }
   target(e) { let best = null, bd = 1e9; for (const p of this.live()) { const d = Math.hypot(p.x - e.x, p.z - e.z) - (e.angry === p.id ? 5 : 0); if (d < bd) { bd = d; best = p; } } return best; }
 
@@ -229,12 +233,12 @@ export class Game {
       this.spawnT -= dt;
       if (this.queue.length && this.spawnT <= 0) {
         const k = this.queue[0], drag = isDragon(k), room = drag ? this.enemies.filter(e => isDragon(e.k)).length < (this.crowd() > 2 ? 3 : 2) : this.enemies.filter(e => !isDragon(e.k)).length < Math.min(20, 9 + this.crowd() * 3);
-        if (room) { this.spawn(this.queue.shift()); this.spawnT = Math.max(0.35, 2.1 - this.wave * 0.14) / (1 + 0.25 * (this.crowd() - 1)); } else { this.queue.push(this.queue.shift()); this.spawnT = 0.4; }
+        if (room) { this.spawn(this.queue.shift()); this.spawnT = Math.max(0.35, this.bots ? 0.7 : 2.1 - this.wave * 0.14) / (1 + 0.25 * (this.crowd() - 1)); } else { this.queue.push(this.queue.shift()); this.spawnT = 0.4; }
       }
       if (!this.queue.length && !this.enemies.length) { this.phase = 'wait'; this.timer = 9; this.ev('C', this.wave); for (const p of this.players.values()) { p.pts += PTS.round; if (p.down) this.raise(p, 1); } }
     }
     if ((this.flowT -= dt) <= 0) { this.flowT = 0.25; flow(this.field, this.live(), this.open); }
-    for (const e of [...this.enemies]) { const p = this.target(e); if (isDragon(e.k)) this.stepDragon(e, p, dt); else this.stepSnake(e, p, dt); }
+    for (const e of [...this.enemies]) { const p = this.target(e); if (isDragon(e.k)) this.stepDragon(e, p, dt); else this.stepWalker(e, p, dt); }
     this.stepHazards(dt);
   }
   stepDown(p, dt) {
@@ -246,7 +250,7 @@ export class Game {
   }
 
   /* ----- the horde ----- */
-  stepSnake(e, p, dt) {
+  stepWalker(e, p, dt) {
     const s = STAT[e.k]; e.t -= dt; e.cd -= dt; e.stunCd = (e.stunCd || 0) - dt;
     if (e.mode === 'rise') { e.st = ST.rise; if (e.t <= 0) e.mode = e.next || 'hunt'; return; }
     if (e.mode === 'stun') { e.st = ST.stun; if (e.t <= 0) e.mode = e.after || (e.win >= 0 && !e.inside ? 'window' : 'hunt'); return; }
@@ -257,7 +261,7 @@ export class Game {
       if (e.mode === 'window') { e.mode = 'tear'; e.t = 0.9; }
       if (this.boards[e.win] <= 0) { Object.assign(e, { mode: 'climb', t: 1.15, sx: e.x, sz: e.z }); return; }
       e.st = ST.tear;                                                    // tears boards, and claws anyone who stands too close
-      if (e.t <= 0) { const v = this.live().find(q => Math.hypot(q.x - w.inn[0], q.z - w.inn[1]) < 1.0); if (v && e.cd <= 0 && this.boards[e.win] < 4) { e.cd = 1.6; this.hurt(v, s.dmg * 0.6, e.x, e.z, 'claw'); } this.boards[e.win]--; e.t = 1.25; this.ev('W-', e.win, this.boards[e.win]); }
+      if (e.t <= 0) { const v = this.live().find(q => Math.hypot(q.x - w.inn[0], q.z - w.inn[1]) < 1.0); if (v && e.cd <= 0 && this.boards[e.win] < 4) { e.cd = 1.6; this.hurt(v, s.dmg * 0.6, e.x, e.z, 'claw'); } this.boards[e.win]--; e.t = e.k === 'bot' ? 0.6 : 1.25; this.ev('W-', e.win, this.boards[e.win]); }
       return;
     }
     if (e.mode === 'climb') { e.st = ST.climb; const w = WINDOWS[e.win], u = clamp(1 - e.t / 1.15, 0, 1); e.x = e.sx + (w.inn[0] - e.sx) * u; e.z = e.sz + (w.inn[1] - e.sz) * u; e.y = Math.sin(u * Math.PI) * 0.95; if (e.t <= 0) { e.y = 0; e.mode = 'hunt'; e.inside = true; } return; }
@@ -267,11 +271,11 @@ export class Game {
       return;
     }
     if (e.mode === 'strike') { e.st = ST.strike; if (e.t <= 0) e.mode = 'hunt'; return; }
-    if (e.mode === 'spit') { e.st = ST.aim; e.speed = 0; if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -3 * dt, 3 * dt); if (e.t <= 0) { e.mode = 'hunt'; e.sp = 5 + this.rand() * 2; if (p) this.shoot('venom', e.x, e.y + 2, e.z, p, 22); } return; }
+    if (e.mode === 'spit') { e.st = ST.aim; e.speed = 0; if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -3 * dt, 3 * dt); if (e.t <= 0) { e.mode = 'hunt'; e.sp = 5 + this.rand() * 2; if (p) this.shoot('chalk', e.x, e.y + 2, e.z, p, 22); } return; }
     e.st = ST.walk; if (!p) { e.speed = 0; return; }
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, up = Math.abs(p.y - e.y);
     if (d < s.reach * 0.92 + stretch(p, e) && up < (p.fl & 16 ? 1.5 : 2.4) && e.cd <= 0) { e.mode = 'wind'; e.t = s.wind; this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); return; }
-    if (e.k === 'cobra' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.open)) { e.mode = 'spit'; e.t = 0.9; return; }
+    if (e.k === 'principal' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.open)) { e.mode = 'spit'; e.t = 0.9; return; }
     // Wedged somewhere it cannot get out of? Dig down and come up nearer, so a round can always be finished.
     if (d < 3.2 || Math.hypot(e.x - e.px, e.z - e.pz) > 1.2) { e.px = e.x; e.pz = e.z; e.still = 0; } else if ((e.still += dt) > 9) { this.place(e); return; }
     let dir = d < 9 && up < 1.2 && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.open) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
@@ -280,7 +284,7 @@ export class Game {
   }
   advance(e, dx, dz, top, dt) {
     let sx = dx, sz = dz;                                                  // spread out instead of stacking up
-    for (const q of this.enemies) if (q !== e && !isDragon(q.k) && q.mode !== 'climb') { const ax = e.x - q.x, az = e.z - q.z, l = Math.hypot(ax, az), R = e.k === 'cobra' || q.k === 'cobra' ? 1.7 : 1.15; if (l < R && l > 0.01) { const f = (R - l) / R * 1.5; sx += ax / l * f; sz += az / l * f; } }
+    for (const q of this.enemies) if (q !== e && !isDragon(q.k) && q.mode !== 'climb') { const ax = e.x - q.x, az = e.z - q.z, l = Math.hypot(ax, az), R = e.k === 'principal' || q.k === 'principal' ? 1.7 : 1.15; if (l < R && l > 0.01) { const f = (R - l) / R * 1.5; sx += ax / l * f; sz += az / l * f; } }
     const want = Math.atan2(-sx, -sz), off = angDiff(e.yaw, want); e.yaw += clamp(off, -4.2 * dt, 4.2 * dt);
     const lurch = e.top < 2.4 ? 1 + 0.35 * Math.sin(this.time * 3.4 + e.seed) : 1, go = top * lurch * Math.max(0.15, Math.cos(clamp(off, -1.4, 1.4)));
     e.speed += (go - e.speed) * Math.min(1, dt * 5); e.x -= Math.sin(e.yaw) * e.speed * dt; e.z -= Math.cos(e.yaw) * e.speed * dt;
