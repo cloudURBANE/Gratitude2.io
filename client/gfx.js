@@ -67,7 +67,7 @@ vec3 film(vec3 c){ c=c*uExp*1.12; float p=max(c.r,max(c.g,c.b)); c=mix(c,vec3(p)
 vec2 skyUV(vec3 d){ return vec2(atan(d.z,d.x)*.1591549+uSkyRot, 1.-min(.998,acos(clamp(d.y,-1.,1.))/1.8151424)); }
 vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; c*=c; float l=dot(c,vec3(.3,.59,.11)); return max(mix(vec3(l),c,1.12),0.)*vec3(1.04,.98,.93)*.92; }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.45,.43,.44)+vec3(.24,.12,.02)*s*s+vec3(.85,.52,.26)*pow(s,9.); }
-vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-10.,0.)*.0088*exp(-max(uEye.y+r.y*d*.5,0.)*.075)); return mix(c,haze(r),f); }      // dust hangs low, glows toward the sun and turns blue-grey away from it
+vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-10.,0.)*.0074*exp(-max(uEye.y+r.y*d*.5,0.)*.075)); return mix(c,haze(r),f); }      // dust hangs low, glows toward the sun and turns blue-grey away from it
 `;
 const VERT = `
 attribute vec4 aCol; attribute float aAO; uniform vec4 uFit; uniform float uUS,uT; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,vFlag;
@@ -127,8 +127,11 @@ void main(){
 #ifdef GROUND
   vec4 t1=texture(uAlb,vec3(vUv*1.13+.3,1.)); vec3 m1=texture(uNrm,vec3(vUv*1.13+.3,1.)).xyz; float hz=(t.g-t1.g)*1.6; float g=smoothstep(.35,.65,vTint.r+hz*.5); vec4 big=texture(uAlb,vec3(vUv*.13,0.)); t=mix(t,t1,g)*(.74+big.g*.95); m=mix(m,m1,g); tint=vec3(vTint.g);
   vec3 k=texture(uMask,(vW.xz-vec2(-23.,-28.))/vec2(62.,56.)).rgb; float ds=smoothstep(.36,.68,k.g*.92+(.36-t.g)*1.5+(big.g-.27)*.9);      // blown sand lies in the low places first
-  t.rgb*=1.-k.b*.42; t.rgb=mix(t.rgb,vec3(.74,.6,.45)*(.72+big.g*.4+t.g*.5),ds*.88); m.z=mix(m.z,.96,ds); ao*=k.r;
-#ifndef LOW
+  t.rgb*=1.-k.b*.42; m.z=mix(m.z,.96,ds); ao*=k.r;
+#ifdef LOW
+  t.rgb=mix(t.rgb,vec3(.74,.6,.45)*(.72+big.g*.4+t.g*.5),ds*.88);
+#else
+  vec3 sq=vec3(vW.xz*.41,19.); t.rgb=mix(t.rgb,texture(uAlb,sq).rgb*(.98+big.g*.75),ds*.94); m.xy=mix(m.xy,texture(uNrm,sq).xy,ds);
   float rp=dot(vW.xz,vec2(7.,4.3))+sin(vW.x*1.3+vW.z*.7)*1.4+sin(vW.z*2.1-vW.x*.6)*.8, rf=ds*smoothstep(26.,5.,dist); m.xy=mix(m.xy,vec2(.5)+vec2(.42,-.26)*cos(rp)*.42*smoothstep(.35,.9,ds),rf*.75); t.rgb*=1.+sin(rp)*.045*rf;
 #endif
 #endif
@@ -141,7 +144,7 @@ void main(){
     t.rgb*=mix(.74+s1.g*.85,1.,room*.4);      // broad patches of wear, so no two repeats of a texture match
     float n1=(s1.g-.3)*1.6+(t.g-.36)*.7, ds=mix((1.-up)*smoothstep(.62,.04,h*(1.5+room*3.)+n1*.55)*.85, mix(smoothstep(.28,.75,.42+n1)*.62*(1.-room*.8), smoothstep(.3,.72,k.g+(.4-t.g)*.8),on), up)*(vL>13.5?.35:1.);      // sand banks up against walls and settles on ledges
     t.rgb=mix(t.rgb*(1.-k.b*on*.45),vec3(.72,.585,.44)*(.8+s1.g*.55),ds); m.xy=mix(m.xy,vec2(.5),ds*.7); m.z=mix(m.z,.96,ds)-k.b*on*.25; t.a*=1.-ds; ao*=mix(1.,k.r,on)*(1.-.42*exp(-h*7.)*(1.-up));
-    if(uFine>.5&&(vL<4.5||vL==7.)){ vec3 q=vec3(vUv*(vL==2.?6.3:4.1)+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(vL==2.?48.:17.,3.,dist); t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.5*f*(1.-ds); m.xy+=(texture(uNrm,q).xy-.5)*.75*f; }      // a second, finer grain close up
+    if(uFine>.5&&(vL<4.5||vL==7.||vL==21.)){ vec3 q=vec3(vUv*(vL==2.?6.3:4.1)+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(vL==2.?48.:17.,3.,dist); t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.5*f*(1.-ds); m.xy+=(texture(uNrm,q).xy-.5)*.75*f; }      // a second, finer grain close up
 #endif
   }
 #endif

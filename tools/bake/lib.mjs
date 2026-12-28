@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { MeshoptSimplifier as MS } from 'meshoptimizer';
 import { readFileSync } from 'node:fs';
 await MS.ready;
-export const L = { sand: 0, crack: 1, cliff: 2, block: 3, plaster: 4, wood: 5, rust: 6, floor: 7, cloth: 8, leather: 9, scales: 10, steel: 11, cactus: 12, bone: 13, pistol: 14, rifle: 15, rifle2: 16, katana: 17, barrel: 18, crate: 19, chest: 20, boulder: 21, milcrate: 22, trunk: 23 };
+export const L = { sand: 0, crack: 1, cliff: 2, block: 3, plaster: 4, wood: 5, rust: 6, floor: 7, cloth: 8, leather: 9, scales: 10, steel: 11, cactus: 12, bone: 13, pistol: 14, rifle: 15, rifle2: 16, katana: 17, barrel: 18, drift: 19, chest: 20, rock: 21, milcrate: 22, trunk: 23 };
 export const GLOW = 1, TEAM = 2, LAMP = 3, PAINT = 4;     // flags: creature glow colour, player colour, emits its own tint, keeps its own tint whatever the creature's palette
-export const TILE = [3.2, 2.6, 6, 3, 3.2, 1.7, 2, 3.4, 0.4, 0.6, 0.34, 0.28, 0.24, 0.8];
+export const TILE = [3.2, 2.6, 6, 3, 3.2, 1.7, 2, 3.4, 0.4, 0.6, 0.34, 0.28, 0.24, 0.8]; TILE[21] = 3.4;
 export const V = {
   add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len: a => Math.hypot(a[0], a[1], a[2]), norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
@@ -63,7 +63,7 @@ function dist(p, x, y, z) {
   if (p.a) { const px = x - p.a[0], py = y - p.a[1], pz = z - p.a[2], t = clamp((px * p.d[0] + py * p.d[1] + pz * p.d[2]) / p.L2); return Math.hypot(px - p.d[0] * t, (py - p.d[1] * t), pz - p.d[2] * t) - (p.ra + (p.rb - p.ra) * t); }
   const X = x - p.c[0], Y = y - p.c[1], Z = z - p.c[2], m = p.m, u = (m[0] * X + m[4] * Y + m[8] * Z) / p.r[0], v = (m[1] * X + m[5] * Y + m[9] * Z) / p.r[1], w = (m[2] * X + m[6] * Y + m[10] * Z) / p.r[2], l = Math.hypot(u, v, w); if (l < 1e-6) return -Math.min(...p.r); const g = Math.hypot(u / p.r[0], v / p.r[1], w / p.r[2]); return l * (l - 1) / g;
 }
-export function sculpt(list, { cell, tris, detail, pad = 0.12, color, bones, soft = 0.05, uv, err = 1, wide = 0 }) {
+export function sculpt(list, { cell, tris, detail, pad = 0.12, color, bones, soft = 0.05, uv, err = 1, wide = 0, tile = 0 }) {
   list = list.map(p => parts({ k: 0.04, bone: 0, layer: L.scales, ...p })); const solid = list.filter(p => !p.cut), cuts = list.filter(p => p.cut);
   // Big sculptures ask only the parts within reach of a spot: they are sorted into squares seen from above
   const near = new Map(), SQ = 3, pool = !wide ? null : (x, z) => { const i = Math.floor(x / SQ), j = Math.floor(z / SQ), k = i * 8192 + j; let l = near.get(k); if (!l) near.set(k, l = solid.filter(p => { const R = p.a ? Math.max(p.ra, p.rb) : Math.max(...p.r), A = p.a || p.c, b = p.b || p.c, X = (i + 0.5) * SQ, Z = (j + 0.5) * SQ, m = R + SQ * 0.71 + wide; return X > Math.min(A[0], b[0]) - m && X < Math.max(A[0], b[0]) + m && Z > Math.min(A[2], b[2]) - m && Z < Math.max(A[2], b[2]) + m; })); return l; };
@@ -88,9 +88,9 @@ export function sculpt(list, { cell, tris, detail, pad = 0.12, color, bones, sof
   });
   const m = new Mesh(), seen = new Map(), corner = (v, uvc, key, part) => { const K = v + '|' + key; if (seen.has(K)) return seen.get(K); const q = verts[v], c = color ? color(q.p, q.n, part, q.ao) : part.tint || [1, 1, 1], r = m.vert(q.p, q.n, uvc, c, part.layer, { flag: part.flag, ao: q.ao, b: q.b, w: q.w }); seen.set(K, r); return r; };
   for (let i = 0; i < out.length; i += 3) {
-    const t = [out[i], out[i + 1], out[i + 2]].map(v => map.get(v)), part = verts[t[0]].part, bn = bones && bones[typeof part.bone === 'number' ? part.bone : part.bone[0][0]];
-    if (!bn || uv === 'box') { const fn = V.cross(V.sub(verts[t[1]].p, verts[t[0]].p), V.sub(verts[t[2]].p, verts[t[0]].p)), a = fn.map(Math.abs), ax = a[1] > a[0] && a[1] > a[2] ? 1 : a[0] > a[2] ? 0 : 2; m.tri(...t.map(v => corner(v, boxUV(verts[v].p, fn, 1 / TILE[part.layer], {}), 'x' + ax + (fn[ax] > 0) + part.layer, part))); continue; }
-    const ax = V.norm(V.sub(bn.b, bn.a)), sx = V.norm(V.cross(bn.up, ax)), uy = V.cross(ax, sx), T = (bn.tile || 1) * TILE[part.layer], wr = Math.max(1, Math.round((bn.wrap || 0.6) / T)), g = t.map(v => { const q = V.sub(verts[v].p, bn.a); return [Math.atan2(V.dot(q, sx), V.dot(q, uy)) / 6.28319, V.dot(q, ax)]; });
+    const t = [out[i], out[i + 1], out[i + 2]].map(v => map.get(v)), own = verts[t[0]].part, bn = bones && bones[typeof own.bone === 'number' ? own.bone : own.bone[0][0]];
+    if (!bn || uv === 'box') { const fn = V.cross(V.sub(verts[t[1]].p, verts[t[0]].p), V.sub(verts[t[2]].p, verts[t[0]].p)), a = fn.map(Math.abs), ax = a[1] > a[0] && a[1] > a[2] ? 1 : a[0] > a[2] ? 0 : 2, part = ax === 1 && own.lid ? own.lid : own; m.tri(...t.map(v => corner(v, boxUV(verts[v].p, fn, 1 / (tile || TILE[part.layer]), {}), 'x' + ax + (fn[ax] > 0) + part.layer, part))); continue; }
+    const part = own, ax = V.norm(V.sub(bn.b, bn.a)), sx = V.norm(V.cross(bn.up, ax)), uy = V.cross(ax, sx), T = (bn.tile || 1) * TILE[part.layer], wr = Math.max(1, Math.round((bn.wrap || 0.6) / T)), g = t.map(v => { const q = V.sub(verts[v].p, bn.a); return [Math.atan2(V.dot(q, sx), V.dot(q, uy)) / 6.28319, V.dot(q, ax)]; });
     for (const k of [1, 2]) g[k][0] -= Math.round(g[k][0] - g[0][0]); m.tri(...t.map((v, k) => corner(v, [g[k][0] * wr, ((bn.at || 0) + g[k][1]) / T], [part.bone, part.layer, Math.round(g[k][0] * 64)].join(), part)));
   }
   void e; return m;
@@ -110,10 +110,10 @@ export function pack(meshes) {
   const chunks = [], head = {}; let at = 0; const put = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), o = at; chunks.push(b); at += b.length; if (at % 4) { chunks.push(Buffer.alloc(4 - at % 4)); at += 4 - at % 4; } return o; };
   for (const [name, m] of Object.entries(meshes)) {
     const key = new Map(), V2 = [], ix = [], near = m.fine ? 20000 : 2000; for (const i of m.t) { const v = m.v[i], k = [...v.p.map(x => Math.round(x * near)), ...v.n.map(x => Math.round(x * 60)), ...v.uv.map(x => Math.round(x * 1000)), ...v.tint.map(x => Math.round(x * 100)), v.layer, v.flag, ...v.b].join(); let q = key.get(k); if (q === undefined) { key.set(k, q = V2.length); V2.push(v); } ix.push(q); }
-    let I = new Uint32Array(ix); const n = V2.length; const lo = [0, 1, 2].map(i => V2.reduce((a, v) => Math.min(a, v.p[i]), 1e9)), hi = [0, 1, 2].map(i => V2.reduce((a, v) => Math.max(a, v.p[i]), -1e9)), c = lo.map((v, i) => (v + hi[i]) / 2), s = Math.max(...hi.map((v, i) => v - lo[i])) / 2 || 1;
-    const P = new Int16Array(n * 4), N = new Int8Array(n * 4), U = new Int16Array(n * 2), C = new Uint8Array(n * 4), skin = V2.some(v => v.b.some(b => b > 0)), B = skin && new Uint8Array(n * 4), W = skin && new Uint8Array(n * 4), us = Math.max(1, ...V2.map(v => Math.max(Math.abs(v.uv[0]), Math.abs(v.uv[1]))));
-    const fine = m.fine ? 0.00004 : s > 10 ? 0.004 : s > 2 ? 0.0015 : 0.00015, step = Math.max(1, Math.round(fine / s * 32767)), us2 = Math.max(1, Math.round(32767 / us / 700)), qn = (x, q, m) => clamp(Math.round(x / q) * q, -m, m);   // drop bits nobody can see
-    V2.forEach((v, i) => { for (let k = 0; k < 3; k++) { P[i * 4 + k] = qn((v.p[k] - c[k]) / s * 32767, step, 32767); N[i * 4 + k] = qn(v.n[k] * 124, m.fine ? 2 : 4, 124); C[i * 4 + k] = clamp(Math.round(v.tint[k] * 127.5 / 4) * 4, 0, 255); if (skin) { B[i * 4 + k] = v.b[k]; W[i * 4 + k] = Math.round(v.w[k] * 31) * 8; } } N[i * 4 + 3] = Math.round(v.ao * 31) * 4; U[i * 2] = qn(v.uv[0] / us * 32767, us2, 32767); U[i * 2 + 1] = qn(v.uv[1] / us * 32767, us2, 32767); C[i * 4 + 3] = v.layer | v.flag << 5; });
+    let I = new Uint32Array(ix); const n = V2.length; const lo = [0, 1, 2].map(i => V2.reduce((a, v) => Math.min(a, v.p[i]), 1e9)), hi = [0, 1, 2].map(i => V2.reduce((a, v) => Math.max(a, v.p[i]), -1e9)), c = lo.map((v, i) => (v + hi[i]) / 2); let s = Math.max(...hi.map((v, i) => v - lo[i])) / 2 || 1;
+    const P = new Int16Array(n * 4), N = new Int8Array(n * 4), U = new Int16Array(n * 2), C = new Uint8Array(n * 4), skin = V2.some(v => v.b.some(b => b > 0)), B = skin && new Uint8Array(n * 4), W = skin && new Uint8Array(n * 4); let us = Math.max(1, ...V2.map(v => Math.max(Math.abs(v.uv[0]), Math.abs(v.uv[1]))));
+    const rough = s > 10 ? 6 : 4, fine = m.fine ? 0.00004 : s > 10 ? 0.004 : s > 2 ? 0.0015 : 0.00015, step = Math.max(1, Math.round(fine / s * 32767)), us2 = Math.max(1, Math.round(32767 / us / (s > 10 ? 320 : 700))), qn = (x, q, m) => clamp(Math.round(x / q) * q, -m, m); s *= step; us *= us2;   // drop bits nobody can see: a coarser scale, so the numbers stay small and pack tightly
+    V2.forEach((v, i) => { for (let k = 0; k < 3; k++) { P[i * 4 + k] = qn((v.p[k] - c[k]) / s * 32767, 1, 32767); N[i * 4 + k] = qn(v.n[k] * 124, m.fine ? 2 : rough, 124); C[i * 4 + k] = clamp(Math.round(v.tint[k] * 127.5 / 4) * 4, 0, 255); if (skin) { B[i * 4 + k] = v.b[k]; W[i * 4 + k] = Math.round(v.w[k] * 31) * 8; } } N[i * 4 + 3] = Math.round(v.ao * 31) * 4; U[i * 2] = qn(v.uv[0] / us * 32767, 1, 32767); U[i * 2 + 1] = qn(v.uv[1] / us * 32767, 1, 32767); C[i * 4 + 3] = v.layer | v.flag << 5; });
     if (n < 65536) I = new Uint16Array(I); head[name] = { n, i: I.length, c, s, us, P: put(P), N: put(N), U: put(U), C: put(C), I: put(I), ...(skin ? { B: put(B), W: put(W) } : {}) };
   }
   return { head, bin: Buffer.concat(chunks) };
