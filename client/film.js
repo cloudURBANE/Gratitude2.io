@@ -1,13 +1,14 @@
 // The intro film. playFilm() always settles ('ended' | 'skipped' | 'failed'), never throws and leaves nothing behind.
 // While it runs <body> has the class "film": the 3D scene must not be drawn then, old phones cannot decode and render at once.
 import { opt } from './state.js';
+import { offline } from './offline.js';
 const URL_ = 'film/intro.mp4?v=1', POSTER = 'film/poster.jpg?v=1', STALL = 3000, RATIO = 16 / 9, KEEP = 0.74;      // KEEP: how much of the width a tall screen must still show
 let got = null;                                                // the download under way: { blob, part, stop, done }
 const thrifty = () => { const c = navigator.connection; return !!(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) || matchMedia('(prefers-reduced-motion: reduce)').matches; };
 
 // Fetch early (menu idle, say) and the film starts the moment it is asked for. Safe to call often.
 export function preloadFilm() {
-  if (got || thrifty() || window.SOLO_ONLY) return got;
+  if (got || offline() || thrifty() || window.SOLO_ONLY) return got;
   const c = new AbortController(), g = got = { blob: null, part: 0, moved: performance.now(), dead: false, stop: () => { g.dead = true; if (!g.blob) c.abort(); } };
   g.done = (async () => {
     const r = await fetch(URL_, { signal: c.signal }); if (!r.ok || !/^video\//.test(r.headers.get('content-type') || '')) throw 0;
@@ -22,7 +23,7 @@ export function dropFilm() { if (got) got.stop(); got = null; }
 
 // Call it inside a tap: that tap is what lets the phone play sound.
 export function playFilm(host, { skipAfter = 2 } = {}) {
-  if (thrifty() || window.SOLO_ONLY || !host) { dropFilm(); return Promise.resolve('failed'); }
+  if (offline() || thrifty() || window.SOLO_ONLY || !host) { dropFilm(); return Promise.resolve('failed'); }
   return new Promise(resolve => {
     const v = document.createElement('video'), box = document.createElement('div'), bar = document.createElement('i'), hint = document.createElement('button'), body = document.body, t0 = performance.now(); let url = '', over = false, going = false, last = -1, moved = t0, shown = 0, tick = 0, muted = !opt.sound;
     box.style.cssText = `position:fixed;top:0;right:0;bottom:0;left:0;z-index:90;overflow:hidden;background:#05060a url("${POSTER}") center/cover no-repeat;touch-action:manipulation;transition:opacity .35s;cursor:pointer`;
