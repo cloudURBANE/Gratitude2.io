@@ -44,9 +44,9 @@ def skull(parent, s=0.115, eye=(0.35, 1.0, 0.25), wide=1.0, brow=0.0, jaw_open=0
         for i in range(10):
             a = (i - 4.5) / 4.5; x = a * .40 * wide; y = -.90 + .34 * abs(a) ** 2.3; w = .046 if abs(a) > .3 else (.050 if up else .044); h = (.085 if up else .078) * (1.12 if abs(a) < .2 else 1) * (1 + .12 * math.sin(i * 7.3 + up)); o = mesh('tooth', sculpt(T(w, h, .042), .008, .02), tooth, parent=root if up else jaw)
             o.location = (x, y, -.68 + .012 * math.sin(i * 5)) if up else (x * .93, y - .05 + .03, -.835 + .28 + .012 * math.sin(i * 3)); o.rotation_euler = (0 if up else PI, .06 * math.sin(i * 11), -a * .75)
-    dark = M('dark', dark_mat); prim('ball', 'inside', dark, (0, -.36, -.05), size=(.95 * wide, .72, .72), parent=root)
+    dark = M('dark', dark_mat); prim('ball', 'inside', dark, (0, -.24, -.05), size=(1.1 * wide, .72, .72), parent=root)
     eyes = []
-    for q in (-1, 1): g = glow('eye', eye, 1.0); e = prim('ball', 'eye', g, (q * .33 * wide, -.735, -.02), size=(.20, .12, .20), parent=root); l = light('POINT', (q * .33 * wide, -.84, -.02), eye, 1.0, .05 * s, parent=root); eyes.append((g.node_tree.nodes['Emission'].inputs['Strength'], l.data))
+    for q in (-1, 1): g = glow('eye', eye, 1.0); e = prim('ball', 'eye', g, (q * .33 * wide, -.735, -.02), size=(.25, .15, .25), parent=root); l = light('POINT', (q * .33 * wide, -.84, -.02), eye, 1.0, .05 * s, parent=root); eyes.append((g.node_tree.nodes['Emission'].inputs['Strength'], l.data))
     def lit(k):                                                # 0..1 eye power
         for a, l in eyes: a.default_value = 45 * k + .02; l.energy = 0.10 * k * (s / .115) ** 2
     lit(1); return dict(root=root, jaw=jaw, lit=lit, eyes=eyes)
@@ -155,7 +155,7 @@ def teacher(kind, at=(0, 0, 0), rot=0):
         bk = M('board', cloth_mat, 'board', (.022, .02, .032), (.012, .010, .02), 40, .8); cloth(loft([(.52, 0, .10, .90, 1.06), (.80, 0, .11, .86, 1.0), (1.02, 0, .12, .72, .84)], 30, 160, power=2.05), 'cap', bk, None, .05, parent=H); b = prim('box', 'top', bk, (0, .10, 1.10), (.10, -.06, PI / 4), (2.0, 2.0, .07), .025, parent=H); gold = M('goldc', cloth_mat, 'goldc', (.85, .52, .10), (.6, .34, .05), 60, .8, None, .5); tas = empty('tassel', (0, .10, 1.16), parent=H); mesh('cord', tube([(0, 0, 0, .022), (.55, -.45, .02, .022), (1.0, -.78, -.02, .022), (1.06, -.82, -.25, .022)], 40, 8), gold, parent=tas); mesh('fringe', join(*[tube([(1.06 + .02 * math.cos(x), -.82 + .02 * math.sin(x), -.24, .014), (1.06 + .06 * math.cos(x), -.82 + .06 * math.sin(x), -.42, .014), (1.06 + .10 * math.cos(x * 1.1), -.82 + .10 * math.sin(x), -.78, .010)], 14, 5) for x in np.linspace(0, 2 * PI, 26)]), gold, parent=tas); prim('ball', 'knob', gold, (0, .10, 1.17), size=(.12, .12, .09), parent=H)
     arms = {}; k = 1 if kind != 'marrow' else 1.24
     for q in (1, -1): arms[q] = empty('arm', (q * .205 * k, .01, 1.40), parent=body)
-    root.scale = (big,) * 3; root.rotation_mode = 'XYZ'; return dict(root=root, body=body, head=head, jaw=sk['jaw'], lit=sk['lit'], arm=arms, armkw=arm, kind=kind)
+    root.scale = (big,) * 3; root.rotation_mode = 'XYZ'; return dict(root=root, body=body, head=head, eyes=sk['eyes'], jaw=sk['jaw'], lit=sk['lit'], arm=arms, armkw=arm, kind=kind)
 def arm_pose(T, q, el, wr, pose, hrot=(0, 0, 0), prop=None):   # elbow and wrist relative to the shoulder pivot (x is outward)
     p = T['arm'][q]; E, W = V(q * el[0], el[1], el[2]), V(q * wr[0], wr[1], wr[2]); kw = dict(T['armkw']); st = (0.0 if q > 0 else PI) if T['kind'] == 'coach' else None; sleeve(p, (0, 0, 0), E, W, kw['r0'], kw['r1'], kw['mat'], q * 3 + 5, st, kw.get('cuff', 1.0))
     d = W - E; d /= np.linalg.norm(d); w = empty('wrist', tuple(W + d * .01), parent=p); w.rotation_mode = 'QUATERNION'; w.rotation_quaternion = Vector(d).to_track_quat('-Z', 'Y') @ Euler(hrot).to_quaternion(); hand(w, pose, side=-q); T.setdefault('wrist', {})[q] = w; return w
