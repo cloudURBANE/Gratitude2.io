@@ -67,11 +67,11 @@ function poseMan(e, dt, t, eye, near) {
   const lame = limp * mv * max(0, u.bad ? -s1 : s1), lside = u.bad ? -1 : 1, bounce = coach ? abs(s1) * 0.1 * mv - 0.02 : -abs(c1) * 0.03 * mv;
   // trunk
   const lean = K.lean + run * (coach ? 0.05 : 0.24) + lame * 0.12, pull = sin(t * 5 + e.seed), hipY = D.hip * (0.965 - (coach ? 0 : run * 0.04)) + bounce * big - lame * 0.055 - (W * (coach ? 0.16 : 0.07) + H * 0.12 + Z * 0.1 + Q * 0.03 + max(0, -u.fl) * 0.1) * big + idle * 0.006 - C * 0.3 - deep;
-  aimAt(FB, yaw, 0, 0); set(T0, e.x, e.y, e.z); at(P[0], T0, FB, s1 * 0.05 * mv * big + (1 - mv) * idle * 0.018, hipY, -H * 0.26 * big + W * 0.12 * big - run * 0.03);
+  aimAt(FB, yaw, 0, 0); set(T0, e.x, e.y, e.z); at(P[0], T0, FB, s1 * 0.05 * mv * big + (1 - mv) * idle * 0.018, hipY, -H * 0.1 * big + W * 0.14 * big - run * 0.03);
   aimAt(F0, yaw + c1 * 0.13 * mv - W * 0.2 + H * 0.2, lean * 0.45 + H * 0.3 - W * 0.12 + C * 0.75 - Z * 0.15, -s1 * 0.05 * mv - lame * 0.1 * lside); at(P[1], P[0], F0, 0, D.s1, 0); copy(Y[0], F0.f);
   for (let i = 0; i < 4; i++) { const q = D.ring[i]; at(P[27 + i], P[0], F0, q[0], q[1], q[2]); copy(Y[18 + i], F0.f); }
   const twist = -c1 * (0.17 + run * 0.12) * mv - W * 0.5 + H * 0.55 + Q * pull * 0.3 + u.fy * 0.5 + M * 0.5 - u.toss * 0.7 + G * sin(t * 9 + e.seed) * 0.2;
-  aimAt(F1, yaw + twist, lean + 0.06 + H * 0.75 - W * 0.62 + Q * (0.12 + 0.16 * pull) + C * 1.15 - Z * 0.55 + u.fl * 0.75 - M * 0.3 + u.toss * 0.5 + G * 0.1 + idle * 0.02, s1 * 0.1 * mv * (1 - run * 0.4) + lame * 0.14 * lside + u.tilt * 0.16 + Z * sin(t * 7) * 0.12); at(P[2], P[1], F1, 0, D.s2, 0); copy(Y[1], F1.f);
+  aimAt(F1, yaw + twist, lean + 0.06 + H * 0.5 - W * 0.62 + Q * (0.12 + 0.16 * pull) + C * 1.15 - Z * 0.55 + u.fl * 0.75 - M * 0.3 + u.toss * 0.5 + G * 0.1 + idle * 0.02, s1 * 0.1 * mv * (1 - run * 0.4) + lame * 0.14 * lside + u.tilt * 0.16 + Z * sin(t * 7) * 0.12); at(P[2], P[1], F1, 0, D.s2, 0); copy(Y[1], F1.f);
   // head: looks at the nearest ninja, lolls, now and then jerks
   if ((u.twitch -= dt) < 0) { u.twitch = 1.2 + R() * 3.5; u.tw = (R() - 0.5) * 1.3; } u.tw = damp(u.tw, 0, 5, dt); let wy = 0, wp = 0, dist = 99; if (eye) { const dx = eye.x - P[2][0], dy = eye.y - P[2][1] - 0.2 * big, dz = eye.z - P[2][2]; dist = hypot(dx, dz); wy = clamp(angDiff(yaw, Math.atan2(-dx, -dz)), -0.9, 0.9); wp = clamp(-Math.atan2(dy, dist), -0.5, 0.6); } u.hy = damp(u.hy, wy, 6, dt); u.hp = damp(u.hp, wp, 6, dt);
   aimAt(F2, yaw + u.hy * 0.85 + u.tw * 0.5 + twist * 0.25 + u.fy * 0.9 + G * sin(t * 8) * 0.3, u.hp + 0.08 + H * 0.35 - W * 0.38 - Z * 0.75 + u.fl * 1.3 + C * 0.25 + idle * 0.05 + (coach ? abs(s1) * 0.08 : 0) - G * 0.35, u.tilt * (1 - run * 0.5) + s1 * 0.09 * mv + u.tw * 0.35 + u.fy * 0.5 + Z * sin(t * 9) * 0.3);
