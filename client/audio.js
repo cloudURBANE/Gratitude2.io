@@ -63,6 +63,7 @@ export function shot(id, dist = 0, up = 0) {
   if (id === 'storm') { hiss(t, 0.35, 0.6 * v, 'highpass', 900, 5200, 0.6); tone(t, 0.45, 0.5 * v, 'sawtooth', 880, 60); } else if (id === 'crossbow') { tone(t, 0.12, 0.6 * v, 'triangle', 420, 90); hiss(t, 0.16, 0.3 * v, 'bandpass', 1600, 500, 1.5); }
   else { const [c, b, k, d] = BANG[id] || BANG.ar, j = 0.94 + Math.random() * 0.12; hiss(t, d, b * v, 'bandpass', c * j, c * 0.22, 0.5, 0.001); hiss(t, 0.02, b * 0.6 * v, 'highpass', 5000, 3000, 0.7, 0.001); tone(t, d * 1.2, b * 1.1 * v, 'triangle', k * j, 38); if (b > 0.7) hiss(t + 0.02, 0.5, b * 0.3 * v, 'lowpass', 1100, 90); if (up) tone(t, 0.12, 0.14 * v, 'sawtooth', 1700, 300); } echo = false;
 }
+export const kit = () => ac && on && ac.state === 'running' ? { ac, out, wet, noise: noiseBuf, tone, hiss, env } : null;      // for sounds kept in other files
 const last = {};
 export function play(name, dist = 0) {
   if (!ac || !on || ac.state !== 'running') return; const t = ac.currentTime, v = 1 / (1 + dist * dist / 900);
