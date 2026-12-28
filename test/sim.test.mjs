@@ -38,7 +38,8 @@ test('an attack is telegraphed and can be dodged', () => {
 });
 test('every dragon attack can land', () => {
   const kinds = new Set();
-  for (const k of ['fire', 'ice', 'storm', 'earth', 'mega']) { const g = new Game(rng(5)), p = g.addPlayer(1, 'A', 0); quiet(g); g.wave = 5; g.open = 7; at(p, -14, -20); g.spawn(k); run(g, 110, () => { p.hp = 100; p.down = 0; p.safe = 0; for (const v of g.events) if (v[0] === 'D') kinds.add(v[5]); g.events = []; }); }
+  // in the open, and in a corner where the rock leaves no room to dive
+  for (const k of ['fire', 'ice', 'storm', 'earth', 'mega']) for (const [x, z] of [[18, 0], [-14, -20]]) { const g = new Game(rng(5)), p = g.addPlayer(1, 'A', 0); quiet(g); g.wave = 5; g.open = 7; at(p, x, z); g.spawn(k); run(g, 90, () => { p.hp = 100; p.down = 0; p.safe = 0; for (const v of g.events) if (v[0] === 'D') kinds.add(v[5]); g.events = []; }); }
   for (const k of ['fire', 'ice', 'storm', 'rock', 'slam', 'claw']) assert.ok(kinds.has(k), 'missing ' + k + ' in ' + [...kinds]);
 });
 test('doors, wall guns, shrines and the forge cost points and need you there', () => {

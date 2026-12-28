@@ -22,7 +22,7 @@ export function movePlayer(dt, inp, view) {
     const l = Math.hypot(wx, wz), dx = l > 0.5 ? wx / l : -s, dz = l > 0.5 ? wz / l : -c; me.dash = 0.19; me.dashMax = me.dashCd = wind ? 1.3 : 2.4; me.vx = dx * 16; me.vz = dz * 16; me.vy = Math.max(me.vy, 1.1); snd.play('dash'); view.puff(me.x, me.y + 0.2, me.z, 6);
   }
   if (me.dash > 0) me.dash -= dt; else {                       // weight: quick to start, a beat to stop
-    const moving = Math.hypot(wx, wz) > 0.1, rate = me.air ? 11 : moving ? 38 : 30, dvx = wx - me.vx, dvz = wz - me.vz, d = Math.hypot(dvx, dvz), k = d > 0 ? Math.min(1, rate * dt / d) : 0; me.vx += dvx * k; me.vz += dvz * k;
+    const moving = Math.hypot(wx, wz) > 0.1, rate = me.air ? 16 : moving ? 38 : 30, dvx = wx - me.vx, dvz = wz - me.vz, d = Math.hypot(dvx, dvz), k = d > 0 ? Math.min(1, rate * dt / d) : 0; me.vx += dvx * k; me.vz += dvz * k;
   }
   me.coyote = me.air ? me.coyote - dt : 0.1; me.buffer -= dt; if (inp.take('jump')) me.buffer = 0.13;
   if (me.buffer > 0 && !me.down) {
@@ -30,20 +30,20 @@ export function movePlayer(dt, inp, view) {
     else if (me.air && me.jumps < 2) { me.vy = 6.6; me.jumps = 2; me.buffer = 0; snd.play('jump'); view.puff(me.x, me.y, me.z, 5); }
   }
   const n = Math.max(1, Math.ceil(Math.hypot(me.vx, me.vz) * dt / 0.2)), x0 = me.x, z0 = me.z;
-  for (let i = 0; i < n; i++) { me.x += me.vx * dt / n; me.z += me.vz * dt / n; pushOut(me, me.open); }
+  for (let i = 0; i < n; i++) { me.x += me.vx * dt / n; me.z += me.vz * dt / n; pushOut(me, me.mask); }
   // What really moved is what counts for footsteps and sway. A wall eats whatever speed you are not still pushing into it, so you never have to peel yourself off.
   const mx = me.x - x0, mz = me.z - z0, px = mx - me.vx * dt, pz = mz - me.vz * dt, pl = Math.hypot(px, pz), sp = Math.min(Math.hypot(me.vx, me.vz), Math.hypot(mx, mz) / dt);
   if (pl > 1e-5 && me.dash <= 0) { const nx = px / pl, nz = pz / pl, into = -(me.vx * nx + me.vz * nz) - Math.max(0, -(wx * nx + wz * nz)); if (into > 0) { me.vx += nx * into; me.vz += nz * into; } }
   // Bodies are solid: you get shoved round the horde rather than walking through it
-  if (!me.down && me.dash <= 0) for (const e of view.enemies.values()) if (e.k !== 'mega') { const R = e.dragon ? 1.4 * e.size : e.k === 'principal' ? 0.95 : e.k === 'bot' ? 0.45 : 0.72, dx = me.x - e.x, dz = me.z - e.z, d = Math.hypot(dx, dz); if (d < R && d > 0.01 && Math.abs(e.y - me.y) < 1.3 && e.st !== 5) { me.x += dx / d * (R - d) * Math.min(1, dt * 14); me.z += dz / d * (R - d) * Math.min(1, dt * 14); pushOut(me, me.open); } }
+  if (!me.down && me.dash <= 0) for (const e of view.enemies.values()) if (e.k !== 'mega') { const R = e.dragon ? 1.4 * e.size : e.k === 'principal' ? 0.95 : e.k === 'bot' ? 0.45 : 0.72, dx = me.x - e.x, dz = me.z - e.z, d = Math.hypot(dx, dz); if (d < R && d > 0.01 && Math.abs(e.y - me.y) < 1.3 && e.st !== 5) { me.x += dx / d * (R - d) * Math.min(1, dt * 14); me.z += dz / d * (R - d) * Math.min(1, dt * 14); pushOut(me, me.mask); } }
   me.vy -= 20.5 * dt; const head = me.y + BODY_H; me.y += me.vy * dt; if (me.vy > 0) { const lid = ceiling(me.x, me.z, head - 0.05); if (me.y + BODY_H > lid) { me.y = lid - BODY_H; me.vy = 0; } }
-  const g = ground(me.x, me.z, me.y - Math.min(0, me.vy * dt));
+  const g = ground(me.x, me.z, me.y - Math.min(0, me.vy * dt), me.mask);
   if (me.y <= g || (!me.air && me.vy <= 0 && me.y - g < 0.55)) { if (me.air && me.vy < -4) { me.land = Math.min(1, -me.vy / 12); snd.play('land'); } me.eyeOff += me.air ? Math.min(0, me.y - g - Math.min(0, me.vy * dt)) : me.y - g; me.y = g; me.vy = 0; me.air = false; me.jumps = 0; } else me.air = true;
   // Rooftops, wall tops and cactuses are slippery, and there is no way round a shut gate: you end up back where you last stood fairly.
   if (!me.air && !perched(me) && allowed(me.x, me.z, me.open)) { me.good = [me.x, me.y, me.z]; me.lostT = 0; }
   else if (me.good && (!allowed(me.x, me.z, me.open) || perched(me))) {
     const G = me.good, dx = G[0] - me.x, dz = G[2] - me.z, l = Math.hypot(dx, dz) || 1; me.lostT = (me.lostT || 0) + dt;
-    if (me.lostT > 2.2 || me.y < -8) { [me.x, me.y, me.z] = G; me.vx = me.vy = me.vz = 0; me.lostT = 0; } else if (!me.air) { me.x += dx / l * 5 * dt; me.z += dz / l * 5 * dt; pushOut(me, me.open); }
+    if (me.lostT > 2.2 || me.y < -8) { [me.x, me.y, me.z] = G; me.vx = me.vy = me.vz = 0; me.lostT = 0; } else if (!me.air) { me.x += dx / l * 5 * dt; me.z += dz / l * 5 * dt; pushOut(me, me.mask); }
   }
   const side = (me.vx * c - me.vz * s) / 7; me.lean = lerp(me.lean, clamp(side, -1, 1), 1 - Math.exp(-8 * dt));
   me.sway += (Math.min(1, sp / 4.5) * (me.air ? 0.2 : 1) - me.sway) * (1 - Math.exp(-14 * dt)); me.pace += ((me.sprint ? 1.7 : 1) - me.pace) * (1 - Math.exp(-9 * dt)); me.speed = sp;
@@ -64,7 +64,7 @@ export function assist(dt, turn, inp, view) {
       const q = Math.hypot(y, low && d < 12 ? p * (help > 1 ? 0.28 : 0.55) : p) - r - (e.id === aim.id ? 0.012 : 0); if (q < be) { be = q; b = e; bs = s; bd = d; ty = sy; tp = sp; edge = Math.hypot(y, p) - r; }      // robots at your feet: being off to the side counts, being above them hardly does
     }
   }
-  if ((aim.t -= dt) < 0 || aim.id !== b?.id) { aim.t = 0.1; if (aim.id !== b?.id) aim.by = null; aim.id = b?.id || 0; aim.clear = !!b && sees(ex, ey, ez, bs[0], bs[1], bs[2], me.open); }
+  if ((aim.t -= dt) < 0 || aim.id !== b?.id) { aim.t = 0.1; if (aim.id !== b?.id) aim.by = null; aim.id = b?.id || 0; aim.clear = !!b && sees(ex, ey, ez, bs[0], bs[1], bs[2], me.mask); }
   const good = b && aim.clear; aim.d = bd; aim.hot = !!good && edge < 0.004 + bend(b, bs, bd, help) / bd * 0.6; aim.slow = 1; if (!good || !help) { aim.by = null; return; }
   const small = !b.dragon, bot = b.k === 'bot', rate = turn / dt, cone = (bot ? 0.115 : small ? 0.085 : 0.055) * (0.6 + 0.4 * help) * clamp(16 / bd, 0.6, 1), near = 1 - clamp(be / cone, 0, 1), oy = angDiff(me.yaw, ty), leaving = -look.dx * oy < 0 && edge > -0.01 && rate > 0.3;
   aim.slow = 1 - near * Math.min(0.62, 0.45 * help) * (leaving ? 0.35 : 1);                                                      // brakes on the way in, lets go on the way out
@@ -101,7 +101,7 @@ export function weapons(dt, inp, view, net, on) {
 }
 const muzzleAt = (d, ads) => { const s = ads ? 0 : 0.15, q = ads ? 0.05 : 0.13; return [me.x + Math.cos(me.yaw) * s + d.x * 0.95, me.y + EYE - q + d.y * 0.95, me.z - Math.sin(me.yaw) * s + d.z * 0.95]; };
 function cast(ox, oy, oz, d, view, range, fat, pierce) {
-  const wall = raycast(ox, oy, oz, d.x, d.y, d.z, range, me.open), hits = [];
+  const wall = raycast(ox, oy, oz, d.x, d.y, d.z, range, me.mask), hits = [];
   for (const e of view.enemies.values()) {
     let t = 1e9, crit = 0, tc = 1e9;
     for (const s of e.sph) { const cx = s[0] - ox, cy = s[1] - oy, cz = s[2] - oz, a = cx * d.x + cy * d.y + cz * d.z; if (a < 0) continue; const R = s[3] + bend(e, s, a, fat), off = cx * cx + cy * cy + cz * cz - a * a; if (off > R * R) continue; const q = Math.max(0.1, a - Math.sqrt(R * R - off)); if (s[4]) tc = Math.min(tc, q); t = Math.min(t, q); }

@@ -18,7 +18,7 @@ import { NINJA } from './palette.js';
 import { KINDS, FIRST_DRAGON, ELEMENTS, TICK, cleanName } from '../shared/sim.js';
 import { offline, peek } from './offline.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
-import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, clamp, lerp, angDiff } from '../shared/world.js';
+import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, solids, clamp, lerp, angDiff } from '../shared/world.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
 const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON' };
 const SOLO_ONLY = !!window.SOLO_ONLY;
@@ -42,14 +42,14 @@ let wave = -1, told = false;
 // Empty pockets, full pistol. The start of every match, the second one in the same room too.
 function outfit() {
   Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, next: 0, reload: 0, swap: 0, ads: 0, run: 0, bloom: 0, blade: 0, spin: 0, queued: false }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); fx.shake = 0;
-  Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0, open: 0, slow: 0, dash: 0, dashCd: 0, eyeOff: 0, land: 0, sway: 0, pace: 1 }); told = false;
+  Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0, open: 0, mask: 0, slow: 0, dash: 0, dashCd: 0, eyeOff: 0, land: 0, sway: 0, pace: 1 }); told = false;
 }
 function report(a) { told = true; text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]); }
 function onSnap(m) {
   if (!net) return; const o = net.solo ? 0 : m.T - performance.now(); clockOff = clockOff === null || o > clockOff ? o : clockOff + (o - clockOff) * 0.02;
   if ((latest?.ph === 'over' && m.ph !== 'over') || (m.w < 1 && wave > 0)) { outfit(); spawnMe(); }      // a new match: back in the bunker, whose gate has just shut, with a full pistol
   latest = m; m.pm = new Map(m.p.map(p => [p[0], p])); m.em = new Map(m.e.map(e => [e[0], e])); snaps.push(m); if (snaps.length > 12) snaps.shift();
-  me.open = m.m[0]; me.boards = m.m[1]; view.sync(m); me.turret = m.m[7] === me.id;
+  me.open = m.m[0]; me.mask = solids(m.m[0], m.m[2]); me.boards = m.m[1]; view.sync(m); me.turret = m.m[7] === me.id;
   const p = m.pm.get(me.id);
   if (p) {
     if (p[8] !== me.pts) { hud.money(p[8] - me.pts); me.pts = p[8]; }
@@ -107,7 +107,7 @@ function lerpWorld(dt) {
   const tp = latest.m[7];
   for (const n of view.ninjas.values()) {
     const b = s1.pm.get(n.id) || latest.pm.get(n.id); if (!b) continue; const a = s0.pm.get(n.id) || b; n.x = lerp(a[1], b[1], u); n.y = lerp(a[2], b[2], u); n.z = lerp(a[3], b[3], u); n.yaw = a[4] + angDiff(a[4], b[4]) * u; n.pitch = lerp(a[5], b[5], u); n.fl = b[6]; n.down = b[11] > 0; n.g.visible = !b[14]; n.gunId = b[16]; n.turret = tp === n.id;
-    if (n.shots === null || b[10] < n.shots) n.shots = b[10]; if (b[10] > n.shots) { n.shots = b[10]; n.fired = 1; dirFrom(n.pitch, n.yaw); const F = dirFrom(n.pitch, n.yaw), x = n.x + F.x, y = n.y + 1.38 + F.y, z = n.z + F.z, q = raycast(x, y, z, F.x, F.y, F.z, 90, me.open); const D = [x + F.x * q, y + F.y * q, z + F.z * q]; if (GUNS[n.gunId].chain) view.arc(x, y, z, ...D, 1); else view.tracer(x, y, z, ...D, 0); view.glow(x, y, z); snd.shot(GUNS[n.gunId].id, far(x, y, z) + 7); }
+    if (n.shots === null || b[10] < n.shots) n.shots = b[10]; if (b[10] > n.shots) { n.shots = b[10]; n.fired = 1; dirFrom(n.pitch, n.yaw); const F = dirFrom(n.pitch, n.yaw), x = n.x + F.x, y = n.y + 1.38 + F.y, z = n.z + F.z, q = raycast(x, y, z, F.x, F.y, F.z, 90, me.mask); const D = [x + F.x * q, y + F.y * q, z + F.z * q]; if (GUNS[n.gunId].chain) view.arc(x, y, z, ...D, 1); else view.tracer(x, y, z, ...D, 0); view.glow(x, y, z); snd.shot(GUNS[n.gunId].id, far(x, y, z) + 7); }
   }
 }
 

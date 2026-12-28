@@ -1,7 +1,8 @@
 // The referee. Runs inside the Cloudflare Durable Object for multiplayer and
 // inside the browser for solo. Owns rounds, enemies, points, purchases and damage.
 // Phones own their own movement and aim, which is what makes shooting feel instant.
-import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf } from './world.js';
+import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf, solids } from './world.js';
+import { clearance, lane, PADS, PERCHES, HOLE } from './sky.js';
 import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 
 export const TICK = 1 / 20;
@@ -39,6 +40,7 @@ export function cleanName(s) {
   return n || 'Ninja';
 }
 
+const slim = z => z > 2 ? 1.3 * z : 0.3;      // half the width of a dragon with its wings folded for a dive, beyond the 0.9 m the height map already keeps clear
 export class Game {
   constructor(random = Math.random) { this.rand = random; this.players = new Map(); this.time = 0; this.events = []; this.nextId = 1; this.field = newField(); this.reset(7); }
   reset(wait) {
@@ -69,6 +71,7 @@ export class Game {
   has(p, i) { return (p.perks >> i & 1) === 1; }
   maxHp(p) { return this.has(p, 0) ? 230 : 100; }
   zoneOpen(z) { return zoneOpen(z, this.open); }
+  get mask() { return solids(this.open, this.box.at); }             // what is solid right now
   earn(p, n) { p.pts += n * (this.double > 0 ? 2 : 1); }
 
   message(id, m) {
@@ -114,7 +117,7 @@ export class Game {
     if (this.insta > 0 && !isDragon(e.k)) d = e.hp;
     e.hp -= d; e.angry = p.id; if ((p.tip += GUNS[gun]?.pay ?? 1) >= 1) { p.tip--; this.earn(p, PTS.hit); }
     if (e.hp <= 0) return this.kill(e, p, crit, gun);
-    if (isDragon(e.k)) { if (crit && d > 400 && e.mode === 'aim' && e.k !== 'mega') { e.mode = 'orbit'; e.t = 2.5; this.ev('Q', e.id); } }
+    if (isDragon(e.k)) { if (crit && d > 400 && e.mode === 'aim' && e.k !== 'mega') { this.rest(e, 2.5); this.ev('Q', e.id); } }
     else if (d > e.max * 0.34 && e.mode !== 'rise' && e.mode !== 'climb' && !(e.stunCd > 0)) { if (e.mode === 'tear') e.t = Math.max(e.t, 0.42); else { e.mode = 'stun'; e.t = 0.42; } e.stunCd = 1.4; e.speed *= 0.3; }
   }
   kill(e, p, crit, gun) {
@@ -131,7 +134,7 @@ export class Game {
   drop(x, z, want, far, top = zoneOf(x, z) ? 4.2 : 1.2) {
     let b = { x, z, y: 0 };
     if (far && (!walkable(x, z) || !this.zoneOpen(zoneOf(x, z)) || this.field[cellOf(x, z)] > 1e8)) { const p = this.live()[0]; if (!p) return; const a = this.rand() * 6.283; b = { x: p.x + Math.cos(a) * 2.5, z: p.z + Math.sin(a) * 2.5, y: 0 }; top = p.y + 0.6; }
-    pushOut(b, this.open); b.y = ground(b.x, b.z, top);
+    pushOut(b, this.mask); b.y = ground(b.x, b.z, top, this.mask);
     const pool = ['ammo', 'insta', 'double', 'nuke', ...(this.wave >= 10 ? ['death', 'death'] : [])], id = want || pool[(this.rand() * pool.length) | 0];
     this.drops.push({ id: this.nextId++, x: b.x, y: b.y, z: b.z, k: POWER.findIndex(q => q.id === id), t: 26 });
   }
@@ -171,7 +174,7 @@ export class Game {
     p.hp -= Math.round(dmg); p.hurtT = 0; this.ev('D', p.id, Math.round(dmg), sx, sz, kind);
     if (p.hp <= 0) { p.hp = 0; p.rev = 0; p.death = 0; p.down = this.crowd() > 1 ? 22 : 4; if (this.crowd() === 1) p.lives--; if (this.turret.pid === p.id) this.turret.pid = 0; this.ev('N', p.id); }
   }
-  blast(x, y, z, r, dmg, kind) { for (const p of this.live()) { const d = Math.hypot(p.x - x, p.y + 0.9 - y, p.z - z); if (d < r + 0.5) this.hurt(p, dmg * (d < r * 0.5 ? 1 : 0.6), x, z, kind); } }
+  blast(x, y, z, r, dmg, kind) { for (const p of this.live()) { const d = Math.hypot(p.x - x, p.y + 0.9 - y, p.z - z); if (d < r + 0.5 && (sees(x, y, z, p.x, p.y + 1.5, p.z, this.mask) || sees(x, y, z, p.x, p.y + 0.5, p.z, this.mask))) this.hurt(p, dmg * (d < r * 0.5 ? 1 : 0.6), x, z, kind); } }
   raise(p, how) { p.down = 0; p.rev = 0; p.hp = how ? this.maxHp(p) : 60; p.safe = 2.5; p.hurtT = 0; this.ev('U', p.id, how); }
 
   /* ----- rounds ----- */
@@ -193,7 +196,7 @@ export class Game {
     const s = STAT[k], drag = isDragon(k), n = this.crowd(), e = { id: this.nextId++, k, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, t: 1, cd: 0.5, st: 0, n: 0, still: 0, dir: this.rand() < 0.5 ? -1 : 1, px: 1e9, pz: 1e9, seed: this.rand() * 6.28, speed: 0, win: -1 };
     e.el = k === 'mega' ? ELEMENTS[((this.wave / 10 | 0) + 3) % 4] : k;
     if (drag) {
-      const a = this.rand() * 6.283; Object.assign(e, { x: Math.cos(a) * 70, z: Math.sin(a) * 70, y: 24, t: 3.5, mode: 'orbit', ang: a });
+      const a = this.rand() * 6.283; const x = Math.cos(a) * 66, z = Math.sin(a) * 66; Object.assign(e, { x, z, y: Math.max(24, clearance(x, z, 4.4 * s.size) + 3 * s.size), yaw: Math.atan2(x, z), w: 0, t: 3.5, mode: 'orbit' });
       e.max = e.hp = Math.round(s.hp * (k === 'mega' ? Math.pow(this.wave / 6, 0.85) * (1 + 0.65 * (n - 1)) : (1 + (this.wave - 2) * 0.16) * (1 + 0.15 * (n - 1))));
     } else {
       e.max = e.hp = Math.round(this.baseHp() * s.hp * (k === 'principal' ? 1 + 0.2 * (n - 1) : 1));
@@ -238,7 +241,7 @@ export class Game {
       }
       if (!this.queue.length && !this.enemies.length) { this.phase = 'wait'; this.timer = 9; this.ev('C', this.wave); for (const p of this.players.values()) { p.pts += PTS.round; if (p.down) this.raise(p, 1); } }
     }
-    if ((this.flowT -= dt) <= 0) { this.flowT = 0.25; flow(this.field, this.live(), this.open); }
+    if ((this.flowT -= dt) <= 0) { this.flowT = 0.25; flow(this.field, this.live(), this.mask); }
     for (const e of [...this.enemies]) { const p = this.target(e); if (isDragon(e.k)) this.stepDragon(e, p, dt); else this.stepWalker(e, p, dt); }
     this.stepHazards(dt);
   }
@@ -268,7 +271,7 @@ export class Game {
     if (e.mode === 'climb') { e.st = ST.climb; const w = WINDOWS[e.win], u = clamp(1 - e.t / 1.15, 0, 1); e.x = e.sx + (w.inn[0] - e.sx) * u; e.z = e.sz + (w.inn[1] - e.sz) * u; e.y = Math.sin(u * Math.PI) * 0.95; if (e.t <= 0) { e.y = 0; e.mode = 'hunt'; e.inside = true; } return; }
     if (e.mode === 'wind') {                                              // the tell: rears back, then lunges. Step away and it misses
       e.st = ST.wind; e.speed *= Math.exp(-6 * dt); if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -2.6 * dt, 2.6 * dt);
-      if (e.t <= 0) { e.mode = 'strike'; e.st = ST.strike; e.t = 0.32; e.cd = s.rest; for (const q of this.live()) { const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(angDiff(e.yaw, Math.atan2(-dx, -dz))); if (d < s.reach + 0.45 + stretch(q, e) && a < 1 && Math.abs(q.y - e.y) < (q.fl & 16 ? 1.7 : 2.5)) this.hurt(q, s.dmg, e.x, e.z, 'bite'); } }
+      if (e.t <= 0) { e.mode = 'strike'; e.st = ST.strike; e.t = 0.32; e.cd = s.rest; for (const q of this.live()) { const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(angDiff(e.yaw, Math.atan2(-dx, -dz))); if (d < s.reach + 0.45 + stretch(q, e) && a < 1 && Math.abs(q.y - e.y) < (q.fl & 16 ? 1.7 : 2.5) && (Math.abs(q.y - e.y) >= 0.8 || sees(e.x, e.y + 1.2, e.z, q.x, q.y + 1.2, q.z, this.mask))) this.hurt(q, s.dmg, e.x, e.z, 'bite'); } }
       return;
     }
     if (e.mode === 'strike') { e.st = ST.strike; if (e.t <= 0) e.mode = 'hunt'; return; }
@@ -276,56 +279,78 @@ export class Game {
     e.st = ST.walk; if (!p) { e.speed = 0; return; }
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, up = Math.abs(p.y - e.y);
     if (d < s.reach * 0.92 + stretch(p, e) && up < (p.fl & 16 ? 1.5 : 2.4) && e.cd <= 0) { e.mode = 'wind'; e.st = ST.wind; e.t = s.wind; this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); return; }
-    if (e.k === 'principal' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.open)) { e.mode = 'spit'; e.st = ST.aim; e.t = 0.9; return; }
+    if (e.k === 'principal' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.mask)) { e.mode = 'spit'; e.st = ST.aim; e.t = 0.9; return; }
     // Wedged somewhere it cannot get out of? Dig down and come up nearer, so a round can always be finished.
     if (d < 3.2 || Math.hypot(e.x - e.px, e.z - e.pz) > 1.2) { e.px = e.x; e.pz = e.z; e.still = 0; } else if ((e.still += dt) > 9) { this.place(e); return; }
-    let dir = d < 9 && up < 1.2 && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.open) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
+    let dir = d < 9 && up < 1.2 && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.mask) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
     if (!dir) dir = [dx / d, dz / d];
     this.advance(e, dir[0], dir[1], d < 1.1 ? 0 : e.top, dt);
   }
   advance(e, dx, dz, top, dt) {
     let sx = dx, sz = dz;                                                  // spread out instead of stacking up
     for (const q of this.enemies) if (q !== e && !isDragon(q.k) && q.mode !== 'climb') { const ax = e.x - q.x, az = e.z - q.z, l = Math.hypot(ax, az), R = e.k === 'principal' || q.k === 'principal' ? 1.7 : 1.15; if (l < R && l > 0.01) { const f = (R - l) / R * 1.5; sx += ax / l * f; sz += az / l * f; } }
+    for (const q of this.enemies) if (q.st === ST.stand && isDragon(q.k) && q.y - e.y < 4) { const ax = e.x - q.x, az = e.z - q.z, l = Math.hypot(ax, az) || 1, R = 2.6 * STAT[q.k].size; if (l < R) { sx += ax / l * (R - l) * 2; sz += az / l * (R - l) * 2; } }      // round a landed dragon, not through it
     const want = Math.atan2(-sx, -sz), off = angDiff(e.yaw, want); e.yaw += clamp(off, -4.2 * dt, 4.2 * dt);
     const lurch = e.top < 2.4 ? 1 + 0.35 * Math.sin(this.time * 3.4 + e.seed) : 1, go = top * lurch * Math.max(0.15, Math.cos(clamp(off, -1.4, 1.4)));
     e.speed += (go - e.speed) * Math.min(1, dt * 5); e.x -= Math.sin(e.yaw) * e.speed * dt; e.z -= Math.cos(e.yaw) * e.speed * dt;
-    if (!(e.win >= 0 && !e.inside)) pushOut(e, this.open, 0.38, 1.2);
-    const g = ground(e.x, e.z, e.y); e.y += clamp(g - e.y, -9 * dt, 6 * dt);
+    if (!(e.win >= 0 && !e.inside)) pushOut(e, this.mask, 0.38, 1.2);
+    const g = ground(e.x, e.z, e.y, this.mask); e.y += clamp(g - e.y, -9 * dt, 6 * dt);
   }
 
   /* ----- dragons ----- */
+  // They fly the way they face, bank into turns, look ahead and climb before they reach something, and never cross what stands in the arena.
+  // They come down in two ways only: a dive along a lane checked to be free, or straight down onto a pad (sky.js) where all of them fits.
   stepDragon(e, p, dt) {
-    const s = STAT[e.k], big = e.k === 'mega'; e.t -= dt; e.st = 0; let tx, ty, tz, speed = s.speed, turn = 3, face = false;
-    if (!p) { p = { x: 0, y: 0, z: 0 }; if (e.mode !== 'orbit') e.mode = 'orbit'; e.t = 2; }
-    const d = Math.hypot(p.x - e.x, p.z - e.z);
+    const s = STAT[e.k], z = s.size, big = e.k === 'mega', body = e.mode === 'swoop' ? slim(z) : 2 * z; e.t -= dt; e.st = 0;
+    if (!p) { p = { x: 0, y: 0, z: 0 }; if (e.mode !== 'orbit' && e.mode !== 'land') e.mode = 'orbit'; if (e.mode === 'orbit') e.t = 2; }
+    const indoors = zoneOf(p.x, p.z) === 0 && p.y < 3.3, c = indoors ? HOLE : p, d = Math.hypot(c.x - e.x, c.z - e.z), high = clearance(e.x, e.z, 4.4 * z) + 1.4 * z, others = this.enemies.filter(q => q !== e && isDragon(q.k)), rank = others.filter(q => q.id < e.id).length;
+    let tx = e.x, tz = e.z, ty, speed = s.speed, turn = big ? 0.9 : 1.6, hover = false, dive = false, pad = null;
     if (e.mode === 'orbit') {
-      const R = big ? 25 : 17; e.ang += e.dir * speed / R * 0.8 * dt; tx = clamp(p.x + Math.cos(e.ang) * R, -62, 62); tz = clamp(p.z + Math.sin(e.ang) * R, -62, 62);
-      ty = Math.max(terrain(tx, tz), p.y) + (big ? 14 : 10) + Math.sin(this.time * 0.7 + e.id) * 2; if (e.t <= 0 && d < 42) this.choose(e);
+      const R = indoors ? big ? 16 : 11 : big ? 24 : 16, a = Math.atan2(e.z - c.z, e.x - c.x) + e.dir * 0.7; tx = clamp(c.x + Math.cos(a) * R, -48, 48); tz = clamp(c.z + Math.sin(a) * R, -48, 48);
+      ty = Math.max(high, p.y + (big ? 13 : 9)) + rank * 3.5 + Math.sin(this.time * 0.7 + e.id) * 1.2; if (e.t <= 0 && d < R + 15) this.choose(e, p, indoors);
     } else if (e.mode === 'aim') {
-      e.st = ST.aim; tx = e.x; tz = e.z; ty = Math.max(terrain(e.x, e.z) + 8, Math.min(e.y, 13)); speed = 2; face = true; if (d > 22) { tx = p.x; tz = p.z; speed = 6; }
-      if (e.t <= 0) { this.attack(e, p); if (--e.n > 0) e.t = e.el === 'ice' ? 0.6 : 0.85; else { e.mode = 'orbit'; e.t = this.pause(e); } }
+      e.st = ST.aim; hover = true; speed = 3; ty = Math.max(high, Math.min(e.y, p.y + (big ? 15 : 11))); const clear = this.mark(e, p);
+      if (indoors || d > 22 || !clear) { tx = c.x; tz = c.z; speed = 7; }
+      if (e.t <= 0 && (clear || (e.wait += dt) > 2.6)) { this.attack(e, clear || !indoors ? p : { x: HOLE.x + this.rand() * 2 - 1, y: 0, z: HOLE.z + this.rand() * 2 - 1 }); if (--e.n > 0) e.t = e.el === 'ice' ? 0.6 : 0.85; else this.rest(e); }
+    } else if (e.mode === 'line') {                                       // flies round to the start of the lane, then dives
+      tx = p.x - e.ux * 23; tz = p.z - e.uz * 23; ty = Math.max(high, p.y + 9); if (Math.hypot(tx - e.x, tz - e.z) < 6) e.go = true; if (e.go) { tx = p.x - e.ux * 8; tz = p.z - e.uz * 8; turn *= 1.5; } const D = Math.hypot(tx - e.x, tz - e.z), l = d || 1, ux = (p.x - e.x) / l, uz = (p.z - e.z) / l;
+      if (d > 11 && d < 24 && -Math.sin(e.yaw) * ux - Math.cos(e.yaw) * uz > 0.8 && this.runway(e, p, ux, uz)) { Object.assign(e, { mode: 'swoop', t: 4.2, past: false, hits: [] }); this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); }
+      else if (e.t <= 0 || D < 3 || indoors) this.rest(e, 0.4);
     } else if (e.mode === 'swoop') {
-      e.st = ST.swoop; speed = big ? 15 : 17; turn = 1.3; if (!e.past) { e.sx = p.x; e.sz = p.z; e.sy = p.y + 1.3 * s.size; } const D = Math.hypot(e.sx - e.x, e.sz - e.z); if (D < 4) e.past = true;
-      const l = Math.hypot(e.vx, e.vz) || 1; if (e.past) { tx = e.x + e.vx / l * 20; tz = e.z + e.vz / l * 20; ty = e.y + 10; } else { tx = e.sx; tz = e.sz; ty = e.sy + Math.max(0, D - 7) * 0.55; }
-      for (const q of this.live()) if (!e.hits.includes(q.id) && Math.hypot(q.x - e.x, (q.y + 0.9 - e.y) * 0.8, q.z - e.z) < 1.8 * s.size + 0.5) { e.hits.push(q.id); this.hurt(q, s.dmg, e.x, e.z, 'claw'); }
-      if (e.t <= 0) { e.mode = 'orbit'; e.t = this.pause(e); }
+      e.st = ST.swoop; speed = big ? 15 : 17; turn = 1.25; dive = true; if (!e.past) { e.sx = p.x; e.sz = p.z; e.sy = p.y + 1.3 * z; } const D = Math.hypot(e.sx - e.x, e.sz - e.z); if (D < 0.8 || (e.sx - e.x) * e.vx + (e.sz - e.z) * e.vz < 0) e.past = true;
+      if (e.past) { const l = Math.hypot(e.vx, e.vz) || 1; tx = e.x + e.vx / l * 20; tz = e.z + e.vz / l * 20; ty = e.y + 10; } else { tx = e.sx; tz = e.sz; ty = e.sy + Math.max(0, D - 5) * 0.75; }
+      for (const q of this.live()) if (!e.hits.includes(q.id) && Math.hypot(q.x - e.x, (q.y + 0.9 - e.y) * 0.8, q.z - e.z) < 1.8 * z + 0.5 && sees(e.x, e.y, e.z, q.x, q.y + 1, q.z, this.mask)) { e.hits.push(q.id); this.hurt(q, s.dmg, e.x, e.z, 'claw'); }
+      if (e.t <= 0 || (e.past && e.y > high)) this.rest(e);
     } else {
-      e.st = e.n ? ST.stand : ST.land; face = true; const g = ground(e.lx, e.lz, 3) + 0.75 * s.size; tx = e.lx; tz = e.lz; ty = g; speed = 12;
-      if (!e.n && Math.hypot(e.x - e.lx, e.z - e.lz) < 1.5 && Math.abs(e.y - g) < 0.7) { e.n = 1; e.t = 0.95; }
-      else if (e.n === 1 && e.t <= 0) { e.n = 2; e.t = big ? 1.8 : 3; const r = big ? 24 : 15; this.rings.push({ x: e.x, z: e.z, r: 1, max: r, hit: [], dmg: s.dmg }); this.ev('R', e.x, g - 0.7 * s.size, e.z, r); }
-      else if (e.t <= 0) { e.mode = 'orbit'; e.t = this.pause(e); }
+      pad = e.pad; const floor = pad.y + 0.75 * z, away = Math.hypot(pad.x - e.x, pad.z - e.z); tx = pad.x; tz = pad.z;
+      if (e.n === 0) { ty = Math.max(high, pad.y + 8 * z); pad = null; if (away < 9) { hover = true; speed = 6; } if (away < 0.7) { e.n = 1; this.ev('Z', tx, e.pad.y, tz, 2.4 * z, Math.min(3, (e.y - floor) / 6.5)); } else if (e.t <= 0) this.rest(e, 0.4); }      // over the pad first, and everyone under it is warned
+      else if (e.n < 4) { hover = true; ty = floor; e.st = e.n > 1 ? ST.stand : ST.land; if (e.n === 1 && e.y - floor < 0.12) { e.n = 2; e.t = 0.95; } else if (e.n === 2 && e.t <= 0) { e.n = 3; e.t = big ? 1.8 : 3; const r = big ? 24 : 15; this.rings.push({ x: e.x, z: e.z, r: 1, max: r, hit: [], dmg: s.dmg }); this.ev('R', e.x, pad.y > 1 ? 0 : 0.05, e.z, r); } else if (e.n === 3 && e.t <= 0) e.n = 4; }
+      else { hover = true; e.st = ST.land; ty = pad.y + 14; if (e.y > high) this.rest(e); }
     }
-    const dx = tx - e.x, dy = ty - e.y, dz = tz - e.z, D = Math.hypot(dx, dy, dz) || 1, v = Math.min(speed, D * 2.2), k = 1 - Math.exp(-turn * dt);
-    e.vx += (dx / D * v - e.vx) * k; e.vy += (dy / D * v - e.vy) * k; e.vz += (dz / D * v - e.vz) * k; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; e.y = Math.max(e.y, terrain(e.x, e.z) + 0.7 * s.size);
-    const want = face ? Math.atan2(e.x - p.x, e.z - p.z) : Math.atan2(-e.vx, -e.vz); if (face || Math.hypot(e.vx, e.vz) > 1) e.yaw += clamp(angDiff(e.yaw, want), -3 * dt, 3 * dt);
+    // How it moves: along its nose with wings spread, or beating on the spot
+    const dx = tx - e.x, dz = tz - e.z, l = Math.hypot(dx, dz), k = 1 - Math.exp(-(dive ? 5 : 3.2) * dt); let gx, gz;
+    if (hover) { e.w = 0; const v = Math.min(speed, l * 1.6); gx = l > 0.01 ? dx / l * v : 0; gz = l > 0.01 ? dz / l * v : 0; e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -1.9 * dt, 1.9 * dt); }
+    else { const off = angDiff(e.yaw, Math.atan2(-dx, -dz)); e.w += (clamp(off * 2.4, -turn, turn) - e.w) * (1 - Math.exp(-5 * dt)); e.yaw += e.w * dt; const v = speed * Math.max(0.45, Math.cos(clamp(off, -1.3, 1.3))); gx = -Math.sin(e.yaw) * v; gz = -Math.cos(e.yaw) * v; }
+    for (const q of others) { const ax = e.x - q.x, az = e.z - q.z, m = Math.hypot(ax, az) || 1, R = 4.2 * (z + STAT[q.k].size); if (m < R && Math.abs(e.y - q.y) < 2.6 * (z + STAT[q.k].size) && !pad && !dive) { const f = (R - m) / R * 9; gx += ax / m * f; gz += az / m * f; } }      // never through each other
+    e.vx += (gx - e.vx) * k; e.vz += (gz - e.vz) * k; const v = Math.hypot(e.vx, e.vz);
+    if (!pad) for (let a = 2; a <= 20; a += 2) { const u = v > 0.5 ? a / v : 0; ty = Math.max(ty, clearance(e.x + e.vx * u, e.z + e.vz * u, body) + 0.9 * z - Math.max(0, a - 3) * (dive ? 0.8 : 0.4)); }
+    const up = Math.max(7, v * 0.7), vy = clamp((ty - e.y) * (pad ? 2.2 : dive ? 6 : 1.8), dive ? -15 : -6.5, up); e.vy += (vy - e.vy) * (1 - Math.exp(-(dive ? 9 : 5) * dt)); if (pad && e.n < 4) e.vy = Math.max(e.vy, -(e.y - ty) / dt);
+    const floor = pad ? 0 : clearance(e.x + e.vx * dt, e.z + e.vz * dt, body) + 0.7 * z; if (!pad && e.y + e.vy * dt < floor - 0.01) { e.vx *= 0.2; e.vz *= 0.2; e.vy = Math.max(e.vy, 6); if (clearance(e.x, e.z, body) + 0.7 * z < floor) e.vx = e.vz = 0; }      // not high enough yet: hold and climb
+    e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt;
   }
-  pause(e) { return (e.k === 'mega' ? 2 : 3.6) + this.rand() * 2.2 - Math.min(1, this.wave * 0.05); }
-  choose(e) {
-    const r = this.rand(), big = e.k === 'mega', p = this.target(e); if (!p) { e.t = 2; return; }
-    const a = Math.atan2(e.z - p.z, e.x - p.x), spot = { x: p.x + Math.cos(a) * 8, y: 0, z: p.z + Math.sin(a) * 8 }, flat = walkable(spot.x, spot.z) && this.field[cellOf(spot.x, spot.z)] < 30 && zoneOf(spot.x, spot.z) > 0;
-    if (flat && ((e.k === 'earth' && r < 0.65) || (big && r < 0.26))) { pushOut(spot, this.open, 1.6); Object.assign(e, { mode: 'land', n: 0, t: 6, lx: spot.x, lz: spot.z }); }
-    else if (r < (big ? 0.4 : 0.3)) Object.assign(e, { mode: 'swoop', t: 3.8, past: false, hits: [] });
-    else { Object.assign(e, { mode: 'aim', t: 1.05, n: big ? 3 : e.el === 'ice' ? 2 : this.wave > 6 ? 2 : 1 }); if (big) e.el = ELEMENTS[(this.rand() * 4) | 0]; }
+  rest(e, t) { e.mode = 'orbit'; e.t = t ?? (e.k === 'mega' ? 2 : 3.6) + this.rand() * 2.2 - Math.min(1, this.wave * 0.05); }
+  mark(e, p) { const z = STAT[e.k].size; return sees(e.x - Math.sin(e.yaw) * 4 * z, e.y + z, e.z - Math.cos(e.yaw) * 4 * z, p.x, p.y + 1.2, p.z, this.mask); }
+  runway(e, p, ux, uz) { return lane(p.x, p.z, p.y + 2.4 * STAT[e.k].size, ux, uz, slim(STAT[e.k].size)); }
+  choose(e, p, indoors) {
+    const r = this.rand(), big = e.k === 'mega', busy = m => this.enemies.some(q => q !== e && q.mode === m); e.n = 0;
+    if (!indoors && ((e.k === 'earth' && r < 0.65) || (big && r < 0.3))) {      // a free place to land in the yard you are in, near but not on top of you
+      const zone = zoneOf(p.x, p.z), best = (big ? PERCHES : PADS).map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).filter(({ q, d }) => q.zone === zone && this.zoneOpen(zone) && d > (big ? 0 : 4) && d < (big ? 30 : 19) && !this.enemies.some(o => o !== e && o.mode === 'land' && Math.hypot(o.pad.x - q.x, o.pad.z - q.z) < 12)).sort((a, b) => a.d - b.d);
+      if (best.length) { Object.assign(e, { mode: 'land', t: 9, pad: best[(this.rand() * Math.min(2, best.length)) | 0].q }); return this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); }
+    }
+    if (!indoors && r < (big ? 0.5 : 0.45) && !busy('swoop') && !busy('line')) {      // the free lane that needs the least turning
+      const from = Math.atan2(p.z - e.z, p.x - e.x); for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2]) { const ux = Math.cos(from + o), uz = Math.sin(from + o); if (this.runway(e, p, ux, uz)) { Object.assign(e, { mode: 'line', t: 9, ux, uz, go: false }); return; } }
+    }
+    Object.assign(e, { mode: 'aim', t: 1.05, wait: 0, n: big ? 3 : e.el === 'ice' ? 2 : this.wave > 6 ? 2 : 1 }); if (big) e.el = ELEMENTS[(this.rand() * 4) | 0];
     this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z);
   }
   attack(e, p) {
@@ -333,18 +358,22 @@ export class Game {
     if (e.el === 'storm') { for (const q of this.live().slice(0, 4)) this.strike(q.x, q.y, q.z, s.dmg); this.strike(p.x + this.rand() * 10 - 5, p.y, p.z + this.rand() * 10 - 5, s.dmg); }
     else if (e.el === 'ice') for (let i = -1; i <= 1; i++) this.shoot('ice', hx, hy, hz, p, s.dmg, i * 0.1); else this.shoot(e.el === 'earth' ? 'rock' : 'fire', hx, hy, hz, p, s.dmg);
   }
-  strike(x, y, z, dmg) { const o = { x, z, y: ground(x, z, y + 0.3), r: 2.2, t: 1.25, dmg }; this.zones.push(o); this.ev('Z', o.x, o.y, o.z, o.r, o.t); }
+  // Lightning needs open sky. In the bunker it comes in through the hole in the roof.
+  strike(x, y, z, dmg) {
+    if (raycast(x, y + 1, z, 0, 1, 0, 40, this.mask) < 39.9) { if (zoneOf(x, z) !== 0) return; x = HOLE.x + this.rand() * 1.6 - 0.8; z = HOLE.z + this.rand() * 1.6 - 0.8; y = 0; }
+    const o = { x, z, y: ground(x, z, y + 0.3, this.mask), r: 2.2, t: 1.25, dmg }; this.zones.push(o); this.ev('Z', o.x, o.y, o.z, o.r, o.t);
+  }
   shoot(k, x, y, z, p, dmg, fan = 0) {
     const S = SHOTS[k], dx = p.x - x, dz = p.z - z, dy = p.y + (S.r > 2 ? 0.2 : 1.1) - y, d = Math.hypot(dx, dy, dz) || 1, T = d / S.v, c = Math.cos(fan), n = Math.sin(fan), vx = dx / T, vz = dz / T;
     const o = { id: this.nextId++, k, x, y, z, vx: vx * c - vz * n, vy: dy / T + S.g * T / 2, vz: vx * n + vz * c, dmg, t: 5 }; this.shots.push(o); this.ev('P', o.id, SHOT_KEYS.indexOf(k), x, y, z, o.vx, o.vy, o.vz);
   }
   stepHazards(dt) {
     this.shots = this.shots.filter(o => {
-      const S = SHOTS[o.k]; o.t -= dt; const sp = Math.hypot(o.vx, o.vy, o.vz), L = sp * dt, f = raycast(o.x, o.y, o.z, o.vx / sp, o.vy / sp, o.vz / sp, L, this.open) / L;
+      const S = SHOTS[o.k]; o.t -= dt; const sp = Math.hypot(o.vx, o.vy, o.vz), L = sp * dt, f = raycast(o.x, o.y, o.z, o.vx / sp, o.vy / sp, o.vz / sp, L, this.mask) / L;
       o.x += o.vx * dt * f; o.y += o.vy * dt * f; o.z += o.vz * dt * f; o.vy -= S.g * dt; let boom = f < 0.999 || o.t <= 0, direct = null;
       if (!boom) for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 0.6 + S.s && o.y > p.y - 0.2 && o.y < p.y + 2) { boom = true; direct = p; }
       if (!boom) return true;
-      if (S.r > 1.5) this.blast(o.x, o.y, o.z, S.r, o.dmg, o.k); else if (direct) this.hurt(direct, o.dmg, o.x - o.vx, o.z - o.vz, o.k);
+      if (S.r > 1.5) this.blast(o.x - o.vx / sp * 0.3, o.y - o.vy / sp * 0.3, o.z - o.vz / sp * 0.3, S.r, o.dmg, o.k); else if (direct) this.hurt(direct, o.dmg, o.x - o.vx, o.z - o.vz, o.k);
       this.ev('X', o.id, SHOT_KEYS.indexOf(o.k), o.x, o.y, o.z); return false;
     });
     this.zones = this.zones.filter(o => { if ((o.t -= dt) > 0) return true; for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < o.r && Math.abs(p.y - o.y) < 3.5) this.hurt(p, o.dmg, o.x, o.z, 'storm'); this.ev('B', o.x, o.y, o.z); return false; });

@@ -102,7 +102,7 @@ export class Zoo {
     }
     for (const e of this.dead) {
       e.dead += dt; e.hit = max(0, e.hit - dt * 5); if (!e.dragon) { if (e.dead < 2.2) { if (e.rag.step(dt)) this.onPile?.(e); } else e.rag.sink(dt * 0.4); this.put(e, e.P, spots); continue; }
-      e.vy = (e.vy ?? 1) - 12 * dt; e.y += e.vy * dt; const g = terrain(e.x, e.z) + 0.55 * e.size; if (e.y < g) { if (!e.thud) { e.thud = 1; onThud?.(e); } e.y = g; e.vy = 0; } e.st = ST.walk; const d = e.dead; e.dead = min(1, d); const P = poseDragon(e, dt, t, null); e.dead = d; this.put(e, P, spots);
+      e.vy = (e.vy ?? 1) - 12 * dt; e.y += e.vy * dt; const g = ground(e.x, e.z, e.y) + 0.55 * e.size; if (e.y < g) { if (!e.thud) { e.thud = 1; onThud?.(e); } e.y = g; e.vy = 0; } e.st = ST.walk; const d = e.dead; e.dead = min(1, d); const P = poseDragon(e, dt, t, null); e.dead = d; this.put(e, P, spots);
     }
     this.dead = this.dead.filter(e => e.dead < 3); this.bones.frame(dt); this.gears.frame(dt); this.halos.end();
     for (const n of ninjas.values()) { if (!n.on) continue; const P = n.P = poseNinja(n, dt, t, guns[n.gunName]), c = team[n.ci], r = this.ninja.row([0.33, 0.34, 0.4], [0.9, 0.68, 0.52], [0.27, 0.26, 0.27], c, 0, 0, 0); if (r >= 0) writeNinja(this.ninja, r, P); }
