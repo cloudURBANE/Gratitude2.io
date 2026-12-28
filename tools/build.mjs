@@ -18,6 +18,7 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=
 mkdirSync(root + 'dist/f', { recursive: true });
 let imports = '', table = '', zip = 0, i = 0;
 for (const f of readdirSync(root + 'public')) {
+  if (readdirSync(root + 'static').includes(f)) { rmSync(root + 'public/' + f); continue; }
   const ext = f.split('.').pop(); if (!TYPES[ext]) continue;
   const raw = readFileSync(root + 'public/' + f), br = !/png|jpg|webp/.test(ext);
   const body = br ? brotliCompressSync(raw, { params: { [Z.BROTLI_PARAM_QUALITY]: 11, [Z.BROTLI_PARAM_LGWIN]: 22, [Z.BROTLI_PARAM_SIZE_HINT]: raw.length } }) : raw; writeFileSync(`${root}dist/f/${f}.bin`, body); zip += gzipSync(body, { level: 9 }).length;

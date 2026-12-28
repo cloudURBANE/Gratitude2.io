@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = new URL('../public/', import.meta.url).pathname, b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const out = new URL('../static/', import.meta.url).pathname, b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 async function shoot(w, h, file, type, scene, title, scale = 1) {
   const p = await (await b.newContext({ viewport: { width: w * scale, height: h * scale } })).newPage(); await p.addInitScript("window.requestAnimationFrame=()=>0");
   await p.goto(process.argv[2] || 'http://127.0.0.1:8787/'); await p.waitForFunction('window.__game', null, { polling: 200 });
