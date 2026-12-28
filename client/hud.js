@@ -12,7 +12,8 @@ export const text = (() => { const m = memo((id, _, v) => { $(id).textContent = 
 export const sty = memo((id, k, v) => $(id).style.setProperty(k, v));
 export const tog = memo((id, k, v) => $(id).classList.toggle(k, v));
 export const pop = (id, cls) => { const el = $(id); el.setAttribute('class', ''); void el.getBoundingClientRect().width; el.setAttribute('class', cls); };
-export function banner(big, small = '', cls = '') { text('bigtext', big); text('smalltext', small); pop('banner', 'show ' + cls); }
+let bannerAt = -9e9; export const quiet = () => performance.now() - bannerAt > 3000;      // nothing big on screen
+export function banner(big, small = '', cls = '') { bannerAt = performance.now(); text('bigtext', big); text('smalltext', small); pop('banner', 'show ' + cls); }
 export function feed(parts) { const d = document.createElement('div'); for (const [t, c] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; d.append(s); } $('feed').prepend(d); while ($('feed').children.length > 4) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 4500); }
 export function money(n) { const el = document.createElement('i'); el.textContent = (n > 0 ? '+' : '') + n; el.className = n > 0 ? 'up' : 'dn'; el.style.setProperty('--x', (18 + Math.random() * 50 | 0) + 'px'); el.style.setProperty('--y', (-30 + Math.random() * 46 | 0) + 'px'); $('cash').append(el); if ($('cash').children.length > 9) $('cash').children[1].remove(); setTimeout(() => el.remove(), 1000); }
 export function hurtFrom(sx, sz) { const a = Math.atan2(sx - me.x, -(sz - me.z)) + me.yaw, el = document.createElement('i'); el.style.transform = `rotate(${a}rad)`; $('dirs').append(el); setTimeout(() => el.remove(), 1100); }
@@ -32,7 +33,7 @@ function drawMap(view) {
   const dot = (x, z, r, col) => { const [u, v] = at(x, z, true); c.beginPath(); c.arc(u, v, r, 0, 7); c.fillStyle = col; c.fill(); };
   const b = BOXES[view.box.at]; if (b) { const [u, v] = at(b.x, b.z, true); c.fillStyle = '#e8b84a'; c.fillRect(u - 5, v - 5, 10, 10); }
   DOORS.forEach((d, i) => { if (!(me.open >> i & 1)) { const [u, v] = at(d.x, d.z, true); c.fillStyle = '#7fd0ff'; c.fillRect(u - 4, v - 4, 8, 8); } });
-  for (const o of view.drops) dot(o[1], o[3], 8, css(POWER[o[4]].color)); for (const n of view.ninjas.values()) if (n.g.visible) dot(n.x, n.z, 7, css(NINJA[n.ci]));
+  for (const o of view.drops) dot(o[1], o[3], 8, css(POWER[o[4]].color)); for (const n of view.ninjas.values()) if (n.g.visible) { if (n.down) dot(n.x, n.z, 9 + 4 * Math.sin(performance.now() / 110), '#fff'); dot(n.x, n.z, 7, css(NINJA[n.ci])); }
   for (const e of view.enemies.values()) dot(e.x, e.z, e.k === 'mega' ? 14 : e.dragon ? 10 : 6, e.dragon ? css(ELEMENT[Math.max(0, e.el)]) : '#ff4433');
   c.beginPath(); c.moveTo(R, R - 11); c.lineTo(R + 8, R + 8); c.lineTo(R, R + 3); c.lineTo(R - 8, R + 8); c.fillStyle = '#fff'; c.fill(); c.restore();
 }

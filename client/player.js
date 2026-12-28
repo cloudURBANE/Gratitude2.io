@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { me, gun, rec, look, fx, opt, held, has, fill } from './state.js';
 import { GUNS, GUN, BLADE, magOf } from '../shared/guns.js';
 import { STAT } from '../shared/sim.js';
-import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, raycast, sees, clamp, lerp, angDiff } from '../shared/world.js';
+import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, clamp, lerp, angDiff } from '../shared/world.js';
 import * as snd from './audio.js';
 
 export const aim = { id: 0, hot: false, clear: false, t: 0, slow: 1, auto: false };
@@ -12,7 +12,7 @@ export function dirFrom(p, y) { const c = Math.cos(p); return fwd.set(-Math.sin(
 
 export function movePlayer(dt, inp, view) {
   if (me.turret) { Object.assign(me, { x: TURRET_AT.x + Math.sin(me.yaw) * 0.95, y: TURRET_AT.y, z: TURRET_AT.z + Math.cos(me.yaw) * 0.95, vx: 0, vy: 0, vz: 0, air: false, sprint: false, speed: 0 }); inp.take('dash'); return; }
-  const h = held(), ads = gun.ads > 0.4; let ix = inp.move.x, iy = inp.move.y; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } if (me.down) ix = iy = 0;
+  const h = held(), ads = gun.ads > 0.4, high = !me.air && perched(me); let ix = inp.move.x, iy = inp.move.y; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } if (me.down) ix = iy = 0; if (high) { ix *= 0.2; iy *= 0.2; me.vx *= 0.8; me.vz *= 0.8; }
   const push = inp.touch ? m > 0.93 : inp.keySprint, wind = has(2);
   me.sprint = push && iy > 0.6 && !inp.held.aim && !inp.held.fire && gun.reload <= 0 && !me.down && gun.next < 0.02 && !aim.auto && gun.blade <= 0;
   let top = (me.sprint ? 7 : 4.7) * (wind ? 1.13 : 1) * h.def.move; if (iy < -0.2) top *= 0.85; if (ads) top *= h.def.scope ? 0.45 : 0.62; me.slow = Math.max(0, me.slow - dt); if (me.slow) top *= 0.55;
@@ -36,6 +36,12 @@ export function movePlayer(dt, inp, view) {
   me.vy -= 20.5 * dt; const head = me.y + BODY_H; me.y += me.vy * dt; if (me.vy > 0) { const lid = ceiling(me.x, me.z, head - 0.05); if (me.y + BODY_H > lid) { me.y = lid - BODY_H; me.vy = 0; } }
   const g = ground(me.x, me.z, me.y - Math.min(0, me.vy * dt));
   if (me.y <= g || (!me.air && me.vy <= 0 && me.y - g < 0.55)) { if (me.air && me.vy < -4) { me.land = Math.min(1, -me.vy / 12); snd.play('land'); } me.eyeOff += me.air ? 0 : me.y - g; me.y = g; me.vy = 0; me.air = false; me.jumps = 0; } else me.air = true;
+  // Rooftops, wall tops and cactuses are slippery, and there is no way round a shut gate: you end up back where you last stood fairly.
+  if (!me.air && !perched(me) && allowed(me.x, me.z, me.open)) { me.good = [me.x, me.y, me.z]; me.lostT = 0; }
+  else if (me.good && (!allowed(me.x, me.z, me.open) || perched(me))) {
+    const G = me.good, dx = G[0] - me.x, dz = G[2] - me.z, l = Math.hypot(dx, dz) || 1; me.lostT = (me.lostT || 0) + dt;
+    if (me.lostT > 2.2 || me.y < -8) { [me.x, me.y, me.z] = G; me.vx = me.vy = me.vz = 0; me.lostT = 0; } else if (!me.air) { me.x += dx / l * 5 * dt; me.z += dz / l * 5 * dt; pushOut(me, me.open); }
+  }
   me.eyeOff *= Math.exp(-13 * dt); me.land *= Math.exp(-7 * dt);
   const sp = Math.hypot(me.vx, me.vz), side = (me.vx * c - me.vz * s) / 7; me.lean = lerp(me.lean, clamp(side, -1, 1), 1 - Math.exp(-8 * dt));
   if (!me.air) { me.bob += sp * dt * 1.5; me.step += sp * dt; if (me.step > (me.sprint ? 2.3 : 1.85)) { me.step = 0; snd.play('step'); } } me.speed = sp;

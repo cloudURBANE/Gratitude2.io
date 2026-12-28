@@ -1,20 +1,25 @@
 // One Worker serves the page, one Durable Object per room runs the match.
 import { DurableObject } from 'cloudflare:workers';
-import site from '../dist/site.js';
-import { Game, TICK, MAX_PLAYERS } from '../shared/sim.js';
+import site, { BUILD } from '../dist/site.js';
+import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
-// Files are packed into the Worker already gzipped. ETags make a repeat visit nearly free.
+const HOLD = 300000;              // how long a match waits for phones that locked, crashed or lost signal
+const BURST = 90;                 // messages a phone may send at once after a stall; it refills at 12 a tick
+
+// Files are packed into the Worker as ready-gzipped bytes. A free Worker gets 10 ms of CPU, so nothing is decoded here.
+// Asked for by hash they never change. A hash we do not have means the page is older or newer than this Worker.
 function page(req, url) {
   const f = site[url.pathname === '/index.html' ? '/' : url.pathname];
   if (!f) return new Response('Not found', { status: 404 });
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-  const headers = { 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
+  const want = url.searchParams.get('v');
+  if (want && want !== f.tag) return new Response('Different version', { status: 409, headers: { 'Cache-Control': 'no-store' } });
+  const headers = { 'Content-Type': f.type, 'Cache-Control': want ? 'public, max-age=31536000, immutable' : 'no-cache', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
   if ((req.headers.get('If-None-Match') || '').includes(f.tag)) return new Response(null, { status: 304, headers });
-  f.bytes ||= Uint8Array.from(atob(f.body), c => c.charCodeAt(0));
-  if (!f.gz) return new Response(f.bytes, { headers });
-  return new Response(f.bytes, { headers: { ...headers, 'Content-Encoding': 'gzip' }, encodeBody: 'manual' });
+  if (!f.gz) return new Response(f.body, { headers });
+  return new Response(f.body, { headers: { ...headers, 'Content-Encoding': 'gzip' }, encodeBody: 'manual' });
 }
 
 export default {
@@ -33,14 +38,25 @@ export default {
 export class GameRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.game = new Game();
     this.socks = new Map();     // player id -> { ws, key, n }
-    this.scores = new Map();    // reconnect key -> { score, kills, at }
     this.nextId = 1; this.loop = null; this.last = 0;
+    this.fresh();
+    // A deploy or a crash wipes memory. The last finished round is on disk, so the match carries on from there.
+    ctx.blockConcurrencyWhile(async () => {
+      try { const s = await ctx.storage.get('match'); if (s && Date.now() - s.at < HOLD * 2 && this.game.restore(s.game)) { this.match = s.match; this.emptyAt = Date.now(); this.kits = new Map(s.kits.map(([k, v]) => [k, { ...v, at: Date.now() }])); this.saved = this.game.wave; } } catch (e) { console.error('restore', e); this.fresh(); }
+    });
   }
+  fresh() { this.game = new Game(); this.kits = new Map(); this.match = Date.now(); this.emptyAt = 0; this.saved = 0; this.fails = 0; this.left = false; }      // kits: reconnect key -> what they had
+  persist() {
+    const game = this.game.save(); if (!(game.wave > 0) || this.game.phase === 'over') return;
+    const kits = new Map(this.kits); for (const [id, s] of this.socks) { const p = this.game.players.get(id); if (s.key && p) kits.set(s.key, kit(p)); }
+    this.ctx.storage.put('match', { at: Date.now(), match: this.match, game, kits: [...kits] }).catch(e => console.error('save', e));
+  }
+  forget() { this.saved = 0; this.ctx.storage.delete('match').catch(() => {}); }
 
   async fetch(req) {
     const q = new URL(req.url).searchParams, key = (q.get('key') || '').slice(0, 40);
+    if (!this.loop && this.emptyAt && Date.now() - this.emptyAt > HOLD) { this.fresh(); this.forget(); }
     // A phone coming back from the lock screen replaces its own old connection.
     if (key) for (const [id, s] of this.socks) if (s.key === key) this.drop(id, 'Reconnected elsewhere');
     const [client, ws] = Object.values(new WebSocketPair());
@@ -50,36 +66,36 @@ export class GameRoom extends DurableObject {
       ws.close(4001, 'Room full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    const id = this.nextId++, saved = this.scores.get(key);
-    this.scores.delete(key);
-    const same = saved && saved.match === this.match && Date.now() - saved.at < 180000;
-    this.game.addPlayer(id, q.get('name'), Number(q.get('color')), same ? saved : null);
-    this.socks.set(id, { ws, key, n: 0 });
-    ws.send(JSON.stringify({ t: 'hi', id }));
+    const id = this.nextId++, saved = this.kits.get(key), same = !!saved && Date.now() - saved.at < HOLD;
+    this.kits.delete(key);
+    this.game.addPlayer(id, q.get('name'), Number(q.get('color')), same ? saved : null, q.get('easy') === '1');
+    this.socks.set(id, { ws, key, n: BURST });
+    ws.send(JSON.stringify({ t: 'hi', id, same, build: BUILD }));
     this.say(this.game.roster());
     ws.addEventListener('message', ev => this.onMessage(id, ev.data));
-    ws.addEventListener('close', () => this.drop(id));
+    ws.addEventListener('close', ev => this.drop(id, '', ev.code === 1000));
     ws.addEventListener('error', () => this.drop(id));
-    if (!this.loop) { this.match = Date.now(); this.last = Date.now(); this.loop = setInterval(() => this.tick(), TICK * 1000); }
+    if (!this.loop) { this.last = Date.now(); this.loop = setInterval(() => this.tick(), TICK * 1000); }
     return new Response(null, { status: 101, webSocket: client });
   }
 
   onMessage(id, data) {
     const s = this.socks.get(id);
-    if (!s || typeof data !== 'string' || data.length > 200 || ++s.n > 12) return;   // n resets every tick
-    let m; try { m = JSON.parse(data); } catch { return; }
-    if (m[0] === 'ping') s.ws.send(JSON.stringify({ t: 'pong', c: Number(m[1]) || 0 }));
-    else this.game.message(id, m);
+    if (!s || typeof data !== 'string' || data.length > 200 || s.n < 1) return;
+    s.n--; let m; try { m = JSON.parse(data); } catch { return; }
+    if (!Array.isArray(m)) return;
+    if (m[0] === 'ping') { try { s.ws.send(JSON.stringify({ t: 'pong', c: Number(m[1]) || 0 })); } catch { this.drop(id); } }
+    else try { this.game.message(id, m); } catch (e) { console.error('message', data, e); }
   }
 
-  drop(id, why) {
+  drop(id, why, left) {
     const s = this.socks.get(id);
     if (!s) return;
     this.socks.delete(id);
     const p = this.game.removePlayer(id);
-    if (s.key && p && this.scores.size < 64) this.scores.set(s.key, { ...p, at: Date.now(), match: this.match });
+    if (s.key && p) { if (this.kits.size >= 64) this.kits.delete(this.kits.keys().next().value); this.kits.set(s.key, { ...kit(p), at: Date.now() }); }
     try { s.ws.close(why ? 4000 : 1000, why); } catch {}
-    this.emptyAt = Date.now();
+    this.emptyAt = Date.now(); this.left = !!left;
     this.say(this.game.roster());
   }
 
@@ -87,16 +103,22 @@ export class GameRoom extends DurableObject {
     const now = Date.now(), dt = Math.min(0.15, (now - this.last) / 1000);
     this.last = now;
     if (!this.socks.size) {      // hold the match briefly for a dropped signal, then sleep so an empty room costs nothing
-      if (now - this.emptyAt > 25000) { clearInterval(this.loop); this.loop = null; this.scores.clear(); this.game = new Game(); }
+      if (now - this.emptyAt > 25000) {
+        clearInterval(this.loop); this.loop = null;
+        if (this.left || this.game.phase === 'over' || !(this.game.save().wave > 0)) { this.fresh(); this.forget(); } else this.persist();   // left on purpose: next time starts at round 1
+      }
       return;
     }
-    for (let left = dt; left > 0.001; left -= TICK) this.game.step(Math.min(left, TICK));
+    // One bad frame must not end the evening: skip it, and if it keeps happening go back to the last finished round.
+    try { for (let left = dt; left > 0.001; left -= TICK) this.game.step(Math.min(left, TICK)); this.fails = 0; } catch (e) { console.error('step', this.game.wave, e); if (++this.fails > 10) this.rebuild(); }
+    if (this.game.phase === 'over') { if (this.saved) this.forget(); } else if (this.game.phase === 'wait' && this.game.wave > 0 && this.game.wave !== this.saved) { this.saved = this.game.wave; this.persist(); }
     this.say(this.game.snapshot(now));
     for (const [id, s] of [...this.socks]) {
-      s.n = 0;
+      s.n = Math.min(BURST, s.n + 12);
       if (this.game.time - (this.game.players.get(id)?.seen ?? 0) > 90) this.drop(id, 'Away too long');
     }
   }
+  rebuild() { const old = this.game; this.game = new Game(); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, kit(p), p.easy); }
   say(msg) {
     const text = JSON.stringify(msg);
     for (const [id, s] of [...this.socks]) try { s.ws.send(text); } catch { this.drop(id); }

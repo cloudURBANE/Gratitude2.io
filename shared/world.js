@@ -120,8 +120,8 @@ export const ROOF = [[-8.4, 2.6, 7.6, 20.4], [5.4, 8.4, 7.6, 20.4], [2.6, 5.4, 7
   ridge(-20.6, 9.6, -11.4, 9.6, 1.6); ridge(-15.2, 13, -15.2, 27); ridge(-13, 27, 9, 27); ridge(9.6, 6, 12.6, 6, 1.5);
   // Watchtower
   props.push({ k: 'tower', x: 0, z: -9, y: 0 });
-  box(0, -9, 4, 4, -1, 4);
-  for (let i = 0; i < 10; i++) box(-4 - (10 - i) * 0.8 + 0.4, -9, 0.4, 1.4, -1, (i + 1) * 0.4);
+  box(0, -9, 4, 4, -1, 4, 0, { stair: true });
+  for (let i = 0; i < 10; i++) box(-4 - (10 - i) * 0.8 + 0.4, -9, 0.4, 1.4, -1, (i + 1) * 0.4, 0, { stair: true });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 3.6, -9 + sz * 3.6, 0.2, 0.2, 4, 7.2);
   box(0, -9, 5, 5, 7.2, 7.7); claim(-4, -9, 9.5);
   props.push({ k: 'torii', x: 0, z: 2.6, y: 0 }); cyl(-3, 2.6, 0.38, -1, 5.6); cyl(3, 2.6, 0.38, -1, 5.6); claim(-3, 2.6, 1.4); claim(3, 2.6, 1.4); claim(0, 5, 3.4);
@@ -161,7 +161,8 @@ export function ground(x, z, y) {
   return g;
 }
 export function ceiling(x, z, y) {
-  let top = Infinity;
+  // The hole in the bunker roof lets light and bullets through, not ninjas: climbing out would skip the gates
+  let top = y <= WALL_H && x > -8.4 && x < 8.4 && z > 7.6 && z < 20.4 ? WALL_H : Infinity;
   for (const c of colliders) if (c.y0 < top && c.y0 >= y && insideTop(c, x, z, 0)) top = c.y0;
   return top;
 }
@@ -246,7 +247,7 @@ export const cellOf = (x, z) => { const i = Math.floor(x - NAV.x0), j = Math.flo
 export const cellPos = c => [NAV.x0 + (c % NAV.w) + 0.5, NAV.z0 + ((c / NAV.w) | 0) + 0.5];
 for (let c = 0; c < NC; c++) {
   const [x, z] = cellPos(c); let y = 0;
-  for (const k of colliders) if (k.y0 < 3 && k.y1 > y && k.y1 <= 4.05 && !k.win && k.door === undefined && insideTop(k, x, z, 0.1)) y = k.y1;
+  for (const k of colliders) if (k.stair && k.y1 > y && insideTop(k, x, z, 0.1)) y = k.y1;      // only the tower steps lead up; crates and rocks are obstacles
   for (const k of colliders) { if (k.y1 <= y + STEP || k.y0 >= y + 1.6) continue; if (k.door !== undefined) { if (insideTop(k, x, z, 0.3)) doorOf[c] = k.door; } else if (insideTop(k, x, z, 0.38)) { y = NaN; break; } }
   walk[c] = y;
 }
@@ -254,20 +255,33 @@ const queue = new Int32Array(NC);
 export function flow(field, sources, open) {
   field.fill(1e9); let head = 0, tail = 0;
   const add = (c, d) => { if (c >= 0 && field[c] > d && walk[c] === walk[c] && (doorOf[c] < 0 || open >> doorOf[c] & 1)) { field[c] = d; queue[tail++] = c; return true; } return false; };
-  for (const p of sources) { const c = cellOf(p.x, p.z); if (!add(c, 0)) for (const o of [1, -1, NAV.w, -NAV.w, NAV.w + 1, NAV.w - 1, -NAV.w + 1, -NAV.w - 1]) add(c + o, 1); }
+  for (const p of sources) {
+    const c = cellOf(p.x, p.z); if (c < 0 || add(c, 0) || field[c] === 0) continue;
+    // On top of a rock or tight against a wall: start from the nearest open cells they can see, never through the wall
+    const y = (p.y || 0) + 0.6; for (let r = 1, hit = false; r <= 3 && !hit; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r) { const n = cellOf(p.x + i, p.z + j); if (n < 0 || !(walk[n] >= 0)) continue; const [x, z] = cellPos(n); if (sees(p.x, y, p.z, x, Math.max(y, walk[n] + 0.6), z, open) && add(n, r)) hit = true; }
+  }
   while (head < tail) { const c = queue[head++], x = c % NAV.w, d = field[c] + 1, y = walk[c]; for (const [o, ok] of [[1, x < NAV.w - 1], [-1, x > 0], [NAV.w, c < NC - NAV.w], [-NAV.w, c >= NAV.w]]) if (ok && Math.abs(walk[c + o] - y) < 0.9) add(c + o, d); }
   return field;
 }
 export const newField = () => new Float32Array(NC);
-export function downhill(field, x, z) {                    // direction to walk, or null when unreachable
-  const c = cellOf(x, z); if (c < 0) return null; let best = field[c], bx = 0, bz = 0; const cx = c % NAV.w, y = walk[c];
+export function downhill(field, x, z, at = 0) {                    // direction to walk, or null when unreachable
+  const c = cellOf(x, z); if (c < 0) return null; let best = field[c], bx = 0, bz = 0; const cx = c % NAV.w, on = walk[c] >= 0, y = on ? walk[c] : at;
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
     if ((!dx && !dz) || cx + dx < 0 || cx + dx >= NAV.w) continue; const n = c + dx + dz * NAV.w; if (n < 0 || n >= NC) continue;
     if (dx && dz && (field[c + dx] > 1e8 || field[c + dz * NAV.w] > 1e8)) continue;      // never cut a corner
-    if (y === y && Math.abs(walk[n] - y) > 0.9) continue;
+    if (Math.abs(walk[n] - y) > (on ? 0.9 : STEP)) continue;
     const f = field[n] + (dx && dz ? 0.41 : 0); if (f < best) { best = f; bx = dx; bz = dz; }
   }
   if (!bx && !bz) return null; const [px, pz] = cellPos(c + bx + bz * NAV.w), l = Math.hypot(px - x, pz - z) || 1; return [(px - x) / l, (pz - z) / l];
 }
 export const walkable = (x, z) => { const c = cellOf(x, z); return c >= 0 && walk[c] === walk[c]; };
 export function zoneOf(x, z) { return x > -8.3 && x < 8.3 && z > 8 && z < 20.3 ? 0 : x > 14 || (x > 8 && z > 7) ? 2 : 1; }
+export const zoneOpen = (z, open) => { if (z === 0) return true; const a = open & 1, b = open & 2, c = open & 4; return z === 1 ? !!(a || (b && c)) : !!(b || (a && c)); };
+// Is this somewhere a player may be, given which gates are open? The yard behind the bunker is reached through the canyon.
+export function allowed(x, z, open) {
+  if (zoneOf(x, z) === 0) return true;
+  if (x < -21 || x > 36.6 || z < -26.6 || z > 26.6 || (x < -15.2 && z > 9.6)) return false;
+  return zoneOpen(z > 8.3 && x < 8.3 ? 2 : zoneOf(x, z), open);
+}
+// Standing up high on something other than the tower, where nothing could reach you.
+export const perched = p => p.y > 2.3 && !(Math.abs(p.x) < 5.2 && Math.abs(p.z + 9) < 5.2) && !(p.x > -12.4 && p.x < 0 && Math.abs(p.z + 9) < 1.8);

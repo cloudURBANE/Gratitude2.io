@@ -1,7 +1,7 @@
 // The referee. Runs inside the Cloudflare Durable Object for multiplayer and
 // inside the browser for solo. Owns rounds, enemies, points, purchases and damage.
 // Phones own their own movement and aim, which is what makes shooting feel instant.
-import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, cellOf } from './world.js';
+import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf } from './world.js';
 import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 
 export const TICK = 1 / 20;
@@ -26,7 +26,10 @@ const SHOT_KEYS = Object.keys(SHOTS);
 // What an enemy is doing, sent as one number so phones can pick the animation.
 export const ST = { walk: 0, aim: 1, strike: 2, wind: 3, swoop: 2, land: 3, stand: 4, rise: 5, tear: 6, climb: 7, stun: 8 };
 export const PTS = { hit: 10, body: 60, head: 100, blade: 130, dragon: 500, mega: 2000, board: 10, round: 50 };
+const KIT = ['pts', 'kills', 'heads', 'guns', 'perks', 'lives'], SAVE = 1;
+export const kit = p => Object.fromEntries(KIT.map(k => [k, k === 'guns' ? p.guns.map(g => ({ ...g })) : p[k]]));      // what a player keeps when they drop out and come back
 const r2 = v => Math.round(v * 100) / 100;
+const stretch = (p, e) => (!(p.fl & 16) && Math.abs(p.y - e.y) > 0.8 ? 0.5 : 0);      // extra reach for someone standing on a crate or rock
 const num = (v, lo, hi) => (Number.isFinite(v) ? clamp(v, lo, hi) : 0);
 const near = (p, o, d) => Math.hypot(p.x - o.x, p.z - o.z) < d;
 
@@ -45,10 +48,16 @@ export class Game {
     for (const p of this.players.values()) this.fresh(p);
   }
   fresh(p) { Object.assign(p, { hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
-  addPlayer(id, name, color, saved) {
-    const p = { id, name: cleanName(name), color: num(color | 0, 0, 7), x: SPAWN.x, y: 0, z: SPAWN.z, yaw: 0, pitch: 0, fl: 0, shots: 0, seen: this.time };
+  // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
+  save() { return { v: SAVE, wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open, box: this.box.at }; }
+  restore(s) {
+    if (s?.v !== SAVE || !(s.wave > 0)) return false;
+    this.reset(8); this.wave = Math.min(999, s.wave | 0); this.open = s.open & 7; this.box.at = clamp(s.box | 0, 0, 2); this.turret.on = this.wave >= 10; return true;
+  }
+  addPlayer(id, name, color, saved, easy) {
+    const p = { id, name: cleanName(name), color: num(color | 0, 0, 7), x: SPAWN.x, y: 0, z: SPAWN.z, yaw: 0, pitch: 0, fl: 0, shots: 0, seen: this.time, easy: !!easy };
     this.fresh(p);
-    if (saved) for (const k of ['pts', 'kills', 'heads', 'guns', 'perks', 'lives']) p[k] = saved[k];
+    if (saved) { Object.assign(p, kit(saved)); p.hp = this.maxHp(p); }
     else if (this.wave > 1) p.pts = Math.min(3000, 500 + this.wave * 250);     // a late arrival can afford a gun
     this.players.set(id, p); return p;
   }
@@ -58,7 +67,7 @@ export class Game {
   crowd() { let n = 0; for (const p of this.players.values()) if (!p.away) n++; return Math.max(1, n); }
   has(p, i) { return (p.perks >> i & 1) === 1; }
   maxHp(p) { return this.has(p, 0) ? 230 : 100; }
-  zoneOpen(z) { if (z === 0) return true; const o = this.open, a = o & 1, b = o & 2, c = o & 4; return z === 1 ? !!(a || (b && c)) : !!(b || (a && c)); }
+  zoneOpen(z) { return zoneOpen(z, this.open); }
   earn(p, n) { p.pts += n * (this.double > 0 ? 2 : 1); }
 
   message(id, m) {
@@ -70,6 +79,7 @@ export class Game {
     } else if (m[0] === 'h') this.hit(p, m[1] | 0, m[2] ? 1 : 0, m[3] | 0, num(m[4] ?? 1, 1, 12) | 0);
     else if (m[0] === 'x') this.explode(p, num(m[1], -ARENA, ARENA), num(m[2], -5, 50), num(m[3], -ARENA, ARENA));
     else if (m[0] === 'u') this.use(p, String(m[1]), m[2] | 0, m[3] | 0);
+    else if (m[0] === 'easy') p.easy = !!m[1];
     else if (m[0] === 'again' && this.phase === 'over' && this.timer < 12) this.reset(5);
   }
 
@@ -131,7 +141,7 @@ export class Game {
   /* ----- spending points ----- */
   use(p, kind, i, slot) {
     if (p.down) return; const no = why => this.ev('?', p.id, why), pay = (n, why) => { if (p.pts < n) { no('poor'); return false; } p.pts -= n; this.ev('$', p.id, -n, why); return true; };
-    if (kind === 'door') { const d = DOORS[i]; if (d && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; this.ev('O!', i, p.id); } }
+    if (kind === 'door') { const d = DOORS[i]; if (d && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; if (!this.box.st && !this.zoneOpen(this.box.at === 0 ? 1 : 2)) this.moveBox(); this.ev('O!', i, p.id); } }
     else if (kind === 'wall') {
       const w = WALLBUYS[i]; if (!w || !near(p, w, 3)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
       if (own) { if (pay(own.up ? 2500 : Math.round(GUNS[g].price / 2), 'ammo')) this.ev('M', p.id, g); } else if (pay(GUNS[g].price, 'gun')) this.give(p, g, slot);
@@ -146,11 +156,15 @@ export class Game {
       p.boardT = this.time + 0.45; this.boards[i]++; const n = this.boards$.get(p.id) || 0; if (n < 8) { this.boards$.set(p.id, n + 1); this.earn(p, PTS.board); } this.ev('W+', i, this.boards[i], p.id);
     } else if (kind === 'turret') { const T = this.turret; if (T.pid === p.id) T.pid = 0; else if (T.on && !T.pid && Math.hypot(p.x - TURRET_AT.x, p.z - TURRET_AT.z) < 2.6 && Math.abs(p.y - TURRET_AT.y) < 1.5) T.pid = p.id; }
   }
-  give(p, g, slot) { const fresh = { g, up: 0 }, k = p.guns.findIndex(q => q.g === slot); if (p.guns.length < 2) p.guns.push(fresh); else p.guns[k < 0 ? 0 : k] = fresh; this.ev('Y', p.id, g); }
+  give(p, g, slot) { if (p.guns.some(q => q.g === g)) return this.ev('M', p.id, g); const fresh = { g, up: 0 }, k = p.guns.findIndex(q => q.g === slot); if (p.guns.length < 2) p.guns.push(fresh); else p.guns[k < 0 ? 0 : k] = fresh; this.ev('Y', p.id, g); }
+
+  // The box goes to another spot people can reach. If there is none, it stays put.
+  moveBox() { const to = BOXES.map((_, i) => i).filter(i => i !== this.box.at && this.zoneOpen(i === 0 ? 1 : 2)); if (to.length) this.box.at = to[(this.rand() * to.length) | 0]; }
 
   /* ----- enemies hurting players ----- */
   hurt(p, dmg, sx, sz, kind) {
     if (p.down || p.away || p.safe > 0 || this.phase === 'over') return;
+    if (p.easy) dmg *= 0.5;
     p.hp -= Math.round(dmg); p.hurtT = 0; this.ev('D', p.id, Math.round(dmg), sx, sz, kind);
     if (p.hp <= 0) { p.hp = 0; p.rev = 0; p.death = 0; p.down = this.crowd() > 1 ? 22 : 4; if (this.crowd() === 1) p.lives--; if (this.turret.pid === p.id) this.turret.pid = 0; this.ev('N', p.id); }
   }
@@ -171,7 +185,7 @@ export class Game {
   }
   baseHp() { const w = this.wave; return w <= 10 ? 90 + 36 * (w - 1) : 414 * Math.pow(1.08, w - 10); }
   spawn(k, at) {
-    const s = STAT[k], drag = isDragon(k), n = this.crowd(), e = { id: this.nextId++, k, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, t: 1, cd: 0.5, st: 0, n: 0, dir: this.rand() < 0.5 ? -1 : 1, seed: this.rand() * 6.28, speed: 0, win: -1 };
+    const s = STAT[k], drag = isDragon(k), n = this.crowd(), e = { id: this.nextId++, k, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, t: 1, cd: 0.5, st: 0, n: 0, still: 0, dir: this.rand() < 0.5 ? -1 : 1, px: 1e9, pz: 1e9, seed: this.rand() * 6.28, speed: 0, win: -1 };
     e.el = k === 'mega' ? ELEMENTS[((this.wave / 5 | 0) + 3) % 4] : k;
     if (drag) {
       const a = this.rand() * 6.283; Object.assign(e, { x: Math.cos(a) * 70, z: Math.sin(a) * 70, y: 24, t: 3.5, mode: 'orbit', ang: a });
@@ -181,16 +195,19 @@ export class Game {
       // Rounds 1 and 2 shamble, then more of them jog, then more of them run.
       const w = this.wave, r = this.rand(), run = clamp((w - 6) * 0.1, 0, 0.7), jog = clamp((w - 1) * 0.13, 0, 1);
       e.top = k === 'cobra' ? 1.9 + Math.min(1, w * 0.05) : k === 'viper' ? 2.9 + Math.min(1.2, w * 0.08) : r < run ? 4.5 + this.rand() * 0.5 : r < jog ? 2.7 + this.rand() * 0.6 : 1.45 + this.rand() * 0.45;
-      if (at) { Object.assign(e, { x: at.x, z: at.z, mode: 'rise', t: 1.5 }); } else {
-        // Come from somewhere near the action: windows if anyone is in the bunker, burrows in open zones
-        const zs = new Set(this.live().map(p => zoneOf(p.x, p.z))), spots = []; if (zs.has(0) || !this.open) WINDOWS.forEach((v, i) => spots.push(['w', i], ['w', i])); for (const b of BURROWS) if (zs.has(b[0]) && this.zoneOpen(b[0]) && !this.live().some(p => Math.hypot(p.x - b[1], p.z - b[2]) < 6)) spots.push(['b', b]);
-        if (!spots.length) for (const b of BURROWS) if (this.zoneOpen(b[0])) spots.push(['b', b]);
-        const [t, v] = spots.length ? spots[(this.rand() * spots.length) | 0] : ['w', 0];
-        if (t === 'w' && k !== 'cobra') { const o = WINDOWS[v], j = (this.rand() - 0.5) * 2.4; Object.assign(e, { x: o.from[0] + (o.nz ? j : 0), z: o.from[1] + (o.nx ? j : 0), win: v, mode: 'rise', t: 1.3, next: 'window' }); } else { const b = t === 'b' ? v : BURROWS.find(q => this.zoneOpen(q[0])) || [0, 0, 11]; Object.assign(e, { x: b[1] + this.rand() - 0.5, z: b[2] + this.rand() - 0.5, mode: 'rise', t: 1.6 }); }
-      }
+      if (at) Object.assign(e, { x: at.x, z: at.z, mode: 'rise', t: 1.5 }); else this.place(e);
       const p = this.target(e); if (p) e.yaw = Math.atan2(e.x - p.x, e.z - p.z);
     }
     this.enemies.push(e); this.ev('A', e.id, KINDS.indexOf(k), e.x, e.y, e.z); return e;
+  }
+  // Puts a snake at a window or burrow near the players, coming up out of the ground.
+  place(e) {
+    Object.assign(e, { y: 0, win: -1, inside: false, next: null, speed: 0, still: 0, px: 1e9, pz: 1e9 });
+    // Come from somewhere near the action: windows if anyone is in the bunker, burrows in open zones
+    const zs = new Set(this.live().map(p => zoneOf(p.x, p.z))), spots = []; if (zs.has(0) || !this.open) WINDOWS.forEach((v, i) => spots.push(['w', i], ['w', i])); for (const b of BURROWS) if (zs.has(b[0]) && this.zoneOpen(b[0]) && !this.live().some(p => Math.hypot(p.x - b[1], p.z - b[2]) < 6)) spots.push(['b', b]);
+    if (!spots.length) for (const b of BURROWS) if (this.zoneOpen(b[0])) spots.push(['b', b]);
+    const [t, v] = spots.length ? spots[(this.rand() * spots.length) | 0] : ['w', 0];
+    if (t === 'w' && e.k !== 'cobra') { const o = WINDOWS[v], j = (this.rand() - 0.5) * 2.4; Object.assign(e, { x: o.from[0] + (o.nz ? j : 0), z: o.from[1] + (o.nx ? j : 0), win: v, mode: 'rise', t: 1.3, next: 'window' }); } else { const b = t === 'b' ? v : BURROWS.find(q => this.zoneOpen(q[0])) || [0, 0, 11]; Object.assign(e, { x: b[1] + this.rand() - 0.5, z: b[2] + this.rand() - 0.5, mode: 'rise', t: 1.6 }); }
   }
   target(e) { let best = null, bd = 1e9; for (const p of this.live()) { const d = Math.hypot(p.x - e.x, p.z - e.z) - (e.angry === p.id ? 5 : 0); if (d < bd) { bd = d; best = p; } } return best; }
 
@@ -199,11 +216,11 @@ export class Game {
     for (const p of this.players.values()) {
       p.away = this.time - p.seen > 5; p.safe = Math.max(0, p.safe - dt); p.hurtT += dt; p.death = Math.max(0, p.death - dt); p.bladeT -= dt;
       for (let i = 0; i < GUNS.length; i++) p.ammoT[i] = Math.min(Math.max(2, 0.35 / GUNS[i].gap), p.ammoT[i] + dt * 1.15 / GUNS[i].gap);
-      if (!p.down && p.hurtT > 4 && p.hp < this.maxHp(p)) p.hp = Math.min(this.maxHp(p), p.hp + 45 * dt);
+      if (!p.down && p.hurtT > (p.easy ? 2.5 : 4) && p.hp < this.maxHp(p)) p.hp = Math.min(this.maxHp(p), p.hp + 45 * dt);
       if (p.down) this.stepDown(p, dt);
     }
     const T = this.players.get(this.turret.pid); if (this.turret.pid && (!T || T.down || T.away)) this.turret.pid = 0;
-    const b = this.box; if (b.st && (b.t -= dt) <= 0) { if (b.st === 1) { if (b.gun < 0) { const p = this.players.get(b.pid); if (p) p.pts += 950; b.st = 0; b.uses = 0; do b.at = (b.at + 1 + ((this.rand() * 2) | 0)) % 3; while (!this.zoneOpen(b.at === 0 ? 1 : 2) && this.zoneOpen(1)); this.ev('T', 3, b.pid); } else { b.st = 2; b.t = 10; this.ev('T', 2, b.pid, b.gun); } } else { b.st = 0; this.ev('T', 0, 0); } }
+    const b = this.box; if (b.st && (b.t -= dt) <= 0) { if (b.st === 1) { if (b.gun < 0) { const p = this.players.get(b.pid); if (p) p.pts += 950; b.st = 0; b.uses = 0; this.moveBox(); this.ev('T', 3, b.pid); } else { b.st = 2; b.t = 10; this.ev('T', 2, b.pid, b.gun); } } else { b.st = 0; this.ev('T', 0, 0); } }
     const here = [...this.players.values()].filter(p => !p.away);
     if (here.length && this.phase !== 'over' && here.every(p => p.down) && (here.length > 1 || here[0].lives < 0)) { this.phase = 'over'; this.timer = 16; this.ev('O', this.wave); }
     if (this.phase === 'wait') { if (here.length) this.timer -= dt; if (this.timer <= 0) this.startWave(); }
@@ -246,16 +263,18 @@ export class Game {
     if (e.mode === 'climb') { e.st = ST.climb; const w = WINDOWS[e.win], u = clamp(1 - e.t / 1.15, 0, 1); e.x = e.sx + (w.inn[0] - e.sx) * u; e.z = e.sz + (w.inn[1] - e.sz) * u; e.y = Math.sin(u * Math.PI) * 0.95; if (e.t <= 0) { e.y = 0; e.mode = 'hunt'; e.inside = true; } return; }
     if (e.mode === 'wind') {                                              // the tell: rears back, then lunges. Step away and it misses
       e.st = ST.wind; e.speed *= Math.exp(-6 * dt); if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -2.6 * dt, 2.6 * dt);
-      if (e.t <= 0) { e.mode = 'strike'; e.t = 0.32; e.cd = s.rest; for (const q of this.live()) { const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(angDiff(e.yaw, Math.atan2(-dx, -dz))); if (d < s.reach + 0.45 && a < 1 && Math.abs(q.y - e.y) < 1.7) this.hurt(q, s.dmg, e.x, e.z, 'bite'); } }
+      if (e.t <= 0) { e.mode = 'strike'; e.t = 0.32; e.cd = s.rest; for (const q of this.live()) { const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(angDiff(e.yaw, Math.atan2(-dx, -dz))); if (d < s.reach + 0.45 + stretch(q, e) && a < 1 && Math.abs(q.y - e.y) < (q.fl & 16 ? 1.7 : 2.5)) this.hurt(q, s.dmg, e.x, e.z, 'bite'); } }
       return;
     }
     if (e.mode === 'strike') { e.st = ST.strike; if (e.t <= 0) e.mode = 'hunt'; return; }
     if (e.mode === 'spit') { e.st = ST.aim; e.speed = 0; if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -3 * dt, 3 * dt); if (e.t <= 0) { e.mode = 'hunt'; e.sp = 5 + this.rand() * 2; if (p) this.shoot('venom', e.x, e.y + 2, e.z, p, 22); } return; }
     e.st = ST.walk; if (!p) { e.speed = 0; return; }
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, up = Math.abs(p.y - e.y);
-    if (d < s.reach * 0.92 && up < 1.5 && e.cd <= 0) { e.mode = 'wind'; e.t = s.wind; this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); return; }
+    if (d < s.reach * 0.92 + stretch(p, e) && up < (p.fl & 16 ? 1.5 : 2.4) && e.cd <= 0) { e.mode = 'wind'; e.t = s.wind; this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); return; }
     if (e.k === 'cobra' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.open)) { e.mode = 'spit'; e.t = 0.9; return; }
-    let dir = d < 9 && up < 1.2 && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.open) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z);
+    // Wedged somewhere it cannot get out of? Dig down and come up nearer, so a round can always be finished.
+    if (d < 3.2 || Math.hypot(e.x - e.px, e.z - e.pz) > 1.2) { e.px = e.x; e.pz = e.z; e.still = 0; } else if ((e.still += dt) > 9) { this.place(e); return; }
+    let dir = d < 9 && up < 1.2 && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.open) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
     if (!dir) dir = [dx / d, dz / d];
     this.advance(e, dir[0], dir[1], d < 1.1 ? 0 : e.top, dt);
   }

@@ -2,7 +2,7 @@
 import { GUNS, GUN, magOf, reserveOf } from '../shared/guns.js';
 import { SPAWN } from '../shared/world.js';
 export const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('nvd.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nvd.' + k, JSON.stringify(v)); } catch {} } };
-export const opt = Object.assign({ sens: 1, assist: true, auto: false, sound: true, invert: false, gfx: 'auto' }, store.get('opt', {}));
+export const opt = Object.assign({ sens: 1, assist: true, auto: false, sound: true, invert: false, gfx: 'auto', easy: false, size: 1 }, store.get('opt', {}));
 export const saveOpt = () => store.set('opt', opt);
 export const me = { id: 0, x: SPAWN.x, y: 0, z: SPAWN.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, air: false, jumps: 0, coyote: 0, buffer: 0, dash: 0, dashCd: 0, slow: 0, hp: 100, maxHp: 100, down: 0, rev: 0, step: 0, bob: 0, land: 0, lean: 0, sprint: false, color: 0, speed: 0, eyeOff: 0, fall: 0, pts: 500, perks: 0, death: 0, turret: false, lives: 2, open: 0, boards: '55555' };
 export const gun = { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, next: 0, reload: 0, swap: 0, ads: 0, kick: 0, kickV: 0, twist: 0, run: 0, shots: 0, flash: 0, bolt: 9, snap: 0, bloom: 0, swayX: 0, swayY: 0, stage: 0, spin: 0, blade: 0, bladeHit: false, sprintOut: 0 };

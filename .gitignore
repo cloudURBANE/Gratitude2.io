@@ -7,3 +7,4 @@ public/game.js.map
 public/index.html
 public/*.webp
 public/*.bin
+.wrangler/

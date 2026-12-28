@@ -32,6 +32,7 @@
   </div>
   <svg id="hit" viewBox="-20 -20 40 40"><path d="M-14-14-5-5M14-14 5-5M-14 14-5 5M14 14 5 5"/></svg>
   <div id="banner"><b id="bigtext"></b><span id="smalltext"></span></div>
+  <div id="tip" role="status"></div>
   <div id="downed"><b>You are down</b><span id="downText"></span><div class="bar"><i id="revfill"></i></div></div>
   <div id="reviving"><span id="revName"></span><div class="bar"><i id="revbar"></i></div></div>
   <button id="use" data-b="use"><span><b id="useText"></b><small id="useNote"></small></span><em id="useCost"></em></button>
@@ -57,7 +58,8 @@
     <input id="name" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Type a name">
     <div id="colors" role="group" aria-label="Ninja color"></div>
     <button id="go" class="main">Play together</button>
-    <button id="solo" type="button" class="quiet">Play solo</button>
+    <div class="pair"><button id="cont" type="button" class="quiet" hidden></button><button id="solo" type="button" class="quiet">Play solo</button></div>
+    <label class="row" for="easy">Easy mode, take half damage<input id="easy" type="checkbox"></label>
     <p id="msg" role="status"></p>
     <details id="roomRow"><summary>Private room</summary><input id="room" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><small>Everyone who types the same code plays together. Leave it empty for the main room.</small></details>
   </form>
@@ -69,7 +71,9 @@
   <h2>Paused</h2>
   <button id="resume" class="main">Back to the fight</button>
   <button id="invite" class="quiet">Invite with a link</button>
+  <label class="row">Easy mode<input id="easy2" type="checkbox"></label>
   <label class="row">Look speed<input id="sens" type="range" min="0.4" max="2.2" step="0.05"></label>
+  <label class="row touchonly">Button size<input id="size" type="range" min="0.8" max="1.3" step="0.05"></label>
   <label class="row">Aim assist<input id="assist" type="checkbox"></label>
   <label class="row">Auto fire on target<input id="auto" type="checkbox"></label>
   <label class="row">Flip up and down<input id="invert" type="checkbox"></label>
@@ -83,6 +87,17 @@
 </div></section>
 <section id="turn" class="sheet"><div><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M52 26c4 10 0 20-10 26M42 46v7h7"/></svg><h2>Turn your phone sideways</h2><button id="upright" class="quiet">Play upright</button></div></section>
 <script>/*PRE*/</script>
-<script type="module" src="game.js"></script>
+<script>
+// Runs even when the game file never arrives, so nobody is left staring at a loading bar.
+(function () {
+  var last = Date.now(), box = document.getElementById('loading'), n = 0; window.beat = function () { last = Date.now(); };
+  try { n = +sessionStorage.getItem('nvd.tries') || 0; } catch (e) { n = 9; }
+  function stuck(t) { if (document.getElementById('retry')) return; box.firstElementChild.textContent = t; var b = document.createElement('button'); b.id = 'retry'; b.className = 'main'; b.textContent = 'Try again'; b.onclick = function () { location.reload(); }; box.append(b); }
+  window.bootFail = function (t) { if (n < 2 && !window.SOLO_ONLY) { try { sessionStorage.setItem('nvd.tries', n + 1); setTimeout(function () { location.reload(); }, 600 + n * 1500); return; } catch (e) {} } stuck(t || 'The game did not finish loading. Check your connection.'); };
+  window.bootDone = function () { clearInterval(w); try { sessionStorage.removeItem('nvd.tries'); } catch (e) {} };
+  var w = setInterval(function () { if (Date.now() - last > 20000) stuck('This is taking a while. Your connection may be slow.'); }, 1000);
+})();
+</script>
+<script type="module" src="game.js" onerror="bootFail()"></script>
 </body>
 </html>

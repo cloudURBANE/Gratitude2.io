@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { A, U, load, lightAt, setLow, mesh, material, geo, depthOf, fixed, skyMesh, Shadow, LOW } from './gfx.js';
 import { Zoo } from './creatures.js';
 import { Particles, Beams, GroundRing, Stains, lit, canvas, SOFT, SMOKE, SPARK, SPECK } from './fx.js';
+import { store } from './state.js';
 import { NINJA, ELEMENT } from './palette.js';
 import { GUNS, POWER } from '../shared/guns.js';
 import { SHOTS } from '../shared/sim.js';
@@ -13,7 +14,7 @@ export class View {
   constructor(el) {
     const r = this.r = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance', stencil: false }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.info.autoReset = false; r.setClearColor(0x6b5138);
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 2, 0.1, 340); this.cam.rotation.order = 'YXZ'; this.gunScene = new THREE.Scene(); this.gunCam = new THREE.PerspectiveCamera(50, 2, 0.01, 4); this.scene.matrixWorldAutoUpdate = true;
-    this.maxDpr = Math.min(window.devicePixelRatio || 1, 2); this.res = Math.min(this.maxDpr, 1.5); this.ms = 16; this.tick = 0; this.mode = 'auto'; this.enemies = new Map(); this.ninjas = new Map(); this.shots = new Map(); this.drops = []; this.box = { at: 0 }; this.boxAt = BOXES[0]; this.falls = []; this.open = 0; this.shade = 0; this.near = 0;
+    this.maxDpr = Math.min(window.devicePixelRatio || 1, 2); this.learned = store.get('gfxq'); if (!(this.learned?.at > Date.now() - 12096e5)) this.learned = null; this.res = Math.min(this.maxDpr, 1.5); this.ms = 16; this.tick = 0; this.mode = 'auto'; this.enemies = new Map(); this.ninjas = new Map(); this.shots = new Map(); this.drops = []; this.box = { at: 0 }; this.boxAt = BOXES[0]; this.falls = []; this.open = 0; this.shade = 0; this.near = 0;
   }
   async load(cb) { const px = Math.min(screen.width, screen.height) * this.maxDpr; await load(cb, px < 700 ? 256 : px < 800 ? 384 : 512); this.world(); this.resize(); }
   world() {
@@ -36,7 +37,9 @@ export class View {
   gunModel(id, up) { const g = new THREE.Group(), D = A.meta.guns[id]; g.add(mesh(id)); if (A.mesh[id + '_s']) { const q = g.spin = mesh(id + '_s'); if (id === 'magnum') q.position.y = D.spinAt[1]; g.add(q); } if (A.mesh[id + '_m']) g.add(mesh(id + '_m')); void up; return g; }
   chalk(name, price) { const [c, x] = canvas(512, 256); x.fillStyle = 'rgba(236,228,210,.8)'; x.textAlign = 'center'; x.font = '700 74px "Chalkduster","Bradley Hand","Marker Felt",cursive'; x.fillText(name, 256, 120); x.font = '700 58px "Chalkduster","Bradley Hand","Marker Felt",cursive'; x.fillText(price, 256, 196); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { x.globalAlpha = R() * 0.5; x.fillRect(R() * 512, R() * 256, 1 + R() * 5, 1 + R() * 2); } return new THREE.CanvasTexture(c); }
   label(text, col, px = 40) { const [c, x] = canvas(256, 128); x.font = `800 ${px}px "Avenir Next Condensed",AvenirNextCondensed-Heavy,"Arial Narrow",sans-serif`; x.textAlign = 'center'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,8,6,.85)'; x.strokeText(text, 128, 78); x.fillStyle = col; x.fillText(text, 128, 78); return new THREE.CanvasTexture(c); }
-  quality(q) { this.mode = q; if (!this.scene.children.length) return; setLow(q === 'low'); this.locked = q !== 'auto'; this.res = q === 'low' ? Math.min(this.maxDpr, 1) : q === 'high' ? this.maxDpr : Math.min(this.maxDpr, 1.5); this.resize(); }
+  quality(q) { this.mode = q; if (!this.scene.children.length) return; const L = q === 'auto' ? this.learned : null; setLow(q === 'low' || !!L?.low); this.locked = q !== 'auto'; this.res = q === 'low' ? Math.min(this.maxDpr, 1) : q === 'high' ? this.maxDpr : L ? clamp(L.res, 0.6, this.maxDpr) : Math.min(this.maxDpr, 1.5); this.resize(); }
+  // What this phone settled on, so the next match starts smooth instead of stuttering its way down again (forgotten after two weeks)
+  remember() { if (this.locked) return; if (this.mode === 'auto' && (LOW || this.res < 1.5)) store.set('gfxq', { low: LOW, res: Math.round(this.res * 100) / 100, at: Date.now() }); else if (this.mode === 'auto') store.set('gfxq', null); }
   resize() { const w = window.innerWidth, h = window.innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.res); this.r.setSize(w, h, false); this.r.getDrawingBufferSize(U.uRes.value); this.cam.aspect = this.gunCam.aspect = w / h; this.gunCam.fov = w > h ? 50 : 66; this.gunCam.updateProjectionMatrix(); }
   // Drops sharpness when frames run long, then the costly lighting, and creeps back when there is headroom.
   adapt(dt) {

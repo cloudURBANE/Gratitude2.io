@@ -7,13 +7,26 @@ THREE.ColorManagement.enabled = false;
 const LAYERS = 24, COLS = 4, CELL = 512;
 export const A = { mesh: {}, meta: null };
 const inline = () => window.ASSETS;                          // the single-file build carries its assets with it
-const bytes = async (name, step) => { let b; if (inline()) b = Uint8Array.from(atob(inline()[name]), c => c.charCodeAt(0)).buffer; else { const r = await fetch(name); if (!r.ok) throw new Error(name + ' ' + r.status); b = await r.arrayBuffer(); } step(); return b; };
+// One download. Gives up when nothing has arrived for a while, not when it is merely slow.
+async function grab(url) {
+  const stop = new AbortController(); let t; const arm = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), 12000); window.beat?.(); }; arm();
+  try {
+    const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw Object.assign(new Error(url + ' ' + r.status), { stale: r.status === 409 });
+    const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); arm(); if (done) break; parts.push(value); n += value.length; }
+    const out = new Uint8Array(n); n = 0; for (const p of parts) { out.set(p, n); n += p.length; } return out.buffer;
+  } finally { clearTimeout(t); }
+}
+const bytes = async (name, step) => {
+  let b; if (inline()) b = Uint8Array.from(atob(inline()[name]), c => c.charCodeAt(0)).buffer;
+  else for (let i = 0; !b; i++) try { b = await grab(`${name}?v=${__TAGS__[name]}`); } catch (e) { if (e.stale || i >= 4) throw e; await new Promise(r => setTimeout(r, 400 * 2 ** i)); }
+  step(); return b;
+};
 const image = async (name, step) => createImageBitmap(new Blob([await bytes(name, step)], { type: 'image/webp' }));
 const pixels = (im, x, y, w, h, W = w, H = h) => { const c = pixels.c ||= document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y, w, h, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
 const rest = () => new Promise(r => setTimeout(r));
 
 export async function load(progress, size) {
-  let n = 0; const step = () => progress(++n / (8 + LAYERS)), names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky'].map(s => s + '.webp');
+  let n = 0; const step = () => { window.beat?.(); progress(++n / (8 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky'].map(s => s + '.webp');
   const [bin, ...im] = await Promise.all([bytes('world.bin', step), ...names.map(q => image(q, step))]);
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {

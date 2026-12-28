@@ -1,3 +1,4 @@
+import './compat.js';
 import { View } from './view.js';
 import { Arms } from './arms.js';
 import { Input } from './input.js';
@@ -6,6 +7,7 @@ import * as snd from './audio.js';
 import { me, gun, rec, look, fx, opt, saveOpt, store, held, fill } from './state.js';
 import { movePlayer, assist, weapons, gotGun, aim, dirFrom } from './player.js';
 import * as hud from './hud.js';
+import * as tips from './tips.js';
 import { NINJA, NINJA_NAME } from './palette.js';
 import { KINDS, FIRST_DRAGON, ELEMENTS, cleanName } from '../shared/sim.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
@@ -19,7 +21,10 @@ let net = null, playing = false, paused = false, now = 0, snaps = [], clockOff =
 
 /* ================= network in ================= */
 function onNet(m) {
-  if (m.t === 'hi') { me.id = m.id; snaps = []; latest = null; clockOff = null; $('lost').classList.remove('on'); view.clear(); spawnMe(); }
+  if (m.t === 'hi') {
+    if (m.build && m.build !== __BUILD__ && session.get('built') !== m.build) { session.set('built', m.build); comeBack(); return; }      // the game was updated while we played: fetch the new one and rejoin
+    const back = m.same && latest; me.id = m.id; snaps = []; latest = null; clockOff = null; $('lost').classList.remove('on'); text('lostText', 'Reconnecting'); view.clear(); if (!back) spawnMe();      // a dropped signal does not send you back to the bunker
+  }
   else if (m.t === 'who') { roster = new Map(m.p.map(p => [p[0], p])); for (const id of [...view.ninjas.keys()]) if (!roster.has(id)) view.dropNinja(id); for (const p of m.p) if (p[0] !== me.id && !view.ninjas.has(p[0])) { view.ninja(...p); feed([[p[1], css(NINJA[p[2]])], [' joined']]); } hud.clearBoard(); }
   else if (m.t === 's') onSnap(m);
   else if (m.t === 'lost') { $('lost').classList.add('on'); if (m.tries > 4) text('lostText', 'Still trying. Check your Wi-Fi.'); if (!latest && m.tries >= 3) { leave(); say('Could not reach the game server. You can still play solo.'); } }
@@ -38,7 +43,7 @@ function onSnap(m) {
     const own = p[18].map(v => v >> 1), sameSet = own.length === gun.slots.length && own.every((g, i) => g === gun.slots[i]); for (const v of p[18]) gun.up[v >> 1] = v & 1; if (!sameSet) { gun.slots = own; gun.at = Math.min(gun.at, own.length - 1); }
   }
   for (const e of m.e) { let q = view.enemies.get(e[0]); if (!q) q = view.enemy(e[0], e[1], e[2], e[3], e[4], e[5]); if (e[6] < q.hp) q.shown = 3; q.hp = e[6]; q.st = e[7]; q.el = e[8]; }
-  for (const v of m.ev) event(v);
+  for (const v of m.ev) try { event(v); } catch (e) { oops(e); }
   for (const q of [...view.enemies.values()]) if (!m.em.has(q.id)) view.gone(q);
   if (m.w !== wave) { wave = m.w; hud.round(m.w); }
   tog('downed', 'on', me.down > 0 && m.ph !== 'over'); if (me.down) { text('downText', net.solo || m.p.length < 2 ? `Back up in ${Math.ceil(me.down)}. Self revives left: ${Math.max(0, me.lives)}` : me.rev > 0 ? 'Getting revived' : `A teammate can revive you. Respawn in ${Math.ceil(me.down)}`); sty('revfill', 'transform', `scaleX(${me.rev})`); }
@@ -49,7 +54,7 @@ function onSnap(m) {
 const far = (x, y, z) => Math.hypot(x - me.x, y - me.y, z - me.z), jolt = (d, r, k = 0.8) => { fx.shake = Math.max(fx.shake, clamp(k * (1.1 - d / r), 0, k)); };
 function event(v) {
   const [t, a, b, c, d, e, f, g, h, k] = v, nm = id => roster.get(id)?.[1] || 'Ninja', col = id => css(NINJA[roster.get(id)?.[2] || 0]), mine = a === me.id;
-  if (t === 'K') { const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); snd.play(b >= FIRST_DRAGON ? 'roar' : 'die', far(e, f, g)); if (n === 'mega') banner('Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
+  if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); snd.play(b >= FIRST_DRAGON ? 'roar' : 'die', far(e, f, g)); if (n === 'mega') banner('Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
   else if (t === 'P') { view.shot(a, b, c, d, e, f, g, h); snd.play(b === 3 ? 'spit' : 'whoosh', far(c, d, e)); }
   else if (t === 'X') { view.shots.delete(a); view.boom(b, c, d, e); const q = far(c, d, e); if (b === 0 || b === 2) { snd.play('boom', q); jolt(q, 14); } }
   else if (t === 'E') { view.explode(a, b, c); const q = far(a, b, c); snd.play('boom', q); jolt(q, 12, 0.6); }
@@ -74,11 +79,11 @@ function event(v) {
   else if (t === 'S') { if (mine) banner(PERKS[b].name, PERKS[b].note, 'gold'); snd.play('perk', mine ? 0 : 16); }
   else if (t === 'O!') { snd.play('door'); view.puffDoor(a); feed([[nm(b), col(b)], [' opened ' + DOORS[a].name]]); }
   else if (t === 'W-') { const w = WINDOWS[a]; snd.play('crack', far(w.x, 1, w.z)); view.board(a, b, false); }
-  else if (t === 'W+') { const w = WINDOWS[a]; snd.play('hammer', far(w.x, 1, w.z)); view.board(a, b, true); }
+  else if (t === 'W+') { if (c === me.id) tips.did$('board'); const w = WINDOWS[a]; snd.play('hammer', far(w.x, 1, w.z)); view.board(a, b, true); }
   else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, 0, view.boxAt.z)); if (a === 3) { feed([['The box slithered away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) snd.play('perk', far(view.boxAt.x, 0, view.boxAt.z)); }
   else if (t === '?') { if (mine) { snd.play('dry'); hud.pop('use', 'on poor shake'); } }
 }
-function spawnMe() { const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 }); gun.reload = 0; }
+function spawnMe() { me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 }); gun.reload = 0; }
 
 /* ================= interpolation ================= */
 function lerpWorld(dt) {
@@ -93,11 +98,14 @@ function lerpWorld(dt) {
 }
 
 /* ================= frame ================= */
-let last = 0;
-function frame(ts) {
-  requestAnimationFrame(frame); const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const dt = Math.min(raw, 0.05); now += dt; view.adapt(raw); const cam = view.cam;
+let last = 0, bad = 0, savedT = 0;
+const oops = e => { if (bad < 5) console.error(e); };
+// One failed frame is skipped, not fatal. If they keep failing, start the page afresh and rejoin.
+function frame(ts) { requestAnimationFrame(frame); try { draw(ts); bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; comeBack(); } } }
+function draw(ts) {
+  const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const dt = Math.min(raw, 0.05); now += dt; view.adapt(raw); const cam = view.cam;
   if (!playing) { menuScene(dt); view.frame(dt, now, null); return; }
-  net.frame(raw, paused); const busy = paused || $('over').classList.contains('on'), h = held();
+  if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); } const busy = paused || $('over').classList.contains('on'), h = held();
   const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
   me.yaw -= look.dx; me.pitch = clamp(me.pitch - look.dy, -1.45, 1.45); if (inp.take('menu') && !paused) openMenu(true);
   lerpWorld(dt); assist(dt, Math.hypot(look.dx, look.dy), inp, view);
@@ -107,7 +115,7 @@ function frame(ts) {
   me.fall = lerp(me.fall, me.down ? 1 : 0, 1 - Math.exp(-5 * dt)); const breathe = h.def.scope && gun.ads > 0.8 ? 0.0011 : 0.0004, slash = gun.blade > 0 ? Math.sin(clamp((0.65 - gun.blade) / 0.4, 0, 1) * 3.14) : 0;
   cam.position.set(me.x + Math.cos(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run, me.y + EYE + me.eyeOff - me.land * 0.16 - me.fall * 1.15 - Math.abs(Math.cos(me.bob)) * 0.045 * sway * run, me.z - Math.sin(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run);
   cam.rotation.set(me.pitch + rec.p + (Math.random() - 0.5) * q + Math.sin(now * 1.3) * breathe - me.land * 0.05 + Math.cos(me.bob * 2) * 0.0028 * sway * run, me.yaw + rec.y + (Math.random() - 0.5) * q + Math.sin(now * 0.8) * breathe + slash * 0.05, me.fall * 0.5 + (Math.random() - 0.5) * q - me.lean * 0.016 + Math.sin(me.bob) * 0.0045 * sway * run - slash * 0.05); cam.updateMatrixWorld();
-  view.turretAim(me.turret ? me.yaw : null, me.pitch, gun.spin); arms.frame(dt, now, view); view.frame(dt, now, arms); hud.frame(dt, view, aim, inp, latest, roster);
+  view.turretAim(me.turret ? me.yaw : null, me.pitch, gun.spin); arms.frame(dt, now, view); view.frame(dt, now, arms); hud.frame(dt, view, aim, inp, latest, roster); tips.frame(dt, latest, look, inp.touch, busy);
   if ((sendT -= dt) <= 0) { sendT = Math.max(0, sendT + 1 / 15); const f = (gun.ads > 0.5 ? 1 : 0) | (me.sprint ? 2 : 0) | (gun.reload > 0 ? 8 : 0) | (me.air ? 16 : 0) | (gun.blade > 0.2 ? 32 : 0), r = v => Math.round(v * 100) / 100; net.send(['s', r(me.x), r(me.y), r(me.z), r(me.yaw), r(me.pitch + rec.p), f, gun.shots, h.g]); }
 }
 const on = { mark(kind) { hud.pop('hit', kind); snd.play(kind === 'head' ? 'head' : 'hit'); } };
@@ -128,33 +136,48 @@ function cam0(wide) { const c = view.cam; c.fov = wide ? 50 : 74; c.updateProjec
 const params = new URLSearchParams(location.search), roomOf = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12), pending = [];
 const say = t => { $('msg').textContent = t; };
 const paint = () => { [...$('colors').children].forEach((b, i) => { b.classList.toggle('sel', i === color); b.setAttribute('aria-pressed', i === color); }); };
-function start(solo) {
+// Coming back: what we were playing is noted every few seconds, so a crash, a reload or a lost graphics context costs seconds, not the match.
+const session = { get(k) { try { return JSON.parse(sessionStorage.getItem('nvd.' + k)); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem('nvd.' + k, JSON.stringify(v)); } catch {} } };
+const note = auto => session.set('back', playing ? { solo: !!net?.solo, room: roomOf($('room').value), at: Date.now(), auto: !!auto, n: auto ? (session.get('back')?.n || 0) + 1 : now > 60 ? 0 : session.get('back')?.n || 0 } : null);
+const comeBack = () => { note(true); setTimeout(() => location.reload(), 300); };
+const saveGame = s => { store.set('solo', s); offer(); };
+function offer() { const s = store.get('solo'), w = s?.game?.wave; $('cont').hidden = !(w > 0); if (w > 0) $('cont').textContent = `Continue, round ${w + 1}`; $('solo').textContent = w > 0 ? 'New solo game' : 'Play solo'; }
+function resume() {
+  const b = session.get('back'); if (!b || Date.now() - b.at > 240000) return;
+  if (b.auto && b.n <= 3) { if (!b.solo) $('room').value = b.room; if (b.n > 1) { view.quality('low'); } start(b.solo, b.solo); return; }      // two crashes in a row: ease off the graphics
+  if (!b.solo) say('Your match may still be going. Tap Play together to jump back in.');
+}
+function start(solo, cont) {
   snd.unlock(); $('name').blur(); $('room').blur(); say(''); const name = cleanName($('name').value || 'Ninja ' + (10 + Math.random() * 89 | 0)); $('name').value = name; store.set('name', name);
-  view.clear(); demo = null; me.color = color; arms.setColor(color); Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, reload: 0, swap: 0, ads: 0, shots: 0, blade: 0, spin: 0 }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0 }); wave = -1; hud.clearBoard(); latest = null;
+  view.clear(); demo = null; me.color = color; arms.setColor(color); Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, reload: 0, swap: 0, ads: 0, shots: 0, blade: 0, spin: 0 }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0 }); wave = -1; hud.clearBoard(); latest = null; tips.reset();
   playing = true; paused = false; inp.reset(); inp.pressed = {}; inp.enabled = true; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const room = roomOf($('room').value) || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
-  if (solo) { net = null; net = new Solo({ name, color }, m => { if (!net?.solo) pending.push(m); else onNet(m); }); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey() }, onNet);
+  if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, save: cont ? store.get('solo') : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy }, onNet);
+  savedT = 1;
   if (inp.touch && !SOLO_ONLY) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); awake(); hintTurn();
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
 const playerKey = () => { let k = store.get('key'); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); store.set('key', k); } return k; };
-function leave() { net?.close(); net = null; playing = false; paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); $('lost').classList.remove('on'); body.classList.remove('playing', 'paused'); document.exitPointerLock?.(); }
+function leave() { net?.close(); net = null; playing = false; session.set('back', null); offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); $('lost').classList.remove('on'); body.classList.remove('playing', 'paused'); document.exitPointerLock?.(); }
 function openMenu(v) { paused = v; body.classList.toggle('paused', v); inp.enabled = !v; inp.reset(); if (v) document.exitPointerLock?.(); }
 let upright = false; const hintTurn = () => $('turn').classList.toggle('on', playing && inp.touch && innerHeight > innerWidth && !upright);
 function wire() {
   NINJA.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = css(c); b.setAttribute('aria-label', NINJA_NAME[i] + ' ninja'); b.onclick = () => { color = i; store.set('color', i); paint(); }; $('colors').append(b); }); paint();
   PERKS.forEach((p, i) => { const s = $('perk' + i); s.style.setProperty('--c', css(p.color)); s.title = p.name; });
-  $('room').value = roomOf(params.get('room')); $('name').value = store.get('name', ''); $('form').onsubmit = e => { e.preventDefault(); start(SOLO_ONLY); }; $('solo').onclick = () => start(true); if (SOLO_ONLY) { $('solo').hidden = true; $('roomRow').hidden = true; $('go').textContent = 'Play'; }
+  $('room').value = roomOf(params.get('room')); $('name').value = store.get('name', ''); $('form').onsubmit = e => { e.preventDefault(); start(SOLO_ONLY); }; $('solo').onclick = () => start(true); $('cont').onclick = () => start(true, true); offer(); if (SOLO_ONLY) { $('solo').hidden = true; $('roomRow').hidden = true; $('go').textContent = 'Play'; }
   $('again').onclick = () => net?.send(['again']); $('quit').onclick = $('quit2').onclick = leave; $('resume').onclick = () => openMenu(false); $('gear').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); openMenu(true); }, { passive: false }); $('gear').onclick = () => openMenu(true);
-  for (const id of ['assist', 'auto', 'sound', 'invert']) { $(id).checked = opt[id]; $(id).onchange = () => { opt[id] = $(id).checked; saveOpt(); if (id === 'sound') snd.setSound(opt.sound); }; } snd.setSound(opt.sound); $('sens').value = opt.sens; $('sens').oninput = () => { opt.sens = +$('sens').value; saveOpt(); }; $('gfx').value = opt.gfx; $('gfx').onchange = () => { opt.gfx = $('gfx').value; saveOpt(); view.quality(opt.gfx); };
+  for (const id of ['assist', 'auto', 'sound', 'invert']) { $(id).checked = opt[id]; $(id).onchange = () => { opt[id] = $(id).checked; saveOpt(); if (id === 'sound') snd.setSound(opt.sound); }; } snd.setSound(opt.sound);
+  for (const id of ['easy', 'easy2']) $(id).onchange = () => { opt.easy = $('easy').checked = $('easy2').checked = $(id).checked; saveOpt(); net?.send(['easy', opt.easy ? 1 : 0]); if (net?.q) net.q.set('easy', opt.easy ? 1 : 0); }; $('easy').checked = $('easy2').checked = !!opt.easy;
+  const size = () => $('pads').style.setProperty('--size', opt.size); $('size').value = opt.size; $('size').oninput = () => { opt.size = +$('size').value; size(); saveOpt(); }; size(); $('sens').value = opt.sens; $('sens').oninput = () => { opt.sens = +$('sens').value; saveOpt(); }; $('gfx').value = opt.gfx; $('gfx').onchange = () => { opt.gfx = $('gfx').value; saveOpt(); view.quality(opt.gfx); };
   $('invite').onclick = async () => { const url = location.href; try { if (navigator.share) await navigator.share({ title: 'Ninjas vs Mega Dragons', text: 'Come fight dragons with me', url }); else { await navigator.clipboard.writeText(url); $('invite').textContent = 'Link copied'; setTimeout(() => $('invite').textContent = 'Invite with a link', 1600); } } catch {} };
   $('upright').onclick = () => { upright = true; hintTurn(); }; const fit = () => { view.resize(); hintTurn(); }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); net?.wake(); if (playing) { snd.unlock(); awake(); } } else { inp.reset(); if (playing && net?.solo) openMenu(true); } });
-  $('c').addEventListener('webglcontextlost', () => setTimeout(() => location.reload(), 300));
+  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); comeBack(); });
 }
 async function boot() {
-  try { view = new View($('c')); await view.load(p => { $('loadbar').style.transform = `scaleX(${p})`; }); } catch (e) { $('loading').textContent = 'The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up) and a connection. Reload to try again.'; throw e; }
+  try { view = new View($('c')); } catch (e) { $('loading').textContent = 'The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'; window.bootDone?.(); throw e; }
+  try { await view.load(p => { $('loadbar').style.transform = `scaleX(${p})`; }); } catch (e) { window.bootFail?.(); throw e; }
   arms = new Arms(view); arms.setColor(color); inp = new Input($('play'), () => snd.unlock()); view.quality(opt.gfx); wire(); view.warm(arms);
-  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS }; body.classList.add('ready'); requestAnimationFrame(t => { last = t - 16; frame(t); });
+  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS }; body.classList.add('ready'); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); }); resume();
 }
 boot();
