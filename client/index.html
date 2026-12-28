@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ninjas vs Mega Dragons</title>
+<meta name="description" content="Co-op ninja shooter for your phone. Open the link, pick a name, fight dragons together.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2a1422">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Mega Dragons">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<meta property="og:title" content="Ninjas vs Mega Dragons"><meta property="og:description" content="Tap to join. Pick a name and fight dragons together."><meta property="og:type" content="website"><meta property="og:image" content="card.jpg">
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="play">
+  <div id="hurt"></div><div id="dirs"></div>
+  <div id="scope"><i></i><b></b><s></s></div>
+  <div id="hud">
+    <div id="tl"><canvas id="map" width="184" height="184"></canvas><div><strong id="wave">Get ready</strong><span id="left"></span></div></div>
+    <div id="boss"><span id="bossname"></span><div><i id="bossfill"></i></div></div>
+    <div id="tr"><div id="board"></div></div>
+    <div id="feed"></div>
+    <div id="cross"><i></i><i></i><i></i><i></i></div>
+    <div id="hpBox"><div><i id="hpfill"></i></div><b id="hpnum">100</b></div>
+    <div id="ammoBox"><b id="ammo">30</b><span id="mag">/30</span><em id="gunname">Talon AR</em></div>
+  </div>
+  <svg id="hit" viewBox="-20 -20 40 40"><path d="M-14-14-5-5M14-14 5-5M-14 14-5 5M14 14 5 5"/></svg>
+  <div id="gain"><b id="points"></b><span id="pointsWhy"></span></div>
+  <div id="banner"><b id="bigtext"></b><span id="smalltext"></span></div>
+  <div id="downed"><b>You are down</b><span id="downText"></span><div class="bar"><i id="revfill"></i></div></div>
+  <div id="reviving"><span id="revName"></span><div class="bar"><i id="revbar"></i></div></div>
+  <div id="stick"><i id="nub"></i></div>
+  <div id="pads">
+    <button data-b="fire" id="fireB" aria-label="Fire"><svg viewBox="0 0 24 24"><path d="M12 2c2 2.4 3 5 3 8v6H9v-6c0-3 1-5.600 3-8ZM9 18h6v3H9z" fill="currentColor"/></svg></button>
+    <button data-b="aim" id="aimB" aria-label="Aim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
+    <button data-b="jump" id="jumpB" aria-label="Jump, tap twice for double jump"><svg viewBox="0 0 24 24"><path d="m5 13 7-7 7 7M5 19l7-7 7 7"/></svg></button>
+    <button data-b="dash" id="dashB" aria-label="Dash"><svg viewBox="0 0 24 24"><path d="m13 5 7 7-7 7M3 8h8M5 12h12M3 16h8"/></svg></button>
+    <button data-b="reload" id="reloadB" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4"/></svg></button>
+    <button data-b="swap" id="swapB" aria-label="Swap weapon"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button>
+    <button data-b="fire2" id="fire2B" aria-label="Fire, left hand"><svg viewBox="0 0 24 24"><path d="M12 2c2 2.400 3 5 3 8v6H9v-6c0-3 1-5.600 3-8ZM9 18h6v3H9z" fill="currentColor"/></svg></button>
+  </div>
+</div>
+<button id="gear" aria-label="Pause and settings"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+<div id="lost"><span id="lostText">Reconnecting</span></div>
+
+<main id="menu">
+  <h1 id="title"><span>Ninjas vs</span>Mega Dragons</h1>
+  <form id="form">
+    <label for="name">Your ninja name</label>
+    <input id="name" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Type a name">
+    <div id="colors" role="group" aria-label="Ninja color"></div>
+    <button id="go" class="main">Play together</button>
+    <button id="solo" type="button" class="quiet">Play solo</button>
+    <p id="msg" role="status"></p>
+    <details id="roomRow"><summary>Private room</summary><input id="room" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><small>Everyone who types the same code plays together. Leave it empty for the main room.</small></details>
+  </form>
+  <p id="how">Left thumb moves. Right thumb looks. Push the stick all the way to sprint, tap jump twice to double jump.</p>
+</main>
+
+<section id="pause" class="sheet"><div>
+  <h2>Paused</h2>
+  <button id="resume" class="main">Back to the fight</button>
+  <button id="invite" class="quiet">Invite with a link</button>
+  <label class="row">Look speed<input id="sens" type="range" min="0.4" max="2.2" step="0.05"></label>
+  <label class="row">Aim assist<input id="assist" type="checkbox"></label>
+  <label class="row">Auto fire on target<input id="auto" type="checkbox"></label>
+  <label class="row">Flip up and down<input id="invert" type="checkbox"></label>
+  <label class="row">Sound<input id="sound" type="checkbox"></label>
+  <button id="quit" class="quiet">Leave match</button>
+</div></section>
+<section id="over" class="sheet"><div>
+  <h2 id="overWave">You reached wave 1</h2><p id="overBest"></p><div id="finalRows"></div>
+  <button id="again" class="main">Play again</button><p id="overTimer"></p><button id="quit2" class="quiet">Back to menu</button>
+</div></section>
+<section id="turn" class="sheet"><div><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M52 26c4 10 0 20-10 26M42 46v7h7"/></svg><h2>Turn your phone sideways</h2><button id="upright" class="quiet">Play upright</button></div></section>
+<script>/*PRE*/</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
