@@ -36,7 +36,7 @@ export async function load(progress, size) {
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(get('U', 4)), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
     if (h.B) { g.setAttribute('aB', new THREE.BufferAttribute(new Uint8Array(get('B', 4)), 4, false)); g.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(get('W', 4)), 4, true)); }
     const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; A.mesh[name] = g;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.r || h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; A.mesh[name] = g;
   }
   const S = size, px = S * S * 4, col = new Uint8Array(px * LAYERS), nrm = new Uint8Array(px * LAYERS);
   for (let l = 0; l < LAYERS; l++) {                         // unpack each material, a slice at a time so the page stays alive
@@ -125,7 +125,13 @@ void main(){
   float dist=length(V); V/=dist; vec3 N=normalize(vN); float flag=vFlag;
   vec4 t=texture(uAlb,vec3(vUv,vL)); vec3 m=texture(uNrm,vec3(vUv,vL)).xyz; vec3 tint=vTint.rgb; float ao=vTint.a;
 #ifdef GROUND
-  vec4 t1=texture(uAlb,vec3(vUv*1.13+.3,1.)); vec3 m1=texture(uNrm,vec3(vUv*1.13+.3,1.)).xyz; float hz=(t.g-t1.g)*1.6; float g=smoothstep(.35,.65,vTint.r+hz*.5); vec4 big=texture(uAlb,vec3(vUv*.13,0.)); t=mix(t,t1,g)*(.74+big.g*.95); m=mix(m,m1,g); tint=vec3(vTint.g);
+  vec4 t1=texture(uAlb,vec3(vUv*1.13+.3,1.)); 
+#ifdef LOW
+  vec3 m1=m;
+#else
+  vec3 m1=texture(uNrm,vec3(vUv*1.13+.3,1.)).xyz;
+#endif
+  float hz=(t.g-t1.g)*1.6; float g=smoothstep(.35,.65,vTint.r+hz*.5); vec4 big=texture(uAlb,vec3(vUv*.13,0.)); t=mix(t,t1,g)*(.74+big.g*.95); m=mix(m,m1,g); tint=vec3(vTint.g);
   vec3 k=texture(uMask,(vW.xz-vec2(-23.,-28.))/vec2(62.,56.)).rgb; float ds=smoothstep(.36,.68,k.g*.92+(.36-t.g)*1.5+(big.g-.27)*.9);      // blown sand lies in the low places first
   t.rgb*=1.-k.b*.42; m.z=mix(m.z,.96,ds); ao*=k.r;
 #ifdef LOW
