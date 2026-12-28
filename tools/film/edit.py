@@ -18,7 +18,7 @@ class Base:
     def grade(s, f): return {}
 class moon(Base):
     def __init__(s, m): super().__init__(m); s.p = Embers(260, lambda r, n: (r.uniform(-30, 46, n), np.stack([r.uniform(-1, 9, n), r.uniform(-31, -18, n), r.uniform(.2, 4, n)], 1), r.normal(0, .25, (n, 3)) + [-.7, 0, .05], r.uniform(30, 70, n)), 1, rise=.02, swirl=.25, size=(.004, .012), col=(3, 3.6, 5))
-    def draw(s, I, D, c, f): d = T.moon_dir(f); fog(I, D, c, .010, .13, 0, sun=d, g=.80, **MIST); shafts(I, D, c, d, .42, far=399); s.p.draw(I, D, c, f)
+    def draw(s, I, D, c, f): d = T.moon_dir(f); fog(I, D, c, .0032, .13, 0, sun=d, g=.80, **MIST); shafts(I, D, c, d, .30, far=399); s.p.draw(I, D, c, f)
     def grade(s, f): return dict(expo=1.05, fade=out(f, 0, 9, 2), zoom=1.02, shift=shake(f, [(e, 1, 2.5) for e in T.TOLL], .0012))
 class chalk(Base):
     def __init__(s, m):
@@ -37,7 +37,7 @@ class rise(Base):
             elif 5 <= a < 20: s.fl.puff((x, y, .02), (.7 * u, .7 * u, .16), .16, 0, radial((x, y), 2.2, .5), .5, 1.2)
         for _ in range(2): s.fl.step(1 / 48, buoy=0, weight=2.2, vort=.8, fade=1.5, drag=.5, wind=(-.9, 0, 0))
     def draw(s, I, D, c, f):
-        eyes = [((x, y - .5, 1.25 if k != 'marrow' else 1.7), GLOW[k] * .16 * clamp((f - T.IGNITE[k]) / 2), .3) for k, (x, y) in s.P.items()]; [p.draw(I, D, c, f) for p in s.g_]; volume(I, D, c, s.fl, (.55, .36, .22), 1.1, [((-.12, .93, .40), MOONW * .6)], eyes + [((4.5, -17, 2.2), (9, 5, 2.4), 1.0)], (.03, .045, .08), f=f); fog(I, D, c, .016, .30, 0, sun=(-.12, .93, .40), g=.7, **MIST); shafts(I, D, c, (-.30, .93, .40), .35, far=399)
+        eyes = [((x, y - .5, 1.25 if k != 'marrow' else 1.7), GLOW[k] * .16 * clamp((f - T.IGNITE[k]) / 2), .3) for k, (x, y) in s.P.items()]; [p.draw(I, D, c, f) for p in s.g_]; volume(I, D, c, s.fl, (.55, .36, .22), 1.1, [((-.12, .93, .40), MOONW * .6)], eyes + [((4.5, -17, 2.2), (9, 5, 2.4), 1.0)], (.03, .045, .08), f=f); fog(I, D, c, .006, .30, 0, sun=(-.12, .93, .40), g=.7, **MIST); shafts(I, D, c, (-.30, .93, .40), .35, far=399)
     def grade(s, f): return dict(expo=1.15, zoom=1.03, shift=shake(f, [(T.RISE[k], .8, 3) for k in T.RISE] + [(T.IGNITE['marrow'], .8, 2)], .0032))
 class glare(Base):
     def __init__(s, m): super().__init__(m); s.a = Embers(200, lambda r, n: (r.uniform(-30, 18, n), np.stack([r.uniform(-.8, .8, n), r.uniform(-1.1, 1.2, n), r.uniform(1.1, 2.1, n)], 1), r.normal(0, .06, (n, 3)), r.uniform(24, 60, n)), 5, rise=-.03, swirl=.06, size=(.001, .003), col=(2.2, 2.6, 3.4)); s.d = grains(lambda f: (0, -.02, 1.92), 6, 420, (2, 12), .06, .1, .22, (10, 22), (2.4, 2.2, 1.9), (.0012, .004), rise=-1.2)
@@ -51,7 +51,7 @@ class drop(Base):
             a = f - T.LAND[k]; u = 1.3 if k == 'red' else 1
             if 0 <= a < 3: s.fl.puff((x, y, .02), (.85, .85, .22), .85 * u, 0, radial((x, y), 8.0 * u * .8 ** a, .9), 1.4, 1.3)
         for _ in range(2): s.fl.step(1 / 48, buoy=0, weight=.5, vort=.8, fade=1.3, drag=.9)
-    def draw(s, I, D, c, f): [p.draw(I, D, c, f) for p in s.g_]; volume(I, D, c, s.fl, (.55, .36, .22), 1.1, [((.10, .93, .36), MOONW * .6)], [((3.4, -3.8, 2.2), (5, 2.8, 1.2), .8)], (.03, .045, .08), f=f); fog(I, D, c, .012, .2, 0, sun=(.10, .95, .22), g=.75, **MIST); shafts(I, D, c, (.10, .95, .22), .32, far=399)
+    def draw(s, I, D, c, f): [p.draw(I, D, c, f) for p in s.g_]; volume(I, D, c, s.fl, (.55, .36, .22), 1.1, [((.10, .93, .36), MOONW * .6)], [((3.4, -3.8, 2.2), (5, 2.8, 1.2), .8)], (.03, .045, .08), f=f); fog(I, D, c, .0045, .2, 0, sun=(.10, .95, .22), g=.75, **MIST); shafts(I, D, c, (.10, .95, .22), .32, far=399)
     def grade(s, f): return dict(expo=1.15, zoom=1.03, shift=shake(f, [(T.LAND['red'], 2.2, 2.2), (T.LAND['blue'], 1.2, 2), (T.LAND['green'], 1.2, 2)], .0045))
 class blade(Base):
     def draw(s, I, D, c, f):
@@ -78,13 +78,13 @@ class swarm(Base):
     def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.62, .45, .30), .85, [((-.5, .75, .5), (.25, .34, .5))], [((0, -.9, 1.7), (15, 7.2, 2.4), .9)], (.012, .016, .028), f=f); s.e.draw(I, D, c, f); fog(I, D, c, .012, .2, 0, **MIST)
     def grade(s, f): return dict(expo=1.2, zoom=1.03, shift=shake(f, [(i, .5, 2) for i in range(0, 30, 3)] + [(26, 2, 3)], .0018), fade=1 - clamp((f - 28) / 1) * .0)
 class erupt(Base):
-    def __init__(s, m): super().__init__(m); s.fl = Fluid((-32, -5, -1), (64, 47, 36), .56); s.fl.floor = (s.fl.g[2] < 0)[None, None, :]; s.fi = Fluid((-40, -24, 14), (48, 40, 30), .36); s.g_ = [grains(lambda f: (-1, 24, 0), 40, 3200, (3, 14), 4.4, 21, 6.0, (20, 44), (5, 4.4, 4), (.06, .30), rise=-9), grains(lambda f: (-3.7, .6, 6), 41, 420, (T.CLAWS[0], T.CLAWS[0] + 1), 1.1, 4, 3.6, (14, 30), (3, 1.2, .8), (.03, .14), rise=-7), grains(lambda f: (3.7, 1.6, 6), 42, 420, (T.CLAWS[1], T.CLAWS[1] + 1), 1.1, 4, 3.6, (14, 30), (3, 1.2, .8), (.03, .14), rise=-7)]; s.e = Embers(1500, lambda r, n: (T.ROAR_AT + 5 + r.uniform(0, 20, n), s.at_mouth(r, n), r.normal(0, 4.5, (n, 3)) + [-9, -15, 2.0], r.uniform(14, 40, n)), 9, rise=.6, swirl=1.6, size=(.05, .17), col=(70, 20, 3), drag=.8)
+    def __init__(s, m): super().__init__(m); s.fl = Fluid((-32, -5, -1), (64, 47, 36), .56); s.fl.floor = (s.fl.g[2] < 0)[None, None, :]; s.fi = Fluid((-13, -27, 13), (50, 38, 30), .36); s.g_ = [grains(lambda f: (-1, 24, 0), 40, 3200, (3, 14), 4.4, 21, 6.0, (20, 44), (5, 4.4, 4), (.06, .30), rise=-9), grains(lambda f: (-3.7, .6, 6), 41, 420, (T.CLAWS[0], T.CLAWS[0] + 1), 1.1, 4, 3.6, (14, 30), (3, 1.2, .8), (.03, .14), rise=-7), grains(lambda f: (3.7, 1.6, 6), 42, 420, (T.CLAWS[1], T.CLAWS[1] + 1), 1.1, 4, 3.6, (14, 30), (3, 1.2, .8), (.03, .14), rise=-7)]; s.e = Embers(1500, lambda r, n: (T.ROAR_AT + 5 + r.uniform(0, 20, n), s.at_mouth(r, n), r.normal(0, 4.5, (n, 3)) + [13, -11, 2.5], r.uniform(14, 40, n)), 9, rise=.6, swirl=1.6, size=(.05, .17), col=(70, 20, 3), drag=.8)
     def at_mouth(s, r, n): return np.array([s.mark('mouth', T.ROAR_AT + 5 + x * 20) for x in np.linspace(0, 1, n)]) + r.normal(0, 1.5, (n, 3))
     def sim(s, f):
-        if 2 <= f < 18: s.fl.puff((-1.0, 24, .5), (8, 8, 4.0), 1.1, 0, (0, -1.5, 21 * (1 - (f - 2) / 22)), 1.2); s.fl.puff((-1.0, 24, .3), (14, 13, 2.4), .55, 0, radial((-1, 24), 1.4, 2.0), .7)
+        if 2 <= f < 18: s.fl.puff((-1.0, 24, .5), (8, 8, 4.0), 1.1, 0, (0, -1.5, 32 * (1 - (f - 2) / 22)), 1.2); s.fl.puff((-1.0, 24, .3), (14, 13, 2.4), .55, 0, radial((-1, 24), 1.4, 2.0), .7)
         for q, g in ((-1, T.CLAWS[0]), (1, T.CLAWS[1])):
             if 0 <= f - g < 3: s.fl.puff((q * 3.7, .8, 5.8), (2.4, 2.0, 1.5), .9, 0, radial((q * 3.7, 2.5), 2.6, 2.5), .8)
-        for _ in range(2): s.fl.step(1 / 48, buoy=0, weight=1.0, vort=.55, fade=.42, wind=(-1, -1, 0))
+        for _ in range(2): s.fl.step(1 / 48, buoy=0, weight=.7, vort=.7, fade=.42, wind=(-1, -1, 0))
         k = T.fire_up(f)
         if k > 0:
             p, q = s.mark('mouth', f), s.mark('ahead', f); d = (q - p) / np.linalg.norm(q - p); w = V(.10 * math.sin(f * 1.3), 0, .08 * math.sin(f * 1.9)); d = d + w
@@ -94,7 +94,7 @@ class erupt(Base):
     def draw(s, I, D, c, f):
         k = T.fire_up(f); p = s.mark('mouth', f); lit = [(p + V(-1, -5, 1.0), np.array((1900, 640, 135.)) * k, 3.0)] if k > 0 else []; [g.draw(I, D, c, f) for g in s.g_]; volume(I, D, c, s.fl, (.60, .44, .32),   .30, [(T.ERUPT_MOON, MOONW)], lit + [((-24, 4, 6), (150, 65, 20), 4)], (.03, .042, .075), f=f, nf=.30)
         if f >= T.ROAR_AT + 5: volume(I, D, c, s.fi, (.10, .08, .07), .62, [], [], (.02, .02, .03), fire=.22, f=f * 3, nf=.27, na=1.1, soot=2.2); s.e.draw(I, D, c, f)
-        fog(I, D, c, .0060, .10, 0, sun=T.ERUPT_MOON, g=.78, **MIST); shafts(I, D, c, T.ERUPT_MOON, .40, far=399)
+        fog(I, D, c, .0032, .10, 0, sun=T.ERUPT_MOON, g=.78, **MIST); shafts(I, D, c, T.ERUPT_MOON, .40, far=399)
     def grade(s, f): return dict(expo=1.12, zoom=1.035, shift=shake(f, [(3, 1.2, 9), (T.CLAWS[0], 2.4, 2.5), (T.CLAWS[1], 2.6, 2.5), (T.ROAR_AT, 1.6, 12)], .0035))
 class roar(Base):
     def __init__(s, m): super().__init__(m); s.fi = Fluid((-5.4, -9.6, -5.2), (10.8, 9.4, 9.4), .098); s.e = Embers(900, lambda r, n: (T.FIRE_AT + r.uniform(-4, 18, n), np.array([s.mark('mouth', 12)] * n) + r.normal(0, .35, (n, 3)), r.normal(0, 1.6, (n, 3)) + [0, -7, .4], r.uniform(8, 26, n)), 9, rise=.5, swirl=.8, size=(.010, .035), col=(80, 24, 4), drag=.7)
@@ -105,29 +105,29 @@ class roar(Base):
             for j in range(4): s.fi.puff(p + d * (.05 + .28 * j), .46 + .10 * j, .3 * k, 1.35 * k, d * 13.5 * k, 1.5)
             for _ in range(3): s.fi.step(1 / 72, buoy=5, vort=.8, cool=1.0, fade=1.2, drag=.15)
     def draw(s, I, D, c, f):
-        fog(I, D, c, .008, .1, -4, sun=(.16, .96, .16), g=.75, **MIST); shafts(I, D, c, (.16, .96, .16), .30, far=399)
+        fog(I, D, c, .0035, .1, -4, sun=(.16, .96, .16), g=.75, **MIST); shafts(I, D, c, (.16, .96, .16), .30, far=399)
         if f >= T.FIRE_AT: volume(I, D, c, s.fi, (.10, .08, .07), 1.9, [], [], (.02, .02, .03), fire=.20, f=f * 3, nf=.27, na=1.1, soot=1.6)
         s.e.draw(I, D, c, f); w = clamp((f - (LEN['roar'] - 5)) / 4);  I += V(1.7, .50, .07) * w ** 2
     def grade(s, f): return dict(expo=1.08, zoom=1.04, shift=shake(f, [(2, 2.2, 14), (T.FIRE_AT, 1.6, 12)], .0040))
 class title(Base):
     def __init__(s, m):
-        super().__init__(m); s.fl = Fluid((-7.4, -1.9, -4.4), (14.8, 6.0, 8.4), .115); X = s.fl.g[0][:, None, None]; Z = s.fl.g[2][None, None, :]; s.r = np.random.default_rng(6); s.fl.t += (1.15 * np.clip(1.25 - np.hypot(X / 7, Z / 4.6), 0, 1) ** .6).astype(F4) * s.fl.edge; s.fl.d += .5 * s.fl.t; s.fl.U[2] += 14; s.fl.U += np.stack([ndi.zoom(s.r.normal(size=(9, 5, 7)), [q / p for q, p in zip(s.fl.n, (9, 5, 7))], order=1)[:s.fl.n[0], :s.fl.n[1], :s.fl.n[2]] for _ in range(3)]).astype(F4) * 26
+        super().__init__(m); s.fl = Fluid((-7.4, .42, -4.4), (14.8, 4.6, 8.4), .11); X = s.fl.g[0][:, None, None]; Z = s.fl.g[2][None, None, :]; s.r = np.random.default_rng(6); s.fl.t += (1.15 * np.clip(1.25 - np.hypot(X / 7, Z / 4.6), 0, 1) ** .6).astype(F4) * s.fl.edge; s.fl.d += .5 * s.fl.t; s.fl.U[2] += 14; s.fl.U += np.stack([ndi.zoom(s.r.normal(size=(9, 5, 7)), [q / p for q, p in zip(s.fl.n, (9, 5, 7))], order=1)[:s.fl.n[0], :s.fl.n[1], :s.fl.n[2]] for _ in range(3)]).astype(F4) * 26
         s.e = Embers(1500, lambda r, n: (r.uniform(-20, 58, n), np.stack([r.uniform(-7, 7, n), r.uniform(-7, 3, n), r.uniform(-4.6, 1.5, n)], 1), r.normal(0, .5, (n, 3)) + [.3, 0, .8], r.uniform(24, 60, n)), 9, rise=.9, swirl=.7, size=(.006, .022), col=(70, 22, 3.5)); W = dict(ninjas=(-1.75, 1.0, 1.2), vs=(-1.85, .43, .5), mega=(1.6, .82, 1.8), dragons=(.2, -.42, 3.1)); s.W = W
         s.s_ = [grains(lambda f, w=w: (s.r.uniform(-w[2], w[2]) + w[0], -.15, w[1] + s.r.choice([-.5, .5])), 50 + i, 420, (T.SLAM[k], T.SLAM[k] + .8), .05, 0, 2.6, (6, 20), (60, 26, 6), (.005, .016), rise=-2.5) for i, (k, w) in enumerate(W.items())]; s.z = grains(lambda f: s.mark('c0', 0) + (s.mark('c1', 0) - s.mark('c0', 0)) * T.cut_at(f), 60, 1500, (T.SLASH - 2, T.SLASH + 2.5), .03, .6, 2.6, (6, 24), (75, 48, 20), (.004, .014), rise=-2.5)
     def sim(s, f):
-        for _ in range(5): s.fl.puff((s.r.uniform(-6, 6), 2.2, -4.0), (1.2, .9, .8), .25, .80 + .3 * s.r.uniform(), (0, 0, 4.5), .8)
+        for _ in range(5): s.fl.puff((s.r.uniform(-6, 6), 2.7, -4.0), (1.2, 1.1, .8), .12, .80 + .3 * s.r.uniform(), (0, 0, 4.5), .8)
         for k, w in s.W.items():
             if 0 <= f - T.SLAM[k] < 2:
-                for q in np.linspace(-w[2], w[2], 5): s.fl.puff((w[0] + q, .45, w[1]), (.9, .5, .8), .65 if w[2] > 2 else .35, 0, [lambda g, w=w: (g.g[0] - w[0]).reshape(-1, 1, 1) * 1.9, 0, lambda g, w=w: (g.g[2] - w[1]).reshape(1, 1, -1) * 3.5], .9)
+                for q in np.linspace(-w[2], w[2], 5): s.fl.puff((w[0] + q, .95, w[1]), (.9, .5, .8), .40 if w[2] > 2 else .22, 0, [lambda g, w=w: (g.g[0] - w[0]).reshape(-1, 1, 1) * 1.9, 0, lambda g, w=w: (g.g[2] - w[1]).reshape(1, 1, -1) * 3.5], .9)
         for _ in range(2): s.fl.step(1 / 48, buoy=7, vort=.6, cool=1.5 if f < 14 else 1.0, fade=1.0, drag=.2)
-    def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.42, .36, .34), .75, [((-.4, -.6, .6), (.7, .55, .42))], [((0, 1.5, -3.6), (20, 6.5, 1.3), 1.5)], (.010, .009, .012), fire=.22, f=f, nf=.27, na=1.0, soot=1.0); s.e.draw(I, D, c, f); [g.draw(I, D, c, f) for g in s.s_]; s.z.draw(I, D, c, f); s.split(I, c, f); w = max(0, 1 - f / 5); I += V(1.7, .50, .07) * w ** 2
+    def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.30, .24, .22), .75, [((-.4, -.6, .6), (.30, .22, .17))], [((0, 2.5, -3.6), (12, 3.6, .7), 1.5)], (.010, .009, .012), fire=.13, f=f, nf=.27, na=1.0, soot=1.0); s.e.draw(I, D, c, f); [g.draw(I, D, c, f) for g in s.s_]; s.z.draw(I, D, c, f); s.split(I, c, f); w = max(0, 1 - f / 5); I += V(1.7, .50, .07) * w ** 2
     def split(s, I, c, f):                                     # the picture parts along the cut, exactly as far as the menu's logo stays apart
         t = T.cut_at(f)
         if t <= 0: return
         px = lambda p: V(*[float(q[0]) for q in c.project(p)[:2]]); a, b = px(s.mark('c0', 0)), px(s.mark('c1', 0)); L = np.linalg.norm(b - a); d = (b - a) / L; X, Y = np.meshgrid(np.arange(c.w), np.arange(c.h)); u = (X - a[0]) * d[0] + (Y - a[1]) * d[1]; v = (X - a[0]) * d[1] - (Y - a[1]) * d[0]; k = T.spring(f, T.SLASH + 1.5, 1.1, .28) if f > T.SLASH + 1 else 0; m = L / 716; sx, sy = 4.6 * m * k, 4.0 * m * k
         if k: up_, dn = (np.stack([ndi.shift(I[..., i], (g * sy, -g * sx), order=1, mode='nearest') for i in range(3)], -1) for g in (-1, 1)); q = np.clip(v / 1.5 + .5, 0, 1)[..., None]; I[:] = up_ * q + dn * (1 - q)
         age = np.clip((f - T.SLASH + 2) / 4.5 - u / L, 0, 9) * 4.5; on = ((u / L < t) & (u > 0)) * np.exp(-age / 3.2) * np.clip((L - u) / L * 9, 0, 1) * np.clip(u / L * 9, 0, 1); I += (np.exp(-np.abs(v) / (.9 * m)) * on * 30)[..., None] * V(1, .82, .55) + (np.exp(-np.abs(v) / (9 * m)) * on * 1.1)[..., None] * V(1, .45, .12)
-    def grade(s, f): return dict(expo=1.2, zoom=1.04 - .012 * f / 66, shift=shake(f, [(T.SLAM['ninjas'], 1.5, 1.6), (T.SLAM['vs'], 1, 1.5), (T.SLAM['mega'], 4, 2.2), (T.SLAM['dragons'], 4, 2.4), (T.SLASH, 1.6, 1.8)], .0036), warm=.8)
+    def grade(s, f): return dict(expo=1.12, contrast=1.12, zoom=1.04 - .012 * f / 66, shift=shake(f, [(T.SLAM['ninjas'], 1.5, 1.6), (T.SLAM['vs'], 1, 1.5), (T.SLAM['mega'], 4, 2.2), (T.SLAM['dragons'], 4, 2.4), (T.SLASH, 1.6, 1.8)], .0036), warm=.8)
 if __name__ == '__main__':
     src, dst = sys.argv[1:3]; names = sys.argv[3].split(',') if len(sys.argv) > 3 and sys.argv[3] else T.ORDER; step = int(sys.argv[4]) if len(sys.argv) > 4 else 1; size = tuple(int(x) for x in sys.argv[5].split('x')) if len(sys.argv) > 5 else (1280, 720); os.makedirs(dst, exist_ok=True)
     for k in names:
@@ -136,6 +136,6 @@ if __name__ == '__main__':
         S = globals()[k](ms)
         for f in range(LEN[k]):
             S.sim(f); p = f'{src}/{k}/{f:04d}.exr'
-            if f % step or not os.path.exists(p): continue
+            if f % step or f not in ms or not os.path.exists(p): continue
             I, D = read(p); D = np.where(D > .9985, 400, D * 400).astype(F4); c = Cam(ms[f], I.shape[1], I.shape[0]); S.draw(I, D, c, f); I = lens(I, streak=.022); Image.fromarray(grade(I, seed=T.START[k] + f, size=size, **S.grade(f))).save(f'{dst}/{T.START[k] + f:04d}.png', compress_level=2)
         print(k, 'done', round(time.time() - t0, 1), flush=True)

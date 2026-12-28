@@ -96,7 +96,7 @@ def march(img, dist, O, Rx, Ry, Rz, fx, D, E, lo, cell, sig, N, nf, na, off, ste
                 if p1 > p2: p1, p2 = p2, p1
                 t0 = max(t0, p1); t1 = min(t1, p2)
             if t1 <= t0: continue
-            st = max(cell * .8, (t1 - t0) / steps); j = ((a * 0.7548776662 + b * 0.5698402910) % 1.0); t = t0 + st * j; T = 1.0; r = g = c = 0.0
+            st = max(cell * .5, (t1 - t0) / steps); j = ((a * 0.7548776662 + b * 0.5698402910) % 1.0); t = t0 + st * j; T = 1.0; r = g = c = 0.0
             while t < t1 and T > .01:
                 x, y, z = (O[0] + dx * t - lo[0]) / cell, (O[1] + dy * t - lo[1]) / cell, (O[2] + dz * t - lo[2]) / cell; d = tri(D, x, y, z)
                 if d > 2e-3:
@@ -116,7 +116,7 @@ class Cam:
     def __init__(s, m, w, h): s.w, s.h = w, h; M = np.array(m['cam'], F4); s.O = M[:3, 3]; s.X, s.Y, s.Z = M[:3, 0], M[:3, 1], M[:3, 2]; s.fx = m['lens'] / 36 * w; s.focus, s.fstop, s.lens = m['focus'], m['fstop'], m['lens']
     def project(s, P): q = np.atleast_2d(P) - s.O; z = -(q @ s.Z); z = np.where(np.abs(z) < 1e-3, 1e-3, z); return (q @ s.X) / z * s.fx + s.w / 2, -(q @ s.Y) / z * s.fx + s.h / 2, z
     def rays(s): u, v = np.meshgrid((np.arange(s.w) + .5 - s.w / 2) / s.fx, -(np.arange(s.h) + .5 - s.h / 2) / s.fx); d = u[..., None] * s.X + v[..., None] * s.Y - s.Z; return (d / np.linalg.norm(d, axis=2)[..., None]).astype(F4)
-def volume(img, dist, cam, fl, albedo=(.62, .44, .28), sig=1.0, suns=(), points=(), ambient=(.02, .03, .05), fire=0.0, nf=.33, na=.8, f=0, steps=110, soot=0.0):
+def volume(img, dist, cam, fl, albedo=(.62, .44, .28), sig=1.0, suns=(), points=(), ambient=(.02, .03, .05), fire=0.0, nf=.33, na=.8, f=0, steps=190, soot=0.0):
     D = fl.d + soot * fl.t; E = np.zeros((3, *fl.n), F4); al = V(*albedo)
     for i in range(3): E[i] += ambient[i] * al[i]
     lowres = 2; Dl = D[::lowres, ::lowres, ::lowres]; up = lambda T: np.repeat(np.repeat(np.repeat(T, lowres, 0), lowres, 1), lowres, 2)[:fl.n[0], :fl.n[1], :fl.n[2]]; S = sig * fl.c * lowres
