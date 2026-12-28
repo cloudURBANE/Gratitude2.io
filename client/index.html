@@ -5,7 +5,7 @@
 <title>Ninjas vs Mega Dragons</title>
 <meta name="description" content="Co-op ninja shooter for your phone. Open the link, pick a name, fight dragons together.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#14100c">
+<meta name="theme-color" content="#1a1024">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Mega Dragons">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
@@ -51,24 +51,35 @@
 <button id="gear" aria-label="Pause and settings"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 <div id="lost"><span id="lostText">Reconnecting</span></div>
 
+<div id="stage" aria-hidden="true"><i class="stars"></i><i class="sun"></i><!--FAR--><!--MID--><!--NEAR--><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="sweep"></i></div>
+<div id="loading"><span id="loadmsg"></span>
+  <div class="win" aria-hidden="true"><div class="dark"><i class="eyes"></i><i class="eyes e2"></i><!--HAND a--><!--HAND b--><!--HAND c--></div><!--SASH--><div class="pks"><!--PLANK 0--><!--PLANK 1--><!--PLANK 2--><!--PLANK 3--><!--PLANK 4--><!--PLANK 5--><!--PLANK 6--><!--PLANK 7--></div></div>
+  <div class="slate"><p id="rule">Today's lesson: boarding up the windows.</p></div>
+</div>
 <main id="menu">
-  <h1 id="title"><span>Ninjas vs</span>Mega Dragons</h1>
+  <p id="who" role="status"></p>
   <form id="form">
-    <label for="name">Your ninja name</label>
-    <input id="name" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Type a name">
-    <div id="colors" role="group" aria-label="Ninja color"></div>
-    <button id="go" class="main">Play together</button>
-    <div class="pair"><button id="cont" type="button" class="quiet" hidden></button><button id="solo" type="button" class="quiet">Play solo</button></div>
-    <label class="row" for="easy">Easy mode, take half damage<input id="easy" type="checkbox"></label>
+    <div id="flag"><i class="rod"></i><i class="cloth"></i><label for="name" class="sr">Your ninja name</label><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Write your name"></div>
+    <div id="colors" role="group" aria-label="Scarf color"></div>
     <p id="msg" role="status"></p>
-    <details id="roomRow"><summary>Private room</summary><input id="room" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><small>Everyone who types the same code plays together. Leave it empty for the main room.</small></details>
+    <button id="go" aria-label="Play">{{PLAY}}<small id="goNote"></small></button>
+    <div class="pair"><button id="cont" type="button" class="plank" hidden></button><button id="solo" type="button" class="plank"></button></div>
   </form>
-  <p id="how">Board up the windows. Spend points on guns, gates and the mystery box. See how many rounds you last.</p>
+  <div id="side">
+    <label class="chalky" for="easy"><input id="easy" type="checkbox"><span>Easy mode</span></label>
+    <details id="roomRow"><summary class="chalky"><span id="roomText">Room code</span></summary><div class="slate"><label for="room">Everyone who types the same code plays together. Leave it empty for the main room.</label><input id="room" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="Room code"></div></details>
+    <button id="invite0" type="button" class="chalky"><span>Invite</span></button>
+    <button id="replay" type="button" class="chalky" hidden><span>Watch intro</span></button>
+  </div>
 </main>
-<div id="loading"><span>Loading the desert</span><div class="bar"><i id="loadbar"></i></div></div>
+<h1 id="title" aria-label="Ninjas vs Mega Dragons"><!--TITLE--></h1>
+<!--DRAGON-->
+<button id="enter" type="button" aria-label="Tap to enter" hidden><span>{{TAP TO ENTER}}</span></button>
+<div id="chalk" aria-hidden="true"></div>
+<div id="film" hidden></div>
 
 <section id="pause" class="sheet"><div>
-  <h2>Paused</h2>
+  <h2 aria-label="Paused">{{PAUSED}}</h2>
   <button id="resume" class="main">Back to the fight</button>
   <button id="invite" class="quiet">Invite with a link</button>
   <label class="row">Easy mode<input id="easy2" type="checkbox"></label>
@@ -81,20 +92,25 @@
   <label class="row">Graphics<select id="gfx"><option value="auto">Auto</option><option value="high">Best looking</option><option value="low">Smoothest</option></select></label>
   <button id="quit" class="quiet">Leave match</button>
 </div></section>
-<section id="over" class="sheet"><div>
-  <h2 id="overWave"></h2><p id="overBest"></p><div id="finalHead"><span>Ninja</span><span>Kills</span><span>Headshots</span><span>Points</span></div><div id="finalRows"></div>
-  <button id="again" class="main">Play again</button><p id="overTimer"></p><button id="quit2" class="quiet">Back to menu</button>
+<section id="over" class="sheet"><div class="report">
+  <p class="school">Ninja Academy report card</p><h2 id="overWave"></h2><p id="overBest"></p>
+  <div id="grades"></div>
+  <div class="class"><div id="finalHead"><span>Ninja</span><span>Kills</span><span>Headshots</span><span>Points</span></div><div id="finalRows"></div></div>
+  <p id="remark"></p>
+  <div class="pair"><button id="quit2" class="plank">Back to menu</button><button id="again" class="plank hot">Play again</button></div><p id="overTimer"></p>
 </div></section>
-<section id="turn" class="sheet"><div><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M52 26c4 10 0 20-10 26M42 46v7h7"/></svg><h2>Turn your phone sideways</h2><button id="upright" class="quiet">Play upright</button></div></section>
+<section id="turn" class="sheet"><div><div class="phone" aria-hidden="true"><i></i></div><h2 aria-label="Turn your phone">{{TURN IT}}</h2><p>The fight is much better sideways.</p><button id="upright" class="plank">Play upright</button></div></section>
 <script>/*PRE*/</script>
 <script>
 // Runs even when the game file never arrives, so nobody is left staring at a loading bar.
 (function () {
   var last = Date.now(), box = document.getElementById('loading'), n = 0; window.beat = function () { last = Date.now(); };
   try { n = +sessionStorage.getItem('nvd.tries') || 0; } catch (e) { n = 9; }
-  function stuck(t) { if (document.getElementById('retry')) return; box.firstElementChild.textContent = t; var b = document.createElement('button'); b.id = 'retry'; b.className = 'main'; b.textContent = 'Try again'; b.onclick = function () { location.reload(); }; box.append(b); }
+  function stuck(t) { if (document.getElementById('retry')) return; document.body.classList.add('two', 'stuck'); box.firstElementChild.textContent = t; var b = document.createElement('button'); b.id = 'retry'; b.className = 'plank hot'; b.textContent = 'Try again'; b.onclick = function () { location.reload(); }; box.append(b); }
   window.bootFail = function (t) { if (n < 2 && !window.SOLO_ONLY) { try { sessionStorage.setItem('nvd.tries', n + 1); setTimeout(function () { location.reload(); }, 600 + n * 1500); return; } catch (e) {} } stuck(t || 'The game did not finish loading. Check your connection.'); };
+  window.bootStop = function (t) { clearInterval(w); stuck(t); };
   window.bootDone = function () { clearInterval(w); try { sessionStorage.removeItem('nvd.tries'); } catch (e) {} };
+  setTimeout(function () { document.body.classList.add('two'); }, 4200);      // the title has had its moment: on to the classroom while the rest arrives
   var w = setInterval(function () { if (Date.now() - last > 20000) stuck('This is taking a while. Your connection may be slow.'); }, 1000);
 })();
 </script>

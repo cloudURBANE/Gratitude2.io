@@ -15,11 +15,12 @@ export function unlock() {
 }
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.8 : 0; }
 export function setHeat(v) { heat = v; }
+export const bus = () => ac && { ac, out, noise: noiseBuf };      // for score.js
 let echo = false;
 export function spin(v) { if (!whir) return; whir.og.gain.setTargetAtTime(v * 0.13, ac.currentTime, 0.04); whir.o.frequency.setTargetAtTime(50 + v * 190, ac.currentTime, 0.05); }
 const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
-function hiss(t, d, vol, type, f0, f1, q = 0.8, at = 0.002) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, at, vol, d); s.connect(f); f.connect(g); g.connect(out); if (echo) g.connect(wet); s.start(t, Math.random()); s.stop(t + d + 0.1); }
-function tone(t, d, vol, type, f0, f1, at = 0.002) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); env(g, t, at, vol, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.1); }
+export function hiss(t, d, vol, type, f0, f1, q = 0.8, at = 0.002) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, at, vol, d); s.connect(f); f.connect(g); g.connect(out); if (echo) g.connect(wet); s.start(t, Math.random()); s.stop(t + d + 0.1); }
+export function tone(t, d, vol, type, f0, f1, at = 0.002) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); env(g, t, at, vol, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.1); }
 const S = {
   ar(v, t) { const p = 0.94 + Math.random() * 0.12; hiss(t, 0.09, 0.5 * v, 'bandpass', 2600 * p, 700, 0.6); hiss(t, 0.2, 0.13 * v, 'lowpass', 1500, 250); tone(t, 0.09, 0.55 * v, 'triangle', 210 * p, 55); },
   sniper(v, t) { hiss(t, 0.14, 0.8 * v, 'bandpass', 1900, 350, 0.5); hiss(t + 0.03, 0.95, 0.24 * v, 'lowpass', 1300, 110); tone(t, 0.25, 0.8 * v, 'triangle', 170, 32); },
