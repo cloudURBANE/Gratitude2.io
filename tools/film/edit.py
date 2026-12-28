@@ -120,7 +120,7 @@ class title(Base):
             if 0 <= f - T.SLAM[k] < 2:
                 for q in np.linspace(-w[2], w[2], 5): s.fl.puff((w[0] + q, .95, w[1]), (.9, .5, .8), .40 if w[2] > 2 else .22, 0, [lambda g, w=w: (g.g[0] - w[0]).reshape(-1, 1, 1) * 1.9, 0, lambda g, w=w: (g.g[2] - w[1]).reshape(1, 1, -1) * 3.5], .9)
         for _ in range(2): s.fl.step(1 / 48, buoy=7, vort=.6, cool=1.5 if f < 14 else 1.0, fade=1.0, drag=.2)
-    def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.30, .24, .22), .75, [((-.4, -.6, .6), (.30, .22, .17))], [((0, 2.5, -3.6), (12, 3.6, .7), 1.5)], (.010, .009, .012), fire=.075, f=f, nf=.6, na=1.3, soot=1.0); s.e.draw(I, D, c, f); [g.draw(I, D, c, f) for g in s.s_]; s.z.draw(I, D, c, f); s.split(I, c, f); w = max(0, 1 - f / 5); I += V(1.7, .50, .07) * w ** 2
+    def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.30, .24, .22), .75, [((-.4, -.6, .6), (.30, .22, .17))], [((0, 2.5, -3.6), (12, 3.6, .7), 1.5)], (.010, .009, .012), fire=.052, f=f, nf=.6, na=1.3, soot=1.0); s.e.draw(I, D, c, f); [g.draw(I, D, c, f) for g in s.s_]; s.z.draw(I, D, c, f); s.split(I, c, f); w = max(0, 1 - f / 5); I += V(1.7, .50, .07) * w ** 2
     def split(s, I, c, f):                                     # the picture parts along the cut, exactly as far as the menu's logo stays apart
         t = T.cut_at(f)
         if t <= 0: return
