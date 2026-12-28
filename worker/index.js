@@ -1,13 +1,26 @@
 // One Worker serves the page, one Durable Object per room runs the match.
 import { DurableObject } from 'cloudflare:workers';
+import site from '../dist/site.js';
 import { Game, TICK, MAX_PLAYERS } from '../shared/sim.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
+// Files are packed into the Worker already gzipped. ETags make a repeat visit nearly free.
+function page(req, url) {
+  const f = site[url.pathname === '/index.html' ? '/' : url.pathname];
+  if (!f) return new Response('Not found', { status: 404 });
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+  const headers = { 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
+  if ((req.headers.get('If-None-Match') || '').includes(f.tag)) return new Response(null, { status: 304, headers });
+  f.bytes ||= Uint8Array.from(atob(f.body), c => c.charCodeAt(0));
+  if (!f.gz) return new Response(f.bytes, { headers });
+  return new Response(f.bytes, { headers: { ...headers, 'Content-Encoding': 'gzip' }, encodeBody: 'manual' });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname !== '/ws') return env.ASSETS.fetch(req);
+    if (url.pathname !== '/ws') return page(req, url);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
     const origin = req.headers.get('Origin');
     if (origin && URL.parse(origin)?.host !== url.host) return new Response('Wrong origin', { status: 403 });

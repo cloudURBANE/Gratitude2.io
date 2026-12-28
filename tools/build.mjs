@@ -1,12 +1,23 @@
-// client/ -> public/. `--single` also writes dist/solo.html, one self-contained file for offline solo play.
+// client/ -> public/, then public/ -> dist/site.js, which the Worker imports, so a deploy is one upload. `--single` also writes dist/solo.html, one self-contained file for offline solo play.
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 const root = new URL('../', import.meta.url).pathname;
 mkdirSync(root + 'public', { recursive: true });
 const out = await build({ entryPoints: [root + 'client/main.js'], bundle: true, minify: true, format: 'esm', target: ['safari15'], write: false, legalComments: 'none' });
 const js = out.outputFiles[0].text, css = readFileSync(root + 'client/style.css', 'utf8'), html = readFileSync(root + 'client/index.html', 'utf8').replace('/*CSS*/', () => css);
 writeFileSync(root + 'public/game.js', js);
 writeFileSync(root + 'public/index.html', html.replace('<script>/*PRE*/</script>\n', ''));
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg' };
+const site = {};
+for (const f of readdirSync(root + 'public')) {
+  const ext = f.split('.').pop(); if (!TYPES[ext]) continue;
+  const raw = readFileSync(root + 'public/' + f), gz = !/png|jpg/.test(ext);
+  site['/' + (f === 'index.html' ? '' : f)] = { type: TYPES[ext], gz, tag: createHash('sha1').update(raw).digest('hex').slice(0, 16), body: (gz ? gzipSync(raw, { level: 9 }) : raw).toString('base64') };
+}
+mkdirSync(root + 'dist', { recursive: true });
+writeFileSync(root + 'dist/site.js', 'export default ' + JSON.stringify(site));
 console.log(`game.js ${(js.length / 1024).toFixed(0)} KB`);
 if (process.argv.includes('--single')) {
   mkdirSync(root + 'dist', { recursive: true });
