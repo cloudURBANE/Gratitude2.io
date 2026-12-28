@@ -11,6 +11,7 @@ console.log(`game.js ${(js.length / 1024).toFixed(0)} KB`);
 if (process.argv.includes('--single')) {
   mkdirSync(root + 'dist', { recursive: true });
   const one = html.replace('/*PRE*/', 'window.SOLO_ONLY=true').replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>/g, '').replace(/<meta property="og:image"[^>]*>/, '')
+    .replace('</title>', '</title>\n<meta name="claude:search" content="Ninjas vs Mega Dragons, solo version of a first person shooter for phones. Pick a ninja name and color, then fight waves of elemental dragons and giant snakes in a low-poly desert canyon with an assault rifle and a sniper rifle. Touch sticks or mouse and keyboard.">')
     .replace('<script type="module" src="game.js"></script>', () => `<script type="module">${js.replace(/<\/script/g, '<\\/script')}</script>`);
   writeFileSync(root + 'dist/solo.html', one);
 }

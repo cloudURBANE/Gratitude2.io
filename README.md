@@ -2,7 +2,7 @@
 
 A co-op first person shooter that runs in Safari on old iPhones. Open the link, type a name, pick a color, fight elemental dragons and giant snakes together in a desert canyon. Up to 8 ninjas per room, plus solo.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudURBANE/ninjas-vs-mega-dragons)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudURBANE/Gratitude2.io)
 
 ## Play
 
