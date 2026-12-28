@@ -115,7 +115,7 @@ export class Game {
     e.hp -= d; e.angry = p.id; if ((p.tip += GUNS[gun]?.pay ?? 1) >= 1) { p.tip--; this.earn(p, PTS.hit); }
     if (e.hp <= 0) return this.kill(e, p, crit, gun);
     if (isDragon(e.k)) { if (crit && d > 400 && e.mode === 'aim' && e.k !== 'mega') { e.mode = 'orbit'; e.t = 2.5; this.ev('Q', e.id); } }
-    else if (d > e.max * 0.34 && e.mode !== 'rise' && e.mode !== 'climb' && !(e.stunCd > 0)) { e.mode = e.mode === 'tear' ? 'tear' : 'stun'; e.t = 0.42; e.stunCd = 1.4; e.speed *= 0.3; }
+    else if (d > e.max * 0.34 && e.mode !== 'rise' && e.mode !== 'climb' && !(e.stunCd > 0)) { if (e.mode === 'tear') e.t = Math.max(e.t, 0.42); else { e.mode = 'stun'; e.t = 0.42; } e.stunCd = 1.4; e.speed *= 0.3; }
   }
   kill(e, p, crit, gun) {
     const drag = isDragon(e.k), pts = e.k === 'mega' ? PTS.mega : drag ? PTS.dragon : gun === 100 ? PTS.blade : crit ? PTS.head : PTS.body;
@@ -268,15 +268,15 @@ export class Game {
     if (e.mode === 'climb') { e.st = ST.climb; const w = WINDOWS[e.win], u = clamp(1 - e.t / 1.15, 0, 1); e.x = e.sx + (w.inn[0] - e.sx) * u; e.z = e.sz + (w.inn[1] - e.sz) * u; e.y = Math.sin(u * Math.PI) * 0.95; if (e.t <= 0) { e.y = 0; e.mode = 'hunt'; e.inside = true; } return; }
     if (e.mode === 'wind') {                                              // the tell: rears back, then lunges. Step away and it misses
       e.st = ST.wind; e.speed *= Math.exp(-6 * dt); if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -2.6 * dt, 2.6 * dt);
-      if (e.t <= 0) { e.mode = 'strike'; e.t = 0.32; e.cd = s.rest; for (const q of this.live()) { const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(angDiff(e.yaw, Math.atan2(-dx, -dz))); if (d < s.reach + 0.45 + stretch(q, e) && a < 1 && Math.abs(q.y - e.y) < (q.fl & 16 ? 1.7 : 2.5)) this.hurt(q, s.dmg, e.x, e.z, 'bite'); } }
+      if (e.t <= 0) { e.mode = 'strike'; e.st = ST.strike; e.t = 0.32; e.cd = s.rest; for (const q of this.live()) { const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(angDiff(e.yaw, Math.atan2(-dx, -dz))); if (d < s.reach + 0.45 + stretch(q, e) && a < 1 && Math.abs(q.y - e.y) < (q.fl & 16 ? 1.7 : 2.5)) this.hurt(q, s.dmg, e.x, e.z, 'bite'); } }
       return;
     }
     if (e.mode === 'strike') { e.st = ST.strike; if (e.t <= 0) e.mode = 'hunt'; return; }
     if (e.mode === 'spit') { e.st = ST.aim; e.speed = 0; if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -3 * dt, 3 * dt); if (e.t <= 0) { e.mode = 'hunt'; e.sp = 5 + this.rand() * 2; /* from the raised left hand */ if (p) { const c = Math.cos(e.yaw), n = Math.sin(e.yaw); this.shoot('chalk', e.x - c * 0.3 - n * 0.35, e.y + 2.35, e.z + n * 0.3 - c * 0.35, p, 22); } } return; }
     e.st = ST.walk; if (!p) { e.speed = 0; return; }
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, up = Math.abs(p.y - e.y);
-    if (d < s.reach * 0.92 + stretch(p, e) && up < (p.fl & 16 ? 1.5 : 2.4) && e.cd <= 0) { e.mode = 'wind'; e.t = s.wind; this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); return; }
-    if (e.k === 'principal' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.open)) { e.mode = 'spit'; e.t = 0.9; return; }
+    if (d < s.reach * 0.92 + stretch(p, e) && up < (p.fl & 16 ? 1.5 : 2.4) && e.cd <= 0) { e.mode = 'wind'; e.st = ST.wind; e.t = s.wind; this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); return; }
+    if (e.k === 'principal' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.open)) { e.mode = 'spit'; e.st = ST.aim; e.t = 0.9; return; }
     // Wedged somewhere it cannot get out of? Dig down and come up nearer, so a round can always be finished.
     if (d < 3.2 || Math.hypot(e.x - e.px, e.z - e.pz) > 1.2) { e.px = e.x; e.pz = e.z; e.still = 0; } else if ((e.still += dt) > 9) { this.place(e); return; }
     let dir = d < 9 && up < 1.2 && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.open) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);

@@ -3,7 +3,7 @@ import { bus, tone, hiss } from './audio.js';
 import { opt } from './state.js';
 const SCALE = [0, 1, 5, 7, 8], BEAT = 60 / 82 / 4, ROOTS = [38, 38, 34, 36], hz = n => 440 * 2 ** ((n - 69) / 12);      // D, with the flat second and sixth of a temple tune
 const LINE = [[0, 7], [3, 8], [6, 10], [10, 9], [16, 8], [22, 7], [24, 5], [32, 7], [35, 8], [38, 10], [42, 12], [46, 11], [48, 10], [54, 8], [56, 7]];
-let out = null, room = null, timer = 0, next = 0, step = 0, strings = new Map(), want = false;
+let out = null, room = null, loop = null, timer = 0, next = 0, step = 0, strings = new Map(), want = false;
 // A plucked string: a burst of noise going round a delay line, worked out once per pitch and then only replayed
 function string(B, n) {
   let b = strings.get(n); if (b) return b; const R = B.ac.sampleRate, len = R * 1.4 | 0, N = Math.round(R / hz(n)); b = B.ac.createBuffer(1, len, R); const d = b.getChannelData(0); let lp = 0;
@@ -24,8 +24,8 @@ function play(B, i, t) {
   if (i % 128 === 120) for (const [f, a] of [[1, 0.05], [2.4, 0.026], [3.9, 0.012]]) osc(B, t, 3, a, 'sine', 587 * f, 586 * f, 6000);
 }
 function tick() { const B = bus(); if (!B || B.ac.state !== 'running' || document.hidden) return; if (next < B.ac.currentTime) next = B.ac.currentTime + 0.06; while (next < B.ac.currentTime + 0.45) { play(B, step++, next); next += BEAT; } }
-export function start() { want = true; const B = bus(); if (!B || timer || !opt.sound) return; out = B.ac.createGain(); out.gain.setValueAtTime(0.0001, B.ac.currentTime); out.gain.exponentialRampToValueAtTime(0.8, B.ac.currentTime + 1.2); out.connect(B.out); room = B.ac.createGain(); room.gain.value = 0.34; room.connect(out); const d = B.ac.createDelay(1), fb = B.ac.createGain(), lp = B.ac.createBiquadFilter(); d.delayTime.value = BEAT * 3; fb.gain.value = 0.42; lp.type = 'lowpass'; lp.frequency.value = 1900; room.disconnect(); room.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(out); next = 0; step = 0; timer = setInterval(tick, 110); tick(); }
-export function stop(fade = 0.9) { want = false; if (!timer) return; clearInterval(timer); timer = 0; const B = bus(), o = out; o.gain.cancelScheduledValues(B.ac.currentTime); o.gain.setValueAtTime(Math.max(0.0001, o.gain.value), B.ac.currentTime); o.gain.exponentialRampToValueAtTime(0.0001, B.ac.currentTime + fade); strings.clear(); setTimeout(() => o.disconnect(), fade * 1000 + 200); }
+export function start() { want = true; const B = bus(); if (!B || timer || !opt.sound) return; out = B.ac.createGain(); out.gain.setValueAtTime(0.0001, B.ac.currentTime); out.gain.exponentialRampToValueAtTime(0.8, B.ac.currentTime + 1.2); out.connect(B.out); room = B.ac.createGain(); room.gain.value = 0.34; const d = B.ac.createDelay(1), fb = loop = B.ac.createGain(), lp = B.ac.createBiquadFilter(); d.delayTime.value = BEAT * 3; fb.gain.value = 0.42; lp.type = 'lowpass'; lp.frequency.value = 1900; room.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(out); next = 0; step = 0; timer = setInterval(tick, 110); tick(); }
+export function stop(fade = 0.9) { want = false; if (!timer) return; clearInterval(timer); timer = 0; const B = bus(), o = out, l = loop; o.gain.cancelScheduledValues(B.ac.currentTime); o.gain.setValueAtTime(Math.max(0.0001, o.gain.value), B.ac.currentTime); o.gain.exponentialRampToValueAtTime(0.0001, B.ac.currentTime + fade); strings.clear(); setTimeout(() => { o.disconnect(); l.disconnect(); }, fade * 1000 + 200); }
 export const sound = on => { if (!on) { const w = want; stop(0.1); want = w; } else if (want) start(); };
 const UI = {
   tap(t) { tone(t, 0.06, 0.4, 'triangle', 290, 150); hiss(t, 0.03, 0.22, 'bandpass', 2100, 1100, 2); },

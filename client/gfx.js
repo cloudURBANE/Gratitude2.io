@@ -23,35 +23,44 @@ const bytes = async (name, step) => {
 };
 const TONE = { 0: [1.12, 1.06, 1, 0.85], 2: [1.14, 1.08, 1.04, 0.85], 3: [1.02, 1.02, 1.04, 0.72], 4: [1.08, 1.08, 1.08, 0.85], 5: [1.12, 1.1, 1.08, 0.72], 12: [1.0, 1.02, 0.92, 0.72], 22: [1.05, 1, 0.95, 0.8] };      // gain and saturation per material, applied once while unpacking
 function tone(l, d) { const q = TONE[l]; if (q) for (let i = 0; i < d.length; i += 4) { const g = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; for (let k = 0; k < 3; k++) d[i + k] = (g + (d[i + k] - g) * q[3]) * q[k]; } }
-const image = async (name, step) => createImageBitmap(new Blob([await bytes(name, step)], { type: 'image/webp' }));
+const image = b => createImageBitmap(new Blob([b], { type: 'image/webp' }));
 const pixels = (im, x, y, w, h, W = w, H = h) => { const c = pixels.c ||= document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y, w, h, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
 const rest = () => new Promise(r => setTimeout(r));
 
-export async function load(progress, size) {
-  let n = 0; const step = () => { window.beat?.(); progress(++n / (9 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky', 'ground'].map(s => s + '.webp');
-  const [bin, ...im] = await Promise.all([bytes('world.bin', step), ...names.map(q => image(q, step))]);
+export async function load(progress, size, upload) {
+  let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (9 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky', 'ground'].map(s => s + '.webp');
+  const [bin, ...files] = await Promise.all(['world.bin', ...names].map(q => bytes(q, step)));
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {
     const g = new THREE.BufferGeometry(), get = (k, st) => { const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, new Uint8Array(bin, body + h[k][0], h[k][1])); return o.buffer; };
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(get('U', 4)), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
     if (h.B) { g.setAttribute('aB', new THREE.BufferAttribute(new Uint8Array(get('B', 4)), 4, false)); g.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(get('W', 4)), 4, true)); }
     const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.r || h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; A.mesh[name] = g;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.r || h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; if (h.b) g.boundingBox = new THREE.Box3(new THREE.Vector3(...h.b), new THREE.Vector3(...h.b.slice(3))); A.mesh[name] = g;
   }
-  const S = size, px = S * S * 4, col = new Uint8Array(px * LAYERS), nrm = new Uint8Array(px * LAYERS);
-  for (let l = 0; l < LAYERS; l++) {                         // unpack each material, a slice at a time so the page stays alive
-    const x = l % COLS * CELL, y = (l / COLS | 0) * CELL, d = im.slice(0, 5).map(i => pixels(i, x, y, CELL, CELL, S, S).slice()), o = l * px; tone(l, d[0]);
-    for (let i = 0; i < px; i += 4) { col[o + i] = d[0][i]; col[o + i + 1] = d[0][i + 1]; col[o + i + 2] = d[0][i + 2]; col[o + i + 3] = d[4][i]; nrm[o + i] = d[1][i]; nrm[o + i + 1] = d[2][i]; nrm[o + i + 2] = d[3][i]; nrm[o + i + 3] = 255; }
-    step(); if (l % 3 === 2) await rest();
-  }
-  const arr = (data, an) => { const t = new THREE.DataArrayTexture(data, S, S, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
-  U.uAlb.value = arr(col, 4); U.uNrm.value = arr(nrm, 2);
-  const V = M.vol, li = pixels(im[5], 0, 0, V.nx * 3, V.nz * 6), cells = V.nx * V.ny * V.nz, a = new Uint8Array(cells * 4), b = new Uint8Array(cells * 4), W = V.nx * 3;
+  const S = size, px = S * S * 4;
+  const arr = (data, an) => { const t = new THREE.DataArrayTexture(data, S, S, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; upload(t); return t; };
+  // Unpacked, each sheet is 25 MB and so is each finished array on an iPad. One sheet and one array at a time, or Safari closes the tab on phones with 2 GB. In slices, so the page stays alive.
+  const stack = async (sheets, an) => {                       // [sheet, channel it goes to]; the first one may bring all three colours
+    const to = new Uint8Array(px * LAYERS).fill(255);
+    for (const [k, c] of sheets) {
+      const im = await image(files[k]); files[k] = null;
+      for (let l = 0; l < LAYERS; l++) {
+        const d = pixels(im, l % COLS * CELL, (l / COLS | 0) * CELL, CELL, CELL, S, S), o = l * px;
+        if (c < 0) { tone(l, d); for (let i = 0; i < px; i += 4) { to[o + i] = d[i]; to[o + i + 1] = d[i + 1]; to[o + i + 2] = d[i + 2]; } } else for (let i = 0; i < px; i += 4) to[o + i + c] = d[i];
+        step(0.2); if (l % 8 === 7) await rest();
+      }
+      im.close();
+    }
+    const t = arr(to, an); await rest(); return t;
+  };
+  U.uAlb.value = await stack([[0, -1], [4, 3]], 4); U.uNrm.value = await stack([[1, 0], [2, 1], [3, 2]], 2);
+  const V = M.vol, lm = await image(files[5]), li = pixels(lm, 0, 0, V.nx * 3, V.nz * 6), cells = V.nx * V.ny * V.nz, a = new Uint8Array(cells * 4), b = new Uint8Array(cells * 4), W = V.nx * 3;
   for (let k = 0; k < V.ny; k++) for (let j = 0; j < V.nz; j++) for (let i = 0; i < V.nx; i++) { const q = (i + V.nx * (j + V.nz * k)) * 4, p = (((k / 3 | 0) * V.nz + j) * W + (k % 3) * V.nx + i) * 4, r = p + V.nz * 3 * W * 4; for (let m = 0; m < 3; m++) { a[q + m] = li[p + m]; b[q + m] = li[r + m]; } a[q + 3] = b[q + 3] = 255; }
   const vol = d => { const t = new THREE.Data3DTexture(d, V.nx, V.nz, V.ny); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uVol.value = vol(a); U.uDir.value = vol(b); A.vol = a;
   U.uVo.value.set(V.x0 - V.step / 2, V.z0 - V.step / 2, V.y0 - V.stepY / 2); U.uVs.value.set(1 / (V.nx * V.step), 1 / (V.nz * V.step), 1 / (V.ny * V.stepY)); U.uSun.value.set(...M.sun); U.uSunC.value.set(...M.sunc);
-  const sc = document.createElement('canvas'); sc.width = im[6].width; sc.height = im[6].height; sc.getContext('2d').drawImage(im[6], 0, 0); const sky = new THREE.CanvasTexture(sc); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.needsUpdate = true; U.uSky.value = sky; A.light = V;
-  const gr = document.createElement('canvas'); gr.width = im[7].width; gr.height = im[7].height; gr.getContext('2d').drawImage(im[7], 0, 0); const mk = new THREE.CanvasTexture(gr); mk.flipY = false; mk.premultiplyAlpha = false; U.uMask.value = mk;
+  lm.close(); pixels.c.width = pixels.c.height = 0; pixels.c = null; const im = await image(files[6]), sc = document.createElement('canvas'); sc.width = im.width; sc.height = im.height; sc.getContext('2d').drawImage(im, 0, 0); im.close(); const sky = new THREE.CanvasTexture(sc); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.needsUpdate = true; sky.onUpdate = () => { sc.width = sc.height = 0; }; U.uSky.value = sky; A.light = V;
+  const gm = await image(files[7]), gr = document.createElement('canvas'); gr.width = gm.width; gr.height = gm.height; gr.getContext('2d').drawImage(gm, 0, 0); gm.close(); const mk = new THREE.CanvasTexture(gr); mk.flipY = false; mk.premultiplyAlpha = false; mk.onUpdate = () => { gr.width = gr.height = 0; }; U.uMask.value = mk;
 }
 // Average light at a spot, used for eye adaptation and dust colour
 export function lightAt(x, y, z) { const V = A.light, i = Math.round((x - V.x0) / V.step), j = Math.round((z - V.z0) / V.step), k = Math.min(V.ny - 1, Math.max(0, Math.round((y - V.y0) / V.stepY))); if (i < 0 || j < 0 || i >= V.nx || j >= V.nz) return [0.4, 0.35, 0.3]; const q = (i + V.nx * (j + V.nz * k)) * 4; return [0, 1, 2].map(m => (A.vol[q + m] / 255) ** 2 * V.max); }
@@ -231,7 +240,7 @@ export const skyMesh = () => { const s = new THREE.Mesh(new THREE.SphereGeometry
 
 /* Sun shadows. The map of the buildings is drawn once and redrawn only when a gate opens; creatures get a small one each frame. */
 export class Shadow {
-  constructor(size, half, near, far) { const d = new THREE.DepthTexture(size, size, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: d, depthBuffer: true, generateMipmaps: false }); this.cam = new THREE.OrthographicCamera(-half, half, half, -half, near, far); this.half = half; this.size = size; this.far = far; this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; }
+  constructor(size, half, near, far) { const d = new THREE.DepthTexture(size, size, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: d, depthBuffer: true, generateMipmaps: false, format: THREE.RedFormat }); this.cam = new THREE.OrthographicCamera(-half, half, half, -half, near, far); this.half = half; this.size = size; this.far = far; this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; }
   draw(r, x, y, z, M) {
     const c = this.cam, s = U.uSun.value; c.position.set(x + s.x * this.far * 0.5, y + s.y * this.far * 0.5, z + s.z * this.far * 0.5); c.up.set(0, 1, 0); c.lookAt(x, y, z); c.updateMatrixWorld(); const e = c.matrixWorldInverse, px = this.half * 2 / this.size, ox = e.elements[12] % px, oy = e.elements[13] % px; e.elements[12] -= ox; e.elements[13] -= oy;   // lock to texels so edges do not crawl
     c.matrixWorldInverse.copy(e); const auto = c.matrixWorldAutoUpdate; c.matrixWorldAutoUpdate = false; const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(true, true, false); r.render(this.scene, c); r.setRenderTarget(old); c.matrixWorldAutoUpdate = auto; M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);

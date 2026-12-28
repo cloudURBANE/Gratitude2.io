@@ -1,7 +1,7 @@
 // Smoke, sparks, tracers, warning rings and marks: everything that is not solid.
 import * as THREE from 'three';
 import { terrain } from '../shared/world.js';
-import { U, lightAt } from './gfx.js';
+import { U, lightAt, LOW } from './gfx.js';
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const R = Math.random, film = c => { c *= U.uExp.value * 1.12; return Math.min(1, Math.max(0, c * (c * 6.2 + 0.5) / (c * (c * 6.2 + 1.7) + 0.06))); };
 // What a dusty surface looks like in the light at that spot, already tone mapped
@@ -22,7 +22,7 @@ export class Particles {
       fragmentShader: 'uniform sampler2D m; varying vec4 vC; varying vec4 vR; void main(){ vec2 p=gl_PointCoord-.5; p=vec2(p.x*vR.x-p.y*vR.y,p.x*vR.y+p.y*vR.x); if(max(abs(p.x),abs(p.y))>.49) discard; gl_FragColor=vC*texture2D(m,(p+.5)*.5+vR.zw).a; }' });
     this.obj = new THREE.Points(g, this.mat); this.obj.frustumCulled = false; this.obj.renderOrder = 5;
   }
-  add(x, y, z, vx, vy, vz, col, size, life, { glow = 1, grav = 0, grow = 0, alpha = 1, kind = SOFT, drag = 0 } = {}) { const i = this.i = (this.i + 1) % this.n, k = i * 3; this.pos.array[k] = x; this.pos.array[k + 1] = y; this.pos.array[k + 2] = z; this.v[k] = vx; this.v[k + 1] = vy; this.v[k + 2] = vz; this.c[k] = col[0]; this.c[k + 1] = col[1]; this.c[k + 2] = col[2]; this.s[i * 2] = size; this.s[i * 2 + 1] = grow; this.life[i] = this.max[i] = life; this.g[i] = grav; this.a[i] = alpha * (glow ? 1 : -1); this.d[i] = drag; this.rot.array[i * 2] = R() * 6.283; this.rot.array[i * 2 + 1] = kind; }
+  add(x, y, z, vx, vy, vz, col, size, life, { glow = 1, grav = 0, grow = 0, alpha = 1, kind = SOFT, drag = 0 } = {}) { if (LOW && kind === SMOKE && (this.thin = !this.thin)) return; const i = this.i = (this.i + 1) % this.n, k = i * 3; this.pos.array[k] = x; this.pos.array[k + 1] = y; this.pos.array[k + 2] = z; this.v[k] = vx; this.v[k + 1] = vy; this.v[k + 2] = vz; this.c[k] = col[0]; this.c[k + 1] = col[1]; this.c[k + 2] = col[2]; this.s[i * 2] = size; this.s[i * 2 + 1] = grow; this.life[i] = this.max[i] = life; this.g[i] = grav; this.a[i] = alpha * (glow ? 1 : -1); this.d[i] = drag; this.rot.array[i * 2] = R() * 6.283; this.rot.array[i * 2 + 1] = kind; }
   burst(x, y, z, n, speed, col, size, life, o) { for (let i = 0; i < n; i++) { const a = R() * 6.283, u = R() * 2 - 1, r = Math.sqrt(1 - u * u), s = speed * (0.4 + R() * 0.6); this.add(x, y, z, Math.cos(a) * r * s, u * s, Math.sin(a) * r * s, col, size * (0.6 + R() * 0.8), life * (0.6 + R() * 0.6), o); } }
   update(dt) {
     const p = this.pos.array, c = this.col.array, s = this.size.array; let live = 0;

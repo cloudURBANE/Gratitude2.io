@@ -49,7 +49,7 @@ export function scene(dir) {
   // trunks and boulders at the foot of the cliffs
   for (const [x, z, s, r] of [[-17.6, -9, 1.6, 1.3], [33, 14.5, 1.9, 2.2], [17.2, -22.6, 1.5, 4]]) { const m = pick({ x, z }); put(m, trunk, x, -0.05, z, r, s); }
   for (const c of colliders) if (c.cyl && c.y1 >= 5 && c.r > 1.4) { const a = Math.atan2((c.z > 0 ? 0 : -8) - c.z, (c.x > 14 ? 25 : -4) - c.x) + (R() - 0.5) * 1.2; if (R() < 0.6) { const s = 0.35 + R() * 0.5; fit(pick({ x: c.x + Math.cos(a) * 2, z: c.z + Math.sin(a) * 2 }), c.x + Math.cos(a) * (c.r - 0.1), c.z + Math.sin(a) * (c.r - 0.1), s, s * (0.9 + R()), R() * 6, pebble); } }
-  dress(out, { weather, barrel }); out.pebble = pebble; out.cliff = cliff(out.far); delete out.far; out.ground = ground(); const sm = (n, f) => { const m = new Mesh(); f(m); out[n] = m; };
+  dress(out, { weather, barrel }); out.pebble = pebble; out.cliff = cliff(); out.ground = ground(); const sm = (n, f) => { const m = new Mesh(); f(m); out[n] = m; };
   /* moving pieces, modelled at the origin */
   sm('board', m => { m.box(2.16, 0.2, 0.045, L.wood, [0.92, 0.85, 0.75], [0, 0, 0], [0, 0, 0], { bevel: 0.008, long: 'x', dv: 0.12 }); for (const s of [-1, 1]) for (const y of [-0.05, 0.05]) m.cyl(0.011, 0.009, 0.01, L.steel, [1.2, 1.1, 1], [s * 1, y, 0.026], [Q, 0, 0], 6); });
   sm('door', m => { for (let i = 0; i < 6; i++) m.box(0.46, 2.55 + (R() - 0.5) * 0.25, 0.07, L.wood, [0.75 + R() * 0.2, 0.68 + R() * 0.15, 0.6 + R() * 0.1], [-1.2 + i * 0.48, 1.3, (R() - 0.5) * 0.05], [0, 0, (R() - 0.5) * 0.04], { bevel: 0.01, long: 'y', dv: R() }); for (const [y, r] of [[0.55, 0.05], [1.9, -0.04]]) m.box(3.0, 0.3, 0.1, L.wood, [0.6, 0.52, 0.45], [0, y, 0.08], [0, 0, r], { bevel: 0.012, long: 'x', dv: y }); m.box(1.5, 1.1, 0.02, L.rust, W, [0.4, 1.25, 0.1], [0, 0, 0.12], { bevel: 0.004 }); m.box(1.2, 0.8, 0.02, L.rust, W, [-0.7, 1.6, -0.08], [0, 0, -0.1], { bevel: 0.004 }); for (const z of [-0.11, 0.13]) for (const s of [-1, 1]) m.tube([[-1.35, 1.25 - s * 0.9, z, 0.022], [0, 1.25, z * 1.1, 0.022], [1.35, 1.25 + s * 0.9, z, 0.022]], L.rust, [0.8, 0.75, 0.7], { seg: 6 }); });
@@ -105,7 +105,7 @@ function altar(m, p) {
   const c = [[2, 0.5, 0.3], [0.5, 1.9, 0.7], [2, 1.5, 0.4], [0.5, 1.2, 2]][p.perk], a = xform([p.x, 0, p.z], [0, p.rot, 0]), q = new Mesh(), t = [0.72, 0.68, 0.6]; q.box(0.95, 0.2, 0.72, L.block, t, [0, 0.1, 0], [0, 0, 0], { bevel: 0.04 }); q.box(0.62, 1.05, 0.46, L.floor, t, [0, 0.72, 0], [0, 0, 0], { bevel: 0.05, seg: 0 }); q.box(0.86, 0.14, 0.64, L.block, t, [0, 1.3, 0], [0, 0, 0], { bevel: 0.035 }); const pts = []; for (let i = 0; i <= 40; i++) { const k = i / 40, g = k * 13, r = 0.42 - k * 0.04; pts.push([Math.cos(g) * r * 1.05, 0.22 + k * 1.2, Math.sin(g) * r * 0.85, 0.055 * Math.min(1, 0.25 + k * 3) * (k > 0.93 ? 1.25 : 1)]); } q.tube(pts, L.scales, [0.85, 0.62, 0.34], { seg: 8, tile: 0.26, around: 1 }); const e = pts.at(-1); q.tube([[...e.slice(0, 3), 0.062], [e[0] + 0.03, e[1] + 0.09, e[2] + 0.05, 0.07], [e[0] + 0.04, e[1] + 0.12, e[2] + 0.17, 0.05], [e[0] + 0.04, e[1] + 0.11, e[2] + 0.25, 0.02]], L.scales, [0.85, 0.62, 0.34], { seg: 8, tile: 0.26, around: 1 });
   q.geom(new THREE.LatheGeometry([[0.05, 1.37], [0.16, 1.4], [0.27, 1.52], [0.29, 1.6], [0.265, 1.6], [0.2, 1.48], [0, 1.45]].map(v => new THREE.Vector2(...v)), 16), L.steel, [1.4, 1.1, 0.65]); q.cyl(0.24, 0.24, 0.02, L.steel, c, [0, 1.55, 0], [0, 0, 0], 14, { flag: LAMP }); for (const s of [-1, 1]) q.box(0.03, 0.62, 0.012, L.steel, c, [s * 0.2, 0.74, 0.236], [0, 0, 0], { flag: LAMP }); m.add(q, a);
 }
-function cliff(far) {
+function cliff() {
   // Stacks of flat, overhanging beds on a broad foot, with a second, taller row behind so the rim reads as a plateau and not as a fence of pillars
   const R = rng(31), list = [], rocks = colliders.filter(c => c.cyl && c.y1 >= 5 && c.r > 1.4); for (const c of rocks) {
     const h = c.y1, r = c.r, tall = r > 2.2; list.push({ a: [c.x, -1.6, c.z], b: [c.x + (R() - 0.5) * 0.4, h * 0.6, c.z + (R() - 0.5) * 0.4], ra: r - 0.12, rb: r * 0.86, k: 0.5, layer: L.cliff });
@@ -117,7 +117,7 @@ function cliff(far) {
   list.forEach((p, i) => { if (p.c && i % 2) p.layer = L.rock; p.lid = { ...p, layer: L.rock }; });
   const m = sculpt(list, { cell: 0.42, tris: 11000, uv: 'box', pad: 0.8, wide: 5, detail: (x, y, z) => { const w = fbm(x * 0.13, y * 0.1, z * 0.13, 3), led = y * 0.72 + w * 1.9, st = led - Math.floor(led), v = 1 - Math.abs(noise3(x * 0.42 + 3, y * 0.05, z * 0.42)); return fbm(x * 0.6, y * 0.9, z * 0.6, 4) * 0.5 + (st < 0.8 ? 0.16 + st * 0.3 : (1 - st) * 2) - 0.22 - v ** 7 * 0.55; }, color: (p, n, q, ao) => {
     const bed = noise3(3, p[1] * 0.95 + fbm(p[0] * 0.13, p[1] * 0.1, p[2] * 0.13, 3) * 1.2, 1), f = (0.4 + 0.6 * ao) * (1.02 + 0.2 * noise3(p[0] * 0.2, p[1] * 0.3, p[2] * 0.2)), c = clamp(bed * 1.6 + 0.4), o = q.layer === L.rock ? [0.88, 0.76, 0.7] : [1, 1, 1]; return [f * (1.04 + 0.1 * c), f * (0.86 + 0.26 * c), f * (0.74 + 0.32 * c)].map((v, i) => v * o[i]).map(q => Math.round(q * 14) / 14); } });      // pale and red beds
-  if (far) m.add(far); return m;
+  return m;
 }
 function ground() {
   const m = new Mesh(), s = 1.25, id = new Map(), solid = colliders.filter(c => c.cyl && c.y1 >= 5 && c.r > 1.4), deep = (x, z) => solid.some(c => Math.hypot(c.x - x, c.z - z) < c.r - 1.5);

@@ -5,6 +5,7 @@ const SILENT = 5000;            // the server speaks 20 times a second, so this 
 export class Online {
   constructor({ room, name, color, key, easy }, on) {
     Object.assign(this, { on, tries: 0, open: false, done: false, ping: 0, heard: 0 }); this.q = new URLSearchParams({ room, name, color, key, easy: easy ? 1 : 0 }); this.connect();
+    addEventListener('online', this.up = () => { if (!this.done && !this.ws) this.connect(); });
     this.beat = setInterval(() => { this.check(); this.send(['ping', performance.now() | 0]); }, 2000);
   }
   connect() {
@@ -18,9 +19,10 @@ export class Online {
   lost(ws) { if (this.done || ws !== this.ws) return; this.ws = null; this.open = false; try { ws.close(); } catch {} this.on({ t: 'lost', tries: ++this.tries }); clearTimeout(this.timer); this.timer = setTimeout(() => !this.done && !this.ws && this.connect(), Math.min(4000, 400 * this.tries)); }
   check() { if (this.open && !document.hidden && performance.now() - this.heard > SILENT) this.lost(this.ws); }
   wake() { if (this.done) return; if (!this.ws) this.connect(); else if (this.open) { const at = performance.now(), ws = this.ws; setTimeout(() => { if (ws === this.ws && this.heard < at) this.lost(ws); }, 1500); } }
-  send(m) { if (this.open && this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
+  // On a bad line old positions are worthless and would only delay the shots queued behind them. Standing still needs no more than a sign of life.
+  send(m) { const ws = this.ws; if (!this.open || ws?.readyState !== 1) return; const s = JSON.stringify(m); if (m[0] === 's') { const t = performance.now(); if (ws.bufferedAmount > 1200 || (s === this.said && t - this.saidT < 400)) return; this.said = s; this.saidT = t; } ws.send(s); }
   frame() {}
-  close() { this.done = true; clearInterval(this.beat); clearTimeout(this.timer); try { this.ws?.close(1000, 'left'); } catch {} }
+  close() { this.done = true; removeEventListener('online', this.up); clearInterval(this.beat); clearTimeout(this.timer); try { this.ws?.close(1000, 'left'); } catch {} }
 }
 export class Solo {
   constructor({ name, color, easy, save }, on, keep) {

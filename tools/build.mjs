@@ -16,6 +16,9 @@ writeFileSync(root + 'public/game.js', js);
 writeFileSync(root + 'public/index.html', html.replace('<script>/*PRE*/</script>\n', '').replace('src="game.js"', `src="game.js?v=${hash(js)}"`));
 for (const f of readdirSync(root + 'assets')) copyFileSync(root + 'assets/' + f, root + 'public/' + f);
 copyFileSync(root + 'static/icon-180.png', root + 'public/icon-180.png'); for (const f of ['icon-512.png', 'card.jpg']) rmSync(root + 'public/' + f, { force: true });
+// The service worker that saves the game for offline play. It asks for every file by hash, the page included.
+const PAGE = readFileSync(root + 'public/index.html'), KEEP = { '/': hash(PAGE), '/game.js': hash(js), ...Object.fromEntries(Object.entries(TAGS).map(([f, t]) => ['/' + f, t])), ...Object.fromEntries(['manifest.webmanifest', 'icon-180.png'].map(f => ['/' + f, hash(readFileSync(root + 'public/' + f))])) };
+writeFileSync(root + 'public/sw.js', readFileSync(root + 'client/sw.js', 'utf8').replace('__BUILD__', hash(JSON.stringify(KEEP))).replace('/*FILES*/{}', () => JSON.stringify(KEEP)));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream', mp4: 'video/mp4' };
 // Big things nobody needs at once (the intro film, the large icon, the link card) live in a key-value store, not in the Worker. tools/media.mjs uploads them under their hash.
 const MEDIA = Object.fromEntries(readdirSync(root + 'static', { recursive: true }).filter(f => f !== 'icon-180.png' && TYPES[f.split('.').pop()]).sort().map(f => { const ext = f.split('.').pop(), tag = hash(readFileSync(root + 'static/' + f)); return ['/' + f, { type: TYPES[ext], tag, key: `${tag}.${ext}` }]; }));
