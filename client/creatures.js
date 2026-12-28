@@ -93,7 +93,7 @@ export class Zoo {
   }
   frame(dt, t, enemies, ninjas, eye, team, guns, onThud) {
     for (const b of this.all) b.begin(); this.halos.begin(); this.globes.begin(); this.eye = eye; const spots = [], order = this.order; order.length = 0; for (const e of enemies.values()) if (!e.dragon) order.push(e); for (const e of this.dead) if (!e.dragon) order.push(e);
-    for (const e of order) { e.d = (e.x - eye.x) ** 2 + (e.z - eye.z) ** 2 + (e.dead ? 9 : 0); e.close = false; } order.sort(nearer); for (let i = 0; i < min(order.length, LOW ? 2 : CLOSE); i++) order[i].close = order[i].d < 200;
+    for (const e of order) { e.d = (e.x - eye.x) ** 2 + (e.z - eye.z) ** 2 + (e.dead ? 9 : 0); e.close = false; } order.sort(nearer); for (let i = 0; i < min(order.length, LOW ? 2 : CLOSE); i++) order[i].close = order[i].d < 110;
     for (const e of enemies.values()) {
       e.hit = max(0, e.hit - dt * 7); e.shown = max(0, e.shown - dt);
       if (e.dragon) { const P = e.P = poseDragon(e, dt, t, eye), h = e.sph = [], z = e.size, s = (p, r, c = 0) => h.push([p[0], p[1], p[2], r, c]); s(mid(P[0], P.head, 0.35), 0.62 * z, 1); s(P[1], 0.45 * z); s(P[2], 0.5 * z); s(P[4], 0.98 * z); s(P[5], 0.8 * z); s(P[7], 0.4 * z); for (const w of P.wing) { s(w.e, 0.6 * z); s(mid(w.e, w.t[1], 0.4), 0.85 * z); } }

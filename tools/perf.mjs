@@ -49,8 +49,8 @@ const SCENES = {
   robots: g => { const s = kit(); s.at(-1, 0, 5, 0.25, -0.1); s.horde(30, () => 'bot'); },
   mega: g => { const s = kit(); s.at(-2, 0, 4, 0.3, 0.3); s.G.wave = 10; const e = s.G.spawn('mega'); Object.assign(e, { x: -8, y: 12, z: -14, hp: 1e9, max: 1e9 }); for (const k of ['fire', 'ice']) { const d = s.G.spawn(k); Object.assign(d, { x: 6, y: 10, z: -18, hp: 1e9, max: 1e9 }); } s.horde(12, i => i % 3 ? 'teacher' : 'sub'); },
   auto: g => { const s = kit(); s.at(-1, 0, 5, 0.25, -0.05); s.death = 30; s.horde(20, i => i % 4 === 1 ? 'sub' : 'teacher', 60); s.fire = true; },
-  power: g => { const s = kit(); s.at(-1, 0, 5, 0.25, -0.05); s.horde(20, () => 'teacher'); let k = 0; s.every(0.7, () => { s.G.drops.push({ id: s.G.nextId++, x: -1 + (k % 2 ? 1 : 4), y: 0, z: k % 2 ? 4 : 0, k: k++ % 5, t: 26 }); }); },
   party: g => { const s = kit(); s.at(-1, 0, 5, 0.25, -0.05); s.party(5); s.horde(20, i => i % 5 === 0 ? 'principal' : 'teacher'); },
+  power: g => { const s = kit(); s.at(-1, 0, 5, 0.25, -0.05); s.horde(20, () => 'teacher'); let k = 0; s.every(0.7, () => { s.G.drops.push({ id: s.G.nextId++, x: -1 + (k % 2 ? 1 : 4), y: 0, z: k % 2 ? 4 : 0, k: k++ % 5, t: 26 }); }); },
 };
 // Puts the match in a known state. The player cannot be hurt and nothing new spawns.
 function kitSrc() {
