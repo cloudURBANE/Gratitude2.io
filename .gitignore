@@ -8,4 +8,5 @@ public/index.html
 public/*.webp
 public/*.bin
 .wrangler/
+
 __pycache__/

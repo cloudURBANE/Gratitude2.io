@@ -85,7 +85,7 @@ body:not(.touch) #pads>#use.on{display:grid;left:50%!important;right:auto!import
 #lost{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:rgba(20,16,12,.92);border-radius:4px;padding:12px 20px;display:none}#lost.on{display:block}
 
 /* small phones, sideways, with Safari's bar showing */
-@media(max-height:345px){#hud{--m:64px}#round svg{height:27px;width:34px}#round{font-size:32px}#cash{font-size:23px}#left{font-size:13px}#board{font-size:12px;max-width:150px}#board div:nth-child(n+3){display:none}#banner{top:16%}#tip{font-size:14px;padding:6px 11px}}
+@media(max-height:345px){#use>span{max-width:8.5em}#pads #useText{white-space:normal;line-height:1}#hud{--m:64px}#round svg{height:27px;width:34px}#round{font-size:32px}#cash{font-size:23px}#left{font-size:13px}#board{font-size:12px;max-width:150px}#board div:nth-child(n+3){display:none}#banner{top:16%}#tip{font-size:14px;padding:6px 11px}}
 @media(max-width:800px) and (min-aspect-ratio:1/1){#tc{left:calc(var(--m) + 158px + var(--sl));transform:none;width:calc(100vw - var(--m) - 158px - 72px - var(--sl) - var(--sr))}.lefty #tc{left:calc(72px + var(--sl))}}
 @media(max-height:500px){.crowd #feed,.tipping #feed{display:none}#powers{font-size:16px;gap:1px 12px}}@media(max-height:300px){#feed,#board div:nth-child(n+2){display:none!important}}
 @media(max-height:400px){#pick{padding:10px 12px}#pick p{margin:8px 0 6px}#pick button{padding:8px}#pick button svg{width:28px;height:28px}}@media(max-aspect-ratio:1/1){#pick p{grid-template-columns:1fr}}

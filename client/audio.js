@@ -17,6 +17,7 @@ export function unlock() {
 }
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.8 : 0; }
 export function setHeat(v) { heat = v; }
+export const bus = () => ac && { ac, out, noise: noiseBuf };      // for score.js
 let echo = false;
 export function spin(v) { if (!whir) return; whir.og.gain.setTargetAtTime(v * 0.13, ac.currentTime, 0.04); whir.o.frequency.setTargetAtTime(50 + v * 190, ac.currentTime, 0.05); }
 const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };

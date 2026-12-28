@@ -22,11 +22,11 @@ try {
     window.requestAnimationFrame = () => 0; const $ = id => document.getElementById(id), T = (id, t) => { $(id).textContent = t; };
     window.fill = lefty => {
       Object.assign(__game.opt, { lefty, fire2: true }); $('turn').classList.remove('on'); T('round', '38'); T('left', 'Next in 12'); $('pts').textContent = '128450'; T('gunname', 'Storm Caller +'); T('gunnext', 'Storm Caller'); T('ammo', '225'); T('mag', ' / 630'); $('ammoBox').classList.remove('solo');
-      T('bossname', 'Mega Dragon: storm'); T('pw0', 'Insta Kill 30'); T('pw1', 'Double Points 30'); T('pw2', 'Death Machine 30'); T('tip', 'Teachers tear the boards off. Stand at a window and hold the hand button.'); T('useText', 'Forge Storm Caller'); T('useNote', 'Double damage, bigger magazine'); T('useCost', '5000');
+      T('bossname', 'Mega Dragon: storm'); T('tip', 'Teachers tear the boards off. Stand at a window and hold the hand button.'); T('useText', 'Forge Storm Caller'); T('useNote', 'Double damage, bigger magazine'); T('useCost', '5000');
       $('board').innerHTML = '<div><b>128450</b><span>Wolfgang Amade</span></div>'.repeat(4); $('feed').innerHTML = '<div style="animation:none">Wolfgang Amade headshot Mega Dragon</div>'.repeat(4);
-      for (const id of ['boss', 'pw0', 'pw1', 'pw2', 'tip', 'use', 'bladeB', 'perk0', 'perk1', 'perk2', 'perk3']) $(id).classList.add('on'); for (const e of document.querySelectorAll('#play *')) e.style.animation = e.style.transition = 'none'; __game.pads.layout();
+      for (const id of ['boss', 'tip', 'use', 'bladeB', 'perk0', 'perk1', 'perk2', 'perk3']) $(id).classList.add('on'); for (const e of document.querySelectorAll('#play *')) e.style.animation = e.style.transition = 'none'; __game.pads.layout();
     };
-    window.crowd = on => { for (const id of ['boss', 'pw0', 'pw1', 'pw2']) $(id).classList.toggle('on', on); $('tip').style.display = on ? 'none' : ''; $('hud').classList.toggle('crowd', on); $('hud').classList.toggle('tipping', !on); };      // tips wait until the boss bar and power-ups are gone
+    window.crowd = on => { for (const e of [$('boss'), ...document.querySelectorAll('.pw')]) e.classList.toggle('on', on); $('tip').style.display = on ? 'none' : ''; $('hud').classList.toggle('crowd', on); $('hud').classList.toggle('tipping', !on); };      // tips wait until the boss bar and power-ups are gone
     window.check = safe => {
       const $ = id => document.getElementById(id);
       const { G, hit } = __game.pads, W = innerWidth, H = innerHeight, err = [], [st, sr, sb, sl] = safe, box = id => { const r = $(id).getBoundingClientRect(); return { id, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; };
