@@ -5,7 +5,7 @@
 <title>Ninjas vs Mega Dragons</title>
 <meta name="description" content="Co-op ninja shooter for your phone. Open the link, pick a name, fight dragons together.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#2a1422">
+<meta name="theme-color" content="#14100c">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Mega Dragons">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
@@ -19,27 +19,31 @@
   <div id="hurt"></div><div id="dirs"></div>
   <div id="scope"><i></i><b></b><s></s></div>
   <div id="hud">
-    <div id="tl"><canvas id="map" width="184" height="184"></canvas><div><strong id="wave">Get ready</strong><span id="left"></span></div></div>
+    <canvas id="map" width="184" height="184"></canvas>
     <div id="boss"><span id="bossname"></span><div><i id="bossfill"></i></div></div>
-    <div id="tr"><div id="board"></div></div>
+    <div id="board"></div>
     <div id="feed"></div>
     <div id="cross"><i></i><i></i><i></i><i></i></div>
-    <div id="hpBox"><div><i id="hpfill"></i></div><b id="hpnum">100</b></div>
-    <div id="ammoBox"><b id="ammo">30</b><span id="mag">/30</span><em id="gunname">Talon AR</em></div>
+    <div id="round"></div><div id="left"></div>
+    <div id="cash"><b id="pts">500</b></div>
+    <div id="perks"><span id="perk0"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6Z"/></svg></span><span id="perk1"><svg viewBox="0 0 24 24"><path d="M13 3 6 13h5l-1 8 8-11h-5Z"/></svg></span><span id="perk2"><svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3"/></svg></span><span id="perk3"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></span></div>
+    <div id="powers"><span id="pw0"></span><span id="pw1"></span><span id="pw2"></span></div>
+    <div id="ammoBox"><em id="gunname">Kunai 9</em><b id="ammo">10</b><span id="mag"></span></div>
   </div>
   <svg id="hit" viewBox="-20 -20 40 40"><path d="M-14-14-5-5M14-14 5-5M-14 14-5 5M14 14 5 5"/></svg>
-  <div id="gain"><b id="points"></b><span id="pointsWhy"></span></div>
   <div id="banner"><b id="bigtext"></b><span id="smalltext"></span></div>
   <div id="downed"><b>You are down</b><span id="downText"></span><div class="bar"><i id="revfill"></i></div></div>
   <div id="reviving"><span id="revName"></span><div class="bar"><i id="revbar"></i></div></div>
+  <button id="use" data-b="use"><span><b id="useText"></b><small id="useNote"></small></span><em id="useCost"></em></button>
   <div id="stick"><i id="nub"></i></div>
   <div id="pads">
-    <button data-b="fire" id="fireB" aria-label="Fire"><svg viewBox="0 0 24 24"><path d="M12 2c2 2.4 3 5 3 8v6H9v-6c0-3 1-5.600 3-8ZM9 18h6v3H9z" fill="currentColor"/></svg></button>
+    <button data-b="fire" id="fireB" aria-label="Fire"><svg viewBox="0 0 24 24"><path d="M12 2c2 2.400 3 5 3 8v6H9v-6c0-3 1-5.600 3-8ZM9 18h6v3H9z" fill="currentColor"/></svg></button>
     <button data-b="aim" id="aimB" aria-label="Aim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
     <button data-b="jump" id="jumpB" aria-label="Jump, tap twice for double jump"><svg viewBox="0 0 24 24"><path d="m5 13 7-7 7 7M5 19l7-7 7 7"/></svg></button>
     <button data-b="dash" id="dashB" aria-label="Dash"><svg viewBox="0 0 24 24"><path d="m13 5 7 7-7 7M3 8h8M5 12h12M3 16h8"/></svg></button>
     <button data-b="reload" id="reloadB" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4"/></svg></button>
     <button data-b="swap" id="swapB" aria-label="Swap weapon"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button>
+    <button data-b="blade" id="bladeB" aria-label="Katana"><svg viewBox="0 0 24 24"><path d="M20 3C17 10 12 15 7 18M5 14l5 5M7.500 17 4 20.500"/></svg></button>
     <button data-b="fire2" id="fire2B" aria-label="Fire, left hand"><svg viewBox="0 0 24 24"><path d="M12 2c2 2.400 3 5 3 8v6H9v-6c0-3 1-5.600 3-8ZM9 18h6v3H9z" fill="currentColor"/></svg></button>
   </div>
 </div>
@@ -57,8 +61,9 @@
     <p id="msg" role="status"></p>
     <details id="roomRow"><summary>Private room</summary><input id="room" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><small>Everyone who types the same code plays together. Leave it empty for the main room.</small></details>
   </form>
-  <p id="how">Left thumb moves. Right thumb looks. Push the stick all the way to sprint, tap jump twice to double jump.</p>
+  <p id="how">Board up the windows. Spend points on guns, gates and the mystery box. See how many rounds you last.</p>
 </main>
+<div id="loading"><span>Loading the desert</span><div class="bar"><i id="loadbar"></i></div></div>
 
 <section id="pause" class="sheet"><div>
   <h2>Paused</h2>
@@ -69,10 +74,11 @@
   <label class="row">Auto fire on target<input id="auto" type="checkbox"></label>
   <label class="row">Flip up and down<input id="invert" type="checkbox"></label>
   <label class="row">Sound<input id="sound" type="checkbox"></label>
+  <label class="row">Graphics<select id="gfx"><option value="auto">Auto</option><option value="high">Best looking</option><option value="low">Smoothest</option></select></label>
   <button id="quit" class="quiet">Leave match</button>
 </div></section>
 <section id="over" class="sheet"><div>
-  <h2 id="overWave">You reached wave 1</h2><p id="overBest"></p><div id="finalRows"></div>
+  <h2 id="overWave"></h2><p id="overBest"></p><div id="finalHead"><span>Ninja</span><span>Kills</span><span>Headshots</span><span>Points</span></div><div id="finalRows"></div>
   <button id="again" class="main">Play again</button><p id="overTimer"></p><button id="quit2" class="quiet">Back to menu</button>
 </div></section>
 <section id="turn" class="sheet"><div><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M52 26c4 10 0 20-10 26M42 46v7h7"/></svg><h2>Turn your phone sideways</h2><button id="upright" class="quiet">Play upright</button></div></section>

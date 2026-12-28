@@ -5,3 +5,5 @@ dist/
 public/game.js
 public/game.js.map
 public/index.html
+public/*.webp
+public/*.bin

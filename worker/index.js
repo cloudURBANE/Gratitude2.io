@@ -77,7 +77,7 @@ export class GameRoom extends DurableObject {
     if (!s) return;
     this.socks.delete(id);
     const p = this.game.removePlayer(id);
-    if (s.key && p && this.scores.size < 64) this.scores.set(s.key, { score: p.score, kills: p.kills, at: Date.now(), match: this.match });
+    if (s.key && p && this.scores.size < 64) this.scores.set(s.key, { ...p, at: Date.now(), match: this.match });
     try { s.ws.close(why ? 4000 : 1000, why); } catch {}
     this.emptyAt = Date.now();
     this.say(this.game.roster());

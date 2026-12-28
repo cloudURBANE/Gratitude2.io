@@ -1,7 +1,7 @@
 // The arena. Pure data + maths, no rendering, so the server and every phone
 // build exactly the same desert from the same seed.
 
-export const ARENA = 60;          // players and snakes stay inside this radius
+export const ARENA = 60;          // hard outer limit
 export const GRID = 112;          // terrain cells per side
 export const SIZE = 200;          // terrain width in metres
 export const STEP = 0.55;         // height a player walks up without jumping
@@ -37,8 +37,8 @@ export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math
 
 function rawHeight(x, z) {
   const R = Math.hypot(x, z);
-  let h = (1.7 * noise(x * 0.035 + 9, z * 0.035) + 0.5 * noise(x * 0.09, z * 0.09 + 4)) * smooth(20, 34, R);
-  const t = smooth(59, 86, R + noise(x * 0.05, z * 0.05) * 5);
+  let h = (1.7 * noise(x * 0.035 + 9, z * 0.035) + 0.5 * noise(x * 0.09, z * 0.09 + 4)) * smooth(42, 56, R);
+  const t = smooth(52, 82, R + noise(x * 0.05, z * 0.05) * 5);
   const rise = t * (17 + 11 * noise(x * 0.022 + 3, z * 0.022));
   const shelf = Math.floor(rise / 4.5) * 4.5 + 4.5 * smooth(0.55, 1, (rise / 4.5) % 1);
   return h + lerp(rise, shelf, 0.75);
@@ -57,85 +57,98 @@ export function terrain(x, z) {
   return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
 }
 
+// ---------- the compound ----------
+// Zone 0 is the bunker you start in. Zone 1 is the tower courtyard, zone 2 the bone canyon.
+// Colliders can belong to a door (gone once its bit is set in the `open` mask) or be a
+// window blocker that stops bodies but not bullets.
 export const props = [];
 export const colliders = [];
-const cyl = (x, z, r, y0, y1) => colliders.push({ cyl: true, x, z, r, y0, y1, br: r });
-function box(x, z, hx, hz, y0, y1, rot = 0) {
-  colliders.push({ cyl: false, x, z, hx, hz, y0, y1, c: Math.cos(rot), s: Math.sin(rot), br: Math.hypot(hx, hz) });
-}
+export const DOORS = [
+  { x: 0, z: 8, axis: 'x', cost: 750, zones: [0, 1], name: 'the courtyard' },
+  { x: 8, z: 14, axis: 'z', cost: 1000, zones: [0, 2], name: 'the bone canyon' },
+  { x: 14, z: -14, axis: 'z', cost: 1250, zones: [1, 2], name: 'the canyon gate' },
+];
+// n points into the room. Snakes appear at `out`, tear the boards off, climb through to `inn`.
+export const WINDOWS = [
+  { x: -8, z: 11.2, nx: 1, nz: 0 }, { x: -8, z: 16.8, nx: 1, nz: 0 }, { x: -4, z: 20, nx: 0, nz: -1 }, { x: 4, z: 20, nx: 0, nz: -1 },
+].map(w => ({ ...w, out: [w.x - w.nx * 1.1, w.z - w.nz * 1.1], from: [w.x - w.nx * 3.1, w.z - w.nz * 3.1], inn: [w.x + w.nx * 1.1, w.z + w.nz * 1.1] }));
+export const BOARDS = 5;
+export const BURROWS = [
+  [1, -16, -20], [1, -16.5, -1], [1, 9.5, -20.5], [1, 9, 3], [1, -17, -11], [1, -9, 4],
+  [2, 30, -20], [2, 31, -4], [2, 18.5, -21], [2, 30.5, 19], [2, 15, 21], [2, 19, 0.5],
+];
+export const WALLBUYS = [
+  { gun: 'shotgun', x: -1.6, z: 19.72, y: 1.6, rot: Math.PI, zone: 0 }, { gun: 'ar', x: 13.45, z: -5, y: 1.6, rot: -Math.PI / 2, zone: 1 },
+  { gun: 'smg', x: 14.55, z: -8.5, y: 1.6, rot: Math.PI / 2, zone: 2 }, { gun: 'sniper', x: 0, z: -4.9, y: 1.6, rot: 0, zone: 1 },
+];
+export const SHRINES = [
+  { perk: 3, x: 6.9, z: 9.3, rot: -Math.PI / 2, zone: 0 }, { perk: 0, x: -17.6, z: -16, rot: Math.PI / 2, zone: 1 }, { perk: 1, x: 32, z: -12, rot: -Math.PI / 2, zone: 2 }, { perk: 2, x: 11.2, z: -22.6, rot: 0, zone: 1 },
+];
+export const BOXES = [{ x: -15.6, z: -6, rot: Math.PI / 2 }, { x: 31.4, z: 9, rot: -Math.PI / 2 }, { x: 24, z: -22, rot: 0 }];
+export const FORGE_AT = { x: 23.5, z: 11.6 };
+export const TURRET_AT = { x: 0, y: 4, z: -6.6 };
+export const SPAWN = { x: 0, z: 14 };
+
+const cyl = (x, z, r, y0, y1, o) => colliders.push({ cyl: true, x, z, r, y0, y1, br: r, ...o });
+const box = (x, z, hx, hz, y0, y1, rot = 0, o) => colliders.push({ cyl: false, x, z, hx, hz, y0, y1, c: Math.cos(rot), s: Math.sin(rot), br: Math.hypot(hx, hz), ...o });
+export const WALL_H = 3.3;
+export const ROOF = [[-8.4, 2.6, 7.6, 20.4], [5.4, 8.4, 7.6, 20.4], [2.6, 5.4, 7.6, 14.6], [2.6, 5.4, 17.6, 20.4]];
 
 (function layout() {
-  const R = rng(77031);
-  const taken = [];
-  const free = (x, z, r) => taken.every(t => Math.hypot(t[0] - x, t[1] - z) > t[2] + r);
-  const claim = (x, z, r) => taken.push([x, z, r]);
-
-  // Watchtower: the sniper spot. Stairs up the west side, roof overhead.
+  const R = rng(77031), taken = [];
+  const free = (x, z, r) => taken.every(t => Math.hypot(t[0] - x, t[1] - z) > t[2] + r), claim = (x, z, r) => taken.push([x, z, r]);
+  // A straight wall along x or z with gaps. Gaps with a sill are windows, the rest are doorways.
+  const wall = (axis, at, a, b, gaps, h, th, mat) => {
+    const put = (u0, u1, y0, y1) => { if (u1 - u0 < 0.02) return; const m = (u0 + u1) / 2, l = (u1 - u0) / 2; axis === 'x' ? box(m, at, l, th, y0, y1) : box(at, m, th, l, y0, y1); props.push({ k: 'slab', mat, x: axis === 'x' ? m : at, z: axis === 'x' ? at : m, hx: axis === 'x' ? l : th, hz: axis === 'x' ? th : l, y0, y1, top: y1 >= h }); };
+    let u = a;
+    for (const [c, w, sill, lintel] of [...gaps].sort((p, q) => p[0] - q[0])) { put(u, c - w, -1, h); if (sill) put(c - w, c + w, -1, sill); put(c - w, c + w, lintel, h); u = c + w; }
+    put(u, b, -1, h);
+  };
+  // Bunker
+  const win = c => [c, 0.95, 0.95, 2.35], door = c => [c, 1.25, 0, 2.6];
+  wall('x', 8, -8.25, 8.25, [door(0)], WALL_H, 0.25, 'plaster'); wall('x', 20, -8.25, 8.25, [win(-4), win(4)], WALL_H, 0.25, 'plaster');
+  wall('z', -8, 8.25, 19.75, [win(11.2), win(16.8)], WALL_H, 0.25, 'plaster'); wall('z', 8, 8.25, 19.75, [door(14)], WALL_H, 0.25, 'plaster');
+  wall('z', 14, -24, 7, [[-14, 1.5, 0, 3.2]], 4.2, 0.4, 'stone');
+  for (const w of WINDOWS) box(w.x, w.z, w.nx ? 0.25 : 0.95, w.nx ? 0.95 : 0.25, 0.9, 2.4, 0, { win: true });
+  DOORS.forEach((d, i) => box(d.x, d.z, d.axis === 'x' ? 1.5 : 0.45, d.axis === 'x' ? 0.45 : 1.5, -1, 3, 0, { door: i }));
+  props.push({ k: 'bunker', x: 0, z: 14, y: 0 });
+  // Roof slabs, with a hole blown through the south east corner
+  for (const [x0, x1, z0, z1] of ROOF) box((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, WALL_H, WALL_H + 0.28);
+  // Canyon walls: overlapping rock stacks, so there is no gap to slip through
+  const ridge = (x0, z0, x1, z1, r0 = 2.5) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 3.1)); for (let i = 0; i <= n; i++) { const t = i / n, r = r0 + R() * 0.7, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, h = 5 + R() * 5; cyl(x, z, r, -2, h); props.push({ k: 'rock', big: true, x, z, y: 0, r: r * 1.05, h, seed: (R() * 1e6) | 0 }); claim(x, z, r); } };
+  ridge(-21, 8.6, -21, -25); ridge(-21, -26.6, 36, -26.6); ridge(36.6, -26, 36.6, 26); ridge(36, 26.6, 11, 26.6);
+  ridge(-20.6, 9.6, -11.4, 9.6, 1.6); ridge(-15.2, 13, -15.2, 27); ridge(-13, 27, 9, 27); ridge(9.6, 6, 12.6, 6, 1.5);
+  // Watchtower
   props.push({ k: 'tower', x: 0, z: -9, y: 0 });
   box(0, -9, 4, 4, -1, 4);
   for (let i = 0; i < 10; i++) box(-4 - (10 - i) * 0.8 + 0.4, -9, 0.4, 1.4, -1, (i + 1) * 0.4);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 3.6, -9 + sz * 3.6, 0.2, 0.2, 4, 7.2);
-  box(0, -9, 5, 5, 7.2, 7.7);
-  claim(-3, -9, 11);
-
-  // Gate the ninjas spawn behind.
-  props.push({ k: 'torii', x: 0, z: 13, y: 0 });
-  cyl(-3, 13, 0.38, -1, 5.6); cyl(3, 13, 0.38, -1, 5.6);
-  claim(0, 9, 9);
-
-  // Shrine with a flat roof you can double jump onto from the crate.
-  props.push({ k: 'shrine', x: 18, z: -3, y: 0, rot: 0.3 });
-  box(18, -3, 3.4, 2.6, -1, 3.2, 0.3);
-  props.push({ k: 'crate', x: 14.2, z: 1.2, y: 0, s: 1.5, rot: 0.3 });
-  box(14.2, 1.2, 0.75, 0.75, -1, 1.5, 0.3);
-  claim(17, -2, 7);
-
-  for (const [x, z] of [[-6, 3], [6, 3], [-7.5, 14], [7.5, 14]]) {
-    props.push({ k: 'lantern', x, z, y: 0 }); cyl(x, z, 0.4, -1, 1.7); claim(x, z, 1.5);
+  box(0, -9, 5, 5, 7.2, 7.7); claim(-4, -9, 9.5);
+  props.push({ k: 'torii', x: 0, z: 2.6, y: 0 }); cyl(-3, 2.6, 0.38, -1, 5.6); cyl(3, 2.6, 0.38, -1, 5.6); claim(-3, 2.6, 1.4); claim(3, 2.6, 1.4); claim(0, 5, 3.4);
+  // Shrine building and the skeleton in the canyon
+  props.push({ k: 'shrine', x: 25.5, z: -9, y: 0, rot: 0.2 }); box(25.5, -9, 3.4, 2.6, -1, 3.2, 0.2); claim(25.5, -9, 5.2);
+  props.push({ k: 'bones', x: 23.5, z: 21.5, y: 0, rot: 0 }); claim(23.5, 16, 8); cyl(23.5, 11.4, 1.1, -1, 1.7);
+  for (const s of SHRINES) { box(s.x, s.z, Math.abs(Math.sin(s.rot)) > 0.5 ? 0.4 : 0.55, Math.abs(Math.sin(s.rot)) > 0.5 ? 0.55 : 0.4, -1, 2.1); props.push({ k: 'perk', ...s, y: 0 }); claim(s.x, s.z, 2.4); }
+  for (const b of BOXES) { const q = Math.abs(Math.sin(b.rot)) > 0.5; box(b.x, b.z, q ? 0.5 : 0.95, q ? 0.95 : 0.5, -1, 0.85); claim(b.x, b.z, 2.6); }
+  for (const w of WALLBUYS) claim(w.x, w.z, 1.8);
+  for (const d of DOORS) claim(d.x, d.z, 3.2);
+  for (const b of BURROWS) claim(b[1], b[2], 1.8);
+  for (const [x, z] of [[-5.6, 5.4], [5.6, 5.4], [18, 5.5]]) { props.push({ k: 'lantern', x, z, y: 0 }); cyl(x, z, 0.4, -1, 1.7); claim(x, z, 1.5); }
+  // Bunker clutter, cover outside
+  for (const [k, x, z, s, rot] of [['crate', -6.9, 9.2, 1.1, 0.1], ['crate', -6.8, 14, 0.8, 0.5], ['barrel', 7.1, 18.9, 0, 0], ['barrel', 6.2, 19.2, 0, 1], ['crate', 1.6, 19, 0.9, 0.2], ['crate', 9, -3, 1.2, 0.3], ['crate', 10.2, -2.2, 0.8, 0.9], ['barrel', 11.6, 0.2, 0, 0], ['crate', 19, 12, 1.2, 0.5], ['barrel', 17.6, 11.4, 0, 2], ['crate', 32.6, 2, 1.1, 0.2]]) {
+    props.push({ k, x, z, y: 0, s, rot }); k === 'crate' ? box(x, z, s / 2, s / 2, -1, s, rot) : cyl(x, z, 0.34, -1, 0.95); claim(x, z, 1.2);
   }
-
-  // Dragon skeleton, half buried.
-  const by = terrain(-31, 25);
-  props.push({ k: 'bones', x: -31, z: 25, y: by, rot: 0.7 });
-  claim(-31, 25, 10);
-
-  // Broken walls for cover.
-  for (const [x, z, rot, len] of [[-14, 11, 0.5, 3], [13, 19, -0.4, 3.4], [-20, -8, 1.3, 3], [25, 12, 1.1, 2.6], [8, -26, 0.1, 3.4], [-15, -27, -0.6, 3], [33, -14, 0.9, 3], [-38, -2, 1.5, 3.2], [-6, 34, 0.2, 3.4], [24, 37, -0.8, 3]]) {
-    const y = terrain(x, z);
-    props.push({ k: 'wall', x, z, y, rot, len });
-    box(x, z, len, 0.4, y - 1, y + 1.35, rot); claim(x, z, len + 1);
-  }
-  for (const [x, z, s, rot] of [[-12, -4, 1.1, 0.2], [-11, -2.6, 0.8, 0.9], [10, 9, 1.1, 0.5], [-24, 6, 1.2, 0.1], [29, 24, 1.2, 0.7]]) {
-    const y = terrain(x, z);
-    props.push({ k: 'crate', x, z, y, s, rot }); box(x, z, s / 2, s / 2, y - 1, y + s, rot); claim(x, z, 1.5);
-  }
-
-  // Sandstone: some you hide behind, some you climb.
+  for (const [x, z, rot, len] of [[-13, 1.5, 0.4, 1.8], [7.5, -16, -0.3, 2.2], [-10, -20, 0.1, 2.2], [20, -15.5, 0.8, 2], [28, 3, -0.4, 2.2], [15.5, 15.8, 1.4, 1.5]]) { props.push({ k: 'wall', x, z, y: 0, rot, len }); box(x, z, len, 0.4, -1, 1.25, rot); claim(x, z, len + 0.8); }
+  const inside = (x, z) => (x > -17.5 && x < 11.5 && z < 5 && z > -23) || (x > 17 && x < 33 && z > -23 && z < 23);
   let n = 0;
-  for (let i = 0; i < 400 && n < 24; i++) {
-    const a = R() * 6.283, d = 20 + R() * 37, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    const r = 1.1 + R() * R() * 3.4, h = 1 + R() * 1.4 * r;
-    if (!free(x, z, r + 2)) continue;
-    const y = terrain(x, z);
-    props.push({ k: 'rock', x, z, y, r, h, seed: (R() * 1e6) | 0 });
-    cyl(x, z, r * 0.96, y - 2, y + h); claim(x, z, r); n++;
-  }
+  for (let i = 0; i < 500 && n < 9; i++) { const x = -18 + R() * 52, z = -23 + R() * 46, r = 0.7 + R() * 0.8; if (!inside(x, z) || !free(x, z, r + 1.5)) continue; const h = 0.8 + R() * 1.2; props.push({ k: 'rock', x, z, y: 0, r, h, seed: (R() * 1e6) | 0 }); cyl(x, z, r * 0.96, -2, h); claim(x, z, r); n++; }
   n = 0;
-  for (let i = 0; i < 400 && n < 30; i++) {
-    const a = R() * 6.283, d = 15 + R() * 43, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (!free(x, z, 2)) continue;
-    const y = terrain(x, z), h = 2.6 + R() * 2.6;
-    props.push({ k: 'cactus', x, z, y, h, seed: (R() * 1e6) | 0 });
-    cyl(x, z, 0.42, y - 1, y + h); claim(x, z, 1); n++;
-  }
-  // Little stuff has no collider, so nobody snags on it.
-  for (let i = 0; i < 90; i++) {
-    const a = R() * 6.283, d = 11 + R() * 52, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (!free(x, z, 0.8)) continue;
-    props.push({ k: ['barrel', 'bush', 'pebble', 'prickly'][(R() * 4) | 0], x, z, y: terrain(x, z), seed: (R() * 1e6) | 0 });
-  }
+  for (let i = 0; i < 700 && n < 12; i++) { const x = -18 + R() * 52, z = -23 + R() * 46; if (!inside(x, z) || !free(x, z, 1.7)) continue; const h = 2.6 + R() * 2.2; props.push({ k: 'cactus', x, z, y: 0, h, seed: (R() * 1e6) | 0 }); cyl(x, z, 0.42, -1, h); claim(x, z, 1); n++; }
+  for (let i = 0; i < 26; i++) { const a = R() * 6.283, d = 47 + R() * 14, x = Math.cos(a) * d, z = Math.sin(a) * d; props.push({ k: 'cactus', far: true, x, z, y: terrain(x, z), h: 3 + R() * 3, seed: (R() * 1e6) | 0 }); }
+  for (let i = 0; i < 130; i++) { const x = -19 + R() * 54, z = -24 + R() * 49; if (!inside(x, z) || !free(x, z, 0.5)) continue; props.push({ k: ['bush', 'pebble', 'pebble', 'prickly'][(R() * 4) | 0], x, z, y: 0, seed: (R() * 1e6) | 0 }); }
 })();
 
+const gone = (c, open) => c.door !== undefined && (open >> c.door & 1) === 1;
 function insideTop(c, x, z, pad) {
   const dx = x - c.x, dz = z - c.z;
   if (c.cyl) return dx * dx + dz * dz < (c.r + pad) * (c.r + pad);
@@ -144,7 +157,7 @@ function insideTop(c, x, z, pad) {
 // Highest thing underfoot that a body at height y can stand on.
 export function ground(x, z, y) {
   let g = terrain(x, z);
-  for (const c of colliders) if (c.y1 > g && c.y1 <= y + STEP && insideTop(c, x, z, 0.15)) g = c.y1;
+  for (const c of colliders) if (c.y1 > g && c.y1 <= y + STEP && !c.win && c.door === undefined && insideTop(c, x, z, 0.15)) g = c.y1;
   return g;
 }
 export function ceiling(x, z, y) {
@@ -153,8 +166,9 @@ export function ceiling(x, z, y) {
   return top;
 }
 // Slide a standing body out of walls. b = {x, y, z}
-export function pushOut(b, r = BODY_R, h = BODY_H) {
+export function pushOut(b, open = 0, r = BODY_R, h = BODY_H) {
   for (const c of colliders) {
+    if (gone(c, open)) continue;
     if (b.y + STEP >= c.y1 || b.y + h <= c.y0) continue;
     const dx = b.x - c.x, dz = b.z - c.z, far = c.br + r;
     if (dx * dx + dz * dz > far * far) continue;
@@ -174,9 +188,10 @@ export function pushOut(b, r = BODY_R, h = BODY_H) {
 }
 
 // Distance along a ray to the first solid thing, or max. d must be unit length.
-export function raycast(ox, oy, oz, dx, dy, dz, max) {
+export function raycast(ox, oy, oz, dx, dy, dz, max, open = 0) {
   let best = max;
   for (const c of colliders) {
+    if (c.win || gone(c, open)) continue;
     const cx = c.x - ox, cz = c.z - oz, along = cx * dx + cz * dz;
     if (along < -c.br || along - c.br > best) continue;
     if (c.cyl) {
@@ -217,7 +232,42 @@ export function raycast(ox, oy, oz, dx, dy, dz, max) {
   }
   return best;
 }
-export function sees(ax, ay, az, bx, by, bz) {
+export function sees(ax, ay, az, bx, by, bz, open = 0) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz) || 1;
-  return raycast(ax, ay, az, dx / d, dy / d, dz / d, d) >= d - 0.05;
+  return raycast(ax, ay, az, dx / d, dy / d, dz / d, d, open) >= d - 0.05;
 }
+
+/* ---------- navigation ---------- */
+// One metre cells. Snakes walk downhill on the distance-to-nearest-player field,
+// which is what makes them round corners and bunch up through doorways.
+export const NAV = { x0: -23, z0: -28, w: 62, h: 56 };
+const NC = NAV.w * NAV.h, walk = new Float32Array(NC), doorOf = new Int8Array(NC).fill(-1);
+export const cellOf = (x, z) => { const i = Math.floor(x - NAV.x0), j = Math.floor(z - NAV.z0); return i < 0 || j < 0 || i >= NAV.w || j >= NAV.h ? -1 : j * NAV.w + i; };
+export const cellPos = c => [NAV.x0 + (c % NAV.w) + 0.5, NAV.z0 + ((c / NAV.w) | 0) + 0.5];
+for (let c = 0; c < NC; c++) {
+  const [x, z] = cellPos(c); let y = 0;
+  for (const k of colliders) if (k.y0 < 3 && k.y1 > y && k.y1 <= 4.05 && !k.win && k.door === undefined && insideTop(k, x, z, 0.1)) y = k.y1;
+  for (const k of colliders) { if (k.y1 <= y + STEP || k.y0 >= y + 1.6) continue; if (k.door !== undefined) { if (insideTop(k, x, z, 0.3)) doorOf[c] = k.door; } else if (insideTop(k, x, z, 0.38)) { y = NaN; break; } }
+  walk[c] = y;
+}
+const queue = new Int32Array(NC);
+export function flow(field, sources, open) {
+  field.fill(1e9); let head = 0, tail = 0;
+  const add = (c, d) => { if (c >= 0 && field[c] > d && walk[c] === walk[c] && (doorOf[c] < 0 || open >> doorOf[c] & 1)) { field[c] = d; queue[tail++] = c; return true; } return false; };
+  for (const p of sources) { const c = cellOf(p.x, p.z); if (!add(c, 0)) for (const o of [1, -1, NAV.w, -NAV.w, NAV.w + 1, NAV.w - 1, -NAV.w + 1, -NAV.w - 1]) add(c + o, 1); }
+  while (head < tail) { const c = queue[head++], x = c % NAV.w, d = field[c] + 1, y = walk[c]; for (const [o, ok] of [[1, x < NAV.w - 1], [-1, x > 0], [NAV.w, c < NC - NAV.w], [-NAV.w, c >= NAV.w]]) if (ok && Math.abs(walk[c + o] - y) < 0.9) add(c + o, d); }
+  return field;
+}
+export const newField = () => new Float32Array(NC);
+export function downhill(field, x, z) {                    // direction to walk, or null when unreachable
+  const c = cellOf(x, z); if (c < 0) return null; let best = field[c], bx = 0, bz = 0; const cx = c % NAV.w, y = walk[c];
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    if ((!dx && !dz) || cx + dx < 0 || cx + dx >= NAV.w) continue; const n = c + dx + dz * NAV.w; if (n < 0 || n >= NC) continue;
+    if (dx && dz && (field[c + dx] > 1e8 || field[c + dz * NAV.w] > 1e8)) continue;      // never cut a corner
+    if (y === y && Math.abs(walk[n] - y) > 0.9) continue;
+    const f = field[n] + (dx && dz ? 0.41 : 0); if (f < best) { best = f; bx = dx; bz = dz; }
+  }
+  if (!bx && !bz) return null; const [px, pz] = cellPos(c + bx + bz * NAV.w), l = Math.hypot(px - x, pz - z) || 1; return [(px - x) / l, (pz - z) / l];
+}
+export const walkable = (x, z) => { const c = cellOf(x, z); return c >= 0 && walk[c] === walk[c]; };
+export function zoneOf(x, z) { return x > -8.3 && x < 8.3 && z > 8 && z < 20.3 ? 0 : x > 14 || (x > 8 && z > 7) ? 2 : 1; }

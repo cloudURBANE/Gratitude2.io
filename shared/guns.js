@@ -1,0 +1,32 @@
+// Every weapon in one table. The server reads damage, rate and price; phones read the feel.
+// hip/ads = cone half angle in radians. kick = [up, sideways] recoil per shot in radians.
+const G = (id, name, o) => ({ id, name, head: 2, pellets: 1, auto: true, zoom: 0.72, move: 1, hip: 0.02, ads: 0.002, kick: [0.006, 0.003], range: 60, box: 0, adsT: 0.18, ...o });
+export const GUNS = [
+  G('pistol', 'Kunai 9', { dmg: 36, gap: 0.15, mag: 10, reserve: 90, reload: 1.35, auto: false, hip: 0.012, kick: [0.009, 0.003], move: 1.05, adsT: 0.13 }),
+  G('ar', 'Talon AR', { dmg: 44, gap: 0.085, mag: 30, reserve: 240, reload: 1.9, price: 1200, box: 3, kick: [0.0062, 0.0026] }),
+  G('sniper', 'Longfang', { dmg: 620, head: 2.5, gap: 1.15, mag: 5, reserve: 50, reload: 2.7, price: 1500, box: 3, auto: false, hip: 0.055, ads: 0, zoom: 0.27, kick: [0.042, 0.006], range: 200, pierce: 3, move: 0.94, adsT: 0.25, scope: true, bolt: true }),
+  G('shotgun', 'Dustmaker', { dmg: 42, head: 1.4, gap: 0.78, mag: 8, reserve: 56, reload: 2.4, price: 500, box: 2, auto: false, pellets: 8, hip: 0.062, ads: 0.045, zoom: 0.85, kick: [0.036, 0.008], range: 16, bolt: true }),
+  G('minigun', 'Hailstorm', { dmg: 58, gap: 0.05, mag: 150, reserve: 450, reload: 4.2, box: 2, hip: 0.026, ads: 0.013, zoom: 0.85, kick: [0.0036, 0.0026], move: 0.72, spin: 0.45, adsT: 0.3 }),
+  G('smg', 'Mamba', { dmg: 31, gap: 0.062, mag: 36, reserve: 252, reload: 1.6, price: 1000, box: 3, hip: 0.017, ads: 0.005, zoom: 0.78, kick: [0.0048, 0.0032], range: 30, move: 1.08, adsT: 0.14 }),
+  G('lmg', 'Sandstorm', { dmg: 50, gap: 0.098, mag: 90, reserve: 360, reload: 4, box: 3, hip: 0.03, kick: [0.0068, 0.0034], move: 0.86, adsT: 0.28 }),
+  G('magnum', 'Ronin 50', { dmg: 210, head: 2.4, gap: 0.36, mag: 6, reserve: 60, reload: 2.2, box: 3, auto: false, hip: 0.014, kick: [0.03, 0.006], range: 80, pierce: 2, adsT: 0.16 }),
+  G('crossbow', 'Dragonfly', { dmg: 420, head: 1.5, gap: 0.9, mag: 3, reserve: 36, reload: 2.5, box: 2, auto: false, hip: 0.012, ads: 0, zoom: 0.6, kick: [0.016, 0.002], blast: 3.4, blastDmg: 520, range: 120 }),
+  G('storm', 'Storm Caller', { dmg: 950, head: 1, gap: 0.75, mag: 12, reserve: 60, reload: 3, box: 1, auto: false, hip: 0.01, ads: 0, kick: [0.024, 0.004], chain: 5, range: 60, wonder: true }),
+];
+export const GUN = Object.fromEntries(GUNS.map((g, i) => [g.id, i]));
+export const FORGE = { dmg: 2.3, mag: 1.5, reserve: 1.4, cost: 5000 };      // the Dragon Forge upgrade
+export const magOf = (g, up) => Math.round(GUNS[g].mag * (up ? FORGE.mag : 1));
+export const reserveOf = (g, up) => Math.round(GUNS[g].reserve * (up ? FORGE.reserve : 1));
+export const BLADE = { dmg: 160, gap: 0.65, reach: 2.6 };
+export const TURRET = { dmg: 75, gap: 0.045 };
+
+export const PERKS = [
+  { id: 'stone', name: 'Stone Skin', note: 'Take more than twice the damage', cost: 2500, color: 0xe0482e },
+  { id: 'hands', name: 'Quick Hands', note: 'Reload in half the time', cost: 3000, color: 0x46c46a },
+  { id: 'wind', name: 'Wind Step', note: 'Run faster, dash more often', cost: 2000, color: 0xf0b83a },
+  { id: 'phoenix', name: 'Phoenix', note: 'Revive faster, extra self revive when solo', cost: 1500, solo: 500, color: 0x4aa8f0 },
+];
+export const POWER = [
+  { id: 'ammo', name: 'Max Ammo', color: 0x58d06a }, { id: 'insta', name: 'Insta Kill', color: 0xf4f0e0, time: 30 }, { id: 'double', name: 'Double Points', color: 0xf5c542, time: 30 },
+  { id: 'nuke', name: 'Dragon Nuke', color: 0xff6a2e }, { id: 'death', name: 'Death Machine', color: 0xd83a3a, time: 30 },
+];

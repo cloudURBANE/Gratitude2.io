@@ -24,7 +24,7 @@ export class Input {
   key(c, v) {
     this.keys[c] = v; const k = this.keys;
     this.move.x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0); this.move.y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); this.keySprint = !!(k.ShiftLeft || k.ShiftRight);
-    const map = { Space: 'jump', KeyR: 'reload', KeyQ: 'swap', KeyE: 'dash', KeyF: 'dash', Escape: 'menu' }; if (map[c]) this.set(map[c], v); if (v && (c === 'Digit1' || c === 'Digit2')) this.pressed['gun' + c[5]] = true;
+    const map = { Space: 'jump', KeyR: 'reload', KeyQ: 'swap', KeyE: 'dash', KeyC: 'dash', KeyF: 'use', KeyV: 'blade', Escape: 'menu' }; if (map[c]) this.set(map[c], v); if (v && (c === 'Digit1' || c === 'Digit2')) this.pressed['gun' + c[5]] = true;
   }
   down(t) {
     const b = t.target.closest?.('[data-b]'), f = { x: t.clientX, y: t.clientY, b: b?.dataset.b, el: b };
