@@ -2,15 +2,15 @@
 
 A co-op, round-based first person shooter that runs in Safari on an iPhone. No install: everyone opens the same link, types a name and plays together.
 
-You start in a boarded-up bunker with a pistol. Snakes tear the planks off the windows and climb in. Shooting them earns points, and points buy guns, gates, perks, upgrades and spins of the mystery box. Dragons arrive as the rounds climb, and every few rounds a Mega Dragon does.
+You start in a boarded-up bunker with a pistol. Skeleton school teachers tear the planks off the windows and climb in. Shooting them earns points, and points buy guns, gates, perks, upgrades and spins of the mystery box. Dragons arrive as the rounds climb, and every few rounds a Mega Dragon does.
 
 ## What is in it
 
-- **Ten guns:** Kunai 9, Talon AR, Longfang (sniper), Dustmaker (shotgun), Hailstorm (minigun), Mamba (SMG), Sandstorm (LMG), Ronin 50 (magnum), Dragonfly (exploding crossbow), Storm Caller (chain lightning).
+- **Ten guns:** G19 Switch (full auto), Talon AR, Longfang (sniper), Dustmaker (shotgun), Hailstorm (minigun), Mamba (SMG), Sandstorm (LMG), Ronin 50 (magnum), Dragonfly (exploding crossbow), Storm Caller (chain lightning).
 - **Round 10:** everyone gets a Death Machine and the minigun turret on the tower switches on.
 - **Spend points on:** wall guns, the mystery box, three gates, four perk altars and the forge (double damage).
 - **Power-ups:** Max Ammo, Insta Kill, Double Points, Nuke, Death Machine.
-- **Enemies:** nagas, vipers, giant cobras, fire, ice, storm and earth dragons, and the Mega Dragon.
+- **Enemies:** skeleton teachers, Coach Rattle, Headmaster Marrow, pencil sharpener robots, fire, ice, storm and earth dragons, and the Mega Dragon.
 
 ## Controls
 

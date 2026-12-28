@@ -35,7 +35,7 @@ export async function load(progress, size) {
     const g = new THREE.BufferGeometry(), get = (k, st) => { const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, new Uint8Array(bin, body + h[k][0], h[k][1])); return o.buffer; };
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(get('U', 4)), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
     if (h.B) { g.setAttribute('aB', new THREE.BufferAttribute(new Uint8Array(get('B', 4)), 4, false)); g.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(get('W', 4)), 4, true)); }
-    const ix = new Uint8Array(h.i * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, h.i, h.sz, new Uint8Array(bin, body + h.I[0], h.I[1])); g.setIndex(new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1));
+    const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; A.mesh[name] = g;
   }
   const S = size, px = S * S * 4, col = new Uint8Array(px * LAYERS), nrm = new Uint8Array(px * LAYERS);
@@ -98,7 +98,7 @@ void main(){
   if(vFlag==4.){ float k=aAO, q=w.x*.9+w.z*.7; vec3 g=vec3(sin(uT*1.6+q)+.5*sin(uT*3.7+q*2.3), .5*sin(uT*2.3+q*1.7), cos(uT*1.3+q*.8)+.5*sin(uT*4.1+q*2.9+w.y)); w.xyz+=g*k*vec3(.13,.05,.17)+vec3(.12,0.,.08)*k; vW=w.xyz; vN=n+vec3(cos(uT*1.6+q),0.,-sin(uT*2.1+q))*k*.4; vTint.a=1.; }      // cloth and grass: weight in place of occlusion
 #endif
 #ifdef TINTED
-  if(vFlag>2.5) vTint.rgb=uTeam;
+  if(vFlag>1.5&&vFlag<2.5) vTint.rgb=uTeam*1.5;
 #endif
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
@@ -147,7 +147,7 @@ void main(){
 #endif
   float metal=t.a, rough=clamp(m.z,.05,1.); if(vL==9.) rough=.5+rough*.5;
 #ifdef SKIN
-  float glow=0.; vec3 c0=mix(vC0.rgb,vC1.rgb,smoothstep(.2,.8,tint.r)); c0=mix(c0,vC2.rgb,smoothstep(.25,.75,tint.b)*(1.-tint.r)); tint=vL==13.?vec3(tint.g)*mix(vec3(.55,.5,.45),vec3(1.05),tint.r):vL==17.?vec3(1.):c0*tint.g;
+  float glow=0.; vec3 c0=mix(vC0.rgb,vC1.rgb,smoothstep(.2,.8,tint.r)); c0=mix(c0,vC2.rgb,smoothstep(.25,.75,tint.b)*(1.-tint.r)); tint=flag==4.?tint:vL==13.?vec3(tint.g)*mix(vec3(.55,.5,.45),vec3(1.05),tint.r):vL==17.?vec3(1.):c0*tint.g;
   if(flag==1.){ float e=min(abs(fract(vUv.x)-.875),abs(fract(vUv.x)-.625))+max(0.,abs(abs(vUv.y)-.5)-.12)*.25; glow=vC1.a*mix(.03,.55+.45*smoothstep(.12,.05,e),smoothstep(.016,.034,e)); } if(flag==2.) tint=vC3.rgb*1.25;
   if(vC2.a>0.){ float d=texture(uAlb,vec3(vec2(vPh,vPh*.63)*.35,0.)).g*1.6+hash(floor(vUv*60.))*.15; if(d<vC2.a) discard; glow+=(1.-smoothstep(0.,.1,d-vC2.a))*2.; }
 #endif
@@ -184,7 +184,15 @@ void main(){
   vec3 fl=uFlash.xyz-wp; float fd=dot(fl,fl); vec3 pt=uFlash.w>0.?vec3(1.,.62,.28)*uFlash.w*max(0.,dot(nw,normalize(fl)))/(fd+.6):vec3(0.);
   vec3 F0=mix(vec3(.04),alb,metal), dif=alb*(1.-metal); vec3 H=normalize(Vw+uSun); float nv=max(dot(nw,Vw),.02), nh=max(dot(nw,H),0.), al=rough*rough, a2q=al*al, dn=nh*nh*(a2q-1.)+1.;
   vec3 F=F0+(1.-F0)*pow(1.-max(dot(H,Vw),0.),5.); float spec=a2q/(dn*dn)*.25/max(.1,mix(nv,1.,al)*mix(max(ndl,.05),1.,al)); 
-  vec3 R=reflect(-Vw,nw); vec3 Fe=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); vec3 env=mix(skyC(R,rough*8.),L0*1.1,.35+.4*rough)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
+  vec3 R=reflect(-Vw,nw); vec3 Fe=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); vec3 room=L0*1.1;
+#if defined(GUN)&&!defined(LOW)
+  room*=max(.1,1.+1.2*dot(D,R))*(.2+.7*smoothstep(-.4,.7,R.y));      // held guns mirror the room: bright where its light comes from, dark toward the floor
+#endif
+  float ins=.35+.4*rough;
+#ifdef GUN
+  ins=mix(ins,.97,smoothstep(1.5,2.3,uExp)); Fe=mix(F0,Fe,.45);      // eyes opened wide means we are indoors: no sky to mirror
+#endif
+  vec3 env=mix(skyC(R,rough*8.),room,ins)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
   vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.)*(1.-rough*.45)+F0*pt*.6;
 #if !defined(LOW)&&!defined(GUN)&&!defined(SKIN)
   vec3 Hb=normalize(Vw+normalize(D+vec3(0.,.001,0.))); float hb=max(dot(nw,Hb),0.), db=hb*hb*(a2q-1.)+1.; c+=F0*L0*length(D)*min(a2q/(db*db),9.)*1.1*ao;      // glints from lamps and windows, out of the baked light's direction

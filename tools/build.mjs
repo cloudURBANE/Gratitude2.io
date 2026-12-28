@@ -4,21 +4,22 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, rmSync } from 'node:fs';
 import { gzipSync, brotliCompressSync, constants as Z } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { fillIn } from '../client/title.js';
 const root = new URL('../', import.meta.url).pathname;
 mkdirSync(root + 'public', { recursive: true });
 const hash = (...b) => { const h = createHash('sha1'); for (const q of b) h.update(q); return h.digest('hex').slice(0, 16); };
 const tree = d => readdirSync(root + d).sort().map(f => readFileSync(root + d + '/' + f)), TAGS = Object.fromEntries(readdirSync(root + 'assets').map(f => [f, hash(readFileSync(root + 'assets/' + f))]));
 const BUILD = hash(...tree('client'), ...tree('shared'), JSON.stringify(TAGS));
 const out = await build({ entryPoints: [root + 'client/main.js'], bundle: true, minify: true, format: 'esm', target: ['safari15'], write: false, legalComments: 'none', define: { __TAGS__: JSON.stringify(TAGS), __BUILD__: JSON.stringify(BUILD) } });
-const js = out.outputFiles[0].text, css = ['menu', 'play'].map(f => readFileSync(`${root}client/${f}.css`, 'utf8')).join('\n'), html = readFileSync(root + 'client/index.html', 'utf8').replace('/*CSS*/', () => css);
+const js = out.outputFiles[0].text, css = ['menu', 'play'].map(f => readFileSync(`${root}client/${f}.css`, 'utf8')).join('\n'), html = fillIn(readFileSync(root + 'client/index.html', 'utf8')).replace('/*CSS*/', () => css);
 writeFileSync(root + 'public/game.js', js);
 writeFileSync(root + 'public/index.html', html.replace('<script>/*PRE*/</script>\n', '').replace('src="game.js"', `src="game.js?v=${hash(js)}"`));
 for (const f of readdirSync(root + 'assets')) copyFileSync(root + 'assets/' + f, root + 'public/' + f);
+for (const f of readdirSync(root + 'static')) if (/\.(png|jpg)$/.test(f)) copyFileSync(root + 'static/' + f, root + 'public/' + f);      // icons and the link card
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream' };
 mkdirSync(root + 'dist/f', { recursive: true });
 let imports = '', table = '', zip = 0, i = 0;
 for (const f of readdirSync(root + 'public')) {
-  if (readdirSync(root + 'static').includes(f)) { rmSync(root + 'public/' + f); continue; }
   const ext = f.split('.').pop(); if (!TYPES[ext]) continue;
   const raw = readFileSync(root + 'public/' + f), br = !/png|jpg|webp/.test(ext);
   const body = br ? brotliCompressSync(raw, { params: { [Z.BROTLI_PARAM_QUALITY]: 11, [Z.BROTLI_PARAM_LGWIN]: 22, [Z.BROTLI_PARAM_SIZE_HINT]: raw.length } }) : raw; writeFileSync(`${root}dist/f/${f}.bin`, body); zip += gzipSync(body, { level: 9 }).length;
@@ -30,7 +31,7 @@ console.log(`packed site ${(zip / 1024).toFixed(0)} KB of the 3072 KB a free Wor
 console.log(`game.js ${(js.length / 1024).toFixed(0)} KB`);
 if (process.argv.includes('--single')) {
   const one = html.replace('/*PRE*/', () => 'window.SOLO_ONLY=true;window.ASSETS=' + JSON.stringify(Object.fromEntries(readdirSync(root + 'assets').map(f => [f, readFileSync(root + 'assets/' + f).toString('base64')])))).replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>/g, '').replace(/<meta property="og:image"[^>]*>/, '')
-    .replace('</title>', '</title>\n<meta name="claude:search" content="Ninjas vs Mega Dragons, solo version of a first person shooter for phones. Pick a ninja name and color, then fight rounds of snakes and elemental dragons from a boarded-up desert bunker: earn points, open gates, buy ten guns, spin the mystery box, forge upgrades and man the tower turret. Touch sticks or mouse and keyboard.">')
+    .replace('</title>', '</title>\n<meta name="claude:search" content="Ninjas vs Mega Dragons, solo version of a first person shooter for phones. Pick a ninja name and color, then fight rounds of skeleton teachers and elemental dragons from a boarded-up desert bunker: earn points, open gates, buy ten guns, spin the mystery box, forge upgrades and man the tower turret. Touch sticks or mouse and keyboard.">')
     .replace('<script type="module" src="game.js" onerror="bootFail()"></script>', () => `<script type="module">${js.replace(/<\/script/g, '<\\/script')}</script>`);
   writeFileSync(root + 'dist/solo.html', one);
 }

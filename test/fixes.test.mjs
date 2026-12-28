@@ -48,3 +48,9 @@ test('the mystery box is always somewhere you can reach, and never hands out a d
   for (let s = 1; s < 30; s++) { const g = new Game(rng(s)), p = g.addPlayer(1, 'a', 0); p.pts = 9999; Object.assign(p, { x: 8, z: 14 }); g.use(p, 'door', 1); assert.equal(g.open, 2); assert.ok(g.box.at !== 0); for (let i = 0; i < 6; i++) { g.moveBox(); assert.ok(g.box.at !== 0); } }
   const g = new Game(rng(1)), p = g.addPlayer(1, 'a', 0); g.give(p, GUN.ar); g.give(p, GUN.ar, GUN.pistol); assert.deepEqual(p.guns.map(q => q.g), [GUN.pistol, GUN.ar]);
 });
+
+test('a power-up won inside the bunker lies on its floor and can be picked up', () => {
+  const g = new Game(rng(4)), p = g.addPlayer(1, 'a', 0); g.wave = 3; g.phase = 'fight'; g.queue = []; Object.assign(p, { x: 6, z: 18, y: 0 });
+  g.drop(0, 11.5, 'insta'); g.drop(-3, 13, 'ammo', true); const e = g.spawn('teacher', { x: 0, z: 13 }); g.dropsLeft = 1; const r = g.rand; g.rand = () => 0.01; e.y = 0; g.kill(e, p, 0); g.rand = r;
+  assert.equal(g.drops.length, 3); assert.deepEqual(g.drops.map(d => d.y), [0, 0, 0]); Object.assign(p, { x: 0, z: 11.5 }); g.step(TICK); assert.ok(g.insta > 0);
+});

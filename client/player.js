@@ -3,18 +3,18 @@ import * as THREE from 'three';
 import { me, gun, rec, look, fx, opt, held, has, fill } from './state.js';
 import { GUNS, GUN, BLADE, magOf } from '../shared/guns.js';
 import { STAT } from '../shared/sim.js';
-import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, clamp, lerp, angDiff } from '../shared/world.js';
+import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, clamp, lerp, angDiff } from '../shared/world.js';
 import * as snd from './audio.js';
 
-export const aim = { id: 0, hot: false, clear: false, t: 0, slow: 1, auto: false };
+export const aim = { id: 0, hot: false, clear: false, t: 0, slow: 1, auto: false, by: null, d: 0 };
 const fwd = new THREE.Vector3();
 export function dirFrom(p, y) { const c = Math.cos(p); return fwd.set(-Math.sin(y) * c, Math.sin(p), -Math.cos(y) * c); }
 
 export function movePlayer(dt, inp, view) {
   if (me.turret) { Object.assign(me, { x: TURRET_AT.x + Math.sin(me.yaw) * 0.95, y: TURRET_AT.y, z: TURRET_AT.z + Math.cos(me.yaw) * 0.95, vx: 0, vy: 0, vz: 0, air: false, sprint: false, speed: 0 }); inp.take('dash'); return; }
   const h = held(), ads = gun.ads > 0.4, high = !me.air && perched(me); let ix = inp.move.x, iy = inp.move.y; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } if (me.down) ix = iy = 0; if (high) { ix *= 0.2; iy *= 0.2; me.vx *= 0.8; me.vz *= 0.8; }
-  const push = inp.touch ? m > 0.93 : inp.keySprint, wind = has(2);
-  me.sprint = push && iy > 0.6 && !inp.held.aim && !inp.held.fire && gun.reload <= 0 && !me.down && gun.next < 0.02 && !aim.auto && gun.blade <= 0;
+  const push = inp.soft ? inp.sprint : inp.keySprint, wind = has(2);
+  me.sprint = push && iy > 0.4 && !inp.held.aim && !inp.held.fire && gun.reload <= 0 && !me.down && gun.next < 0.02 && !aim.auto && gun.blade <= 0;
   let top = (me.sprint ? 7 : 4.7) * (wind ? 1.13 : 1) * h.def.move; if (iy < -0.2) top *= 0.85; if (ads) top *= h.def.scope ? 0.45 : 0.62; me.slow = Math.max(0, me.slow - dt); if (me.slow) top *= 0.55;
   const s = Math.sin(me.yaw), c = Math.cos(me.yaw), wx = (ix * c - iy * s) * top, wz = (-ix * s - iy * c) * top;
   me.dashCd = Math.max(0, me.dashCd - dt);
@@ -47,20 +47,32 @@ export function movePlayer(dt, inp, view) {
   if (!me.air) { me.bob += sp * dt * 1.5; me.step += sp * dt; if (me.step > (me.sprint ? 2.3 : 1.85)) { me.step = 0; snd.play('step'); } } me.speed = sp;
 }
 
+// Aim help, for thumbs and gamepads only. The view slows down over a target, turns with it as either of you moves, and bullets bend a little.
+// Knee-high robots and far heads get more, dragons less. opt.help sets how much: 0.4 pro, 1 standard, 1.8 easy.
+const helpOf = inp => opt.assist && inp.soft ? opt.help : 0;
+const bend = (e, s, a, help) => help * (0.05 + a * 0.003) * (e.k === 'bot' ? 1.6 : 1) * (s[4] && a > 14 ? 1.3 : 1);      // metres added round a target at distance a
 export function assist(dt, turn, inp, view) {
-  dirFrom(me.pitch + rec.p, me.yaw + rec.y); let b = null, be = 0.3; const ex = me.x, ey = me.y + EYE, ez = me.z;
-  for (const e of view.enemies.values()) for (const s of e.sph) { const dx = s[0] - ex, dy = s[1] - ey, dz = s[2] - ez, d = Math.hypot(dx, dy, dz); if (d > 110 || d < 0.4) continue; const dot = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / d; if (dot < 0.88) continue; const edge = Math.acos(Math.min(1, dot)) - Math.asin(Math.min(1, s[3] / d)); if (edge < be) { be = edge; b = { e, dx, dy, dz, d, s }; } }
-  if ((aim.t -= dt) < 0 || aim.id !== b?.e.id) { aim.t = 0.1; aim.id = b?.e.id || 0; aim.clear = !!b && sees(ex, ey, ez, b.s[0], b.s[1], b.s[2], me.open); }
-  const good = b && aim.clear; aim.hot = good && be < 0.004; aim.slow = 1; if (!good || !opt.assist || !inp.touch || me.down) return;
-  const small = !b.e.dragon, cone = small ? 0.085 : 0.055; if (be < cone) aim.slow = small ? 0.5 : 0.58;
-  const ty = Math.atan2(-b.dx, -b.dz), tp = Math.atan2(b.dy, Math.hypot(b.dx, b.dz)); let k = 0;
-  if (gun.snap > 0 && be < 0.2) k = 15; else if (be < cone + 0.02 && (inp.held.fire || aim.auto || inp.held.aim)) k = (turn > 0.02 ? 1.4 : 3.6) * (small ? 1.25 : 1);   // holds the target, yields to your thumb
-  k = 1 - Math.exp(-k * dt); me.yaw += angDiff(me.yaw, ty) * k; me.pitch += (tp - me.pitch - rec.p * 0.5) * k;
+  const help = me.down ? 0 : helpOf(inp), yaw = me.yaw + rec.y, pitch = me.pitch + rec.p, ex = me.x, ey = me.y + EYE, ez = me.z, c = Math.cos(pitch); dirFrom(pitch, yaw);
+  let b = null, bs = null, bd = 0, edge = 0, be = 0.3, ty = 0, tp = 0;
+  for (const e of view.enemies.values()) {
+    const low = help > 0 && e.k === 'bot'; for (const s of e.sph) {
+      const dx = s[0] - ex, dy = s[1] - ey, dz = s[2] - ez, d = Math.hypot(dx, dy, dz); if (d > 110 || d < 0.4) continue; if ((dx * fwd.x + dy * fwd.y + dz * fwd.z) / d < (low ? 0.7 : 0.88)) continue;
+      const sy = Math.atan2(-dx, -dz), sp = Math.atan2(dy, Math.hypot(dx, dz)), y = angDiff(yaw, sy) * c, p = sp - pitch, r = Math.asin(Math.min(1, s[3] / d));
+      const q = Math.hypot(y, low && d < 12 ? p * (help > 1 ? 0.28 : 0.55) : p) - r - (e.id === aim.id ? 0.012 : 0); if (q < be) { be = q; b = e; bs = s; bd = d; ty = sy; tp = sp; edge = Math.hypot(y, p) - r; }      // robots at your feet: being off to the side counts, being above them hardly does
+    }
+  }
+  if ((aim.t -= dt) < 0 || aim.id !== b?.id) { aim.t = 0.1; if (aim.id !== b?.id) aim.by = null; aim.id = b?.id || 0; aim.clear = !!b && sees(ex, ey, ez, bs[0], bs[1], bs[2], me.open); }
+  const good = b && aim.clear; aim.d = bd; aim.hot = !!good && edge < 0.004 + bend(b, bs, bd, help) / bd * 0.6; aim.slow = 1; if (!good || !help) { aim.by = null; return; }
+  const small = !b.dragon, bot = b.k === 'bot', rate = turn / dt, cone = (bot ? 0.115 : small ? 0.085 : 0.055) * (0.6 + 0.4 * help) * clamp(16 / bd, 0.6, 1), near = 1 - clamp(be / cone, 0, 1), oy = angDiff(me.yaw, ty), leaving = -look.dx * oy < 0 && edge > -0.01 && rate > 0.3;
+  aim.slow = 1 - near * Math.min(0.62, 0.45 * help) * (leaving ? 0.35 : 1);                                                      // brakes on the way in, lets go on the way out
+  const by = Math.atan2(ex - b.x, ez - b.z), was = aim.by; aim.by = by; if (was !== null && near > 0 && bd > 1.2) me.yaw += clamp(angDiff(was, by), -0.08, 0.08) * Math.min(1, near * 2) * Math.min(bot ? 0.93 : 0.75, (bot ? 0.6 : 0.42) * help) * (leaving ? 0.5 : 1);
+  let k = 0; if (gun.snap > 0 && be < 0.2 && help > 0.5) k = 15; else if (be < cone + 0.02) k = (inp.held.fire || aim.auto || inp.held.aim ? 3.8 : help > 1 ? 2 : me.speed > 1 ? 0.7 : 0) * help * (small ? 1.2 : 1) * (leaving ? 0.25 : rate > 1.2 ? 0.45 : 1) * (edge < 0 ? 0.6 : 1);      // holds the target, yields to your thumb
+  if (k) { k = 1 - Math.exp(-k * dt); me.yaw += oy * k; me.pitch += (tp - me.pitch - rec.p * 0.5) * k; }
 }
 
 /* ---------- shooting ---------- */
 export function weapons(dt, inp, view, net, on) {
-  const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
+  snd.prep(); snd.inside(zoneOf(me.x, me.z) === 0); const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
   const quick = has(1) ? 0.5 : 1, reloadT = g.reload * quick;
   if (h.special !== gun.special) { gun.special = h.special; gun.reload = 0; gun.swap = 0.3; gun.want = -1; gun.next = 0.25; inp.held.aim = false; }
   const swapTo = i => { if (i === gun.at || !gun.slots[i] && gun.slots[i] !== 0 || h.special) return; gun.want = i; gun.swap = 0.42; gun.reload = 0; inp.held.aim = false; snd.play('click'); };
@@ -68,32 +80,36 @@ export function weapons(dt, inp, view, net, on) {
   if (gun.swap > 0) { const was = gun.swap; gun.swap -= dt; if (was > 0.21 && gun.swap <= 0.21 && gun.want >= 0) { gun.at = gun.want; gun.want = -1; gun.run = 0; gun.next = 0; gun.bolt = 9; gun.spin = 0; snd.play('clack'); return; } }
   const start = () => { if (gun.reload <= 0 && gun.swap <= 0 && A.mag < magOf(h.g, h.up) && A.res > 0) { gun.reload = reloadT; gun.stage = 0; snd.play('click'); if (g.scope) inp.held.aim = false; } };
   if (inp.take('reload') && can) start();
-  if (gun.reload > 0) { gun.reload -= dt; const u = 1 - gun.reload / reloadT; if (gun.stage === 0 && u > 0.3) { gun.stage = 1; snd.play('magout'); } if (gun.stage === 1 && u > 0.66) { gun.stage = 2; snd.play('magin'); } if (gun.reload <= 0) { const n = Math.min(A.res, magOf(h.g, h.up) - A.mag); A.mag += n; A.res -= n; snd.play('clack'); } }
+  if (gun.reload > 0) { gun.reload -= dt; const u = 1 - gun.reload / reloadT; const Q = g.cues, dry = A.mag === 0; if (gun.stage === 0 && u > Q[0]) { gun.stage = 1; snd.play('magout'); } if (gun.stage === 1 && u > Q[1]) { gun.stage = 2; snd.play('magin'); } if (gun.stage === 2 && Q[2] && u > Q[2]) { gun.stage = 3; if (dry) snd.play('clack'); } if (gun.reload <= 0) { const n = Math.min(A.res, magOf(h.g, h.up) - A.mag); A.mag += n; A.res -= n; if (!Q[2]) snd.play('clack'); } }
   if (inp.take('blade') && !me.down && gun.blade <= 0 && !me.turret) { gun.blade = BLADE.gap; gun.bladeHit = false; gun.reload = 0; snd.play('swish'); }
   if (gun.blade > 0 && gun.blade < BLADE.gap - 0.13 && !gun.bladeHit) { gun.bladeHit = true; slash(view, net, on); }
-  aim.auto = opt.auto && aim.hot && can && gun.reload <= 0 && (!g.scope || gun.ads > 0.85);
-  const tap = inp.take('fire'), pull = g.auto ? inp.held.fire || tap || aim.auto : tap || aim.auto || gun.queued;
+  const tap = inp.take('fire');
+  aim.auto = opt.auto && aim.hot && aim.d < Math.min(48, g.range * 1.15) && can && gun.reload <= 0 && (!g.scope || gun.ads > 0.85);
+  const pull = g.auto ? inp.held.fire || tap || aim.auto : tap || aim.auto || gun.queued || (inp.held.fire && inp.soft && gun.next < -0.03);      // on glass, holding FIRE keeps a single-shot gun going
+  if (can && gun.reload <= 0 && A.mag <= 0 && gun.next < g.gap - 0.2 && !me.turret) { if (A.res > 0) start(); else if ((tap || inp.held.fire || (opt.auto && aim.hot)) && !h.special && gun.slots.length > 1) { const o = gun.slots[1 - gun.at], q = gun.ammo[o]; if (!q || q.mag + q.res > 0) swapTo(1 - gun.at); } }      // empty: reload, or reach for the other gun
   gun.spin = clamp(gun.spin + (g.spin && (inp.held.fire || aim.auto) && can && gun.reload <= 0 ? dt / g.spin : -dt / 0.7), 0, 1); if (g.spin && gun.spin > 0.05) snd.spin(gun.spin); else snd.spin(0);
-  if (pull && can && gun.reload <= 0) { if (A.mag <= 0) { if (tap) snd.play('dry'); start(); gun.queued = false; } else if (g.spin && gun.spin < 0.95) { /* spooling */ } else if (gun.next <= 0) { gun.queued = false; shoot(h, inp, view, net, on); if (A.mag <= 0) setTimeout(start, 200); } else if (!g.auto && tap && gun.next < 0.25) gun.queued = true; }
+  if (pull && can && gun.reload <= 0) { if (A.mag <= 0) { if (tap) snd.play('dry'); start(); gun.queued = false; } else if (g.spin && gun.spin < 0.95) { /* spooling */ } else if (gun.next <= 0) { gun.queued = false; shoot(h, inp, view, net, on); } else if (!g.auto && tap && gun.next < 0.25) gun.queued = true; }
+  if (g.gap < 0.12 && gun.bolt > g.gap * 1.8 && gun.bolt - dt <= g.gap * 1.8) snd.ring(gun.run);
   if (!inp.held.fire && !aim.auto && gun.next < -0.08) gun.run = 0;
   if (g.bolt && gun.bolt > 0.34 && gun.bolt - dt <= 0.34) snd.play('clack');
   const wantAds = inp.held.aim && can && !(gun.reload > 0 && g.scope) && !me.down; if (wantAds && !gun.wasAds) gun.snap = 0.17; gun.wasAds = wantAds; gun.ads = clamp(gun.ads + (wantAds ? dt / g.adsT : -dt / 0.15), 0, 1);
   const settle = pull && g.auto ? 5 : g.auto ? 9 : 6; rec.gp *= Math.exp(-settle * dt); rec.gy *= Math.exp(-6 * dt); const k = 1 - Math.exp(-(g.auto ? 34 : 24) * dt); rec.p += (rec.gp - rec.p) * k; rec.y += (rec.gy - rec.y) * k;
-  gun.kickV += (-gun.kick * 420 - gun.kickV * 26) * dt; gun.kick += gun.kickV * dt; gun.twist *= Math.exp(-12 * dt); gun.flash -= dt * 20;
+  gun.kickV += (-gun.kick * 420 - gun.kickV * 26) * dt; gun.kick += gun.kickV * dt; gun.twist *= Math.exp(-12 * dt); gun.flash -= dt * (g.gap < 0.07 ? 36 : 20);
 }
 const muzzleAt = (d, ads) => { const s = ads ? 0 : 0.15, q = ads ? 0.05 : 0.13; return [me.x + Math.cos(me.yaw) * s + d.x * 0.95, me.y + EYE - q + d.y * 0.95, me.z - Math.sin(me.yaw) * s + d.z * 0.95]; };
 function cast(ox, oy, oz, d, view, range, fat, pierce) {
   const wall = raycast(ox, oy, oz, d.x, d.y, d.z, range, me.open), hits = [];
   for (const e of view.enemies.values()) {
     let t = 1e9, crit = 0, tc = 1e9;
-    for (const s of e.sph) { const cx = s[0] - ox, cy = s[1] - oy, cz = s[2] - oz, a = cx * d.x + cy * d.y + cz * d.z; if (a < 0) continue; const R = s[3] + fat * (0.05 + a * 0.003), off = cx * cx + cy * cy + cz * cz - a * a; if (off > R * R) continue; const q = Math.max(0.1, a - Math.sqrt(R * R - off)); if (s[4]) tc = Math.min(tc, q); t = Math.min(t, q); }
+    for (const s of e.sph) { const cx = s[0] - ox, cy = s[1] - oy, cz = s[2] - oz, a = cx * d.x + cy * d.y + cz * d.z; if (a < 0) continue; const R = s[3] + bend(e, s, a, fat), off = cx * cx + cy * cy + cz * cz - a * a; if (off > R * R) continue; const q = Math.max(0.1, a - Math.sqrt(R * R - off)); if (s[4]) tc = Math.min(tc, q); t = Math.min(t, q); }
     if (t < wall) { if (tc < t + (e.dragon ? 1.7 * e.size : 0.4)) crit = 1; hits.push({ e, t, crit }); }
   }
   hits.sort((a, b) => a.t - b.t); hits.length = Math.min(hits.length, pierce); return { wall, hits };
 }
 function shoot(h, inp, view, net, on) {
-  const g = h.def, ads = gun.ads > 0.8, A = h.ammo; A.mag--; gun.next = me.turret ? 0.045 : g.gap; gun.shots++; gun.run++; gun.flash = 1; gun.bolt = 0;
-  const ox = me.x, oy = me.y + EYE, oz = me.z, fat = inp.touch && opt.assist ? 1 : 0.25, tally = new Map();
+  const g = h.def, ads = gun.ads > 0.8, A = h.ammo; A.mag--; const gap = me.turret ? 0.045 : g.gap; gun.next = gun.run && gun.next > -gap ? gun.next + gap : gap;      // the part of a frame a shot came late is taken off the next wait, so the real rate is the same at 30 and 120 pictures a second
+   gun.shots++; gun.run++; gun.flash = 1; gun.bolt = 0;
+  const ox = me.x, oy = me.y + EYE, oz = me.z, fat = clamp(helpOf(inp), 0.25, 1.4), tally = new Map();
   for (let i = 0; i < g.pellets; i++) {
     const cone = lerp(g.hip * (1 + gun.bloom * 1.4) * (me.air ? 1.5 : 1), g.ads, gun.ads > 0.6 ? 1 : 0), a = Math.random() * 6.283, r = Math.sqrt((i + Math.random()) / g.pellets) * cone;
     const d = dirFrom(me.pitch + rec.p + Math.sin(a) * r, me.yaw + rec.y + Math.cos(a) * r).clone(), c = cast(ox, oy, oz, d, view, 160, fat, g.pierce || 1), last = c.hits.length >= (g.pierce || 1) ? c.hits.at(-1).t : c.wall, m = muzzleAt(d, ads), end = [ox + d.x * last, oy + d.y * last, oz + d.z * last];
@@ -102,7 +118,7 @@ function shoot(h, inp, view, net, on) {
     if (!c.hits.length && c.wall < 159 && !g.blast) view.impact(...end, d);
     if (g.blast) setTimeout(() => net.send(['x', ...end.map(v => Math.round(v * 100) / 100)]), last / 62 * 1000);
   }
-  let top = 0; for (const [e, v] of tally) { net.send(['h', e.id, v.crit, h.code, v.n]); e.hit = 1; e.shown = 3; top = Math.max(top, v.crit ? 2 : 1); } if (top) on.mark(top === 2 ? 'head' : 'body');
+  let top = 0; for (const [e, v] of tally) { net.send(['h', e.id, v.crit, h.code, v.n]); e.hit = 1; e.head = v.crit; e.shown = 3; top = Math.max(top, v.crit ? 2 : 1); } if (top) on.mark(top === 2 ? 'head' : 'body');
   // Recoil: a small climb with a repeatable wander, and it settles back by itself.
   const [ku, ks] = g.kick, calm = ads ? 0.8 : 1, first = g.auto && gun.run < 4 ? 0.75 : 1; rec.gp += ku * calm * first; rec.gy += (Math.sin(gun.run * 0.62) * ks * 0.7 + (Math.random() - 0.5) * ks) * calm;
   gun.kickV += clamp(ku * 90, 0.45, 2.4); gun.twist += (Math.random() - 0.5) * clamp(ku * 6, 0.04, 0.16); gun.bloom = Math.min(1, gun.bloom + (g.auto ? 0.13 : 0.5)); if (ku > 0.02) fx.shake = Math.max(fx.shake, 0.2); snd.shot(g.id, 0, h.up);
@@ -114,4 +130,4 @@ function slash(view, net, on) {
   if (bd > 0.7) { const l = Math.hypot(b.x - me.x, b.z - me.z); me.vx += (b.x - me.x) / l * 5; me.vz += (b.z - me.z) / l * 5; }
 }
 export function gotGun(g, slotList, up) { gun.up[g] = up; fill(g); const i = slotList.indexOf(g); gun.slots = slotList; if (i >= 0) { gun.at = i; gun.swap = 0.2; gun.want = -1; gun.reload = 0; gun.bolt = 9; } }
-void GUNS; void GUN; void look;
+void GUNS; void GUN;
