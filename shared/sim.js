@@ -14,7 +14,7 @@ export const STAT = {
   teacher: { hp: 1, dmg: 28, size: 1, reach: 1.75, wind: 0.42, rest: 0.95 },
   sub: { hp: 0.55, dmg: 18, size: 1, reach: 2, wind: 0.55, rest: 1.3 },
   principal: { hp: 4, dmg: 38, size: 1.5, reach: 2.3, wind: 0.6, rest: 1.6 },
-  bot: { hp: 0.4, dmg: 13, size: 0.55, reach: 1.35, wind: 0.3, rest: 0.9 },
+  bot: { hp: 0.3, dmg: 9, size: 0.55, reach: 1.35, wind: 0.3, rest: 0.9 },
   fire: { hp: 1500, dmg: 34, speed: 10, size: 1 }, ice: { hp: 1400, dmg: 18, speed: 11, size: 0.95 },
   storm: { hp: 1300, dmg: 40, speed: 12, size: 0.9 }, earth: { hp: 2200, dmg: 40, speed: 8, size: 1.2 },
   mega: { hp: 6000, dmg: 44, speed: 9.5, size: 2.5 },
@@ -176,7 +176,7 @@ export class Game {
   /* ----- rounds ----- */
   startWave() {
     const w = ++this.wave, n = this.crowd(), many = 1 + 0.5 * (n - 1), q = this.queue = [], boss = w % 10 === 0, bots = w % 10 === 5; this.bots = bots;
-    if (bots) for (let i = Math.round((12 + w * 0.8) * many); i > 0; i--) q.push('bot');                 // rounds 5, 15, 25: nothing but fast little robots
+    if (bots) for (let i = 6 * Math.round((3 + w * 0.2) * many); i > 0; i--) q.push('bot');                 // rounds 5, 15, 25: nothing but fast little robots, in packs of six
     else {
       const horde = Math.round(Math.min(5 + (w - 1) * 2.5, 34) * many * (boss ? 0.6 : 1)), heads = w >= 4 ? Math.round((w - 2) * 0.35 * many) : 0, subs = w >= 2 ? Math.round(horde * 0.2) : 0;
       for (let i = 0; i < horde; i++) q.push(i < heads ? 'principal' : i < heads + subs ? 'sub' : 'teacher');
@@ -233,7 +233,7 @@ export class Game {
       this.spawnT -= dt;
       if (this.queue.length && this.spawnT <= 0) {
         const k = this.queue[0], drag = isDragon(k), room = drag ? this.enemies.filter(e => isDragon(e.k)).length < (this.crowd() > 2 ? 3 : 2) : this.enemies.filter(e => !isDragon(e.k)).length < Math.min(20, 9 + this.crowd() * 3);
-        if (room) { this.spawn(this.queue.shift()); this.spawnT = Math.max(0.35, this.bots ? 0.7 : 2.1 - this.wave * 0.14) / (1 + 0.25 * (this.crowd() - 1)); } else { this.queue.push(this.queue.shift()); this.spawnT = 0.4; }
+        if (room) { this.spawn(this.queue.shift()); this.spawnT = this.bots ? (this.queue.length % 6 ? 0.14 : 3.4) : Math.max(0.35, 2.1 - this.wave * 0.14) / (1 + 0.25 * (this.crowd() - 1)); } else { this.queue.push(this.queue.shift()); this.spawnT = 0.4; }
       }
       if (!this.queue.length && !this.enemies.length) { this.phase = 'wait'; this.timer = 9; this.ev('C', this.wave); for (const p of this.players.values()) { p.pts += PTS.round; if (p.down) this.raise(p, 1); } }
     }

@@ -75,3 +75,9 @@ test('revive, and players cannot leave the map or pass a shut door or window', (
   for (let i = 0; i < 400; i++) { const q = { x: 24, y: 0, z: 0 }; let yaw = r() * 6.283; for (let k = 0; k < 400; k++) { yaw += (r() - 0.5) * 0.4; q.x += Math.cos(yaw) * 0.2; q.z += Math.sin(yaw) * 0.2; W.pushOut(q, 7); q.y = W.ground(q.x, q.z, q.y); } assert.ok(q.x > -21 && q.x < 36 && q.z > -26 && q.z < 26, `${q.x} ${q.z}`); }
   assert.ok(f.some(v => v < 1e8)); assert.ok(STAT.teacher.wind > 0.3);
 });
+
+test('robot rounds are robots only, come in packs and leave a Max Ammo', () => {
+  const g = new Game(rng(4)), p = g.addPlayer(1, 'a', 0); g.wave = 4; let peak = 0, seen = new Set(), ammo = 0;
+  for (let i = 0; i < 20 * 200 && !(g.wave === 5 && g.phase !== 'fight'); i++) { g.step(TICK); p.seen = g.time; p.hp = 100; p.down = 0; if (g.wave !== 5) continue; for (const e of g.enemies) seen.add(e.k); peak = Math.max(peak, g.enemies.length); if (i % 10 === 0 && g.enemies.length > 6) g.wound(g.enemies[0], p, 1e4, 0, 0); if (!g.queue.length && g.enemies.length) g.wound(g.enemies[0], p, 1e4, 0, 0); ammo += g.drops.filter(d => d.k === 0).length; }
+  assert.deepEqual([...seen], ['bot']); assert.ok(peak >= 6, 'peak ' + peak); assert.ok(ammo > 0);
+});
