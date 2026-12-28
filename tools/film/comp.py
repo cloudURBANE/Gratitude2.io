@@ -127,7 +127,7 @@ def volume(img, dist, cam, fl, albedo=(.62, .44, .28), sig=1.0, suns=(), points=
         q = (V(*p) - fl.lo) / (fl.c * lowres); T = ndi.uniform_filter(up(shade_pt(Dl, *[float(x) for x in q], S * .5, (r / fl.c / lowres) ** 2)), 3) / (fl.c * lowres) ** 2
         for i in range(3): E[i] += T * c[i] * al[i]
     if fire: H = heat_rgb(fl.t, fire); k = np.clip(fl.t * 3, 0, 1); E = E * (1 - k) + H
-    return march(img, dist, cam.O, cam.X, cam.Y, cam.Z, float(cam.fx), D, E, fl.lo, float(fl.c), float(sig), noise_tex(), nf, na, V(f * .11, f * .05, -f * .16) + 50, steps, .05, 1.25 if fire else 0.0)
+    return march(img, dist, cam.O, cam.X, cam.Y, cam.Z, float(cam.fx), D, E, fl.lo, float(fl.c), float(sig), noise_tex(), nf, na, V(f * .11, f * .05, -f * .16) + 50, steps, .05, 1.9 if fire else 0.0)
 
 # ---------- air ----------
 def fog(img, dist, cam, dens=.01, fall=.15, z0=0, col=(.03, .05, .10), sun=None, suncol=(.3, .4, .6), g=.7, far=400, soft=1.0):

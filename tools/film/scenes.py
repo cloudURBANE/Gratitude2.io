@@ -93,7 +93,7 @@ def blade(n):
     go_live(); eye = lambda f: mix3((h[0] + .22, h[1] - 1.05, h[2] - .02), (h[0] + .05, h[1] - .86, h[2] + .02), ease(f, -4, n + 4, 2)); shoot(c, eye, lambda f: (h[0], h[1] - .1, h[2] + .002), -1, n, focus=lambda f: float(np.linalg.norm(V(*eye(f)) - h)) - .11)
     light('AREA', (-.9, 1.0, 2.3), T.MOON, 60, .5, tuple(h)); light('AREA', (1.0, -1.3, 2.1), (1, .66, .40), 14, .35, tuple(h)); [setattr(q, 'visible_diffuse', False) for q in (light('AREA', (.5, -1.7, h[2] + 1.3), (.70, .85, 1), 60, 1.5, tuple(h)), light('AREA', (-.4, -1.7, h[2] - 1.1), (.35, .55, 1), 40, 1.5, tuple(h)), light('AREA', (0, -2.4, h[2]), (.6, .8, 1), 25, 1.0, tuple(h)))]; s = light('AREA', (0, -1.5, 1.2), (.75, .88, 1), 30, .30, tuple(h)); hold(s, 'location', lambda f: (lerp(-1.6, 1.8, ease(f, 3, 15, 1.6)), -1.4, 2.3), -1, n); light('AREA', (-1.3, -.9, 1.3), (.3, .5, 1), 10, .6, tuple(h)); return c
 
-def flash(f): return max([hit(f + .01, s, .75) for s in T.SHOTS_AT] + [0])
+flash = T.flash
 def burst(n):
     c = camera(40, 2.8, 2); N = ninja(AIMING, 'blue', (0, 0, 0), 0, hands=dict(L=GRIP, R=GRIP), wind=(-.3, .85, .12)); g = rifle(N['root'], (-.10, -.30, 1.30)); ground(60, 260, lambda x, y: dune(x, y) * np.clip(np.hypot(x / 4, y / 4) - 1, 0, 1)); mesas([(-60, 120, 26, 30), (34, 160, 34, 36)]); sky((-.75, .62, .16), moon_r=80, moon_power=2.0); cactus((-3.4, 6.5, 0), 4.8); cactus((3.6, 9, 0), 5.6, seed=.5); rock((-2.2, 3.4, 0), .8, 2)
     K = lambda f: max([hit(f, s, 1.3) for s in T.SHOTS_AT] + [0]); hold(g, 'location', lambda f: (-.10, -.30 + .040 * K(f), 1.30 + .008 * K(f)), -1, n); hold(g, 'rotation_euler', lambda f: (-.035 * K(f) - .02 * out(f, 2, 18), 0, .01 * math.sin(f * 2)), -1, n); hold(N['root'], 'location', lambda f: (0, .018 * K(f), 0), -1, n); hold(N['head'], 'rotation_euler', lambda f: (.10 + .03 * K(f), .10, .02 * math.sin(f)), -1, n)
@@ -101,8 +101,8 @@ def burst(n):
     for i, s in enumerate(T.SHOTS_AT):
         ms = [tube([(0, 0, 0, .020), (0, -.10, 0, .050), (0, -.30 * r.uniform(.8, 1.2), 0, .030), (0, -.50 * r.uniform(.7, 1.2), 0, .002)], 14, 10)]
         for k in range(6): a = k / 6 * 2 * PI + r.uniform(-.3, .3); L = r.uniform(.12, .28); d = V(math.cos(a), -.7, math.sin(a)); ms.append(tube([(0, -.01, 0, .016), (*(d * L * .45), .022), (*(d * L), .001)], 10, 8))
-        o = mesh('fl', join(*ms), fm, parent=mz); hold(o, 'hide_render', lambda f, s=s: not (s <= f <= s + 0), -1, n)
-    for f in range(-1, n + 1): v = flash(f); st.default_value = 50; lb.data.energy = 42 * v; lb.data.keyframe_insert('energy', frame=f)
+        o = mesh('fl', join(*ms), fm, parent=mz); hold(o, 'hide_render', lambda f, s=s: not (s <= f <= s + 1), -1, n)
+    for f in range(-1, n + 1): v = flash(f); st.default_value = 11; lb.data.energy = 26 * v; lb.data.keyframe_insert('energy', frame=f)
     br = M('brass', metal_mat, 'brass', (.92, .58, .20), .18, .2); src = prim('cyl', 'shell', br, size=(.0115, .0115, .044), bevel=.0015, n=20)
     for i, s in enumerate(T.SHOTS_AT):
         o = src.copy(); bpy.context.scene.collection.objects.link(o); v = V(-1.5 + r.uniform(-.3, .3), .35 + r.uniform(-.3, .3), 2.1 + r.uniform(-.3, .3)); p0 = V(-.13, -.32, 1.385); w = r.uniform(6, 14, 3); hold(o, 'location', lambda f, s=s: tuple(p0 + v * max(0, f - s) / 24 + V(0, 0, -4.9) * (max(0, f - s) / 24) ** 2) if f >= s else (0, 5, -3), -1, n); hold(o, 'rotation_euler', lambda f, s=s: tuple(w * (f - s) / 24 * 3), -1, n)
@@ -112,12 +112,12 @@ def burst(n):
 def swarm(n):
     c = camera(24, 3.2, 1.6); S = school(1.4); ground(80, 460, lambda x, y: flat(x, y) + .012 * np.sin(y * 9 + fbm(np.stack([x, y, x * 0], -1), .8, 3) * 6) * (np.hypot(x, y + 8) < 7), at=(0, -7)); sky((-.5, .8, .5), moon_r=70); light('AREA', (0, -.6, 1.7), (1, .50, .18), 900, 1.8, (0, -8, 0)); moonlight(3.5, (.5, -.75, -.5)); light('AREA', (4, -13, 3.4), (.3, .45, 1), 110, 2, (0, -8, 0)); r = np.random.default_rng(8); sh = {}; R = []
     for i in range(17):
-        lane = (i % 7 - 3) * .52 + r.uniform(-.12, .12); y0 = -1.2 - r.uniform(0, .5) + (i // 7) * 2.3 - (i % 2) * .7 - (3 if i < 7 else 0) * .7; v = r.uniform(.115, .15); s = r.uniform(.9, 1.15); b = sharpener(s=s, share=sh); ph = r.uniform(0, 6); R.append(b)
+        lane = (i % 7 - 3) * .52 + r.uniform(-.12, .12); y0 = -1.9 - r.uniform(0, .5) + (i // 7) * 2.3 - (i % 2) * .7 - (3 if i < 7 else 0) * .7; v = r.uniform(.115, .15); s = r.uniform(.9, 1.15); b = sharpener(s=s, share=sh); ph = r.uniform(0, 6); R.append(b)
         def pos(f, lane=lane, y0=y0, v=v, ph=ph): y = y0 - v * (f + 2); fan = clamp((-y) / 7); return (lane * lerp(.42, 1.25, fan) + .05 * math.sin(f * .5 + ph), y, 0)
         hold(b['root'], 'location', pos, -1, n); hold(b['root'], 'rotation_euler', lambda f, ph=ph, lane=lane: (0, 0, .13 * math.sin(f * .5 + ph + .8) + lane * .10), -1, n)
         for f in range(-1, n + 1): scuttle(b, f, ph, 1.25)
     J = sharpener(s=1.15, share=sh); a, b_ = 13, n - 1                                # the brave one: it jumps at the lens
-    def leap(f): t = clamp((f - a) / (b_ - a)); y = lerp(-3.6 - .24 * 0, -6.0, clamp((f + 1) / (a + 1))) if f < a else lerp(-6.0, -9.16, t); return (lerp(.75, .5, clamp(f / a)) if f < a else lerp(.5, .05, t), y, 0 if f < a else .56 * math.sin(t * PI * .965))
+    def leap(f): t = clamp((f - a) / (b_ - a)); y = lerp(-4.4, -6.0, clamp((f + 1) / (a + 1))) if f < a else lerp(-6.0, -9.16, t); return (lerp(.75, .5, clamp(f / a)) if f < a else lerp(.5, .05, t), y, 0 if f < a else .31 * math.sin(t * PI * .965))
     hold(J['root'], 'location', leap, -1, n); hold(J['root'], 'rotation_euler', lambda f: (-.35 * clamp((f - a) / 6), .10 * math.sin(f * .5), lerp(.10, 0, clamp((f - a) / 5))), -1, n)
     for f in range(-1, n + 1): scuttle(J, f, 1.0, 1.3)
     for f in range(a, n + 1):
@@ -147,7 +147,7 @@ def erupt(n):
         Wing(wp); g = T.CLAWS[q > 0]; ct = V(q * 3.7, 1.5 + q * .5, 6.0)
         def arm(f, q=q, g=g): C, Tn, S_, U = B.at(f, L * .62); t = ease(f, g - 8, g, 2.2); w = lerp(V(q * 9.0, 14, 20), ct + V(0, 0, .30), t) if f < g else ct + V(0, 0, .30 - .12 * hit(f, g, 3)); w = lerp(C + V(q * 5, -3, -14), w, clamp((f - g + 13) / 6)); a = C + V(q * 3.8, -2.0, .4); e = (a + w) / 2 + V(q * 5.5, 2.0, 3.6 + 3.0 * (1 - t)); return smooth_path([a, lerp(a, e, .55) + V(0, 0, .3), e, lerp(e, w, .55), w], 60)
         Scaled('arm', 29, lambda t: np.interp(t, [0, .35, .6, .66, .9, 1], [2.7, 2.4, 1.75, 1.85, 1.3, 1.42]), arm, lambda f: (0, .3, 1), N=22, belly=0, s0=2, seed=3); K = claw('claw', None, 3.3, .50); hold(K, 'location', lambda f, arm=arm: tuple(arm(f)[-1]), -1, n); hold(K, 'rotation_euler', lambda f, g=g, q=q: (lerp(-.9, .42, ease(f, g - 5, g, 2)), -q * .42 * ease(f, g - 3, g), -q * .15), -1, n)
-    go_live(); shoot(c, lambda f: mix3((1.2, -20.5, .95), (2.2, -28, 1.25), ease(f, -6, n - 14, 2)), lambda f: mix3(mix3((0, 0, 6.2), (-1.5, 0, 12.6), ease(f, 1, 25, 2)), (.3, 0, 14.6), ease(f, T.ROAR_AT - 2, T.ROAR_AT + 11, 2)), -1, n); moonlight(2.4, tuple(-x for x in T.ERUPT_MOON)); light('AREA', (24, -30, 18), (.26, .40, 1), 11000, 14, (-3, 14, 14)); light('AREA', (-24, 4, 6), (1, .45, .15), 9000, 6, (-3, 24, 17)); return c
+    go_live(); shoot(c, lambda f: mix3((1.2, -20.5, .95), (2.2, -28, 1.25), ease(f, -6, n - 14, 2)), lambda f: mix3(mix3((0, 0, 6.2), (-1.5, 0, 12.6), ease(f, 1, 25, 2)), (.5, 0, 16.4), ease(f, T.ROAR_AT - 2, T.ROAR_AT + 11, 2)), -1, n); moonlight(2.4, tuple(-x for x in T.ERUPT_MOON)); light('AREA', (24, -30, 18), (.26, .40, 1), 11000, 14, (-3, 14, 14)); light('AREA', (-24, 4, 6), (1, .45, .15), 9000, 6, (-3, 24, 17)); return c
 
 def roar(n):
     c = camera(30, 5.6, 7); D = dragon_head(None, 2.2); hd = D['root']; mark('mouth', hd, (0, -1.0, -.36)); mark('ahead', hd, (0, -2.0, -.52)); ez = lambda f: ease(f, -3, 9, 2); hold(hd, 'location', lambda f: tuple(lerp(V(.5, 2.4, .9), V(0, -.5, 0), ez(f)) + V(.03 * math.sin(f * 2.1), 0, .04 * math.sin(f * 2.9)) * clamp((f - 4) / 4)), -1, n); hold(hd, 'rotation_euler', lambda f: (lerp(.46, .20, ez(f)) + .02 * math.sin(f * 1.7), lerp(.18, -.05, ez(f)), lerp(-.34, .07, ez(f))), -1, n); hold(D['jaw'], 'rotation_euler', lambda f: (.12 + .62 * ease(f, 2, 9, 2) + .035 * math.sin(f * 2.3), 0, 0), -1, n)

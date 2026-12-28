@@ -65,7 +65,7 @@ class burst(Base):
         if f in T.SHOTS_AT: s.fl.puff(p + V(0, -.16, 0), (.10, .22, .10), 2.4, 0, (.4, -5.5, .5)); s.fl.puff(p + V(0, -.02, 0), (.16, .05, .16), 1.2, 0, radial((p[0], p[1]), 8, .5))
         for _ in range(2): s.fl.step(1 / 48, buoy=0, weight=-.06, vort=.5, fade=1.6, drag=.4, wind=(.3, -.2, 0))
     def draw(s, I, D, c, f):
-        k = max([hit(f + .01, a, .75) for a in T.SHOTS_AT] + [0]); p = s.mark('muzzle', f); volume(I, D, c, s.fl, (.6, .6, .62), 3.0, [((-.55, .70, .45), (.9, 1.2, 1.7))], [(p + V(0, -.12, 0), np.array((6.5, 3.4, 1.2)) * k, .12)], (.02, .03, .05), f=f, nf=.25); [q.draw(I, D, c, f) for q in s.sp]; fog(I, D, c, .010, .15, 0, sun=(-.75, .62, .16), **MIST)
+        k = T.flash(f); p = s.mark('muzzle', f); volume(I, D, c, s.fl, (.6, .6, .62), 3.0, [((-.55, .70, .45), (.9, 1.2, 1.7))], [(p + V(0, -.12, 0), np.array((6.5, 3.4, 1.2)) * k, .12)], (.02, .03, .05), f=f, nf=.25); [q.draw(I, D, c, f) for q in s.sp]; fog(I, D, c, .010, .15, 0, sun=(-.75, .62, .16), **MIST)
         for a in T.SHOTS_AT:
             if a <= f < a + 2: streaks(I, D, c, p + V(.02, -(f - a + .55) * 3.2, .04 * (a % 3 - 1)), V(0, -75, 0), .010, V(60, 30, 8) * 14)
     def grade(s, f): return dict(expo=1.15, zoom=1.03, shift=shake(f, [(a, 1, 1) for a in T.SHOTS_AT], .0034))
@@ -93,7 +93,7 @@ class erupt(Base):
             for _ in range(3): s.fi.step(1 / 72, buoy=9, weight=0, vort=.8, cool=1.25, fade=1.4, drag=.15)
     def draw(s, I, D, c, f):
         k = T.fire_up(f); p = s.mark('mouth', f); lit = [(p + V(-1, -5, 1.0), np.array((1900, 640, 135.)) * k, 3.0)] if k > 0 else []; [g.draw(I, D, c, f) for g in s.g_]; volume(I, D, c, s.fl, (.60, .44, .32),   .30, [(T.ERUPT_MOON, MOONW)], lit + [((-24, 4, 6), (150, 65, 20), 4)], (.03, .042, .075), f=f, nf=.30)
-        if f >= T.ROAR_AT + 5: volume(I, D, c, s.fi, (.10, .08, .07), .62, [], [], (.02, .02, .03), fire=.22, f=f * 3, nf=.27, na=1.1, soot=2.2); s.e.draw(I, D, c, f)
+        if f >= T.ROAR_AT + 5: volume(I, D, c, s.fi, (.10, .08, .07), .62, [], [], (.02, .02, .03), fire=.085, f=f * 3, nf=.75, na=1.5, soot=2.2); s.e.draw(I, D, c, f)
         fog(I, D, c, .0032, .10, 0, sun=T.ERUPT_MOON, g=.78, **MIST); shafts(I, D, c, T.ERUPT_MOON, .40, far=399)
     def grade(s, f): return dict(expo=1.12, zoom=1.035, shift=shake(f, [(3, 1.2, 9), (T.CLAWS[0], 2.4, 2.5), (T.CLAWS[1], 2.6, 2.5), (T.ROAR_AT, 1.6, 12)], .0035))
 class roar(Base):
@@ -106,7 +106,7 @@ class roar(Base):
             for _ in range(3): s.fi.step(1 / 72, buoy=5, vort=.8, cool=1.0, fade=1.2, drag=.15)
     def draw(s, I, D, c, f):
         fog(I, D, c, .0035, .1, -4, sun=(.16, .96, .16), g=.75, **MIST); shafts(I, D, c, (.16, .96, .16), .30, far=399)
-        if f >= T.FIRE_AT: volume(I, D, c, s.fi, (.10, .08, .07), 1.9, [], [], (.02, .02, .03), fire=.20, f=f * 3, nf=.27, na=1.1, soot=1.6)
+        if f >= T.FIRE_AT: volume(I, D, c, s.fi, (.10, .08, .07), 1.9, [], [], (.02, .02, .03), fire=.065, f=f * 3, nf=.75, na=1.5, soot=1.6)
         s.e.draw(I, D, c, f); w = clamp((f - (LEN['roar'] - 5)) / 4);  I += V(1.7, .50, .07) * w ** 2
     def grade(s, f): return dict(expo=1.08, zoom=1.04, shift=shake(f, [(2, 2.2, 14), (T.FIRE_AT, 1.6, 12)], .0040))
 class title(Base):
@@ -120,7 +120,7 @@ class title(Base):
             if 0 <= f - T.SLAM[k] < 2:
                 for q in np.linspace(-w[2], w[2], 5): s.fl.puff((w[0] + q, .95, w[1]), (.9, .5, .8), .40 if w[2] > 2 else .22, 0, [lambda g, w=w: (g.g[0] - w[0]).reshape(-1, 1, 1) * 1.9, 0, lambda g, w=w: (g.g[2] - w[1]).reshape(1, 1, -1) * 3.5], .9)
         for _ in range(2): s.fl.step(1 / 48, buoy=7, vort=.6, cool=1.5 if f < 14 else 1.0, fade=1.0, drag=.2)
-    def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.30, .24, .22), .75, [((-.4, -.6, .6), (.30, .22, .17))], [((0, 2.5, -3.6), (12, 3.6, .7), 1.5)], (.010, .009, .012), fire=.13, f=f, nf=.27, na=1.0, soot=1.0); s.e.draw(I, D, c, f); [g.draw(I, D, c, f) for g in s.s_]; s.z.draw(I, D, c, f); s.split(I, c, f); w = max(0, 1 - f / 5); I += V(1.7, .50, .07) * w ** 2
+    def draw(s, I, D, c, f): volume(I, D, c, s.fl, (.30, .24, .22), .75, [((-.4, -.6, .6), (.30, .22, .17))], [((0, 2.5, -3.6), (12, 3.6, .7), 1.5)], (.010, .009, .012), fire=.075, f=f, nf=.6, na=1.3, soot=1.0); s.e.draw(I, D, c, f); [g.draw(I, D, c, f) for g in s.s_]; s.z.draw(I, D, c, f); s.split(I, c, f); w = max(0, 1 - f / 5); I += V(1.7, .50, .07) * w ** 2
     def split(s, I, c, f):                                     # the picture parts along the cut, exactly as far as the menu's logo stays apart
         t = T.cut_at(f)
         if t <= 0: return

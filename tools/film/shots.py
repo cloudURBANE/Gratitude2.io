@@ -16,6 +16,8 @@ def spring(f, a, w=.6, d=.12): t = max(0.0, f - a); return 1 - math.exp(-d * t) 
 
 # ---- timing shared by picture and sound ----
 TOLL = (6, 30); STROKE = ((2, 6), (8, 17)); RISE = dict(marrow=8, chalk=2, tweed=5, coach=11); IGNITE = dict(chalk=27, tweed=30, coach=32, marrow=35); LAND = dict(red=5, blue=9, green=12); SHOTS_AT = [2 + i * 2 for i in range(9)]; SLAM = dict(ninjas=4, vs=9, mega=16, dragons=22); SLASH = 34; EYE = 42; CLAWS = (18, 22); ROAR_AT = 26; FIRE_AT = 9
+# One steady flame with a small flutter, never a strobe: flicker is kept well under what can hurt a photosensitive child.
+def flash(f): return (.80 + .20 * ((f - SHOTS_AT[0]) % 2 < 1)) if SHOTS_AT[0] <= f <= SHOTS_AT[-1] + 1 else .4 * hit(f, SHOTS_AT[-1] + 2, 1)
 # ---- moon ----
 def moon_eye(f): t = ease(f, -14, 60, 2); return mix3((6.4, -33.0, .75), (3.6, -25.5, 1.55), t)
 MOON_BELFRY = (0, 1.05, 10.2)
