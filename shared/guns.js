@@ -1,8 +1,9 @@
 // Every weapon in one table. The server reads damage, rate and price; phones read the feel.
+// pay = share of landed shots that earn hit points: fast weak guns would farm them otherwise. cues = when a reload clicks, 0 to 1.
 // hip/ads = cone half angle in radians. kick = [up, sideways] recoil per shot in radians.
-const G = (id, name, o) => ({ id, name, head: 2, pellets: 1, auto: true, zoom: 0.72, move: 1, hip: 0.02, ads: 0.002, kick: [0.006, 0.003], range: 60, box: 0, adsT: 0.18, ...o });
+const G = (id, name, o) => ({ id, name, head: 2, pellets: 1, auto: true, zoom: 0.72, move: 1, hip: 0.02, ads: 0.002, kick: [0.006, 0.003], range: 60, box: 0, adsT: 0.18, pay: 1, cues: [0.3, 0.66], ...o });
 export const GUNS = [
-  G('pistol', 'Kunai 9', { dmg: 36, gap: 0.15, mag: 10, reserve: 90, reload: 1.35, auto: false, hip: 0.012, kick: [0.009, 0.003], move: 1.05, adsT: 0.13 }),
+  G('pistol', 'G19 Switch', { forged: 'Dragon Spitter', dmg: 19, gap: 0.055, mag: 33, reserve: 231, reload: 1.45, hip: 0.02, ads: 0.006, zoom: 0.76, kick: [0.0098, 0.0044], range: 28, move: 1.05, adsT: 0.13, pay: 0.5, cues: [0.12, 0.585, 0.795] }),
   G('ar', 'Talon AR', { dmg: 44, gap: 0.085, mag: 30, reserve: 240, reload: 1.9, price: 1200, box: 3, kick: [0.0062, 0.0026] }),
   G('sniper', 'Longfang', { dmg: 620, head: 2.5, gap: 1.15, mag: 5, reserve: 50, reload: 2.7, price: 1500, box: 3, auto: false, hip: 0.055, ads: 0, zoom: 0.27, kick: [0.042, 0.006], range: 200, pierce: 3, move: 0.94, adsT: 0.25, scope: true, bolt: true }),
   G('shotgun', 'Dustmaker', { dmg: 42, head: 1.4, gap: 0.78, mag: 8, reserve: 56, reload: 2.4, price: 500, box: 2, auto: false, pellets: 8, hip: 0.062, ads: 0.045, zoom: 0.85, kick: [0.036, 0.008], range: 16, bolt: true }),
@@ -27,6 +28,6 @@ export const PERKS = [
   { id: 'phoenix', name: 'Phoenix', note: 'Revive faster, extra self revive when solo', cost: 1500, solo: 500, color: 0x4aa8f0 },
 ];
 export const POWER = [
-  { id: 'ammo', name: 'Max Ammo', color: 0x58d06a }, { id: 'insta', name: 'Insta Kill', color: 0xf4f0e0, time: 30 }, { id: 'double', name: 'Double Points', color: 0xf5c542, time: 30 },
-  { id: 'nuke', name: 'Dragon Nuke', color: 0xff6a2e }, { id: 'death', name: 'Death Machine', color: 0xd83a3a, time: 30 },
+  { id: 'ammo', name: 'Max Ammo', color: 0x58d06a }, { id: 'insta', name: 'Insta Kill', color: 0xff2e3e, time: 30 }, { id: 'double', name: 'Double Points', color: 0xf5c542, time: 30 },
+  { id: 'nuke', name: 'Dragon Nuke', color: 0xff6a2e }, { id: 'death', name: 'Death Machine', color: 0x4fb8ff, time: 30 },
 ];

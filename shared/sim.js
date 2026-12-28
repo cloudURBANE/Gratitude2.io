@@ -14,7 +14,7 @@ export const STAT = {
   teacher: { hp: 1, dmg: 28, size: 1, reach: 1.75, wind: 0.42, rest: 0.95 },
   sub: { hp: 0.55, dmg: 18, size: 1, reach: 2, wind: 0.55, rest: 1.3 },
   principal: { hp: 4, dmg: 38, size: 1.5, reach: 2.3, wind: 0.6, rest: 1.6 },
-  bot: { hp: 0.4, dmg: 13, size: 0.55, reach: 1.35, wind: 0.3, rest: 0.9 },
+  bot: { hp: 0.3, dmg: 9, size: 0.55, reach: 1.35, wind: 0.3, rest: 0.9 },
   fire: { hp: 1500, dmg: 34, speed: 10, size: 1 }, ice: { hp: 1400, dmg: 18, speed: 11, size: 0.95 },
   storm: { hp: 1300, dmg: 40, speed: 12, size: 0.9 }, earth: { hp: 2200, dmg: 40, speed: 8, size: 1.2 },
   mega: { hp: 6000, dmg: 44, speed: 9.5, size: 2.5 },
@@ -48,7 +48,7 @@ export class Game {
     });
     for (const p of this.players.values()) this.fresh(p);
   }
-  fresh(p) { Object.assign(p, { hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
+  fresh(p) { Object.assign(p, { hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
   // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
   save() { return { v: SAVE, wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open, box: this.box.at }; }
   restore(s) {
@@ -85,7 +85,7 @@ export class Game {
   }
 
   /* ----- players hurting enemies ----- */
-  // gun: index into GUNS, or 100 blade, 101 turret. Rate limited per weapon; pellets arrive as one hit.
+  // gun: index into GUNS, or 100 blade, 101 turret. Rate limited per weapon; pellets arrive as one hit. A weapon may save up a second and a half of shots, because a phone's signal stalls and then delivers them all at once.
   spend(p, gun) {
     if (gun === 100) { if (p.bladeT > 0) return null; p.bladeT = BLADE.gap * 0.8; return { dmg: BLADE.dmg + this.wave * 25, head: 1 }; }
     if (gun === 101) { if (this.turret.pid !== p.id || p.ammoT[GUN.minigun] < 1) return null; p.ammoT[GUN.minigun]--; return TURRET; }
@@ -112,7 +112,7 @@ export class Game {
   wound(e, p, d, crit, gun) {
     if (e.hp <= 0) return;
     if (this.insta > 0 && !isDragon(e.k)) d = e.hp;
-    e.hp -= d; e.angry = p.id; this.earn(p, PTS.hit);
+    e.hp -= d; e.angry = p.id; if ((p.tip += GUNS[gun]?.pay ?? 1) >= 1) { p.tip--; this.earn(p, PTS.hit); }
     if (e.hp <= 0) return this.kill(e, p, crit, gun);
     if (isDragon(e.k)) { if (crit && d > 400 && e.mode === 'aim' && e.k !== 'mega') { e.mode = 'orbit'; e.t = 2.5; this.ev('Q', e.id); } }
     else if (d > e.max * 0.34 && e.mode !== 'rise' && e.mode !== 'climb' && !(e.stunCd > 0)) { e.mode = e.mode === 'tear' ? 'tear' : 'stun'; e.t = 0.42; e.stunCd = 1.4; e.speed *= 0.3; }
@@ -122,15 +122,16 @@ export class Game {
     if (e.k === 'mega') for (const q of this.players.values()) this.earn(q, PTS.mega); else this.earn(p, pts);
     p.kills++; if (crit) p.heads++;
     this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), p.id, crit, e.x, e.y, e.z, pts * (this.double > 0 ? 2 : 1), gun);
-    if (this.bots && !this.queue.length && !this.enemies.length) this.drop(e.x, e.z, 'ammo', true);           // the last robot always leaves a Max Ammo
+    if (this.bots && !this.queue.length && !this.enemies.length) this.drop(e.x, e.z, 'ammo', true, e.y + 0.6);           // the last robot always leaves a Max Ammo
     else if (drag) this.drop(e.x, e.z, e.k === 'mega' ? 'ammo' : null, true);
-    else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z)) { this.dropsLeft--; this.drop(e.x, e.z); }
+    else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z)) { this.dropsLeft--; this.drop(e.x, e.z, null, false, e.y + 0.6); }
   }
   remove(e) { const i = this.enemies.indexOf(e); if (i >= 0) this.enemies.splice(i, 1); }
-  drop(x, z, want, far) {
+  // top: the highest floor it may land on, so a drop in the bunker does not end up on the roof
+  drop(x, z, want, far, top = zoneOf(x, z) ? 4.2 : 1.2) {
     let b = { x, z, y: 0 };
-    if (far && (!walkable(x, z) || !this.zoneOpen(zoneOf(x, z)) || this.field[cellOf(x, z)] > 1e8)) { const p = this.live()[0]; if (!p) return; const a = this.rand() * 6.283; b = { x: p.x + Math.cos(a) * 2.5, z: p.z + Math.sin(a) * 2.5, y: 0 }; }
-    pushOut(b, this.open); b.y = ground(b.x, b.z, 4.2);
+    if (far && (!walkable(x, z) || !this.zoneOpen(zoneOf(x, z)) || this.field[cellOf(x, z)] > 1e8)) { const p = this.live()[0]; if (!p) return; const a = this.rand() * 6.283; b = { x: p.x + Math.cos(a) * 2.5, z: p.z + Math.sin(a) * 2.5, y: 0 }; top = p.y + 0.6; }
+    pushOut(b, this.open); b.y = ground(b.x, b.z, top);
     const pool = ['ammo', 'insta', 'double', 'nuke', ...(this.wave >= 10 ? ['death', 'death'] : [])], id = want || pool[(this.rand() * pool.length) | 0];
     this.drops.push({ id: this.nextId++, x: b.x, y: b.y, z: b.z, k: POWER.findIndex(q => q.id === id), t: 26 });
   }
@@ -176,7 +177,7 @@ export class Game {
   /* ----- rounds ----- */
   startWave() {
     const w = ++this.wave, n = this.crowd(), many = 1 + 0.5 * (n - 1), q = this.queue = [], boss = w % 10 === 0, bots = w % 10 === 5; this.bots = bots;
-    if (bots) for (let i = Math.round((12 + w * 0.8) * many); i > 0; i--) q.push('bot');                 // rounds 5, 15, 25: nothing but fast little robots
+    if (bots) for (let i = 6 * Math.round((3 + w * 0.2) * many); i > 0; i--) q.push('bot');                 // rounds 5, 15, 25: nothing but fast little robots, in packs of six
     else {
       const horde = Math.round(Math.min(5 + (w - 1) * 2.5, 34) * many * (boss ? 0.6 : 1)), heads = w >= 4 ? Math.round((w - 2) * 0.35 * many) : 0, subs = w >= 2 ? Math.round(horde * 0.2) : 0;
       for (let i = 0; i < horde; i++) q.push(i < heads ? 'principal' : i < heads + subs ? 'sub' : 'teacher');
@@ -219,7 +220,7 @@ export class Game {
     this.time += dt; this.insta = Math.max(0, this.insta - dt); this.double = Math.max(0, this.double - dt);
     for (const p of this.players.values()) {
       p.away = this.time - p.seen > 5; p.safe = Math.max(0, p.safe - dt); p.hurtT += dt; p.death = Math.max(0, p.death - dt); p.bladeT -= dt;
-      for (let i = 0; i < GUNS.length; i++) p.ammoT[i] = Math.min(Math.max(2, 0.35 / GUNS[i].gap), p.ammoT[i] + dt * 1.15 / GUNS[i].gap);
+      for (let i = 0; i < GUNS.length; i++) p.ammoT[i] = Math.min(Math.max(2, 1.5 / GUNS[i].gap), p.ammoT[i] + dt * 1.15 / GUNS[i].gap);
       if (!p.down && p.hurtT > (p.easy ? 2.5 : 4) && p.hp < this.maxHp(p)) p.hp = Math.min(this.maxHp(p), p.hp + 45 * dt);
       if (p.down) this.stepDown(p, dt);
     }
@@ -233,7 +234,7 @@ export class Game {
       this.spawnT -= dt;
       if (this.queue.length && this.spawnT <= 0) {
         const k = this.queue[0], drag = isDragon(k), room = drag ? this.enemies.filter(e => isDragon(e.k)).length < (this.crowd() > 2 ? 3 : 2) : this.enemies.filter(e => !isDragon(e.k)).length < Math.min(20, 9 + this.crowd() * 3);
-        if (room) { this.spawn(this.queue.shift()); this.spawnT = Math.max(0.35, this.bots ? 0.7 : 2.1 - this.wave * 0.14) / (1 + 0.25 * (this.crowd() - 1)); } else { this.queue.push(this.queue.shift()); this.spawnT = 0.4; }
+        if (room) { this.spawn(this.queue.shift()); this.spawnT = this.bots ? (this.queue.length % 6 ? 0.14 : 3.4) : Math.max(0.35, 2.1 - this.wave * 0.14) / (1 + 0.25 * (this.crowd() - 1)); } else { this.queue.push(this.queue.shift()); this.spawnT = 0.4; }
       }
       if (!this.queue.length && !this.enemies.length) { this.phase = 'wait'; this.timer = 9; this.ev('C', this.wave); for (const p of this.players.values()) { p.pts += PTS.round; if (p.down) this.raise(p, 1); } }
     }
@@ -271,7 +272,7 @@ export class Game {
       return;
     }
     if (e.mode === 'strike') { e.st = ST.strike; if (e.t <= 0) e.mode = 'hunt'; return; }
-    if (e.mode === 'spit') { e.st = ST.aim; e.speed = 0; if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -3 * dt, 3 * dt); if (e.t <= 0) { e.mode = 'hunt'; e.sp = 5 + this.rand() * 2; if (p) this.shoot('chalk', e.x, e.y + 2, e.z, p, 22); } return; }
+    if (e.mode === 'spit') { e.st = ST.aim; e.speed = 0; if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -3 * dt, 3 * dt); if (e.t <= 0) { e.mode = 'hunt'; e.sp = 5 + this.rand() * 2; /* from the raised left hand */ if (p) { const c = Math.cos(e.yaw), n = Math.sin(e.yaw); this.shoot('chalk', e.x - c * 0.3 - n * 0.35, e.y + 2.35, e.z + n * 0.3 - c * 0.35, p, 22); } } return; }
     e.st = ST.walk; if (!p) { e.speed = 0; return; }
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, up = Math.abs(p.y - e.y);
     if (d < s.reach * 0.92 + stretch(p, e) && up < (p.fl & 16 ? 1.5 : 2.4) && e.cd <= 0) { e.mode = 'wind'; e.t = s.wind; this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); return; }

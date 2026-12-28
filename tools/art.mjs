@@ -9,7 +9,7 @@ async function shoot(w, h, file, type, scene, title, scale = 1) {
   await p.goto(process.argv[2] || 'http://127.0.0.1:8787/'); await p.waitForFunction('window.__game', null, { polling: 200 });
   await p.evaluate(({ scene, title }) => {
     const { view } = __game, cam = view.cam; view.quality('high'); view.res = 1; view.resize(); view.snap = 1; view.clear(); document.querySelectorAll('body>*:not(canvas)').forEach(e => { e.style.display = 'none'; });
-    if (title) { const h1 = document.getElementById('title'); document.body.append(h1); h1.style.cssText += 'display:block;position:absolute;left:54px;bottom:46px;font-size:112px;--me:#d93a25'; }
+    if (title) { const h1 = document.getElementById('title'); document.body.append(h1); h1.style.cssText += 'display:block;position:absolute;left:54px;bottom:46px;width:620px;height:248px;top:auto;transform:none;transition:none;'; }
     new Function('view', 'cam', scene)(view, cam); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const r = view.r.render; for (let i = 0; i < 30; i++) { view.r.render = i < 28 ? () => {} : r; view.dirty = true; view.shade = 0; view.frame(0.03, 3 + i * 0.03, null); }
   }, { scene, title });
   writeFileSync(out + file, await p.screenshot(type === 'jpeg' ? { type, quality: 84 } : { type })); await p.context().close();

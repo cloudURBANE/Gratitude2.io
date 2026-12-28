@@ -1,6 +1,7 @@
 // Weapons. -z is forward and y = 0 is the bore. g = body, m = magazine, s = the part that cycles.
-// Two are photo-scanned (the pistol and the sniper rifle), the rest are machined here from side profiles.
+// The sniper rifle is photo-scanned, the pistol has its own file, the rest are machined here from side profiles.
 import { Mesh, L, LAMP, gltf, xform, V } from './lib.mjs';
+import { pistol } from './pistol.mjs';
 import * as THREE from 'three';
 const S = L.steel, P = L.leather, W = L.wood, BLK = [0.5, 0.5, 0.53], GUN = [0.85, 0.86, 0.9], BRI = [1.5, 1.5, 1.5], POLY = [1.15, 1.2, 1.25], TAN = [2, 1.75, 1.3], BRASS = [2, 1.5, 0.75], RED = [1.7, 0.36, 0.26], Q = Math.PI / 2;
 const rail = (m, z0, z1, y, x = 0, w = 0.021) => { m.box(w * 0.75, 0.005, Math.abs(z1 - z0), S, BLK, [x, y, (z0 + z1) / 2]); for (let z = Math.min(z0, z1) + 0.005; z < Math.max(z0, z1); z += 0.01) m.box(w, 0.0052, 0.0052, S, BLK, [x, y + 0.0044, z]); };
@@ -12,7 +13,7 @@ function redDot(m, z, y) { m.profile([[z - 0.026, y], [z + 0.03, y], [z + 0.026,
 
 export function guns(dir) {
   const out = {}, def = (id, g, o) => { out[id] = { g, ...o }; };
-  if (dir) { const f = xform([0, -0.061, 0.02], [0, Q, 0]), ly = { service_pistol: L.pistol }, g = gltf(dir, 'service_pistol', /pistol_a$|hammer_a|trigger_a/, ly, 1500, f), s = gltf(dir, 'service_pistol', /slide_a/, ly, 700, f), m = gltf(dir, 'service_pistol', /magazine_loaded/, ly, 420, f.clone().multiply(xform([0.1, 0, 0]))); def('pistol', g, { s, m, sight: 0.0205, muzzle: [0, 0.003, -0.162], right: [0, -0.066, 0.045], left: [-0.004, -0.058, 0.02], cup: true, travel: 0.03 }); }
+  out.pistol = pistol();
   if (dir) { const f = xform([0, -0.0507, -0.27], [0, Q, 0]), ly = { bolt_action_rifle_7_62: L.rifle, bolt_action_rifle_7_62_accesories: L.rifle2 }, g = gltf(dir, 'bolt_action_rifle_7_62', /^bolt_action_rifle_7_62(_trigger|_wrap)?$/, ly, 2700, f), s = gltf(dir, 'bolt_action_rifle_7_62', /bolt_a$|bolt_b$/, ly, 480, f);
     const y = 0.072, z = 0.0; g.lathe([[0.021, -0.17], [0.0215, -0.166], [0.0215, -0.115], [0.0135, -0.09], [0.0135, 0.075], [0.0185, 0.1], [0.0185, 0.15], [0.017, 0.155], [0.012, 0.15], [0.012, -0.12], [0.018, -0.165], [0.021, -0.17]].map(([r, a]) => [r, -a]).reverse(), S, BLK, [0, y, z], 20); for (const q of [-0.055, 0.045]) { g.lathe([[0.0165, -0.009], [0.0165, 0.009], [0.0135, 0.009]], S, GUN, [0, y, z + q], 14); g.profile([[z + q - 0.011, 0.018], [z + q + 0.011, 0.018], [z + q + 0.008, y - 0.012], [z + q - 0.008, y - 0.012]], 0.017, S, GUN); } g.cyl(0.011, 0.01, 0.014, S, BLK, [0, y + 0.02, z], [0, 0, 0], 12); g.cyl(0.011, 0.01, 0.014, S, BLK, [0.02, y, z], [0, 0, -Q], 12); g.cyl(0.019, 0.019, 0.001, S, [0.25, 0.35, 0.6], [0, y, z - 0.163], [Q, 0, 0], 18);
     def('sniper', g, { s, sight: y, muzzle: [0, 0, -0.87], right: [0, -0.045, 0.075], left: [0, -0.035, -0.32], travel: 0.075, eye: 0.33 }); }

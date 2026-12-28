@@ -8,3 +8,7 @@ public/index.html
 public/*.webp
 public/*.bin
 .wrangler/
+
+__pycache__/
+public/*.png
+public/*.jpg

@@ -4,7 +4,7 @@ import { MeshoptSimplifier as MS } from 'meshoptimizer';
 import { readFileSync } from 'node:fs';
 await MS.ready;
 export const L = { sand: 0, crack: 1, cliff: 2, block: 3, plaster: 4, wood: 5, rust: 6, floor: 7, cloth: 8, leather: 9, scales: 10, steel: 11, cactus: 12, bone: 13, pistol: 14, rifle: 15, rifle2: 16, katana: 17, barrel: 18, crate: 19, chest: 20, boulder: 21, milcrate: 22, trunk: 23 };
-export const GLOW = 1, TEAM = 2, LAMP = 3;                // flags: creature glow colour, player colour, emits its own tint
+export const GLOW = 1, TEAM = 2, LAMP = 3, PAINT = 4;     // flags: creature glow colour, player colour, emits its own tint, keeps its own tint whatever the creature's palette
 export const TILE = [3.2, 2.6, 6, 3, 3.2, 1.7, 2, 3.4, 0.4, 0.6, 0.34, 0.28, 0.24, 0.8];
 export const V = {
   add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
@@ -107,11 +107,11 @@ export function gltf(dir, name, pick, layers, tris, xf, tint = [1, 1, 1], err = 
 export function pack(meshes) {
   const chunks = [], head = {}; let at = 0; const put = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), o = at; chunks.push(b); at += b.length; if (at % 4) { chunks.push(Buffer.alloc(4 - at % 4)); at += 4 - at % 4; } return o; };
   for (const [name, m] of Object.entries(meshes)) {
-    const key = new Map(), V2 = [], ix = []; for (const i of m.t) { const v = m.v[i], k = [...v.p.map(x => Math.round(x * 2000)), ...v.n.map(x => Math.round(x * 60)), ...v.uv.map(x => Math.round(x * 1000)), ...v.tint.map(x => Math.round(x * 100)), v.layer, v.flag, ...v.b].join(); let q = key.get(k); if (q === undefined) { key.set(k, q = V2.length); V2.push(v); } ix.push(q); }
+    const key = new Map(), V2 = [], ix = [], near = m.fine ? 20000 : 2000; for (const i of m.t) { const v = m.v[i], k = [...v.p.map(x => Math.round(x * near)), ...v.n.map(x => Math.round(x * 60)), ...v.uv.map(x => Math.round(x * 1000)), ...v.tint.map(x => Math.round(x * 100)), v.layer, v.flag, ...v.b].join(); let q = key.get(k); if (q === undefined) { key.set(k, q = V2.length); V2.push(v); } ix.push(q); }
     let I = new Uint32Array(ix); const n = V2.length; const lo = [0, 1, 2].map(i => V2.reduce((a, v) => Math.min(a, v.p[i]), 1e9)), hi = [0, 1, 2].map(i => V2.reduce((a, v) => Math.max(a, v.p[i]), -1e9)), c = lo.map((v, i) => (v + hi[i]) / 2), s = Math.max(...hi.map((v, i) => v - lo[i])) / 2 || 1;
     const P = new Int16Array(n * 4), N = new Int8Array(n * 4), U = new Int16Array(n * 2), C = new Uint8Array(n * 4), skin = V2.some(v => v.b.some(b => b > 0)), B = skin && new Uint8Array(n * 4), W = skin && new Uint8Array(n * 4), us = Math.max(1, ...V2.map(v => Math.max(Math.abs(v.uv[0]), Math.abs(v.uv[1]))));
-    const fine = s > 10 ? 0.004 : s > 2 ? 0.0015 : 0.00015, step = Math.max(1, Math.round(fine / s * 32767)), us2 = Math.max(1, Math.round(32767 / us / 700)), qn = (x, q, m) => clamp(Math.round(x / q) * q, -m, m);   // drop bits nobody can see
-    V2.forEach((v, i) => { for (let k = 0; k < 3; k++) { P[i * 4 + k] = qn((v.p[k] - c[k]) / s * 32767, step, 32767); N[i * 4 + k] = qn(v.n[k] * 124, 4, 124); C[i * 4 + k] = clamp(Math.round(v.tint[k] * 127.5 / 4) * 4, 0, 255); if (skin) { B[i * 4 + k] = v.b[k]; W[i * 4 + k] = Math.round(v.w[k] * 31) * 8; } } N[i * 4 + 3] = Math.round(v.ao * 31) * 4; U[i * 2] = qn(v.uv[0] / us * 32767, us2, 32767); U[i * 2 + 1] = qn(v.uv[1] / us * 32767, us2, 32767); C[i * 4 + 3] = v.layer | v.flag << 5; });
+    const fine = m.fine ? 0.00004 : s > 10 ? 0.004 : s > 2 ? 0.0015 : 0.00015, step = Math.max(1, Math.round(fine / s * 32767)), us2 = Math.max(1, Math.round(32767 / us / 700)), qn = (x, q, m) => clamp(Math.round(x / q) * q, -m, m);   // drop bits nobody can see
+    V2.forEach((v, i) => { for (let k = 0; k < 3; k++) { P[i * 4 + k] = qn((v.p[k] - c[k]) / s * 32767, step, 32767); N[i * 4 + k] = qn(v.n[k] * 124, m.fine ? 2 : 4, 124); C[i * 4 + k] = clamp(Math.round(v.tint[k] * 127.5 / 4) * 4, 0, 255); if (skin) { B[i * 4 + k] = v.b[k]; W[i * 4 + k] = Math.round(v.w[k] * 31) * 8; } } N[i * 4 + 3] = Math.round(v.ao * 31) * 4; U[i * 2] = qn(v.uv[0] / us * 32767, us2, 32767); U[i * 2 + 1] = qn(v.uv[1] / us * 32767, us2, 32767); C[i * 4 + 3] = v.layer | v.flag << 5; });
     if (n < 65536) I = new Uint16Array(I); head[name] = { n, i: I.length, c, s, us, P: put(P), N: put(N), U: put(U), C: put(C), I: put(I), ...(skin ? { B: put(B), W: put(W) } : {}) };
   }
   return { head, bin: Buffer.concat(chunks) };

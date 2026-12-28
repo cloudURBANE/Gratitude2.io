@@ -25,9 +25,21 @@ function page(req, url) {
   return new Response(f.body, { headers: { ...headers, 'Content-Encoding': 'br' }, encodeBody: 'manual' });
 }
 
+// Who is in a room, for the menu. One answer serves everybody for a few seconds, and a burst of questions about many rooms is
+// turned away here, so asking can never cost more than a handful of room wake-ups. A room that is asleep answers and goes back to sleep.
+const seen = new Map(); let looks = 0, lookT = 0;
+async function who(url, env) {
+  const room = (url.searchParams.get('room') || 'DOJO').toUpperCase(), now = Date.now(), headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  if (!ROOM.test(room)) return new Response('Bad room', { status: 400 });
+  const q = seen.get(room); if (q && now - q.at < 5000) return Response.json(q.body, { headers });
+  if (now - lookT > 10000) { lookT = now; looks = 0; } if (++looks > 25) return new Response('Later', { status: 429, headers });
+  try { const body = { ...await env.ROOM.get(env.ROOM.idFromName(room)).peek() }; if (seen.size > 200) seen.clear(); seen.set(room, { at: now, body }); return Response.json(body, { headers }); } catch { return new Response('Later', { status: 503, headers }); }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/who') return req.method === 'GET' ? who(url, env) : new Response('Method not allowed', { status: 405 });
     if (url.pathname !== '/ws') return page(req, url);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
     const origin = req.headers.get('Origin');
@@ -81,6 +93,9 @@ export class GameRoom extends DurableObject {
     if (!this.loop) { this.last = Date.now(); this.loop = setInterval(() => this.tick(), TICK * 1000); }
     return new Response(null, { status: 101, webSocket: client });
   }
+
+  // Names and round only. Changes nothing, so a look from the menu neither starts a match nor keeps one alive.
+  peek() { return { p: [...this.socks.keys()].map(id => this.game.players.get(id)?.name).filter(Boolean), w: this.socks.size ? this.game.wave : 0, max: MAX_PLAYERS }; }
 
   onMessage(id, data) {
     const s = this.socks.get(id);
