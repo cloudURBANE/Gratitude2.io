@@ -4,7 +4,7 @@ import numpy as np, numba as nb, OpenEXR
 from scipy import fft, ndimage as ndi
 from PIL import Image
 WORK = os.environ.get('FILM_WORK', '/tmp/film'); PI = math.pi; F4 = np.float32; V = lambda *a: np.array(a, F4)
-def read(p): ch = OpenEXR.File(p).channels(); g = lambda q: next((np.asarray(v.pixels) for k, v in ch.items() if q in k), None); rgb = g('Combined'); m = g('Mist'); return rgb[..., :3].astype(F4).copy(), (m if m.ndim == 2 else m[..., 0]).astype(F4).copy()
+def read(p): ch = {k: v for q in OpenEXR.File(p).parts for k, v in q.channels.items()}; g = lambda q: next(np.asarray(v.pixels) for k, v in ch.items() if q in k); rgb = g('Combined'); m = g('Mist'); return rgb[..., :3].astype(F4).copy(), (m if m.ndim == 2 else m[..., 0]).astype(F4).copy()
 
 # ---------- fluid ----------
 @nb.njit(cache=True, fastmath=True, inline='always')
@@ -85,7 +85,7 @@ def shade_pt(D, px, py, pz, sig, r2):
                 T[i, j, k] = math.exp(-s * sig * math.sqrt(q)) / (q + r2)
     return T
 @nb.njit(cache=True, fastmath=True, parallel=True)
-def march(img, dist, O, Rx, Ry, Rz, fx, D, E, lo, cell, sig, N, nf, na, off, steps, near):    # composites the volume over img, front to back
+def march(img, dist, O, Rx, Ry, Rz, fx, D, E, lo, cell, sig, N, nf, na, off, steps, near, ef):    # composites the volume over img, front to back
     h, w = dist.shape; nx, ny, nz = D.shape; alpha = np.zeros((h, w), np.float32); hi = (lo[0] + (nx - 1) * cell, lo[1] + (ny - 1) * cell, lo[2] + (nz - 1) * cell); m = N.shape[0]
     for a in nb.prange(h):
         for b in range(w):
@@ -100,7 +100,7 @@ def march(img, dist, O, Rx, Ry, Rz, fx, D, E, lo, cell, sig, N, nf, na, off, ste
             while t < t1 and T > .01:
                 x, y, z = (O[0] + dx * t - lo[0]) / cell, (O[1] + dy * t - lo[1]) / cell, (O[2] + dz * t - lo[2]) / cell; d = tri(D, x, y, z)
                 if d > 2e-3:
-                    n = tri(N, (x * nf + off[0]) % (m - 1), (y * nf + off[1]) % (m - 1), (z * nf + off[2]) % (m - 1)); d2 = max(0.0, d * (1 + na * n) - .02 * na); k = math.exp(-d2 * sig * st); f = T * (1 - k)
+                    n = tri(N, (x * nf + off[0]) % (m - 1), (y * nf + off[1]) % (m - 1), (z * nf + off[2]) % (m - 1)); d2 = max(0.0, d * (1 + na * n) - .02 * na); k = math.exp(-d2 * sig * st); f = T * (1 - k) * ((max(.06, 1 + ef * n) ** 2) if ef else 1.0)
                     r += f * tri(E[0], x, y, z); g += f * tri(E[1], x, y, z); c += f * tri(E[2], x, y, z); T *= k
                 t += st
             img[a, b, 0] = img[a, b, 0] * T + r; img[a, b, 1] = img[a, b, 1] * T + g; img[a, b, 2] = img[a, b, 2] * T + c; alpha[a, b] = 1 - T
@@ -127,11 +127,11 @@ def volume(img, dist, cam, fl, albedo=(.62, .44, .28), sig=1.0, suns=(), points=
         q = (V(*p) - fl.lo) / (fl.c * lowres); T = ndi.uniform_filter(up(shade_pt(Dl, *[float(x) for x in q], S * .5, (r / fl.c / lowres) ** 2)), 3) / (fl.c * lowres) ** 2
         for i in range(3): E[i] += T * c[i] * al[i]
     if fire: H = heat_rgb(fl.t, fire); k = np.clip(fl.t * 3, 0, 1); E = E * (1 - k) + H
-    return march(img, dist, cam.O, cam.X, cam.Y, cam.Z, float(cam.fx), D, E, fl.lo, float(fl.c), float(sig), noise_tex(), nf, na, V(f * .11, f * .05, -f * .16) + 50, steps, .05)
+    return march(img, dist, cam.O, cam.X, cam.Y, cam.Z, float(cam.fx), D, E, fl.lo, float(fl.c), float(sig), noise_tex(), nf, na, V(f * .11, f * .05, -f * .16) + 50, steps, .05, 1.25 if fire else 0.0)
 
 # ---------- air ----------
-def fog(img, dist, cam, dens=.01, fall=.15, z0=0, col=(.03, .05, .10), sun=None, suncol=(.3, .4, .6), g=.7, far=400):
-    R = cam.rays(); d = np.minimum(dist, far); dz = R[..., 2]; b = fall; k = b * dz; k = np.where(np.abs(k) < 1e-4, 1e-4, k); tau = dens * math.exp(-b * (cam.O[2] - z0)) * (1 - np.exp(-np.clip(k * d, -30, 60))) / k; a = 1 - np.exp(-np.clip(tau, 0, 20)); C = np.broadcast_to(V(*col), img.shape).copy()
+def fog(img, dist, cam, dens=.01, fall=.15, z0=0, col=(.03, .05, .10), sun=None, suncol=(.3, .4, .6), g=.7, far=400, soft=1.0):
+    R = cam.rays(); d = np.minimum(dist, far); dz = R[..., 2]; b = fall; k = b * dz; k = np.where(np.abs(k) < 1e-4, 1e-4, k); tau = dens * math.exp(-b * (cam.O[2] - z0)) * (1 - np.exp(-np.clip(k * d, -30, 60))) / k; a = ndi.gaussian_filter(1 - np.exp(-np.clip(tau, 0, 20)), soft); C = np.broadcast_to(V(*col), img.shape).copy()
     if sun is not None: c = R @ (V(*sun) / np.linalg.norm(sun)); ph = (1 - g * g) / (1 + g * g - 2 * g * c) ** 1.5 * .25; C += ph[..., None] * V(*suncol)
     img *= (1 - a)[..., None]; img += a[..., None] * C; return a
 def shafts(img, dist, cam, sun, power=.5, far=250, length=.75, col=(.75, .85, 1.0), n=56, cap=6):   # light pouring past silhouettes
@@ -139,7 +139,7 @@ def shafts(img, dist, cam, sun, power=.5, far=250, length=.75, col=(.75, .85, 1.
     if z[0] < 0: return
     s = np.minimum(img, cap) * (dist >= far)[..., None]; k = 4; lum = s.max(2)[:cam.h // k * k, :cam.w // k * k].reshape(cam.h // k, k, cam.w // k, k).mean((1, 3)); lum = np.maximum(0, lum - .15); X, Y = np.meshgrid(np.arange(cam.w // k), np.arange(cam.h // k)); cx, cy = x[0] / k, y[0] / k; o = np.zeros_like(lum)
     for i in range(n): t = i / n * length; o += ndi.map_coordinates(lum, [Y + (cy - Y) * t, X + (cx - X) * t], order=1, mode='constant') * (1 - i / n) ** 1.3
-    o = ndi.gaussian_filter(o / n, 1.5); img += np.clip(ndi.zoom(o, k, order=1), 0, None)[:cam.h, :cam.w, None] * V(*col) * power * 4 if o.shape[0] * k == cam.h else 0
+    o = ndi.gaussian_filter(o / n, 1.5); img += np.clip(ndi.zoom(o, k, order=1), 0, None)[:cam.h, :cam.w, None] * V(*col) * power * 1.5 if o.shape[0] * k == cam.h else 0
 
 # ---------- sparks ----------
 @nb.njit(cache=True, fastmath=True)
@@ -154,15 +154,19 @@ def _streaks(img, dist, x0, y0, x1, y1, z, r, col):
                 if dist[y, x] < z[i]: continue
                 t = min(1.0, max(0.0, ((x - x0[i]) * dx + (y - y0[i]) * dy) / L)); d = math.hypot(x - x0[i] - dx * t, y - y0[i] - dy * t); k = min(1.0, max(0.0, R + .5 - d)) * a
                 if k > 0: img[y, x, 0] += col[i, 0] * k; img[y, x, 1] += col[i, 1] * k; img[y, x, 2] += col[i, 2] * k
-def streaks(img, dist, cam, P, vel, size, col, shutter=.5 / 24):   # P, vel in metres; size in metres; col is total light, spread over the streak and the blur disc
+def streaks(img, dist, cam, P, vel, size, col, shutter=.8 / 24):   # P, vel in metres; size in metres; col is total light, spread over the streak and the blur disc
     P, vel = np.atleast_2d(P).astype(float), np.atleast_2d(vel).astype(float); x0, y0, z = cam.project(P - vel * shutter / 2); x1, y1, z1 = cam.project(P + vel * shutter / 2); ok = (z > .05) & (z1 > .05); r = np.broadcast_to(size, len(P)) * cam.fx / np.maximum(z, .05) / 2
     if cam.fstop: ap = cam.lens / 1000 / cam.fstop; r = r + ap * np.abs(z - cam.focus) / np.maximum(z, .05) / max(.05, cam.focus - cam.lens / 1000) * (cam.lens / 1000) / .036 * cam.w / 2
     c = np.broadcast_to(col, (len(P), 3)) * (cam.fx / np.maximum(z, .05))[:, None] ** 2 * np.broadcast_to(size, len(P))[:, None] ** 2; _streaks(img, dist, x0[ok], y0[ok], x1[ok], y1[ok], z[ok].astype(float), np.minimum(r[ok], 60), c[ok].astype(float))
 class Embers:
     """Closed-form drifting sparks: spawn(rng, n) -> birth frame, position, velocity, life (frames); position(age) adds buoyancy and curl."""
-    def __init__(s, n, spawn, seed=0, rise=.8, swirl=.6, size=(.008, .03), col=(60, 16, 2.5), drag=1.2): r = np.random.default_rng(seed); s.b, s.p, s.v, s.l = spawn(r, n); s.ph = r.uniform(0, 9, (n, 3)); s.sz = r.uniform(*size, n) * r.uniform(.4, 1, n); s.rise, s.sw, s.col, s.drag = rise, swirl, np.array(col, float), drag
+    def __init__(s, n, spawn, seed=0, rise=.8, swirl=.6, size=(.008, .03), col=(60, 16, 2.5), drag=1.2): r = np.random.default_rng(seed); s.b, s.p, s.v, s.l = spawn(r, n); s.ph = r.uniform(0, 9, (n, 3)); s.sz = .55 * r.uniform(*size, n) * r.uniform(.4, 1, n); s.rise, s.sw, s.col, s.drag = rise, swirl, np.array(col, float), drag
     def at(s, f): a = np.maximum(0, f - s.b) / 24; k = ((1 - np.exp(-s.drag * a)) / s.drag)[:, None]; p = s.p + s.v * k; p = p + s.sw * np.stack([np.sin(a * 2.1 + s.ph[:, 0]) - np.sin(s.ph[:, 0]), np.cos(a * 1.7 + s.ph[:, 1]) - np.cos(s.ph[:, 1]), .5 * (np.sin(a * 2.6 + s.ph[:, 2]) - np.sin(s.ph[:, 2]))], 1) * np.minimum(1, a)[:, None]; p[:, 2] += s.rise * a; return p
     def draw(s, img, dist, cam, f, power=1.0): u = (f - s.b) / s.l; ok = (u > 0) & (u < 1); p = s.at(f); v = (s.at(f + .5) - s.at(f - .5)) * 24; fl = (np.minimum(1, u * 12) * (1 - u) ** .7 * (.65 + .35 * np.sin(f * 1.9 + s.ph[:, 0] * 5)))[ok]; streaks(img, dist, cam, p[ok], v[ok], s.sz[ok], s.col[None] * fl[:, None] * power)
+
+def glint(img, cam, p, k, L=.12):                               # a four-pointed star where steel catches the light
+    x, y, z = [float(q[0]) for q in cam.project(p)]; X, Y = np.meshgrid(np.arange(cam.w) - x, np.arange(cam.h) - y); w = cam.w / 960; L *= cam.w; e = lambda a, b, l: np.exp(-(a / w) ** 2 / 2.2 - np.abs(b) / l); A, B = (X + Y) * .7071, (X - Y) * .7071
+    img += ((e(Y, X, L) + e(X, Y, L * .7) + .5 * e(A, B, L * .25) + .5 * e(B, A, L * .25)) * k * 9 + np.exp(-(X * X + Y * Y) / (9 * w) ** 2) * k * 5)[..., None] * V(.72, .86, 1.0)
 
 # ---------- lens and grade ----------
 def down(a, k): h, w = a.shape[0] // k * k, a.shape[1] // k * k; return a[:h, :w].reshape(h // k, k, w // k, k, 3).mean((1, 3))

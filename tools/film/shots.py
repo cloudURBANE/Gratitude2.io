@@ -22,6 +22,7 @@ MOON_BELFRY = (0, 1.05, 10.2)
 def moon_dir(f): e = moon_eye(f); d = [b - a for a, b in zip(e, MOON_BELFRY)]; L = math.hypot(*d); d = [x / L for x in d]; u = lerp(-.085, .012, out(f, -6, 44, 1.6)); return (d[0] + .010, d[1], d[2] + u)
 # ---- erupt ----
 def dragon_up(f): return clamp(out(f, 3, 26, 2.6) * 1.02 + .02 * math.sin(f * .3) * out(f, 20, 30))
+ERUPT_MOON = (-.17, .83, .53)
 def fire_up(f): return clamp((f - ROAR_AT - 5) / 4) * (1 - .0 * f)
 # ---- title: the menu's own letters and the menu's cut, in its units, put into the scene ----
 LOGO_W = 7.0; LU = LOGO_W / 652; LC = (285, 126)
