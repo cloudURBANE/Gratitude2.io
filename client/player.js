@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { me, gun, rec, look, fx, opt, held, has, fill } from './state.js';
 import { GUNS, GUN, BLADE, magOf } from '../shared/guns.js';
 import { STAT } from '../shared/sim.js';
-import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, clamp, lerp, angDiff } from '../shared/world.js';
+import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, clamp, lerp, angDiff } from '../shared/world.js';
 import * as snd from './audio.js';
 
 export const aim = { id: 0, hot: false, clear: false, t: 0, slow: 1, auto: false };
@@ -60,7 +60,7 @@ export function assist(dt, turn, inp, view) {
 
 /* ---------- shooting ---------- */
 export function weapons(dt, inp, view, net, on) {
-  const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
+  snd.prep(); snd.inside(zoneOf(me.x, me.z) === 0); const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
   const quick = has(1) ? 0.5 : 1, reloadT = g.reload * quick;
   if (h.special !== gun.special) { gun.special = h.special; gun.reload = 0; gun.swap = 0.3; gun.want = -1; gun.next = 0.25; inp.held.aim = false; }
   const swapTo = i => { if (i === gun.at || !gun.slots[i] && gun.slots[i] !== 0 || h.special) return; gun.want = i; gun.swap = 0.42; gun.reload = 0; inp.held.aim = false; snd.play('click'); };
@@ -68,18 +68,19 @@ export function weapons(dt, inp, view, net, on) {
   if (gun.swap > 0) { const was = gun.swap; gun.swap -= dt; if (was > 0.21 && gun.swap <= 0.21 && gun.want >= 0) { gun.at = gun.want; gun.want = -1; gun.run = 0; gun.next = 0; gun.bolt = 9; gun.spin = 0; snd.play('clack'); return; } }
   const start = () => { if (gun.reload <= 0 && gun.swap <= 0 && A.mag < magOf(h.g, h.up) && A.res > 0) { gun.reload = reloadT; gun.stage = 0; snd.play('click'); if (g.scope) inp.held.aim = false; } };
   if (inp.take('reload') && can) start();
-  if (gun.reload > 0) { gun.reload -= dt; const u = 1 - gun.reload / reloadT; if (gun.stage === 0 && u > 0.3) { gun.stage = 1; snd.play('magout'); } if (gun.stage === 1 && u > 0.66) { gun.stage = 2; snd.play('magin'); } if (gun.reload <= 0) { const n = Math.min(A.res, magOf(h.g, h.up) - A.mag); A.mag += n; A.res -= n; snd.play('clack'); } }
+  if (gun.reload > 0) { gun.reload -= dt; const u = 1 - gun.reload / reloadT; const Q = g.cues, dry = A.mag === 0; if (gun.stage === 0 && u > Q[0]) { gun.stage = 1; snd.play('magout'); } if (gun.stage === 1 && u > Q[1]) { gun.stage = 2; snd.play('magin'); } if (gun.stage === 2 && Q[2] && u > Q[2]) { gun.stage = 3; if (dry) snd.play('clack'); } if (gun.reload <= 0) { const n = Math.min(A.res, magOf(h.g, h.up) - A.mag); A.mag += n; A.res -= n; if (!Q[2]) snd.play('clack'); } }
   if (inp.take('blade') && !me.down && gun.blade <= 0 && !me.turret) { gun.blade = BLADE.gap; gun.bladeHit = false; gun.reload = 0; snd.play('swish'); }
   if (gun.blade > 0 && gun.blade < BLADE.gap - 0.13 && !gun.bladeHit) { gun.bladeHit = true; slash(view, net, on); }
   aim.auto = opt.auto && aim.hot && can && gun.reload <= 0 && (!g.scope || gun.ads > 0.85);
   const tap = inp.take('fire'), pull = g.auto ? inp.held.fire || tap || aim.auto : tap || aim.auto || gun.queued;
   gun.spin = clamp(gun.spin + (g.spin && (inp.held.fire || aim.auto) && can && gun.reload <= 0 ? dt / g.spin : -dt / 0.7), 0, 1); if (g.spin && gun.spin > 0.05) snd.spin(gun.spin); else snd.spin(0);
   if (pull && can && gun.reload <= 0) { if (A.mag <= 0) { if (tap) snd.play('dry'); start(); gun.queued = false; } else if (g.spin && gun.spin < 0.95) { /* spooling */ } else if (gun.next <= 0) { gun.queued = false; shoot(h, inp, view, net, on); if (A.mag <= 0) setTimeout(start, 200); } else if (!g.auto && tap && gun.next < 0.25) gun.queued = true; }
+  if (g.gap < 0.12 && gun.bolt > g.gap * 1.8 && gun.bolt - dt <= g.gap * 1.8) snd.ring(gun.run);
   if (!inp.held.fire && !aim.auto && gun.next < -0.08) gun.run = 0;
   if (g.bolt && gun.bolt > 0.34 && gun.bolt - dt <= 0.34) snd.play('clack');
   const wantAds = inp.held.aim && can && !(gun.reload > 0 && g.scope) && !me.down; if (wantAds && !gun.wasAds) gun.snap = 0.17; gun.wasAds = wantAds; gun.ads = clamp(gun.ads + (wantAds ? dt / g.adsT : -dt / 0.15), 0, 1);
   const settle = pull && g.auto ? 5 : g.auto ? 9 : 6; rec.gp *= Math.exp(-settle * dt); rec.gy *= Math.exp(-6 * dt); const k = 1 - Math.exp(-(g.auto ? 34 : 24) * dt); rec.p += (rec.gp - rec.p) * k; rec.y += (rec.gy - rec.y) * k;
-  gun.kickV += (-gun.kick * 420 - gun.kickV * 26) * dt; gun.kick += gun.kickV * dt; gun.twist *= Math.exp(-12 * dt); gun.flash -= dt * 20;
+  gun.kickV += (-gun.kick * 420 - gun.kickV * 26) * dt; gun.kick += gun.kickV * dt; gun.twist *= Math.exp(-12 * dt); gun.flash -= dt * (g.gap < 0.07 ? 36 : 20);
 }
 const muzzleAt = (d, ads) => { const s = ads ? 0 : 0.15, q = ads ? 0.05 : 0.13; return [me.x + Math.cos(me.yaw) * s + d.x * 0.95, me.y + EYE - q + d.y * 0.95, me.z - Math.sin(me.yaw) * s + d.z * 0.95]; };
 function cast(ox, oy, oz, d, view, range, fat, pierce) {
@@ -92,7 +93,8 @@ function cast(ox, oy, oz, d, view, range, fat, pierce) {
   hits.sort((a, b) => a.t - b.t); hits.length = Math.min(hits.length, pierce); return { wall, hits };
 }
 function shoot(h, inp, view, net, on) {
-  const g = h.def, ads = gun.ads > 0.8, A = h.ammo; A.mag--; gun.next = me.turret ? 0.045 : g.gap; gun.shots++; gun.run++; gun.flash = 1; gun.bolt = 0;
+  const g = h.def, ads = gun.ads > 0.8, A = h.ammo; A.mag--; const gap = me.turret ? 0.045 : g.gap; gun.next = gun.run && gun.next > -gap ? gun.next + gap : gap;      // the part of a frame a shot came late is taken off the next wait, so the real rate is the same at 30 and 120 pictures a second
+   gun.shots++; gun.run++; gun.flash = 1; gun.bolt = 0;
   const ox = me.x, oy = me.y + EYE, oz = me.z, fat = inp.touch && opt.assist ? 1 : 0.25, tally = new Map();
   for (let i = 0; i < g.pellets; i++) {
     const cone = lerp(g.hip * (1 + gun.bloom * 1.4) * (me.air ? 1.5 : 1), g.ads, gun.ads > 0.6 ? 1 : 0), a = Math.random() * 6.283, r = Math.sqrt((i + Math.random()) / g.pellets) * cone;
