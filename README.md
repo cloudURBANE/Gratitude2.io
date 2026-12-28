@@ -24,6 +24,8 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 | Reload, swap | tap the magazine, tap the gun name | R, Q |
 | Katana | purple, appears when something is close | V |
 
+After one visit with internet the whole game is saved on the phone, so it opens and plays solo without a signal. Rooms with friends need internet. `node tools/offline-check.mjs` proves it.
+
 Pause has three ways to shoot (Easy, Standard, Pro), a left-handed layout and "Move my buttons". Gamepads work too.
 
 ## How it is built
