@@ -7,12 +7,12 @@ import { NINJA, ELEMENT } from './palette.js';
 
 export const $ = id => document.getElementById(id);
 export const css = c => '#' + c.toString(16).padStart(6, '0');
-const memo = f => { const c = new Map(); return (a, k, v) => { const q = (a.id || a) + '|' + k; if (c.get(q) !== v) { c.set(q, v); f(a, k, v); } }; };
+const memo = f => { const c = Object.create(null); return (id, k, v) => { const o = c[id] ||= Object.create(null); if (o[k] !== v) { o[k] = v; f(id, k, v); } }; };
 export const text = (() => { const m = memo((id, _, v) => { $(id).textContent = v; }); return (id, v) => m(id, 't', v); })();
 export const sty = memo((id, k, v) => $(id).style.setProperty(k, v));
 export const tog = memo((id, k, v) => $(id).classList.toggle(k, v));
 export const pop = (id, cls) => { const el = $(id); el.setAttribute('class', ''); void el.getBoundingClientRect().width; el.setAttribute('class', cls); };
-let bannerAt = -9e9; export const quiet = () => performance.now() - bannerAt > 3000;      // nothing big on screen
+let bannerAt = -9e9, crowd = false; export const quiet = () => !crowd && performance.now() - bannerAt > 3000;      // nothing big on screen
 export function banner(big, small = '', cls = '') { bannerAt = performance.now(); text('bigtext', big); text('smalltext', small); pop('banner', 'show ' + cls); }
 export function feed(parts) { const d = document.createElement('div'); for (const [t, c] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; d.append(s); } $('feed').prepend(d); while ($('feed').children.length > 4) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 4500); }
 export function money(n) { const el = document.createElement('i'); el.textContent = (n > 0 ? '+' : '') + n; el.className = n > 0 ? 'up' : 'dn'; el.style.setProperty('--x', (18 + Math.random() * 50 | 0) + 'px'); el.style.setProperty('--y', (-30 + Math.random() * 46 | 0) + 'px'); $('cash').append(el); if ($('cash').children.length > 9) $('cash').children[1].remove(); setTimeout(() => el.remove(), 1000); }
@@ -40,12 +40,20 @@ function drawMap(view) {
 
 export function frame(dt, view, aim, inp, latest, roster) {
   const h = held(), g = h.def; text('ammo', h.ammo.mag === Infinity ? '\u221e' : String(h.ammo.mag)); text('mag', h.ammo.mag === Infinity ? '' : ' / ' + h.ammo.res); text('gunname', (h.special || g.name) + (h.up ? ' +' : '')); tog('ammoBox', 'low', h.ammo.mag <= magOf(h.g, h.up) * 0.25); tog('ammoBox', 'forged', !!h.up);
+  const full = magOf(h.g, h.up), other = h.special ? undefined : gun.slots[1 - gun.at]; sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other === undefined ? '' : GUNS[other].name); tog('ammoBox', 'solo', other === undefined);
+  const life = me.down ? 0 : clamp(me.hp / me.maxHp, 0, 1); sty('hpfill', 'transform', `scaleX(${life.toFixed(2)})`); tog('hp', 'low', life < 0.4);
   text('pts', String(me.pts)); sty('hurt', 'opacity', me.down ? '0.9' : clamp((0.72 - me.hp / me.maxHp) * 1.35, 0, 0.92).toFixed(2));
   const spread = 4 + (g.hip * 260 | 0) + gun.bloom * 14 + (me.air ? 8 : 0) + Math.min(6, me.speed), hide = gun.ads > 0.5 || me.sprint || me.down || gun.reload > 0 || gun.blade > 0.1; sty('cross', '--g', spread.toFixed(0) + 'px'); sty('cross', 'opacity', hide ? '0' : '0.9'); tog('cross', 'hot', !!aim.hot);
   const scoped = !!g.scope && gun.ads > 0.82 && !me.down; tog('scope', 'on', scoped);
-  sty('dashB', '--cd', (me.dashCd > 0 ? me.dashCd / (me.dashMax || 2.4) : 0).toFixed(2)); tog('aimB', 'lock', !!inp.held.aim);
+  const cd = me.dashCd > 0 ? me.dashCd / (me.dashMax || 2.4) : 0; sty('dashRing', 'stroke-dashoffset', Math.ceil(cd * 25) * 4); tog('dashB', 'cool', cd > 0); tog('aimB', 'lock', !!inp.held.aim); tog('pads', 'dim', me.down > 0);
   PERKS.forEach((p, i) => tog('perk' + i, 'on', has(i)));
-  if ((mapT -= dt) < 0) { mapT = 0.1; drawMap(view); if (latest) board(view, latest, roster); }
+  if ((mapT -= dt) < 0) { mapT = 0.1; drawMap(view); blade(view); if (latest) board(view, latest, roster); }
+}
+// The katana button is there when something is close enough to cut, or the gun has nothing left.
+let bladeT = 0;
+function blade(view) {
+  let on = false; const A = held().ammo; if (!me.down && !me.turret) { if (A.mag + A.res <= 0) on = true; else for (const e of view.enemies.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < (e.dragon ? 3 + 1.4 * e.size : 3.6) && Math.abs(e.y - me.y) < 3) { on = true; break; } }
+  bladeT = on ? 0.9 : bladeT - 0.1; tog('bladeB', 'on', bladeT > 0);
 }
 let boardKey = '';
 export const clearBoard = () => { boardKey = ''; };
@@ -57,8 +65,8 @@ function board(view, latest, roster) {
     for (const r of [...rows].sort((a, b) => b[4] - a[4])) { const d = document.createElement('div'); for (const v of [r[1], r[4], r[7], r[3]]) { const s = document.createElement('span'); s.textContent = v; d.append(s); } d.firstChild.style.color = css(NINJA[r[2]]); end.append(d); }
   }
   const boss = [...view.enemies.values()].find(e => e.k === 'mega'); tog('boss', 'on', !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', `Mega Dragon: ${ELEMENTS[Math.max(0, boss.el)]}`); }
-  text('left', latest.ph === 'wait' ? `Round ${latest.w + 1} in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
-  const m = latest.m, on = [[m[8], POWER[1]], [m[9], POWER[2]], [Math.ceil(me.death), POWER[4]]]; on.forEach(([t, p], i) => { tog('pw' + i, 'on', t > 0); tog('pw' + i, 'end', t > 0 && t < 6); text('pw' + i, `${p.name} ${t}`); });
+  text('left', latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
+  const m = latest.m, on = [[m[8], POWER[1]], [m[9], POWER[2]], [Math.ceil(me.death), POWER[4]]]; on.forEach(([t, p], i) => { tog('pw' + i, 'on', t > 0); tog('pw' + i, 'end', t > 0 && t < 6); text('pw' + i, `${p.name} ${t}`); }); crowd = !!boss || on.some(q => q[0] > 0); tog('hud', 'crowd', crowd);
 }
 
 /* ---------- what can I use from here? ---------- */

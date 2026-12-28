@@ -8,6 +8,7 @@ import { me, gun, rec, look, fx, opt, saveOpt, store, held, fill } from './state
 import { movePlayer, assist, weapons, gotGun, aim, dirFrom } from './player.js';
 import * as hud from './hud.js';
 import * as tips from './tips.js';
+import { wirePads, offer as offerPreset, withdraw, G, hit, layout } from './pads.js';
 import { NINJA, NINJA_NAME } from './palette.js';
 import { KINDS, FIRST_DRAGON, ELEMENTS, cleanName } from '../shared/sim.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
@@ -45,7 +46,7 @@ function onSnap(m) {
   for (const e of m.e) { let q = view.enemies.get(e[0]); if (!q) q = view.enemy(e[0], e[1], e[2], e[3], e[4], e[5]); if (e[6] < q.hp) q.shown = 3; q.hp = e[6]; q.st = e[7]; q.el = e[8]; }
   for (const v of m.ev) try { event(v); } catch (e) { oops(e); }
   for (const q of [...view.enemies.values()]) if (!m.em.has(q.id)) view.gone(q);
-  if (m.w !== wave) { wave = m.w; hud.round(m.w); }
+  if (m.w !== wave) { wave = m.w; hud.round(m.w); } if (p && inp.touch) offerPreset(me.hp < me.maxHp);
   tog('downed', 'on', me.down > 0 && m.ph !== 'over'); if (me.down) { text('downText', net.solo || m.p.length < 2 ? `Back up in ${Math.ceil(me.down)}. Self revives left: ${Math.max(0, me.lives)}` : me.rev > 0 ? 'Getting revived' : `A teammate can revive you. Respawn in ${Math.ceil(me.down)}`); sty('revfill', 'transform', `scaleX(${me.rev})`); }
   const over = m.ph === 'over'; tog('over', 'on', over); if (over) text('overTimer', `New match in ${Math.ceil(m.tm)}`);
   let hurt = null; if (!me.down) for (const q of m.p) if (q[0] !== me.id && q[11] > 0 && Math.hypot(q[1] - me.x, q[3] - me.z) < 2.4) hurt = q; tog('reviving', 'on', !!hurt); if (hurt) { text('revName', 'Reviving ' + (roster.get(hurt[0])?.[1] || 'ninja')); sty('revbar', 'transform', `scaleX(${hurt[12]})`); }
@@ -106,8 +107,8 @@ function draw(ts) {
   const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const dt = Math.min(raw, 0.05); now += dt; view.adapt(raw); const cam = view.cam;
   if (!playing) { menuScene(dt); view.frame(dt, now, null); return; }
   if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); } const busy = paused || $('over').classList.contains('on'), h = held();
-  const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
-  me.yaw -= look.dx; me.pitch = clamp(me.pitch - look.dy, -1.45, 1.45); if (inp.take('menu') && !paused) openMenu(true);
+  inp.poll(raw); const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
+  me.yaw -= look.dx; me.pitch = clamp(me.pitch - look.dy, -1.45, 1.45); if (inp.take('menu')) openMenu(!paused);
   lerpWorld(dt); assist(dt, Math.hypot(look.dx, look.dy), inp, view);
   for (let left = dt; left > 0.0005; left -= 1 / 60) movePlayer(Math.min(left, 1 / 60), inp, view); weapons(dt, inp, view, net, on); interact(dt);
   fx.shake *= Math.exp(-6 * dt); const q = fx.shake * fx.shake * 0.05, wide = view.w >= view.h, z = gun.ads * gun.ads * (3 - 2 * gun.ads), sway = Math.min(1, me.speed / 4.5) * (me.air ? 0.2 : 1) * (1 - gun.ads * 0.85), run = me.sprint ? 1.7 : 1;
@@ -158,17 +159,17 @@ function start(solo, cont) {
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
 const playerKey = () => { let k = store.get('key'); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); store.set('key', k); } return k; };
-function leave() { net?.close(); net = null; playing = false; session.set('back', null); offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); $('lost').classList.remove('on'); body.classList.remove('playing', 'paused'); document.exitPointerLock?.(); }
+function leave() { net?.close(); net = null; playing = false; session.set('back', null); offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); $('lost').classList.remove('on'); body.classList.remove('playing', 'paused'); withdraw(); document.exitPointerLock?.(); }
 function openMenu(v) { paused = v; body.classList.toggle('paused', v); inp.enabled = !v; inp.reset(); if (v) document.exitPointerLock?.(); }
-let upright = false; const hintTurn = () => $('turn').classList.toggle('on', playing && inp.touch && innerHeight > innerWidth && !upright);
+let upright = false; const hintTurn = () => $('turn').classList.toggle('on', playing && inp.touch && innerHeight > innerWidth && !upright && !G.tab);
 function wire() {
   NINJA.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = css(c); b.setAttribute('aria-label', NINJA_NAME[i] + ' ninja'); b.onclick = () => { color = i; store.set('color', i); paint(); }; $('colors').append(b); }); paint();
   PERKS.forEach((p, i) => { const s = $('perk' + i); s.style.setProperty('--c', css(p.color)); s.title = p.name; });
   $('room').value = roomOf(params.get('room')); $('name').value = store.get('name', ''); $('form').onsubmit = e => { e.preventDefault(); start(SOLO_ONLY); }; $('solo').onclick = () => start(true); $('cont').onclick = () => start(true, true); offer(); if (SOLO_ONLY) { $('solo').hidden = true; $('roomRow').hidden = true; $('go').textContent = 'Play'; }
   $('again').onclick = () => net?.send(['again']); $('quit').onclick = $('quit2').onclick = leave; $('resume').onclick = () => openMenu(false); $('gear').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); openMenu(true); }, { passive: false }); $('gear').onclick = () => openMenu(true);
-  for (const id of ['assist', 'auto', 'sound', 'invert']) { $(id).checked = opt[id]; $(id).onchange = () => { opt[id] = $(id).checked; saveOpt(); if (id === 'sound') snd.setSound(opt.sound); }; } snd.setSound(opt.sound);
+  wirePads(); $('sound').checked = opt.sound; $('sound').onchange = () => { opt.sound = $('sound').checked; saveOpt(); snd.setSound(opt.sound); }; snd.setSound(opt.sound);
   for (const id of ['easy', 'easy2']) $(id).onchange = () => { opt.easy = $('easy').checked = $('easy2').checked = $(id).checked; saveOpt(); net?.send(['easy', opt.easy ? 1 : 0]); if (net?.q) net.q.set('easy', opt.easy ? 1 : 0); }; $('easy').checked = $('easy2').checked = !!opt.easy;
-  const size = () => $('pads').style.setProperty('--size', opt.size); $('size').value = opt.size; $('size').oninput = () => { opt.size = +$('size').value; size(); saveOpt(); }; size(); $('sens').value = opt.sens; $('sens').oninput = () => { opt.sens = +$('sens').value; saveOpt(); }; $('gfx').value = opt.gfx; $('gfx').onchange = () => { opt.gfx = $('gfx').value; saveOpt(); view.quality(opt.gfx); };
+  $('gfx').value = opt.gfx; $('gfx').onchange = () => { opt.gfx = $('gfx').value; saveOpt(); view.quality(opt.gfx); };
   $('invite').onclick = async () => { const url = location.href; try { if (navigator.share) await navigator.share({ title: 'Ninjas vs Mega Dragons', text: 'Come fight dragons with me', url }); else { await navigator.clipboard.writeText(url); $('invite').textContent = 'Link copied'; setTimeout(() => $('invite').textContent = 'Invite with a link', 1600); } } catch {} };
   $('upright').onclick = () => { upright = true; hintTurn(); }; const fit = () => { view.resize(); hintTurn(); }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); net?.wake(); if (playing) { snd.unlock(); awake(); } } else { inp.reset(); if (playing && net?.solo) openMenu(true); } });
@@ -178,6 +179,6 @@ async function boot() {
   try { view = new View($('c')); } catch (e) { $('loading').textContent = 'The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'; window.bootDone?.(); throw e; }
   try { await view.load(p => { $('loadbar').style.transform = `scaleX(${p})`; }); } catch (e) { window.bootFail?.(); throw e; }
   arms = new Arms(view); arms.setColor(color); inp = new Input($('play'), () => snd.unlock()); view.quality(opt.gfx); wire(); view.warm(arms);
-  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS }; body.classList.add('ready'); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); }); resume();
+  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; body.classList.add('ready'); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); }); resume();
 }
 boot();

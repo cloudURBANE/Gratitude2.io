@@ -19,35 +19,36 @@
   <div id="hurt"></div><div id="dirs"></div>
   <div id="scope"><i></i><b></b><s></s></div>
   <div id="hud">
-    <canvas id="map" width="184" height="184"></canvas>
-    <div id="boss"><span id="bossname"></span><div><i id="bossfill"></i></div></div>
-    <div id="board"></div>
+    <div id="tl"><canvas id="map" width="184" height="184"></canvas><div id="stats"><div><div id="round"></div><div id="left"></div></div><div id="cash"><b id="pts">500</b></div><div id="hp" aria-hidden="true"><i id="hpfill"></i></div>
+    <div id="perks"><span id="perk0"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6Z"/></svg></span><span id="perk1"><svg viewBox="0 0 24 24"><path d="M13 3 6 13h5l-1 8 8-11h-5Z"/></svg></span><span id="perk2"><svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3"/></svg></span><span id="perk3"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></span></div></div>
+    <div id="board"></div></div>
+    <div id="tc"><div id="boss"><span id="bossname"></span><div><i id="bossfill"></i></div></div>
+    <div id="powers"><span id="pw0"></span><span id="pw1"></span><span id="pw2"></span></div>
+    <div id="tip" role="status"></div></div>
     <div id="feed"></div>
     <div id="cross"><i></i><i></i><i></i><i></i></div>
-    <div id="round"></div><div id="left"></div>
-    <div id="cash"><b id="pts">500</b></div>
-    <div id="perks"><span id="perk0"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6Z"/></svg></span><span id="perk1"><svg viewBox="0 0 24 24"><path d="M13 3 6 13h5l-1 8 8-11h-5Z"/></svg></span><span id="perk2"><svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3"/></svg></span><span id="perk3"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></span></div>
-    <div id="powers"><span id="pw0"></span><span id="pw1"></span><span id="pw2"></span></div>
-    <div id="ammoBox"><em id="gunname">Kunai 9</em><b id="ammo">10</b><span id="mag"></span></div>
   </div>
   <svg id="hit" viewBox="-20 -20 40 40"><path d="M-14-14-5-5M14-14 5-5M-14 14-5 5M14 14 5 5"/></svg>
   <div id="banner"><b id="bigtext"></b><span id="smalltext"></span></div>
-  <div id="tip" role="status"></div>
   <div id="downed"><b>You are down</b><span id="downText"></span><div class="bar"><i id="revfill"></i></div></div>
   <div id="reviving"><span id="revName"></span><div class="bar"><i id="revbar"></i></div></div>
-  <button id="use" data-b="use"><span><b id="useText"></b><small id="useNote"></small></span><em id="useCost"></em></button>
-  <div id="stick"><i id="nub"></i></div>
+  <div id="stick"><svg id="runcap" viewBox="0 0 48 40"><path d="m8 20 16-14 16 14M8 35l16-14 16 14"/></svg><i id="nub"><svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"/></svg></i></div>
   <div id="pads">
-    <button data-b="fire" id="fireB" aria-label="Fire"><svg viewBox="0 0 24 24"><path d="M12 2c2 2.400 3 5 3 8v6H9v-6c0-3 1-5.600 3-8ZM9 18h6v3H9z" fill="currentColor"/></svg></button>
-    <button data-b="aim" id="aimB" aria-label="Aim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
-    <button data-b="jump" id="jumpB" aria-label="Jump, tap twice for double jump"><svg viewBox="0 0 24 24"><path d="m5 13 7-7 7 7M5 19l7-7 7 7"/></svg></button>
-    <button data-b="dash" id="dashB" aria-label="Dash"><svg viewBox="0 0 24 24"><path d="m13 5 7 7-7 7M3 8h8M5 12h12M3 16h8"/></svg></button>
-    <button data-b="reload" id="reloadB" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4"/></svg></button>
-    <button data-b="swap" id="swapB" aria-label="Swap weapon"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button>
-    <button data-b="blade" id="bladeB" aria-label="Katana"><svg viewBox="0 0 24 24"><path d="M20 3C17 10 12 15 7 18M5 14l5 5M7.500 17 4 20.500"/></svg></button>
-    <button data-b="fire2" id="fire2B" aria-label="Fire, left hand"><svg viewBox="0 0 24 24"><path d="M12 2c2 2.400 3 5 3 8v6H9v-6c0-3 1-5.600 3-8ZM9 18h6v3H9z" fill="currentColor"/></svg></button>
+    <button data-b="fire" id="fireB" aria-label="Fire"><svg viewBox="0 0 24 24"><g transform="rotate(45 12 12)"><path d="M12 .8c2.700 2.700 3.800 5.500 3.800 8.700v4.300H8.200V9.500c0-3.200 1.100-6 3.800-8.700Z"/><path d="M8.200 15.300h7.600v6a1.200 1.200 0 0 1-1.200 1.200H9.400a1.200 1.200 0 0 1-1.200-1.200Z" opacity=".72"/></g></svg></button>
+    <button data-b="aim" id="aimB" aria-label="Aim"><svg viewBox="0 0 24 24" class="line"><circle cx="12" cy="12" r="7.500"/><path d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/></svg></button>
+    <button data-b="jump" id="jumpB" aria-label="Jump, tap twice for double jump"><svg viewBox="0 0 24 24"><path d="M12 1.800 21.500 11.500H16V17H8v-5.500H2.500ZM6.500 19.300h11V22h-11z"/></svg></button>
+    <button data-b="dash" id="dashB" aria-label="Dash"><svg viewBox="0 0 24 24"><path d="M12.500 4h4.200l6.300 8-6.300 8h-4.200l6.200-8ZM5.500 4h4.200l6.200 8-6.200 8H5.500l6.200-8ZM1 7.500h4V10H1zM0 11h7.500v2.400H0zM1 14.500h4V17H1z"/></svg><svg id="dashRing" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" pathLength="100"/></svg></button>
+    <button data-b="blade" id="bladeB" aria-label="Katana"><svg viewBox="0 0 24 24"><path d="M22.800 1C19 8.600 14 13.800 9 17l-2-2C12.300 11.200 18 6 22.800 1Z"/><path class="line" d="m4.600 13 6.400 6.400M6.700 17.300 2.300 21.700"/></svg></button>
+    <button data-b="fire2" id="fire2B" aria-label="Fire, other hand"><svg viewBox="0 0 24 24"><g transform="rotate(45 12 12)"><path d="M12 .8c2.700 2.700 3.800 5.500 3.800 8.700v4.300H8.200V9.500c0-3.200 1.100-6 3.800-8.700Z"/><path d="M8.200 15.300h7.600v6a1.200 1.200 0 0 1-1.200 1.200H9.400a1.200 1.200 0 0 1-1.200-1.200Z" opacity=".72"/></g></svg></button>
+    <div id="ammoBox"><button data-b="swap" id="swapB" aria-label="Swap weapon"><em id="gunname">Kunai 9</em><small id="gunnext"></small></button><button data-b="reload" id="reloadB" aria-label="Reload"><span><b id="ammo">10</b><span id="mag"></span></span><i><i id="magfill"></i></i></button></div>
+    <button id="use" data-b="use"><span><b id="useText"></b><small id="useNote"></small></span><i><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v4M14 10V4a2 2 0 0 0-4 0v6M10 10.500V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.800 0-4.500-.860-6-2.340l-3.600-3.600a2 2 0 0 1 2.830-2.820L7 15"/></svg><em id="useCost"></em></i></button>
   </div>
 </div>
+<div id="edit"><div><b>Move my buttons</b><span id="edHint"></span><p><button id="edSmall" class="quiet" aria-label="Smaller">&minus;</button><button id="edBig" class="quiet" aria-label="Bigger">+</button><button id="edReset" class="quiet">Reset</button><button id="edDone" class="main">Done</button></p></div></div>
+<div id="pick" role="dialog" aria-label="Pick how to shoot"><b>How do you want to shoot?</b><p>
+  <button data-p="easy"><svg viewBox="0 0 24 24"><path d="m12 2 3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21l1.400-7L2 9.300l7-.8Z"/></svg><b>Easy shooting</b><small>Just point at them. It fires by itself.</small></button>
+  <button data-p="standard"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500"/><path d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/></svg><b>Standard</b><small>You press FIRE. We help you aim.</small></button>
+  <button data-p="pro"><svg viewBox="0 0 24 24"><path d="M22 2C18.500 9 14 13.500 9 17l-2-2C12 11 17.500 6 22 2ZM4.600 13l6.400 6.400M6.700 17.300 2.300 21.700"/></svg><b>Pro</b><small>Light help and a second FIRE button.</small></button></p><small>You can change this in the pause menu.</small></div>
 <button id="gear" aria-label="Pause and settings"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 <div id="lost"><span id="lostText">Reconnecting</span></div>
 
@@ -71,14 +72,21 @@
   <h2>Paused</h2>
   <button id="resume" class="main">Back to the fight</button>
   <button id="invite" class="quiet">Invite with a link</button>
-  <label class="row">Easy mode<input id="easy2" type="checkbox"></label>
-  <label class="row">Look speed<input id="sens" type="range" min="0.4" max="2.2" step="0.05"></label>
-  <label class="row touchonly">Button size<input id="size" type="range" min="0.8" max="1.3" step="0.05"></label>
-  <label class="row">Aim assist<input id="assist" type="checkbox"></label>
-  <label class="row">Auto fire on target<input id="auto" type="checkbox"></label>
-  <label class="row">Flip up and down<input id="invert" type="checkbox"></label>
-  <label class="row">Sound<input id="sound" type="checkbox"></label>
-  <label class="row">Graphics<select id="gfx"><option value="auto">Auto</option><option value="high">Best looking</option><option value="low">Smoothest</option></select></label>
+  <div class="set">
+    <div id="preset" class="touchonly" role="group" aria-label="How to shoot"><button data-p="easy">Easy shooting</button><button data-p="standard">Standard</button><button data-p="pro">Pro</button></div>
+    <label class="row">Aim help<input id="assist" type="checkbox"></label>
+    <label class="row">Fire by itself on target<input id="auto" type="checkbox"></label>
+    <label class="row">Look speed<input id="sens" type="range" min="0.4" max="2.2" step="0.05"></label>
+    <label class="row">Flip up and down<input id="invert" type="checkbox"></label>
+  </div>
+  <div class="set">
+    <button id="move" class="quiet touchonly">Move my buttons</button>
+    <label class="row touchonly">Button size<input id="size" type="range" min="0.8" max="1.3" step="0.05"></label>
+    <label class="row touchonly">Left-handed<input id="lefty" type="checkbox"></label>
+    <label class="row">Easy mode, half damage<input id="easy2" type="checkbox"></label>
+    <label class="row">Sound<input id="sound" type="checkbox"></label>
+    <label class="row">Graphics<select id="gfx"><option value="auto">Auto</option><option value="high">Best looking</option><option value="low">Smoothest</option></select></label>
+  </div>
   <button id="quit" class="quiet">Leave match</button>
 </div></section>
 <section id="over" class="sheet"><div>
