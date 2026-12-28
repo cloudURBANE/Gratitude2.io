@@ -9,10 +9,12 @@ import { me, gun, rec, look, fx, opt, saveOpt, store, held, fill } from './state
 import { movePlayer, assist, weapons, gotGun, aim, dirFrom } from './player.js';
 import * as hud from './hud.js';
 import * as tips from './tips.js';
+import { powerPop } from './powericons.js';
+import { sting } from './stingers.js';
 import { NINJA, NINJA_NAME } from './palette.js';
 import { KINDS, FIRST_DRAGON, ELEMENTS, cleanName } from '../shared/sim.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
-import { EYE, SPAWN, DOORS, WINDOWS, TURRET_AT, raycast, clamp, lerp, angDiff } from '../shared/world.js';
+import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, clamp, lerp, angDiff } from '../shared/world.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
 const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON' };
 const SOLO_ONLY = !!window.SOLO_ONLY;
@@ -69,19 +71,19 @@ function event(v) {
   else if (t === 'V') { feed([[nm(a), col(a)], [' revived '], [nm(b), col(b)]]); }
   else if (t === 'W') { snd.play('gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner('Hold the bunker', 'Rebuild windows, earn points, open the gates'); }
   else if (t === 'C') snd.play('clear');
-  else if (t === '10') { banner('Round 10', 'Death Machine for everyone. The tower turret is live.', 'red'); snd.play('power'); }
+  else if (t === '10') { banner('Round 10', 'Death Machine for everyone. The tower turret is live.', 'red'); sting('death'); }
   else if (t === 'O') { text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); snd.play('down'); }
-  else if (t === 'G') { snd.play('power', mine ? 0 : 12); const p = POWER[b]; banner(p.name, p.id === 'death' ? nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'nuke') { view.flashSky(); jolt(0, 1, 1); } if (p.id === 'death' && mine) gun.spin = 0; }
+  else if (t === 'G') { const p = POWER[b]; view.power.take(b, a, mine, $('cash')); powerPop(b); sting(p.id, mine ? 0 : 9); banner(p.name, p.id === 'death' ? mine ? 'Hold fire, it never runs out' : nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'death' && mine) gun.spin = 0; }
   else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (KINDS[b] === 'mega' ? 0.4 : 1)); else voice(KINDS[b], 'wind', far(c, d, e)); }
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
   else if (t === 'Y') { if (mine) { const own = latest.pm.get(me.id)[18].map(q => q >> 1); gotGun(b, own, 0); snd.play('buy'); } }
   else if (t === 'M') { if (mine) { fill(b); snd.play('buy'); } }
-  else if (t === 'F') { if (mine) { gun.up[b] = 1; fill(b); banner(GUNS[b].name + ' forged', 'Double damage, bigger magazine', 'power'); } snd.play('power', mine ? 0 : 20); }
-  else if (t === 'S') { if (mine) banner(PERKS[b].name, PERKS[b].note, 'gold'); snd.play('perk', mine ? 0 : 16); }
+  else if (t === 'F') { view.power.reward(FORGE_AT, 0, [0.35, 0.75, 1]); if (mine) { gun.up[b] = 1; fill(b); banner(GUNS[b].name + ' forged', 'Double damage, bigger magazine', 'power'); } snd.play('power', mine ? 0 : 20); }
+  else if (t === 'S') { const o = SHRINES.find(q => q.perk === b); if (o) view.power.reward(o, 1, PERKS[b].color); if (mine) banner(PERKS[b].name, PERKS[b].note, 'gold'); snd.play('perk', mine ? 0 : 16); }
   else if (t === 'O!') { snd.play('door'); view.puffDoor(a); feed([[nm(b), col(b)], [' opened ' + DOORS[a].name]]); }
   else if (t === 'W-') { const w = WINDOWS[a]; snd.play('crack', far(w.x, 1, w.z)); view.board(a, b, false); }
   else if (t === 'W+') { if (c === me.id) tips.did$('board'); const w = WINDOWS[a]; snd.play('hammer', far(w.x, 1, w.z)); view.board(a, b, true); }
-  else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, 0, view.boxAt.z)); if (a === 3) { feed([['The box hopped away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) snd.play('perk', far(view.boxAt.x, 0, view.boxAt.z)); }
+  else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, 0, view.boxAt.z)); if (a === 3) { feed([['The box hopped away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) view.power.reward(view.boxAt, 0.5, [0.45, 0.75, 1]), snd.play('perk', far(view.boxAt.x, 0, view.boxAt.z)); }
   else if (t === '?') { if (mine) { snd.play('dry'); hud.pop('use', 'on poor shake'); } }
 }
 function spawnMe() { me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 }); gun.reload = 0; }
