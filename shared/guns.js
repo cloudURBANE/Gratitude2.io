@@ -27,6 +27,6 @@ export const PERKS = [
   { id: 'phoenix', name: 'Phoenix', note: 'Revive faster, extra self revive when solo', cost: 1500, solo: 500, color: 0x4aa8f0 },
 ];
 export const POWER = [
-  { id: 'ammo', name: 'Max Ammo', color: 0x58d06a }, { id: 'insta', name: 'Insta Kill', color: 0xf4f0e0, time: 30 }, { id: 'double', name: 'Double Points', color: 0xf5c542, time: 30 },
-  { id: 'nuke', name: 'Dragon Nuke', color: 0xff6a2e }, { id: 'death', name: 'Death Machine', color: 0xd83a3a, time: 30 },
+  { id: 'ammo', name: 'Max Ammo', color: 0x58d06a }, { id: 'insta', name: 'Insta Kill', color: 0xff2e3e, time: 30 }, { id: 'double', name: 'Double Points', color: 0xf5c542, time: 30 },
+  { id: 'nuke', name: 'Dragon Nuke', color: 0xff6a2e }, { id: 'death', name: 'Death Machine', color: 0x4fb8ff, time: 30 },
 ];

@@ -122,15 +122,16 @@ export class Game {
     if (e.k === 'mega') for (const q of this.players.values()) this.earn(q, PTS.mega); else this.earn(p, pts);
     p.kills++; if (crit) p.heads++;
     this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), p.id, crit, e.x, e.y, e.z, pts * (this.double > 0 ? 2 : 1), gun);
-    if (this.bots && !this.queue.length && !this.enemies.length) this.drop(e.x, e.z, 'ammo', true);           // the last robot always leaves a Max Ammo
+    if (this.bots && !this.queue.length && !this.enemies.length) this.drop(e.x, e.z, 'ammo', true, e.y + 0.6);           // the last robot always leaves a Max Ammo
     else if (drag) this.drop(e.x, e.z, e.k === 'mega' ? 'ammo' : null, true);
-    else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z)) { this.dropsLeft--; this.drop(e.x, e.z); }
+    else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z)) { this.dropsLeft--; this.drop(e.x, e.z, null, false, e.y + 0.6); }
   }
   remove(e) { const i = this.enemies.indexOf(e); if (i >= 0) this.enemies.splice(i, 1); }
-  drop(x, z, want, far) {
+  // top: the highest floor it may land on, so a drop in the bunker does not end up on the roof
+  drop(x, z, want, far, top = zoneOf(x, z) ? 4.2 : 1.2) {
     let b = { x, z, y: 0 };
-    if (far && (!walkable(x, z) || !this.zoneOpen(zoneOf(x, z)) || this.field[cellOf(x, z)] > 1e8)) { const p = this.live()[0]; if (!p) return; const a = this.rand() * 6.283; b = { x: p.x + Math.cos(a) * 2.5, z: p.z + Math.sin(a) * 2.5, y: 0 }; }
-    pushOut(b, this.open); b.y = ground(b.x, b.z, 4.2);
+    if (far && (!walkable(x, z) || !this.zoneOpen(zoneOf(x, z)) || this.field[cellOf(x, z)] > 1e8)) { const p = this.live()[0]; if (!p) return; const a = this.rand() * 6.283; b = { x: p.x + Math.cos(a) * 2.5, z: p.z + Math.sin(a) * 2.5, y: 0 }; top = p.y + 0.6; }
+    pushOut(b, this.open); b.y = ground(b.x, b.z, top);
     const pool = ['ammo', 'insta', 'double', 'nuke', ...(this.wave >= 10 ? ['death', 'death'] : [])], id = want || pool[(this.rand() * pool.length) | 0];
     this.drops.push({ id: this.nextId++, x: b.x, y: b.y, z: b.z, k: POWER.findIndex(q => q.id === id), t: 26 });
   }

@@ -4,6 +4,7 @@ import { GUNS, GUN, FORGE, PERKS, POWER, magOf } from '../shared/guns.js';
 import { ELEMENTS } from '../shared/sim.js';
 import { DOORS, WINDOWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, BOARDS, clamp } from '../shared/world.js';
 import { NINJA, ELEMENT } from './palette.js';
+import { powerIcons } from './powericons.js';
 
 export const $ = id => document.getElementById(id);
 export const css = c => '#' + c.toString(16).padStart(6, '0');
@@ -58,7 +59,7 @@ function board(view, latest, roster) {
   }
   const boss = [...view.enemies.values()].find(e => e.k === 'mega'); tog('boss', 'on', !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', `Mega Dragon: ${ELEMENTS[Math.max(0, boss.el)]}`); }
   text('left', latest.ph === 'wait' ? `Round ${latest.w + 1} in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
-  const m = latest.m, on = [[m[8], POWER[1]], [m[9], POWER[2]], [Math.ceil(me.death), POWER[4]]]; on.forEach(([t, p], i) => { tog('pw' + i, 'on', t > 0); tog('pw' + i, 'end', t > 0 && t < 6); text('pw' + i, `${p.name} ${t}`); });
+  powerIcons([0, latest.m[8], latest.m[9], 0, Math.ceil(me.death)]);
 }
 
 /* ---------- what can I use from here? ---------- */
