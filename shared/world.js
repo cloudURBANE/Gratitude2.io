@@ -148,6 +148,12 @@ export const ROOF = [[-8.4, 2.6, 7.6, 20.4], [5.4, 8.4, 7.6, 20.4], [2.6, 5.4, 7
   for (let i = 0; i < 130; i++) { const x = -19 + R() * 54, z = -24 + R() * 49; if (!inside(x, z) || !free(x, z, 0.5)) continue; props.push({ k: ['bush', 'pebble', 'pebble', 'prickly'][(R() * 4) | 0], x, z, y: 0, seed: (R() * 1e6) | 0 }); }
 })();
 
+// Which colliders can matter at a spot, by 4 m square, filled in when first asked. Bodies ask thousands of times a second.
+const squares = new Map(), NONE = [];
+function around(x, z) {
+  if (!(Math.abs(x) < 120 && Math.abs(z) < 120)) return NONE; const i = Math.floor(x / 4), j = Math.floor(z / 4), k = i * 100 + j; let l = squares.get(k); if (l) return l;
+  l = colliders.filter(c => { const r = c.br + 5; return Math.max(0, i * 4 - c.x, c.x - i * 4 - 4) < r && Math.max(0, j * 4 - c.z, c.z - j * 4 - 4) < r; }); squares.set(k, l); return l;
+}
 const gone = (c, open) => c.door !== undefined && (open >> c.door & 1) === 1;
 function insideTop(c, x, z, pad) {
   const dx = x - c.x, dz = z - c.z;
@@ -157,18 +163,18 @@ function insideTop(c, x, z, pad) {
 // Highest thing underfoot that a body at height y can stand on.
 export function ground(x, z, y) {
   let g = terrain(x, z);
-  for (const c of colliders) if (c.y1 > g && c.y1 <= y + STEP && !c.win && c.door === undefined && insideTop(c, x, z, 0.15)) g = c.y1;
+  for (const c of around(x, z)) if (c.y1 > g && c.y1 <= y + STEP && !c.win && c.door === undefined && insideTop(c, x, z, 0.15)) g = c.y1;
   return g;
 }
 export function ceiling(x, z, y) {
   // The hole in the bunker roof lets light and bullets through, not ninjas: climbing out would skip the gates
   let top = y <= WALL_H && x > -8.4 && x < 8.4 && z > 7.6 && z < 20.4 ? WALL_H : Infinity;
-  for (const c of colliders) if (c.y0 < top && c.y0 >= y && insideTop(c, x, z, 0)) top = c.y0;
+  for (const c of around(x, z)) if (c.y0 < top && c.y0 >= y && insideTop(c, x, z, 0)) top = c.y0;
   return top;
 }
 // Slide a standing body out of walls. b = {x, y, z}
 export function pushOut(b, open = 0, r = BODY_R, h = BODY_H) {
-  for (const c of colliders) {
+  for (const c of around(b.x, b.z)) {
     if (gone(c, open)) continue;
     if (b.y + STEP >= c.y1 || b.y + h <= c.y0) continue;
     const dx = b.x - c.x, dz = b.z - c.z, far = c.br + r;
@@ -211,9 +217,10 @@ export function raycast(ox, oy, oz, dx, dy, dz, max, open = 0) {
       const lx = -cx * c.c + cz * c.s, lz = -cx * c.s - cz * c.c;
       const rx = dx * c.c - dz * c.s, rz = dx * c.s + dz * c.c;
       let t0 = 0, t1 = best, hit = true;
-      for (const [o, d, lo, hi] of [[lx, rx, -c.hx, c.hx], [oy, dy, c.y0, c.y1], [lz, rz, -c.hz, c.hz]]) {
+      for (let k = 0; k < 3; k++) {
+        const o = k === 0 ? lx : k === 1 ? oy : lz, d = k === 0 ? rx : k === 1 ? dy : rz, lo = k === 0 ? -c.hx : k === 1 ? c.y0 : -c.hz, hi = k === 0 ? c.hx : k === 1 ? c.y1 : c.hz;
         if (Math.abs(d) < 1e-7) { if (o < lo || o > hi) { hit = false; break; } continue; }
-        let a = (lo - o) / d, b = (hi - o) / d; if (a > b) [a, b] = [b, a];
+        let a = (lo - o) / d, b = (hi - o) / d; if (a > b) { const q = a; a = b; b = q; }
         if (a > t0) t0 = a; if (b < t1) t1 = b;
         if (t0 > t1) { hit = false; break; }
       }
@@ -260,7 +267,7 @@ export function flow(field, sources, open) {
     // On top of a rock or tight against a wall: start from the nearest open cells they can see, never through the wall
     const y = (p.y || 0) + 0.6; for (let r = 1, hit = false; r <= 3 && !hit; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r) { const n = cellOf(p.x + i, p.z + j); if (n < 0 || !(walk[n] >= 0)) continue; const [x, z] = cellPos(n); if (sees(p.x, y, p.z, x, Math.max(y, walk[n] + 0.6), z, open) && add(n, r)) hit = true; }
   }
-  while (head < tail) { const c = queue[head++], x = c % NAV.w, d = field[c] + 1, y = walk[c]; for (const [o, ok] of [[1, x < NAV.w - 1], [-1, x > 0], [NAV.w, c < NC - NAV.w], [-NAV.w, c >= NAV.w]]) if (ok && Math.abs(walk[c + o] - y) < 0.9) add(c + o, d); }
+  while (head < tail) { const c = queue[head++], x = c % NAV.w, d = field[c] + 1, y = walk[c]; if (x < NAV.w - 1 && Math.abs(walk[c + 1] - y) < 0.9) add(c + 1, d); if (x > 0 && Math.abs(walk[c - 1] - y) < 0.9) add(c - 1, d); if (c < NC - NAV.w && Math.abs(walk[c + NAV.w] - y) < 0.9) add(c + NAV.w, d); if (c >= NAV.w && Math.abs(walk[c - NAV.w] - y) < 0.9) add(c - NAV.w, d); }
   return field;
 }
 export const newField = () => new Float32Array(NC);

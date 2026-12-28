@@ -13,6 +13,11 @@ export function unlock() {
   }
   if (ac.state !== 'running') ac.resume().catch(() => {});
 }
+// iOS stops the sound for a call, Siri, the lock screen or unplugged headphones, and only lets it back on after a touch. Now and then it claims to be running while its clock stands still.
+const revive = () => { if (ac && ac.state !== 'running' && ac.state !== 'closed' && !document.hidden) ac.resume().catch(() => {}); };
+for (const n of ['touchend', 'click', 'keydown']) addEventListener(n, revive, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend().catch(() => {}); else revive(); });
+let clock = -1, still = 0; const pulse = () => { if (document.hidden || ac.state !== 'running') return; still = ac.currentTime === clock ? still + 1 : 0; clock = ac.currentTime; if (still > 14) { still = 0; ac.suspend().then(() => ac.resume()).catch(() => {}); } };
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.8 : 0; }
 export function setHeat(v) { heat = v; }
 let echo = false;
@@ -71,6 +76,7 @@ export function play(name, dist = 0) {
 // Taiko loop. Heat (0 to 1) adds hits as the fight builds.
 let next = 0;
 function music() {
+  pulse();
   if (!ac || ac.state !== 'running' || !on || heat <= 0) { next = 0; return; }
   if (next < ac.currentTime) next = ac.currentTime + 0.05;
   while (next < ac.currentTime + 0.2) { const b = beat++ % 16, big = b === 0 || b === 6 || b === 10, small = heat > 0.4 && (b === 3 || b === 8 || b === 13 || b === 14); if (big) tone(next, 0.32, 0.3, 'sine', 95, 42); if (small) tone(next, 0.13, 0.16, 'sine', 190, 105); if (heat > 0.8 && b % 2) hiss(next, 0.03, 0.05, 'highpass', 5000, 5000); next += 0.155; }

@@ -102,10 +102,12 @@ let last = 0, bad = 0, savedT = 0;
 const oops = e => { if (bad < 5) console.error(e); };
 // One failed frame is skipped, not fatal. If they keep failing, start the page afresh and rejoin.
 function frame(ts) { requestAnimationFrame(frame); try { draw(ts); bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; comeBack(); } } }
+let idle = 0;
 function draw(ts) {
-  const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const dt = Math.min(raw, 0.05); now += dt; view.adapt(raw); const cam = view.cam;
+  if (paused && (idle = (idle + 1) % 4)) return;      // behind the pause sheet a quarter of the frames will do, and the phone cools down
+  const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const dt = Math.min(raw, 0.05); now += dt; if (!paused) view.adapt(raw); const cam = view.cam;
   if (!playing) { menuScene(dt); view.frame(dt, now, null); return; }
-  if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); } const busy = paused || $('over').classList.contains('on'), h = held();
+  if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); if (now > 60) session.set('lost', 0); } const busy = paused || $('over').classList.contains('on'), h = held();
   const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
   me.yaw -= look.dx; me.pitch = clamp(me.pitch - look.dy, -1.45, 1.45); if (inp.take('menu') && !paused) openMenu(true);
   lerpWorld(dt); assist(dt, Math.hypot(look.dx, look.dy), inp, view);
@@ -142,6 +144,8 @@ const note = auto => session.set('back', playing ? { solo: !!net?.solo, room: ro
 const comeBack = () => { note(true); setTimeout(() => location.reload(), 300); };
 const saveGame = s => { store.set('solo', s); offer(); };
 function offer() { const s = store.get('solo'), w = s?.game?.wave; $('cont').hidden = !(w > 0); if (w > 0) $('cont').textContent = `Continue, round ${w + 1}`; $('solo').textContent = w > 0 ? 'New solo game' : 'Play solo'; }
+// No goodbye was written: the tab was killed, almost always for memory. That counts as a crash, so we rejoin by ourselves and ease off if it happens again.
+let gone = false; { const b = session.get('back'); if (b && !b.auto && !session.get('bye')) session.set('back', { ...b, auto: true, n: (b.n || 0) + 1 }); session.set('bye', 0); }
 function resume() {
   const b = session.get('back'); if (!b || Date.now() - b.at > 240000) return;
   if (b.auto && b.n <= 3) { if (!b.solo) $('room').value = b.room; if (b.n > 1) { view.quality('low'); } start(b.solo, b.solo); return; }      // two crashes in a row: ease off the graphics
@@ -171,13 +175,15 @@ function wire() {
   const size = () => $('pads').style.setProperty('--size', opt.size); $('size').value = opt.size; $('size').oninput = () => { opt.size = +$('size').value; size(); saveOpt(); }; size(); $('sens').value = opt.sens; $('sens').oninput = () => { opt.sens = +$('sens').value; saveOpt(); }; $('gfx').value = opt.gfx; $('gfx').onchange = () => { opt.gfx = $('gfx').value; saveOpt(); view.quality(opt.gfx); };
   $('invite').onclick = async () => { const url = location.href; try { if (navigator.share) await navigator.share({ title: 'Ninjas vs Mega Dragons', text: 'Come fight dragons with me', url }); else { await navigator.clipboard.writeText(url); $('invite').textContent = 'Link copied'; setTimeout(() => $('invite').textContent = 'Invite with a link', 1600); } } catch {} };
   $('upright').onclick = () => { upright = true; hintTurn(); }; const fit = () => { view.resize(); hintTurn(); }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); net?.wake(); if (playing) { snd.unlock(); awake(); } } else { inp.reset(); if (playing && net?.solo) openMenu(true); } });
-  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); comeBack(); });
+  document.addEventListener('visibilitychange', () => { session.set('bye', document.hidden ? 1 : 0); if (!document.hidden) { last = performance.now(); net?.wake(); if (playing) { snd.unlock(); awake(); } } else { inp.reset(); if (playing && net?.solo) openMenu(true); } });
+  // Safari takes the graphics away when memory runs out. Start afresh, but do not go round in circles.
+  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); if (gone) return; const n = (session.get('lost') || 0) + 1; session.set('lost', n); if (n > 4) { session.set('lost', 0); net?.close(); body.classList.remove('ready', 'playing'); $('loading').textContent = 'This phone ran out of graphics memory. Close other tabs and apps, then open the game again.'; } else comeBack(); });
+  addEventListener('pagehide', e => { session.set('bye', 1); if (!e.persisted) { gone = true; view.r.forceContextLoss(); } }); addEventListener('pageshow', () => session.set('bye', 0));      // hand the memory back at once, or a reload needs room for two games
 }
 async function boot() {
   try { view = new View($('c')); } catch (e) { $('loading').textContent = 'The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'; window.bootDone?.(); throw e; }
-  try { await view.load(p => { $('loadbar').style.transform = `scaleX(${p})`; }); } catch (e) { window.bootFail?.(); throw e; }
-  arms = new Arms(view); arms.setColor(color); inp = new Input($('play'), () => snd.unlock()); view.quality(opt.gfx); wire(); view.warm(arms);
+  try { await view.load(p => { $('loadbar').style.transform = `scaleX(${p})`; }, (session.get('back')?.n || 0) > 1 || session.get('lost') > 1); } catch (e) { window.bootFail?.(); throw e; }
+  arms = new Arms(view); arms.setColor(color); inp = new Input($('play'), () => snd.unlock()); view.quality(opt.gfx); wire(); await view.warm();
   window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS }; body.classList.add('ready'); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); }); resume();
 }
 boot();

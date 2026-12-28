@@ -21,13 +21,13 @@ const bytes = async (name, step) => {
   else for (let i = 0; !b; i++) try { b = await grab(`${name}?v=${__TAGS__[name]}`); } catch (e) { if (e.stale || i >= 4) throw e; await new Promise(r => setTimeout(r, 400 * 2 ** i)); }
   step(); return b;
 };
-const image = async (name, step) => createImageBitmap(new Blob([await bytes(name, step)], { type: 'image/webp' }));
+const image = b => createImageBitmap(new Blob([b], { type: 'image/webp' }));
 const pixels = (im, x, y, w, h, W = w, H = h) => { const c = pixels.c ||= document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y, w, h, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
 const rest = () => new Promise(r => setTimeout(r));
 
 export async function load(progress, size) {
-  let n = 0; const step = () => { window.beat?.(); progress(++n / (8 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky'].map(s => s + '.webp');
-  const [bin, ...im] = await Promise.all([bytes('world.bin', step), ...names.map(q => image(q, step))]);
+  let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (8 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky'].map(s => s + '.webp');
+  const [bin, ...files] = await Promise.all(['world.bin', ...names].map(q => bytes(q, step)));
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {
     const g = new THREE.BufferGeometry(), get = (k, st) => { const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, new Uint8Array(bin, body + h[k][0], h[k][1])); return o.buffer; };
@@ -37,18 +37,23 @@ export async function load(progress, size) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; A.mesh[name] = g;
   }
   const S = size, px = S * S * 4, col = new Uint8Array(px * LAYERS), nrm = new Uint8Array(px * LAYERS);
-  for (let l = 0; l < LAYERS; l++) {                         // unpack each material, a slice at a time so the page stays alive
-    const x = l % COLS * CELL, y = (l / COLS | 0) * CELL, d = im.slice(0, 5).map(i => pixels(i, x, y, CELL, CELL, S, S).slice()), o = l * px;
-    for (let i = 0; i < px; i += 4) { col[o + i] = d[0][i]; col[o + i + 1] = d[0][i + 1]; col[o + i + 2] = d[0][i + 2]; col[o + i + 3] = d[4][i]; nrm[o + i] = d[1][i]; nrm[o + i + 1] = d[2][i]; nrm[o + i + 2] = d[3][i]; nrm[o + i + 3] = 255; }
-    step(); if (l % 3 === 2) await rest();
+  // Unpacked, each sheet is 25 MB. One at a time, or Safari closes the tab on phones with 2 GB. In slices, so the page stays alive.
+  for (let k = 0; k < 5; k++) {
+    const im = await image(files[k]); files[k] = null; const to = k % 4 ? nrm : col, c = [0, 0, 1, 2, 3][k];
+    for (let l = 0; l < LAYERS; l++) {
+      const d = pixels(im, l % COLS * CELL, (l / COLS | 0) * CELL, CELL, CELL, S, S), o = l * px;
+      if (k) for (let i = 0; i < px; i += 4) to[o + i + c] = d[i]; else for (let i = 0; i < px; i += 4) { col[o + i] = d[i]; col[o + i + 1] = d[i + 1]; col[o + i + 2] = d[i + 2]; nrm[o + i + 3] = 255; }
+      step(0.2); if (l % 8 === 7) await rest();
+    }
+    im.close();
   }
   const arr = (data, an) => { const t = new THREE.DataArrayTexture(data, S, S, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
   U.uAlb.value = arr(col, 4); U.uNrm.value = arr(nrm, 2);
-  const V = M.vol, li = pixels(im[5], 0, 0, V.nx * 3, V.nz * 6), cells = V.nx * V.ny * V.nz, a = new Uint8Array(cells * 4), b = new Uint8Array(cells * 4), W = V.nx * 3;
+  const V = M.vol, lm = await image(files[5]), li = pixels(lm, 0, 0, V.nx * 3, V.nz * 6), cells = V.nx * V.ny * V.nz, a = new Uint8Array(cells * 4), b = new Uint8Array(cells * 4), W = V.nx * 3;
   for (let k = 0; k < V.ny; k++) for (let j = 0; j < V.nz; j++) for (let i = 0; i < V.nx; i++) { const q = (i + V.nx * (j + V.nz * k)) * 4, p = (((k / 3 | 0) * V.nz + j) * W + (k % 3) * V.nx + i) * 4, r = p + V.nz * 3 * W * 4; for (let m = 0; m < 3; m++) { a[q + m] = li[p + m]; b[q + m] = li[r + m]; } a[q + 3] = b[q + 3] = 255; }
   const vol = d => { const t = new THREE.Data3DTexture(d, V.nx, V.nz, V.ny); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uVol.value = vol(a); U.uDir.value = vol(b); A.vol = a;
   U.uVo.value.set(V.x0 - V.step / 2, V.z0 - V.step / 2, V.y0 - V.stepY / 2); U.uVs.value.set(1 / (V.nx * V.step), 1 / (V.nz * V.step), 1 / (V.ny * V.stepY)); U.uSun.value.set(...M.sun); U.uSunC.value.set(...M.sunc);
-  const sc = document.createElement('canvas'); sc.width = im[6].width; sc.height = im[6].height; sc.getContext('2d').drawImage(im[6], 0, 0); const sky = new THREE.CanvasTexture(sc); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.needsUpdate = true; U.uSky.value = sky; A.light = V;
+  lm.close(); pixels.c.width = pixels.c.height = 0; pixels.c = null; const im = await image(files[6]), sc = document.createElement('canvas'); sc.width = im.width; sc.height = im.height; sc.getContext('2d').drawImage(im, 0, 0); im.close(); const sky = new THREE.CanvasTexture(sc); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.needsUpdate = true; sky.onUpdate = () => { sc.width = sc.height = 0; }; U.uSky.value = sky; A.light = V;
 }
 // Average light at a spot, used for eye adaptation and dust colour
 export function lightAt(x, y, z) { const V = A.light, i = Math.round((x - V.x0) / V.step), j = Math.round((z - V.z0) / V.step), k = Math.min(V.ny - 1, Math.max(0, Math.round((y - V.y0) / V.stepY))); if (i < 0 || j < 0 || i >= V.nx || j >= V.nz) return [0.4, 0.35, 0.3]; const q = (i + V.nx * (j + V.nz * k)) * 4; return [0, 1, 2].map(m => (A.vol[q + m] / 255) ** 2 * V.max); }
@@ -180,7 +185,7 @@ export const skyMesh = () => { const s = new THREE.Mesh(new THREE.SphereGeometry
 
 /* Sun shadows. The map of the buildings is drawn once and redrawn only when a gate opens; creatures get a small one each frame. */
 export class Shadow {
-  constructor(size, half, near, far) { const d = new THREE.DepthTexture(size, size, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: d, depthBuffer: true, generateMipmaps: false }); this.cam = new THREE.OrthographicCamera(-half, half, half, -half, near, far); this.half = half; this.size = size; this.far = far; this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; }
+  constructor(size, half, near, far) { const d = new THREE.DepthTexture(size, size, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: d, depthBuffer: true, generateMipmaps: false, format: THREE.RedFormat }); this.cam = new THREE.OrthographicCamera(-half, half, half, -half, near, far); this.half = half; this.size = size; this.far = far; this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; }
   draw(r, x, y, z, M) {
     const c = this.cam, s = U.uSun.value; c.position.set(x + s.x * this.far * 0.5, y + s.y * this.far * 0.5, z + s.z * this.far * 0.5); c.up.set(0, 1, 0); c.lookAt(x, y, z); c.updateMatrixWorld(); const e = c.matrixWorldInverse, px = this.half * 2 / this.size, ox = e.elements[12] % px, oy = e.elements[13] % px; e.elements[12] -= ox; e.elements[13] -= oy;   // lock to texels so edges do not crawl
     c.matrixWorldInverse.copy(e); const auto = c.matrixWorldAutoUpdate; c.matrixWorldAutoUpdate = false; const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(true, true, false); r.render(this.scene, c); r.setRenderTarget(old); c.matrixWorldAutoUpdate = auto; M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
