@@ -92,8 +92,10 @@ export const FORGE_AT = { x: 23.5, z: 11.6 };
 export const TURRET_AT = { x: 0, y: 4, z: -6.6 };
 export const SPAWN = { x: 0, z: 14 };
 
-const cyl = (x, z, r, y0, y1, o) => colliders.push({ cyl: true, x, z, r, y0, y1, br: r, ...o });
-const box = (x, z, hx, hz, y0, y1, rot = 0, o) => colliders.push({ cyl: false, x, z, hx, hz, y0, y1, c: Math.cos(rot), s: Math.sin(rot), br: Math.hypot(hx, hz), ...o });
+// Every shape has the same fields in the same order: rays ask hundreds of them at a time, and mixed shapes cost a phone five times the memory
+const solid = (cyl, x, z, r, hx, hz, y0, y1, rot, o = {}) => colliders.push({ cyl, x, z, r, hx, hz, y0, y1, c: Math.cos(rot), s: Math.sin(rot), br: cyl ? r : Math.hypot(hx, hz), win: o.win, door: o.door, box: o.box, stair: o.stair, cliff: o.cliff });
+const cyl = (x, z, r, y0, y1, o) => solid(true, x, z, r, r, r, y0, y1, 0, o);
+const box = (x, z, hx, hz, y0, y1, rot = 0, o) => solid(false, x, z, 0, hx, hz, y0, y1, rot, o);
 export const WALL_H = 3.3;
 export const ROOF = [[-8.4, 2.6, 7.6, 20.4], [5.4, 8.4, 7.6, 20.4], [2.6, 5.4, 7.6, 14.6], [2.6, 5.4, 17.6, 20.4]];
 
@@ -200,11 +202,12 @@ export function pushOut(b, open = 0, r = BODY_R, h = BODY_H) {
 
 // Distance along a ray to the first solid thing, or max. d must be unit length.
 export function raycast(ox, oy, oz, dx, dy, dz, max, open = 0) {
-  let best = max;
+  let best = max; const flat = dx * dx + dz * dz + 1e-9;
   for (const c of colliders) {
     if (c.win || gone(c, open)) continue;
     const cx = c.x - ox, cz = c.z - oz, along = cx * dx + cz * dz;
     if (along < -c.br || along - c.br > best) continue;
+    const wide = cx * dz - cz * dx; if (wide * wide > c.br * c.br * flat) continue;      // passes it by: most of them, so ask this first
     if (c.cyl) {
       const a = dx * dx + dz * dz;
       if (a > 1e-6) {

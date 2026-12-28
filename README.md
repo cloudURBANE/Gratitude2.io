@@ -18,11 +18,11 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 |---|---|---|
 | Move, sprint | left thumb, push past the ring to run | WASD, Shift |
 | Look | drag on the right, also while holding FIRE | mouse |
-| Fire, aim | red button, gold crosshair | click, right click |
-| Jump, dash | green, blue | Space, C or E |
+| Fire, aim | red button, crosshair button | click, right click |
+| Jump, dash | arrow up, double chevron | Space, C or E |
 | Use, buy, rebuild | the pill that appears next to FIRE | F |
 | Reload, swap | tap the magazine, tap the gun name | R, Q |
-| Katana | purple, appears when something is close | V |
+| Katana | blade button, appears when something is close | V |
 
 After one visit with internet the whole game is saved on the phone, so it opens and plays solo without a signal. Rooms with friends need internet. `node tools/offline-check.mjs` proves it, also with a stuck, lying or half-updated server.
 
@@ -43,6 +43,8 @@ npm run deploy    # needs a Cloudflare login
 ```
 
 A free Worker holds 3 MB zipped, and the build prints how much is used. The intro film, large icon and link card live in a KV store instead; `npm run deploy` uploads them first.
+
+Where things are solid is decided in `shared/world.js`; the cliff outline and the height of everything dragons must fly over are measured from the drawn models by `node tools/cliffs.mjs` (run it after moving scenery). `shared/sky.js` holds the few places where a dragon may land. Every sound is made in code, mostly in `client/grit.js`.
 
 Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the scans, `node tools/layout-check.mjs` checks the controls on every screen size.
 
