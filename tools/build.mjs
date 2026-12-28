@@ -15,11 +15,11 @@ const js = out.outputFiles[0].text, css = ['menu', 'play'].map(f => readFileSync
 writeFileSync(root + 'public/game.js', js);
 writeFileSync(root + 'public/index.html', html.replace('<script>/*PRE*/</script>\n', '').replace('src="game.js"', `src="game.js?v=${hash(js)}"`));
 for (const f of readdirSync(root + 'assets')) copyFileSync(root + 'assets/' + f, root + 'public/' + f);
+for (const f of readdirSync(root + 'static')) if (/\.(png|jpg)$/.test(f)) copyFileSync(root + 'static/' + f, root + 'public/' + f);      // icons and the link card
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream' };
 mkdirSync(root + 'dist/f', { recursive: true });
 let imports = '', table = '', zip = 0, i = 0;
 for (const f of readdirSync(root + 'public')) {
-  if (readdirSync(root + 'static').includes(f)) { rmSync(root + 'public/' + f); continue; }
   const ext = f.split('.').pop(); if (!TYPES[ext]) continue;
   const raw = readFileSync(root + 'public/' + f), br = !/png|jpg|webp/.test(ext);
   const body = br ? brotliCompressSync(raw, { params: { [Z.BROTLI_PARAM_QUALITY]: 11, [Z.BROTLI_PARAM_LGWIN]: 22, [Z.BROTLI_PARAM_SIZE_HINT]: raw.length } }) : raw; writeFileSync(`${root}dist/f/${f}.bin`, body); zip += gzipSync(body, { level: 9 }).length;
