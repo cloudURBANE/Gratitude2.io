@@ -93,9 +93,9 @@ class erupt(Base):
             for _ in range(3): s.fi.step(1 / 72, buoy=9, weight=0, vort=.8, cool=1.25, fade=1.4, drag=.15)
     def draw(s, I, D, c, f):
         k = T.fire_up(f); p = s.mark('mouth', f); lit = [(p + V(-1, -5, 1.0), np.array((1900, 640, 135.)) * k, 3.0)] if k > 0 else []; [g.draw(I, D, c, f) for g in s.g_]; volume(I, D, c, s.fl, (.60, .44, .32),   .30, [(T.ERUPT_MOON, MOONW)], lit + [((-24, 4, 6), (150, 65, 20), 4)], (.03, .042, .075), f=f, nf=.30)
-        if f >= T.ROAR_AT + 5: volume(I, D, c, s.fi, (.10, .08, .07), .62, [], [], (.02, .02, .03), fire=.085, f=f * 3, nf=.75, na=1.5, soot=2.2); s.e.draw(I, D, c, f)
         fog(I, D, c, .0032, .10, 0, sun=T.ERUPT_MOON, g=.78, **MIST); shafts(I, D, c, T.ERUPT_MOON, .40, far=399)
-    def grade(s, f): return dict(expo=1.12, zoom=1.035, shift=shake(f, [(3, 1.2, 9), (T.CLAWS[0], 2.4, 2.5), (T.CLAWS[1], 2.6, 2.5), (T.ROAR_AT, 1.6, 12)], .0035))
+        if f >= T.ROAR_AT + 5: volume(I, D, c, s.fi, (.10, .08, .07), .62, [], [], (.02, .02, .03), fire=.10, f=f * 3, nf=.75, na=1.5, soot=2.2); s.e.draw(I, D, c, f)
+    def grade(s, f): return dict(expo=1.12 - .42 * T.fire_up(f), zoom=1.035, shift=shake(f, [(3, 1.2, 9), (T.CLAWS[0], 2.4, 2.5), (T.CLAWS[1], 2.6, 2.5), (T.ROAR_AT, 1.6, 12)], .0035))
 class roar(Base):
     def __init__(s, m): super().__init__(m); s.fi = Fluid((-5.4, -9.6, -5.2), (10.8, 9.4, 9.4), .098); s.e = Embers(900, lambda r, n: (T.FIRE_AT + r.uniform(-4, 18, n), np.array([s.mark('mouth', 12)] * n) + r.normal(0, .35, (n, 3)), r.normal(0, 1.6, (n, 3)) + [0, -7, .4], r.uniform(8, 26, n)), 9, rise=.5, swirl=.8, size=(.010, .035), col=(80, 24, 4), drag=.7)
     def sim(s, f):
