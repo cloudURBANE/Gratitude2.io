@@ -33,7 +33,7 @@ function onNet(m) {
   }
   else if (m.t === 'who') { roster = new Map(m.p.map(p => [p[0], p])); for (const id of [...view.ninjas.keys()]) if (id > 0 && !roster.has(id)) view.dropNinja(id); for (const p of m.p) if (p[0] !== me.id && !view.ninjas.has(p[0])) { view.ninja(...p); feed([[p[1], css(NINJA[p[2]])], [' joined']]); } hud.clearBoard(); }
   else if (m.t === 's') onSnap(m);
-  else if (m.t === 'lost') { $('lost').classList.add('on'); if (m.tries > 4) text('lostText', 'Still trying. Check your Wi-Fi.'); if (!latest && m.tries >= 3) { leave(); say('Could not reach the game server. You can still play solo.'); } }
+  else if (m.t === 'lost') { $('lost').classList.add('on'); if (m.tries > 4) text('lostText', 'Still trying. Check your Wi-Fi.'); if (!latest && !navigator.onLine) { leave(); start(true, store.get('solo')?.game?.wave > 0, true); feed([['No internet. Playing solo.', '#f1c27a']]); } else if (!latest && m.tries >= 3) { leave(); say('Could not reach the game server. You can still play solo.'); } }
   else if (m.t === 'full') { leave(); say(`That room is full (${m.max} ninjas).`); }
   else if (m.t === 'bye') { leave(); say('You left the match, or opened it somewhere else.'); }
 }

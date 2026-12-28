@@ -16,6 +16,9 @@ writeFileSync(root + 'public/game.js', js);
 writeFileSync(root + 'public/index.html', html.replace('<script>/*PRE*/</script>\n', '').replace('src="game.js"', `src="game.js?v=${hash(js)}"`));
 for (const f of readdirSync(root + 'assets')) copyFileSync(root + 'assets/' + f, root + 'public/' + f);
 for (const f of readdirSync(root + 'static')) if (/\.(png|jpg)$/.test(f)) copyFileSync(root + 'static/' + f, root + 'public/' + f);      // icons and the link card
+// The service worker that saves the game for offline play. It asks for every file by hash, the page included.
+const PAGE = readFileSync(root + 'public/index.html'), KEEP = { '/': hash(PAGE), '/game.js': hash(js), ...Object.fromEntries(Object.entries(TAGS).map(([f, t]) => ['/' + f, t])), ...Object.fromEntries(['manifest.webmanifest', 'icon-180.png'].map(f => ['/' + f, hash(readFileSync(root + 'public/' + f))])) };
+writeFileSync(root + 'public/sw.js', readFileSync(root + 'client/sw.js', 'utf8').replace('__BUILD__', hash(JSON.stringify(KEEP))).replace('/*FILES*/{}', () => JSON.stringify(KEEP)));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream' };
 mkdirSync(root + 'dist/f', { recursive: true });
 let imports = '', table = '', zip = 0, i = 0;
