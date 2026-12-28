@@ -2,7 +2,7 @@
 
 A co-op, round-based first person shooter that runs in Safari on an iPhone. No install: everyone opens the same link, types a name and plays together.
 
-You start in a boarded-up bunker with a pistol. Skeleton school teachers tear the planks off the windows and climb in. Shooting them earns points, and points buy guns, gates, perks, upgrades and spins of the mystery box. Dragons arrive as the rounds climb, and every few rounds a Mega Dragon does.
+You start in a boarded-up bunker with a full-auto pistol. Skeleton school teachers tear the planks off the windows and climb in. Shooting them earns points, and points buy guns, gates, perks, upgrades and spins of the mystery box. Dragons arrive as the rounds climb. Rounds 5, 15, 25 are robot swarms, and rounds 10, 20, 30 bring a Mega Dragon.
 
 ## What is in it
 
@@ -10,18 +10,23 @@ You start in a boarded-up bunker with a pistol. Skeleton school teachers tear th
 - **Round 10:** everyone gets a Death Machine and the minigun turret on the tower switches on.
 - **Spend points on:** wall guns, the mystery box, three gates, four perk altars and the forge (double damage).
 - **Power-ups:** Max Ammo, Insta Kill, Double Points, Nuke, Death Machine.
-- **Enemies:** skeleton teachers, Coach Rattle, Headmaster Marrow, pencil sharpener robots, fire, ice, storm and earth dragons, and the Mega Dragon.
+- **Enemies:** Mr. Tweed and Ms. Chalk (teachers), Coach Rattle (fast), Headmaster Marrow (big, throws chalk globes), Sharpeners (little robots), fire, ice, storm and earth dragons, and the Mega Dragon.
 
 ## Controls
 
-| | iPhone | Keyboard |
+| | iPhone and iPad | Keyboard |
 |---|---|---|
-| Move, sprint | left thumb, push all the way up | WASD, Shift |
-| Look | drag on the right | mouse |
-| Fire, aim | red button, crosshair | click, right click |
-| Jump, dash | arrows (tap twice to double jump) | Space, C or E |
-| Use, buy, rebuild | tap the prompt | F |
-| Reload, swap, katana | small buttons | R, Q, V |
+| Move, sprint | left thumb, push past the ring to run | WASD, Shift |
+| Look | drag on the right, also while holding FIRE | mouse |
+| Fire, aim | red button, gold crosshair | click, right click |
+| Jump, dash | green, blue | Space, C or E |
+| Use, buy, rebuild | the pill that appears next to FIRE | F |
+| Reload, swap | tap the magazine, tap the gun name | R, Q |
+| Katana | purple, appears when something is close | V |
+
+After one visit with internet the whole game is saved on the phone, so it opens and plays solo without a signal. Rooms with friends need internet. `node tools/offline-check.mjs` proves it.
+
+Pause has three ways to shoot (Easy, Standard, Pro), a left-handed layout and "Move my buttons". Gamepads work too.
 
 ## How it is built
 
@@ -37,7 +42,9 @@ npm run dev       # http://localhost:8787
 npm run deploy    # needs a Cloudflare login
 ```
 
-A free Worker holds 3 MB zipped, and the build prints how much is used.
+A free Worker holds 3 MB zipped, and the build prints how much is used. The intro film, large icon and link card live in a KV store instead; `npm run deploy` uploads them first.
+
+Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the scans, `node tools/layout-check.mjs` checks the controls on every screen size.
 
 ## Credits
 

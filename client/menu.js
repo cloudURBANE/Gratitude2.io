@@ -4,6 +4,7 @@ import * as snd from './audio.js';
 import * as score from './score.js';
 import * as reel from './film.js';
 import { svg } from './letters.js';
+import { offline, isSaved, heard, keep } from './offline.js';
 import { geo, material } from './gfx.js';
 import { me, opt, store, fx } from './state.js';
 import { $, css } from './hud.js';
@@ -47,17 +48,18 @@ export function init(o) {
   ({ view, on } = o);
   NINJA.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', css(c)); b.setAttribute('aria-label', NINJA_NAME[i] + ' scarf'); b.onclick = () => { const same = i === color; color = i; store.set('color', i); paint(); score.ui('cloth'); if (!same) cheer(); }; $('colors').append(b); }); paint();
   const name = $('name'); name.value = store.get('name', ''); $('room').value = roomOf(params.get('room')); roomLabel(); name.oninput = note; note();
-  $('form').onsubmit = e => { e.preventDefault(); on.start(SOLO); }; $('solo').onclick = () => on.start(true); $('cont').onclick = () => on.start(true, true); $('replay').onclick = () => film(0); $('replay').hidden = SOLO || !reel.HAS; $('invite').onclick = $('invite0').onclick = invite;
+  $('form').onsubmit = e => { e.preventDefault(); const cut = SOLO || offline(); on.start(cut, cut && !SOLO && !$('cont').hidden); }; $('solo').onclick = () => on.start(true); $('cont').onclick = () => on.start(true, true); $('replay').onclick = () => film(0); $('replay').hidden = SOLO || !reel.HAS; $('invite').onclick = $('invite0').onclick = invite;
   if (SOLO) { $('solo').hidden = $('roomRow').hidden = $('invite0').hidden = true; } offer();
   for (const f of [name, $('room')]) { f.addEventListener('focus', () => { if (!matchMedia('(pointer:coarse)').matches) return; body.classList.add('typing'); body.classList.toggle('inroom', f.id === 'room'); }); f.addEventListener('blur', () => setTimeout(() => { if (document.activeElement === f) return; body.classList.remove('typing', 'inroom'); scrollTo(0, 0); fit(); }, 160)); }      // a moment later, or the button under the thumb moves away before the tap lands
   $('room').oninput = roomLabel; $('room').onchange = () => { $('room').value = room(); $('roomRow').open = false; ask(true); }; $('room').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('room').blur(); } };
   $('menu').addEventListener('pointerdown', e => { const b = e.target.closest('button,label,summary'); if (b && !b.closest('#colors')) score.ui(b.classList.contains('chalky') ? 'chalk' : 'tap'); if (!e.target.closest('#roomRow')) $('roomRow').open = false; });
+  keep(() => { note(); if (!offline() && $('who').textContent.startsWith('No internet')) $('who').textContent = ''; status(); if (open && !offline()) ask(true); });
   $('go').addEventListener('pointerdown', () => score.ui('plank')); nails = new THREE.InstancedMesh(geo('board'), material('board'), N); nails.frustumCulled = nails.visible = false; view.scene.add(nails);
 }
 const roomLabel = () => { $('roomText').textContent = room() ? 'Room ' + room() : 'Room code'; };
 const paint = () => { [...$('colors').children].forEach((b, i) => { b.classList.toggle('sel', i === color); b.setAttribute('aria-pressed', i === color); }); document.documentElement.style.setProperty('--team', css(NINJA[color])); };
-const note = () => { const n = $('name').value.trim(); $('name').classList.toggle('ask', !n && !store.get('name')); $('goNote').textContent = n ? (n === store.get('name') ? 'Continue as ' : 'Play as ') + n : 'Jump into the fight'; };
-export function offer() { const w = store.get('solo')?.game?.wave; $('cont').hidden = !(w > 0); if (w > 0) words($('cont'), 'Continue, round ' + (w + 1)); words($('solo'), w > 0 ? 'New solo' : 'Play solo'); }
+const note = () => { const n = $('name').value.trim(); $('name').classList.toggle('ask', !n && !store.get('name')); $('goNote').textContent = !SOLO && offline() ? $('cont').hidden ? 'Solo, no internet' : 'Continue solo, no internet' : n ? (n === store.get('name') ? 'Continue as ' : 'Play as ') + n : 'Jump into the fight'; };
+export function offer() { const w = store.get('solo')?.game?.wave; $('cont').hidden = !(w > 0); if (w > 0) words($('cont'), 'Continue, round ' + (w + 1)); words($('solo'), w > 0 ? 'New solo' : 'Play solo'); note(); }
 const words = (el, t) => { el.innerHTML = svg(t.toUpperCase().replace(',', ''), { d: 5 }) + '<span class="sr"></span>'; el.lastChild.textContent = t; };
 async function invite(e) {
   const b = e.currentTarget.querySelector('span') || e.currentTarget, was = b.textContent, u = new URL(location.href), r = room(); u.search = ''; if (r && r !== 'DOJO') u.searchParams.set('room', r);
@@ -67,11 +69,14 @@ export function loaded(resuming) { ready = true; clearInterval(ruleT); body.clas
 export function show() { entered = open = true; touched = performance.now(); $('enter').hidden = true; body.classList.remove('gate'); body.classList.add('inmenu', 'logo2'); if (dive) end(); note(); view.clear(); cast = null; score.start(); clearInterval(whoT); asked = 0; if (played) setTimeout(ask, 6000, true); else ask(true); whoT = setInterval(ask, 12000); }
 export function hide() { open = false; played = true; clearInterval(whoT); score.stop(1.4); $('name').blur(); $('room').blur(); $('roomRow').open = false; body.classList.remove('gate', 'inmenu'); $('enter').hidden = true; }
 // Who is already in there? Asked now and then for the first two minutes only, so a phone left on the menu costs nothing.
+let missed = 0;      // one lost request (a phone just unlocked, a lift) is not the end of the internet
 let whoT = 0, asked = 0, played = false;      // coming out of a match, wait until the room has noticed you left
+const status = () => { const el = $('who'), t = el.textContent; if (offline()) el.textContent = 'No internet. You can still play solo.'; else if (!t && isSaved()) el.textContent = 'Saved on this phone. Plays without internet too.'; };
 async function ask(now) {
-  if (SOLO || !open || document.hidden || (now !== true && ++asked > 10)) return; const r = room() || 'DOJO', el = $('who');
-  try { const q = await fetch('who?room=' + r, { cache: 'no-store' }); if (!q.ok || !open || r !== (room() || 'DOJO')) return; const { p, w, max } = await q.json(), n = p.length, names = n > 3 ? p.slice(0, 2).join(', ') + ` and ${n - 2} more` : p.join(', ').replace(/, ([^,]*)$/, ' and $1');
-    el.textContent = !n ? '' : `${names} ${n > 1 ? 'are' : 'is'} inside${w > 0 ? ', round ' + w : ''}${n >= max ? '. The room is full.' : ''}`; } catch {}
+  if (SOLO || !open || document.hidden || (now !== true && !offline() && ++asked > 10)) return; const r = room() || 'DOJO', el = $('who');
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 6000);
+  try { const q = await fetch('who?room=' + r, { cache: 'no-store', signal: stop.signal }); missed = 0; heard(true); if (!q.ok || !open || r !== (room() || 'DOJO')) return; const { p, w, max } = await q.json(), n = p.length, names = n > 3 ? p.slice(0, 2).join(', ') + ` and ${n - 2} more` : p.join(', ').replace(/, ([^,]*)$/, ' and $1');
+    el.textContent = !n ? '' : `${names} ${n > 1 ? 'are' : 'is'} inside${w > 0 ? ', round ' + w : ''}${n >= max ? '. The room is full.' : ''}`; status(); } catch { if (document.hidden) return; if (missed++ || !navigator.onLine) { heard(false); status(); } else setTimeout(ask, 1500, true); } finally { clearTimeout(t); }
 }
 
 /* ================= the live title scene ================= */
