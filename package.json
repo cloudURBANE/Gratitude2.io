@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Co-op first person shooter for iPhone Safari: ninjas against elemental dragons and giant snakes.",
+  "description": "Co-op first person shooter for iPhone Safari: ninjas against elemental dragons and a skeleton school.",
   "scripts": {
     "build": "node tools/build.mjs",
     "dev": "wrangler dev",

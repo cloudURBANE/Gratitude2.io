@@ -17,6 +17,7 @@ export function preloadFilm() {
     g.part = 1; return g.blob = new Blob(bits, { type: 'video/mp4' });
   })().catch(() => { g.dead = true; if (got === g) got = null; return null; }); return g;
 }
+export const HAS = true;
 export function dropFilm() { if (got) got.stop(); got = null; }
 
 // Call it inside a tap: that tap is what lets the phone play sound.
@@ -49,8 +50,7 @@ export function playFilm(host, { skipAfter = 2 } = {}) {
     const g = preloadFilm(); if (!g) return end('failed');
     if (g.blob) play(url = URL.createObjectURL(g.blob));
     else {
-      try { v.load(); } catch {}                               // spends the tap on this element, so it may start with sound once the file is here
-      fetch(URL_, { headers: { Range: 'bytes=0-1' } }).then(r => { const ok = r.status === 206; if (r.body && r.body.cancel) r.body.cancel(); if (ok && !over && !going && !g.blob && g.part < .5) { g.stop(); got = null; play(URL_); } }).catch(() => {});      // streaming works only where the host answers byte ranges
+      try { v.load(); } catch {}                               // spends the tap on this element, so it may start with sound once the file is here. The host has no byte ranges, which Safari needs for a direct address, so it is always a blob
       g.done.then(b => { if (over || going) return; if (b) play(url = URL.createObjectURL(b)); else end('failed'); });
     }
     tick = setInterval(() => {

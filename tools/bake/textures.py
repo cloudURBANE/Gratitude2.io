@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Packs the photo-scanned materials into a few small images: 24 layers of 512x512, in a 4x6 grid.
 usage: textures.py <poly haven download folder> <output folder>
-The scans are CC0 from polyhaven.com. Snake scales, gun steel, bone and cactus skin are generated here."""
+The scans are CC0 from polyhaven.com. Dragon scales, gun steel, bone and cactus skin are generated here."""
 import sys, os
 import numpy as np
 from PIL import Image, ImageFilter

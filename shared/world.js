@@ -68,7 +68,7 @@ export const DOORS = [
   { x: 8, z: 14, axis: 'z', cost: 1000, zones: [0, 2], name: 'the bone canyon' },
   { x: 14, z: -14, axis: 'z', cost: 1250, zones: [1, 2], name: 'the canyon gate' },
 ];
-// n points into the room. Snakes appear at `out`, tear the boards off, climb through to `inn`.
+// n points into the room. Skeletons appear at `out`, tear the boards off, climb through to `inn`.
 export const WINDOWS = [
   { x: -8, z: 11.2, nx: 1, nz: 0 }, { x: -8, z: 16.8, nx: 1, nz: 0 }, { x: -4, z: 20, nx: 0, nz: -1 }, { x: 4, z: 20, nx: 0, nz: -1 },
 ].map(w => ({ ...w, out: [w.x - w.nx * 1.1, w.z - w.nz * 1.1], from: [w.x - w.nx * 3.1, w.z - w.nz * 3.1], inn: [w.x + w.nx * 1.1, w.z + w.nz * 1.1] }));
@@ -239,7 +239,7 @@ export function sees(ax, ay, az, bx, by, bz, open = 0) {
 }
 
 /* ---------- navigation ---------- */
-// One metre cells. Snakes walk downhill on the distance-to-nearest-player field,
+// One metre cells. Enemies walk downhill on the distance-to-nearest-player field,
 // which is what makes them round corners and bunch up through doorways.
 export const NAV = { x0: -23, z0: -28, w: 62, h: 56 };
 const NC = NAV.w * NAV.h, walk = new Float32Array(NC), doorOf = new Int8Array(NC).fill(-1);
