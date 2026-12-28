@@ -24,7 +24,7 @@ export class Input {
   }
   get soft() { return this.touch || this.pad; }              // thumbs get aim help, a mouse does not
   reset() { this.fingers.clear(); this.held = {}; this.keys = {}; this.halt(); this.keySprint = false; this.layer.querySelectorAll('.dn').forEach(b => b.classList.remove('dn')); }
-  halt() { this.move.x = this.move.y = 0; this.sprint = this.lock = false; this.stick.className = this.stick.style.transform = ''; }
+  halt() { this.move.x = this.move.y = 0; this.sprint = this.lock = false; this.stick.className = this.stick.style.transform = this.nub.style.transform = ''; }
   set(b, v) { if (v && !this.held[b]) this.pressed[b] = true; this.held[b] = v; }
   take(b) { const v = this.pressed[b]; this.pressed[b] = false; return v; }
   key(c, v) {
