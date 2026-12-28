@@ -58,15 +58,15 @@ export function assist(dt, turn, inp, view) {
     const low = help > 0 && e.k === 'bot'; for (const s of e.sph) {
       const dx = s[0] - ex, dy = s[1] - ey, dz = s[2] - ez, d = Math.hypot(dx, dy, dz); if (d > 110 || d < 0.4) continue; if ((dx * fwd.x + dy * fwd.y + dz * fwd.z) / d < (low ? 0.7 : 0.88)) continue;
       const sy = Math.atan2(-dx, -dz), sp = Math.atan2(dy, Math.hypot(dx, dz)), y = angDiff(yaw, sy) * c, p = sp - pitch, r = Math.asin(Math.min(1, s[3] / d));
-      const q = Math.hypot(y, low && d < 12 ? p * (help > 1 ? 0.4 : 0.6) : p) - r - (e.id === aim.id ? 0.012 : 0); if (q < be) { be = q; b = e; bs = s; bd = d; ty = sy; tp = sp; edge = Math.hypot(y, p) - r; }      // robots at your feet: being off to the side counts, being above them hardly does
+      const q = Math.hypot(y, low && d < 12 ? p * (help > 1 ? 0.28 : 0.55) : p) - r - (e.id === aim.id ? 0.012 : 0); if (q < be) { be = q; b = e; bs = s; bd = d; ty = sy; tp = sp; edge = Math.hypot(y, p) - r; }      // robots at your feet: being off to the side counts, being above them hardly does
     }
   }
   if ((aim.t -= dt) < 0 || aim.id !== b?.id) { aim.t = 0.1; if (aim.id !== b?.id) aim.by = null; aim.id = b?.id || 0; aim.clear = !!b && sees(ex, ey, ez, bs[0], bs[1], bs[2], me.open); }
   const good = b && aim.clear; aim.d = bd; aim.hot = !!good && edge < 0.004 + bend(b, bs, bd, help) / bd * 0.6; aim.slow = 1; if (!good || !help) { aim.by = null; return; }
-  const small = !b.dragon, cone = (small ? 0.085 : 0.055) * (0.6 + 0.4 * help) * clamp(16 / bd, 0.6, 1), near = 1 - clamp(be / cone, 0, 1), oy = angDiff(me.yaw, ty), leaving = -look.dx * oy < 0 && edge > -0.01;
+  const small = !b.dragon, bot = b.k === 'bot', rate = turn / dt, cone = (bot ? 0.115 : small ? 0.085 : 0.055) * (0.6 + 0.4 * help) * clamp(16 / bd, 0.6, 1), near = 1 - clamp(be / cone, 0, 1), oy = angDiff(me.yaw, ty), leaving = -look.dx * oy < 0 && edge > -0.01 && rate > 0.3;
   aim.slow = 1 - near * Math.min(0.62, 0.45 * help) * (leaving ? 0.35 : 1);                                                      // brakes on the way in, lets go on the way out
-  const by = Math.atan2(ex - b.x, ez - b.z), was = aim.by; aim.by = by; if (was !== null && near > 0 && bd > 1.2) me.yaw += clamp(angDiff(was, by), -0.08, 0.08) * near * Math.min(0.7, 0.42 * help);
-  let k = 0; if (gun.snap > 0 && be < 0.2 && help > 0.5) k = 15; else if (be < cone + 0.02) k = (inp.held.fire || aim.auto || inp.held.aim ? 3.8 : help > 1 ? 2 : me.speed > 1 ? 0.7 : 0) * help * (small ? 1.2 : 1) * (turn > 0.02 ? 0.4 : 1) * (edge < 0 ? 0.6 : 1);      // holds the target, yields to your thumb
+  const by = Math.atan2(ex - b.x, ez - b.z), was = aim.by; aim.by = by; if (was !== null && near > 0 && bd > 1.2) me.yaw += clamp(angDiff(was, by), -0.08, 0.08) * Math.min(1, near * 2) * Math.min(bot ? 0.93 : 0.75, (bot ? 0.6 : 0.42) * help) * (leaving ? 0.5 : 1);
+  let k = 0; if (gun.snap > 0 && be < 0.2 && help > 0.5) k = 15; else if (be < cone + 0.02) k = (inp.held.fire || aim.auto || inp.held.aim ? 3.8 : help > 1 ? 2 : me.speed > 1 ? 0.7 : 0) * help * (small ? 1.2 : 1) * (leaving ? 0.25 : rate > 1.2 ? 0.45 : 1) * (edge < 0 ? 0.6 : 1);      // holds the target, yields to your thumb
   if (k) { k = 1 - Math.exp(-k * dt); me.yaw += oy * k; me.pitch += (tp - me.pitch - rec.p * 0.5) * k; }
 }
 
