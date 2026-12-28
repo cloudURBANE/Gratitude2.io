@@ -7,5 +7,5 @@ export const body = (name, f) => async () => { const c = f(); return { meshes: {
 const gun = id => async () => { const { g, s, m, ...rest } = guns(null)[id]; return { meshes: { [id]: g, ...(s && { [id + '_s']: s }), ...(m && { [id + '_m']: m }) }, gun: rest }; };
 export const MODELS = {
   dragon: body('dragon', dragon),
-  ...Object.fromEntries(['ar', 'shotgun', 'minigun', 'smg', 'lmg', 'magnum', 'crossbow', 'storm'].map(id => [id, gun(id)])),
+  ...Object.fromEntries(['pistol', 'ar', 'shotgun', 'minigun', 'smg', 'lmg', 'magnum', 'crossbow', 'storm'].map(id => [id, gun(id)])),
 };
