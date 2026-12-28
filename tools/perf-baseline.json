@@ -1,47 +1,38 @@
 {
- "budgets": {
-  "high": { "drawsMax": 90, "trisMax": 250000 },
-  "low": { "drawsMax": 70, "trisMax": 170000 },
-  "all": { "garbage": 120, "audio": 400, "compiles": 0, "lateTex": 1 },
-  "load": { "iPhone 8": { "gpu": 110, "bitmaps": 30, "rendererPeak": 420 }, "iPad 6": { "gpu": 150, "bitmaps": 30, "rendererPeak": 460 } },
-  "bytes": 3565158.4,
-  "server": { "tick": 1.5, "snapshot": 5000 },
-  "leak": { "heapPerMatch": 60, "gpuPerMatch": 40, "programs": 0, "textures": 2 },
-  "soak": { "heapGrowth": 3, "gpuGrowth": 1, "dom": 20 }
- },
  "scenes": {
-  "high menu": { "draws": 22, "drawsMax": 22, "tris": 146994, "trisMax": 146994, "js": 3.6, "js95": 6.1, "garbage": 215, "upload": 74, "audio": 0, "voices": 0, "compiles": 0, "lateTex": 0, "fps": 60 },
-  "high bunker": { "draws": 27, "drawsMax": 32, "tris": 172376, "trisMax": 249832, "js": 4.3, "js95": 6.4, "garbage": 376, "upload": 74, "audio": 34, "voices": 13, "compiles": 0, "lateTex": 0, "fps": 59 },
-  "high court": { "draws": 29, "drawsMax": 29, "tris": 305758, "trisMax": 306254, "js": 5.9, "js95": 10.9, "garbage": 1047, "upload": 81, "audio": 31, "voices": 18, "compiles": 0, "lateTex": 0, "fps": 57 },
-  "high robots": { "draws": 25, "drawsMax": 25, "tris": 188890, "trisMax": 188890, "js": 4.6, "js95": 6.9, "garbage": 698, "upload": 40, "audio": 54, "voices": 26, "compiles": 0, "lateTex": 0, "fps": 61 },
-  "high mega": { "draws": 29, "drawsMax": 29, "tris": 239238, "trisMax": 239240, "js": 4.4, "js95": 6.1, "garbage": 676, "upload": 86, "audio": 35, "voices": 17, "compiles": 0, "lateTex": 0, "fps": 60 },
-  "high auto": { "draws": 28, "drawsMax": 29, "tris": 268048, "trisMax": 282790, "js": 8.4, "js95": 16.6, "garbage": 1158, "upload": 74, "audio": 231, "voices": 44, "compiles": 0, "lateTex": 0, "fps": 40 },
-  "high power": { "draws": 26, "drawsMax": 26, "tris": 170364, "trisMax": 280582, "js": 4, "js95": 8.1, "garbage": 370, "upload": 62, "audio": 33, "voices": 32, "compiles": 0, "lateTex": 0, "fps": 60 },
-  "high party": { "draws": 39, "drawsMax": 42, "tris": 291743, "trisMax": 359155, "js": 7.1, "js95": 14.4, "garbage": 996, "upload": 76, "audio": 127, "voices": 31, "compiles": 0, "lateTex": 0, "fps": 49 },
-  "low menu": { "draws": 18, "drawsMax": 18, "tris": 120142, "trisMax": 120142, "js": 2.6, "js95": 5.9, "garbage": 210, "upload": 74, "audio": 0, "voices": 13, "compiles": 0, "lateTex": 0, "fps": 60 },
-  "low court": { "draws": 26, "drawsMax": 26, "tris": 205700, "trisMax": 205700, "js": 6.6, "js95": 10.5, "garbage": 1010, "upload": 81, "audio": 45, "voices": 20, "compiles": 0, "lateTex": 0, "fps": 60 },
-  "low mega": { "draws": 26, "drawsMax": 26, "tris": 172648, "trisMax": 172648, "js": 5.2, "js95": 8.6, "garbage": 634, "upload": 86, "audio": 42, "voices": 23, "compiles": 0, "lateTex": 0, "fps": 60 },
-  "low auto": { "draws": 26, "drawsMax": 27, "tris": 187022, "trisMax": 204436, "js": 8.1, "js95": 15.2, "garbage": 961, "upload": 74, "audio": 253, "voices": 54, "compiles": 0, "lateTex": 0, "fps": 53 },
-  "low party": { "draws": 35, "drawsMax": 39, "tris": 205039, "trisMax": 228375, "js": 14.4, "js95": 23.1, "garbage": 1132, "upload": 76, "audio": 110, "voices": 24, "compiles": 0, "lateTex": 0, "fps": 35 }
+  "high menu": { "draws": 33, "drawsMax": 33, "tris": 148162, "trisMax": 148162, "js": 0.8, "js95": 14.7, "garbage": 95, "upload": 37, "audio": 0, "voices": 0, "compiles": 0, "lateTex": 0 },
+  "high bunker": { "draws": 31, "drawsMax": 36, "tris": 156206, "trisMax": 156206, "js": 0.6, "js95": 11.1, "garbage": 193, "upload": 45, "audio": 38, "voices": 15, "compiles": 0, "lateTex": 0 },
+  "high court": { "draws": 33, "drawsMax": 35, "tris": 224458, "trisMax": 224826, "js": 3.4, "js95": 11.8, "garbage": 342, "upload": 69, "audio": 88, "voices": 26, "compiles": 0, "lateTex": 0 },
+  "high robots": { "draws": 25, "drawsMax": 25, "tris": 142276, "trisMax": 142276, "js": 1.4, "js95": 7.7, "garbage": 209, "upload": 50, "audio": 40, "voices": 18, "compiles": 0, "lateTex": 0 },
+  "high mega": { "draws": 35, "drawsMax": 35, "tris": 217152, "trisMax": 217156, "js": 1.9, "js95": 6.8, "garbage": 249, "upload": 51, "audio": 53, "voices": 31, "compiles": 0, "lateTex": 0 },
+  "high auto": { "draws": 35, "drawsMax": 37, "tris": 217194, "trisMax": 223828, "js": 3.2, "js95": 9.9, "garbage": 346, "upload": 66, "audio": 256, "voices": 67, "compiles": 0, "lateTex": 0 },
+  "high power": { "draws": 38, "drawsMax": 40, "tris": 197539, "trisMax": 214411, "js": 2.7, "js95": 15, "garbage": 276, "upload": 59, "audio": 204, "voices": 107, "compiles": 0, "lateTex": 0 },
+  "high party": { "draws": 42, "drawsMax": 45, "tris": 235365, "trisMax": 236143, "js": 3.7, "js95": 17.2, "garbage": 332, "upload": 59, "audio": 118, "voices": 39, "compiles": 0, "lateTex": 0 },
+  "low menu": { "draws": 29, "drawsMax": 30, "tris": 125021, "trisMax": 127117, "js": 0.8, "js95": 7.2, "garbage": 133, "upload": 37, "audio": 9, "voices": 12, "compiles": 0, "lateTex": 0 },
+  "low court": { "draws": 27, "drawsMax": 27, "tris": 160843, "trisMax": 160847, "js": 1.9, "js95": 11.1, "garbage": 320, "upload": 67, "audio": 71, "voices": 35, "compiles": 0, "lateTex": 0 },
+  "low mega": { "draws": 26, "drawsMax": 27, "tris": 157400, "trisMax": 157402, "js": 2.5, "js95": 9.8, "garbage": 231, "upload": 51, "audio": 49, "voices": 24, "compiles": 0, "lateTex": 0 },
+  "low auto": { "draws": 27, "drawsMax": 30, "tris": 156236, "trisMax": 158423, "js": 1, "js95": 9.9, "garbage": 276, "upload": 64, "audio": 156, "voices": 59, "compiles": 0, "lateTex": 0 },
+  "low party": { "draws": 35, "drawsMax": 38, "tris": 170058, "trisMax": 176376, "js": 2, "js95": 9.6, "garbage": 283, "upload": 62, "audio": 71, "voices": 45, "compiles": 0, "lateTex": 0 }
  },
  "load": {
-  "iPhone 8": { "ready": 3, "gpu": 87, "screen": 24, "bitmaps": 126, "bitmapsLeft": 126, "heap": 6, "rendererPeak": 405, "gpuProcessPeak": 249, "programs": 20, "textures": 17 },
-  "iPad 6": { "ready": 12.6, "gpu": 115, "screen": 74, "bitmaps": 126, "bitmapsLeft": 126, "heap": 5.9, "rendererPeak": 433, "gpuProcessPeak": 349, "programs": 20, "textures": 17 }
+  "iPhone 8": { "ready": 11.1, "gpu": 68, "screen": 24, "bitmaps": 24, "bitmapsLeft": 0, "heap": 6.7, "rendererPeak": 283, "gpuProcessPeak": 267, "programs": 29, "textures": 33, "firstCompiles": 0, "firstMs": 0 },
+  "iPad 6": { "ready": 10.6, "gpu": 96, "screen": 46, "bitmaps": 24, "bitmapsLeft": 0, "heap": 6.6, "rendererPeak": 385, "gpuProcessPeak": 364, "programs": 29, "textures": 33, "firstCompiles": 0, "firstMs": 0 }
  },
  "server": {
-  "tick": 0.34,
-  "tick99": 0.89,
-  "snapshot": 1732,
-  "garbage": 630
+  "tick": 0.2,
+  "tick99": 4.23,
+  "snapshot": 1729,
+  "garbage": 170
  },
- "bytes": 2628003,
+ "bytes": 2765282,
  "hits": {
+  "css focus-visible": 4,
   "OffscreenCanvas": 2,
   "Float16": 9,
   "css individual transforms": 1
  },
  "leak": {
-  "heapPerMatch": 33,
+  "heapPerMatch": 14,
   "gpuPerMatch": 0,
   "programs": 0,
   "textures": 0,
@@ -50,9 +41,9 @@
  "soak": {
   "seconds": 60,
   "heap": 9.9,
-  "heapGrowth": 0.3,
+  "heapGrowth": 0.2,
   "gpuGrowth": 0,
-  "dom": 1,
-  "voices": 40
+  "dom": -4,
+  "voices": 29
  }
 }
