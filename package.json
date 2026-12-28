@@ -6,8 +6,9 @@
   "description": "Co-op first person shooter for iPhone Safari: ninjas against elemental dragons and a skeleton school.",
   "scripts": {
     "build": "node tools/build.mjs",
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "media": "node tools/media.mjs",
+    "dev": "node tools/build.mjs && node tools/media.mjs --local && wrangler dev",
+    "deploy": "node tools/build.mjs && node tools/media.mjs && wrangler deploy",
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {

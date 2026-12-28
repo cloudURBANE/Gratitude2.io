@@ -15,8 +15,10 @@ const js = out.outputFiles[0].text, css = ['menu', 'play'].map(f => readFileSync
 writeFileSync(root + 'public/game.js', js);
 writeFileSync(root + 'public/index.html', html.replace('<script>/*PRE*/</script>\n', '').replace('src="game.js"', `src="game.js?v=${hash(js)}"`));
 for (const f of readdirSync(root + 'assets')) copyFileSync(root + 'assets/' + f, root + 'public/' + f);
-for (const f of readdirSync(root + 'static')) if (/\.(png|jpg)$/.test(f)) copyFileSync(root + 'static/' + f, root + 'public/' + f);      // icons and the link card
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream' };
+copyFileSync(root + 'static/icon-180.png', root + 'public/icon-180.png'); for (const f of ['icon-512.png', 'card.jpg']) rmSync(root + 'public/' + f, { force: true });
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream', mp4: 'video/mp4' };
+// Big things nobody needs at once (the intro film, the large icon, the link card) live in a key-value store, not in the Worker. tools/media.mjs uploads them under their hash.
+const MEDIA = Object.fromEntries(readdirSync(root + 'static', { recursive: true }).filter(f => f !== 'icon-180.png' && TYPES[f.split('.').pop()]).sort().map(f => { const ext = f.split('.').pop(), tag = hash(readFileSync(root + 'static/' + f)); return ['/' + f, { type: TYPES[ext], tag, key: `${tag}.${ext}` }]; }));
 mkdirSync(root + 'dist/f', { recursive: true });
 let imports = '', table = '', zip = 0, i = 0;
 for (const f of readdirSync(root + 'public')) {
@@ -26,7 +28,7 @@ for (const f of readdirSync(root + 'public')) {
   imports += `import f${i} from './f/${f}.bin';\n`; table += `  ${JSON.stringify('/' + (f === 'index.html' ? '' : f))}: { type: ${JSON.stringify(TYPES[ext])}, br: ${br}, tag: '${hash(raw)}', body: f${i++} },\n`;
 }
 for (const f of readdirSync(root + 'dist/f')) if (!table.includes(JSON.stringify('/' + (f === 'index.html.bin' ? '' : f.slice(0, -4))) + ':')) rmSync(root + 'dist/f/' + f);
-writeFileSync(root + 'dist/site.js', `${imports}export const BUILD = '${BUILD}';\nexport default {\n${table}};\n`);
+writeFileSync(root + 'dist/site.js', `${imports}export const BUILD = '${BUILD}';\nexport const MEDIA = ${JSON.stringify(MEDIA)};\nexport default {\n${table}};\n`);
 console.log(`packed site ${(zip / 1024).toFixed(0)} KB of the 3072 KB a free Worker may hold`);
 console.log(`game.js ${(js.length / 1024).toFixed(0)} KB`);
 if (process.argv.includes('--single')) {

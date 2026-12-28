@@ -1,7 +1,7 @@
 // One Worker serves the page, one Durable Object per room runs the match.
 import { DurableObject } from 'cloudflare:workers';
 import { brotliDecompressSync } from 'node:zlib';
-import site, { BUILD } from '../dist/site.js';
+import site, { BUILD, MEDIA } from '../dist/site.js';
 import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
@@ -11,9 +11,9 @@ const BURST = 90;                 // messages a phone may send at once after a s
 
 // Files are packed into the Worker as ready-compressed bytes. A free Worker gets 10 ms of CPU, so nothing is decoded here.
 // Asked for by hash they never change. A hash we do not have means the page is older or newer than this Worker.
-function page(req, url) {
+function page(req, url, env) {
   const f = site[url.pathname === '/index.html' ? '/' : url.pathname];
-  if (!f) return new Response('Not found', { status: 404 });
+  if (!f) return media(req, url, env);
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
   const want = url.searchParams.get('v');
   if (want && want !== f.tag) return new Response('Different version', { status: 409, headers: { 'Cache-Control': 'no-store' } });
@@ -23,6 +23,16 @@ function page(req, url) {
   headers.Vary = 'Accept-Encoding';
   if (!/\bbr\b/.test(req.headers.get('Accept-Encoding') || '')) return new Response(brotliDecompressSync(new Uint8Array(f.body)), { headers });      // only local testing over plain http ends up here
   return new Response(f.body, { headers: { ...headers, 'Content-Encoding': 'br' }, encodeBody: 'manual' });
+}
+
+// The film, the large icon and the link card: streamed straight from storage. Keys are hashes, so a new file can never be mixed up with an old one.
+async function media(req, url, env) {
+  const f = MEDIA[url.pathname]; if (!f) return new Response('Not found', { status: 404 });
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+  const headers = { 'Content-Type': f.type, 'Cache-Control': 'public, max-age=86400', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
+  if ((req.headers.get('If-None-Match') || '').includes(f.tag)) return new Response(null, { status: 304, headers });
+  try { const body = await env.MEDIA.get(f.key, { type: 'stream', cacheTtl: 86400 }); if (body) return new Response(body, { headers }); } catch (e) { console.error('media', e); }
+  return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
 }
 
 // Who is in a room, for the menu. One answer serves everybody for a few seconds, and a burst of questions about many rooms is
@@ -40,7 +50,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/who') return req.method === 'GET' ? who(url, env) : new Response('Method not allowed', { status: 405 });
-    if (url.pathname !== '/ws') return page(req, url);
+    if (url.pathname !== '/ws') return page(req, url, env);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
     const origin = req.headers.get('Origin');
     if (origin && URL.parse(origin)?.host !== url.host) return new Response('Wrong origin', { status: 403 });
