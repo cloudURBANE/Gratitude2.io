@@ -60,7 +60,7 @@
 <main id="menu">
   <p id="who" role="status"></p>
   <form id="form">
-    <div id="flag"><i class="rod"></i><i class="cloth"></i><label for="name" class="sr">Your ninja name</label><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Write your name"></div>
+    <div id="flag"><label for="name" class="sr">Your ninja name</label><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Write your name"></div>
     <div id="colors" role="group" aria-label="Scarf color"></div>
     <p id="msg" role="status"></p>
     <button id="go" aria-label="Play">{{PLAY}}<small id="goNote"></small></button>
@@ -80,8 +80,8 @@
 <div id="film" hidden></div>
 
 <section id="pause" class="sheet"><div>
-  <h2 aria-label="Paused">{{PAUSED}}</h2>
-  <div id="pauseTop"><button id="resume" class="main">Back to the fight</button><button id="invite" class="quiet">Invite with a link</button></div>
+  <div id="pauseHead"><h2 aria-label="Paused">{{PAUSED}}</h2>
+  <div id="pauseTop"><button id="resume" class="main">Resume</button><button id="invite" class="quiet">Invite</button><button id="quit" class="quiet">Leave match</button></div></div>
   <div class="set">
     <div id="preset" class="touchonly" role="group" aria-label="How to shoot"><button data-p="easy">Easy shooting</button><button data-p="standard">Standard</button><button data-p="pro">Pro</button></div>
     <label class="row">Aim help<input id="assist" type="checkbox"></label>
@@ -97,7 +97,6 @@
     <label class="row">Sound<input id="sound" type="checkbox"></label>
     <label class="row">Graphics<select id="gfx"><option value="auto">Auto</option><option value="high">Best looking</option><option value="low">Smoothest</option></select></label>
   </div>
-  <button id="quit" class="quiet">Leave match</button>
 </div></section>
 <section id="over" class="sheet"><div class="report">
   <p class="school">Ninja Academy report card</p><h2 id="overWave"></h2><p id="overBest"></p>

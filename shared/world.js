@@ -128,10 +128,10 @@ export const ROOF = [[-8.4, 2.6, 7.6, 20.4], [5.4, 8.4, 7.6, 20.4], [2.6, 5.4, 7
   box(0, -9, 4, 4, -1, 4, 0, { stair: true });
   for (let i = 0; i < 10; i++) box(-4 - (10 - i) * 0.8 + 0.4, -9, 0.4, 1.4, -1, (i + 1) * 0.4, 0, { stair: true });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 3.6, -9 + sz * 3.6, 0.2, 0.2, 4, 7.2);
-  box(0, -9, 5, 5, 7.2, 7.7); claim(-4, -9, 9.5);
+  box(0, -9, 5, 5, 7.2, 7.7); claim(-4, -9, 9.5); for (const [r, h] of [[4.5, 8.2], [3.6, 8.8], [2.6, 9.4], [1.5, 10.2], [0.5, 11.4]]) box(0, -9, r, r, 7.6, h);      // the roof rises to a point
   props.push({ k: 'torii', x: 0, z: 2.6, y: 0 }); cyl(-3, 2.6, 0.38, -1, 5.6); cyl(3, 2.6, 0.38, -1, 5.6); claim(-3, 2.6, 1.4); claim(3, 2.6, 1.4); claim(0, 5, 3.4);
   // Shrine building and the skeleton in the canyon
-  props.push({ k: 'shrine', x: 25.5, z: -9, y: 0, rot: 0.2 }); box(25.5, -9, 3.4, 2.6, -1, 3.2, 0.2); claim(25.5, -9, 5.2);
+  props.push({ k: 'shrine', x: 25.5, z: -9, y: 0, rot: 0.2 }); box(25.5, -9, 3.4, 2.6, -1, 3.2, 0.2); box(25.5, -9, 3.4, 1.4, 3, 4, 0.2); box(25.5, -9, 3.4, 0.4, 3.9, 4.5, 0.2); claim(25.5, -9, 5.2);
   props.push({ k: 'bones', x: 23.5, z: 21.5, y: 0, rot: 0 }); claim(23.5, 16, 8); cyl(23.5, 11.4, 1.1, -1, 1.7); cyl(23.5, 12.2, 0.95, -1, 1.5);
   for (let i = 0; i < 8; i++) { const c = 23.5 + Math.sin((i + 0.5) * 0.6) * 0.5; box(c, 15.75 + i * 1.5, 0.3, 0.76, -1, 0.75); }
   for (const s of SHRINES) { box(s.x, s.z, Math.abs(Math.sin(s.rot)) > 0.5 ? 0.4 : 0.55, Math.abs(Math.sin(s.rot)) > 0.5 ? 0.55 : 0.4, -1, 2.1); props.push({ k: 'perk', ...s, y: 0 }); claim(s.x, s.z, 2.4); }

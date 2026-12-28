@@ -16,7 +16,7 @@ export function clearance(x, z, r) {
 }
 // Landing places: feet and belly clear of anything solid, folded wings and tail clear of walls, trees and arches. The Mega Dragon is
 // too big for any of them, so it perches on the two roofs that can carry it.
-export const FOOT = 2.7, PADS = [], PERCHES = [{ x: 0, z: -9, y: 7.7, zone: 1 }, { x: 25.5, z: -9, y: clearance(25.5, -9, 2), zone: 2 }];
+export const FOOT = 2.7, PADS = [], PERCHES = [{ x: 0, z: -9, y: 11, zone: 1 }, { x: 25.5, z: -9, y: 4.5, zone: 2 }];
 {
   const gap = (c, x, z) => { const dx = x - c.x, dz = z - c.z; return c.cyl ? Math.hypot(dx, dz) - c.r : Math.hypot(Math.max(0, Math.abs(dx * c.c - dz * c.s) - c.hx), Math.max(0, Math.abs(dx * c.s + dz * c.c) - c.hz)); }, all = [];
   for (let x = -19; x < 35; x += 0.75) for (let z = -25; z < 25; z += 0.75) {
