@@ -152,7 +152,7 @@ const left = () => { const b = session.get('back'); return b && Date.now() - b.a
 function resume(b) { if (!b.solo) menu.setRoom(b.room); if (b.n > 1) view.quality('low'); start(b.solo, b.solo, true); }      // two crashes in a row: ease off the graphics
 function start(solo, cont, quiet) {
   if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = cleanName($('name').value || 'Ninja ' + (10 + Math.random() * 89 | 0)); $('name').value = name; store.set('name', name);
-  me.color = color; arms.setColor(color); outfit(); gun.shots = 0; wave = -1; hud.clearBoard(); latest = null; tips.reset();
+  me.color = color; arms.setColor(color); outfit(); gun.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; tips.reset();
   playing = true; paused = false; inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
   if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, save: cont ? store.get('solo') : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy }, onNet);
@@ -161,7 +161,7 @@ function start(solo, cont, quiet) {
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
 const playerKey = () => { let k = store.get('key'); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); store.set('key', k); } return k; };
-function leave() { net?.close(); net = null; playing = false; session.set('back', null); menu.offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); $('lost').classList.remove('on'); body.classList.remove('playing', 'paused'); withdraw(); document.exitPointerLock?.(); menu.show(); }
+function leave() { net?.close(); net = null; playing = false; snaps = []; latest = null; hud.tidy(); session.set('back', null); menu.offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); $('lost').classList.remove('on'); body.classList.remove('playing', 'paused'); withdraw(); document.exitPointerLock?.(); menu.show(); }
 function openMenu(v) { paused = v; body.classList.toggle('paused', v); inp.enabled = !v; inp.reset(); if (v) document.exitPointerLock?.(); }
 let upright = false; const hintTurn = () => $('turn').classList.toggle('on', playing && inp.touch && innerHeight > innerWidth && !upright && !G.tab && !menu.diving());
 function wire() {
