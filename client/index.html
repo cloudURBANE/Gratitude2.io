@@ -50,7 +50,7 @@
   <button data-p="standard"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500"/><path d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/></svg><b>Standard</b><small>You press FIRE. We help you aim.</small></button>
   <button data-p="pro"><svg viewBox="0 0 24 24"><path d="M22 2C18.500 9 14 13.500 9 17l-2-2C12 11 17.500 6 22 2ZM4.600 13l6.400 6.400M6.700 17.300 2.300 21.700"/></svg><b>Pro</b><small>Light help and a second FIRE button.</small></button></p><small>You can change this in the pause menu.</small></div>
 <button id="gear" aria-label="Pause and settings"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-<div id="lost"><span id="lostText">Reconnecting</span></div>
+<div id="lost"><span id="lostText">Reconnecting</span><button id="alone" class="plank hot" hidden></button></div>
 
 <div id="stage" aria-hidden="true"><i class="stars"></i><i class="sun"></i><!--FAR--><!--MID--><!--NEAR--><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="em"></i><i class="sweep"></i></div>
 <div id="loading"><span id="loadmsg"></span>
@@ -111,14 +111,16 @@
 <script>
 // Runs even when the game file never arrives, so nobody is left staring at a loading bar.
 (function () {
-  var last = Date.now(), box = document.getElementById('loading'), n = 0; window.beat = function () { last = Date.now(); };
+  var last = Date.now(), t0 = last, box = document.getElementById('loading'), n = 0, pend = 1, ran = 0, u = new URL(location.href), slow = u.searchParams.has('new') ? 60000 : 10000; window.beat = function (k) { last = Date.now(); if (!ran) ran = 1, pend = 0; pend += k || 0; };
+  // A newer game that does not arrive gives way to the complete one saved on this phone
+  function old() { clearInterval(w); u.searchParams.delete('new'); u.searchParams.set('saved', 1); location.replace(u); }
   try { n = +sessionStorage.getItem('nvd.tries') || 0; } catch (e) { n = 9; }
-  function stuck(t) { if (document.getElementById('retry')) return; document.body.classList.add('logo2', 'stuck'); box.firstElementChild.textContent = t; var b = document.createElement('button'); b.id = 'retry'; b.className = 'plank hot'; b.textContent = 'Try again'; b.onclick = function () { location.reload(); }; box.append(b); }
-  window.bootFail = function (t) { if (n < 2 && !window.SOLO_ONLY) { try { sessionStorage.setItem('nvd.tries', n + 1); setTimeout(function () { location.reload(); }, 600 + n * 1500); return; } catch (e) {} } stuck(t || 'The game did not finish loading. Check your connection.'); };
+  function stuck(t) { if (document.getElementById('retry')) return; document.body.classList.add('logo2', 'stuck'); box.firstElementChild.textContent = t; var b = document.createElement('button'); b.id = 'retry'; b.className = 'plank hot'; b.textContent = 'Try again'; b.onclick = function () { u.searchParams.delete('saved'); location.replace(u); }; box.append(b); }
+  window.bootFail = function (t) { if (window.hasSaved) return old(); if (n < 2 && !window.SOLO_ONLY) { try { sessionStorage.setItem('nvd.tries', n + 1); setTimeout(function () { location.reload(); }, 600 + n * 1500); return; } catch (e) {} } stuck(t || 'The game did not finish loading. Check your connection.'); };
   window.bootStop = function (t) { clearInterval(w); stuck(t); };
-  window.bootDone = function () { clearInterval(w); try { sessionStorage.removeItem('nvd.tries'); } catch (e) {} };
+  window.bootDone = function () { clearInterval(w); try { sessionStorage.removeItem('nvd.tries'); if (/[?&](new|saved)=/.test(location.search)) { u.searchParams.delete('new'); u.searchParams.delete('saved'); history.replaceState(null, '', u); } } catch (e) {} };
   setTimeout(function () { document.body.classList.add('logo2'); }, 4200);      // the title has had its moment: on to the classroom while the rest arrives
-  var w = setInterval(function () { if (Date.now() - last > 20000) stuck('This is taking a while. Your connection may be slow.'); }, 1000);
+  var w = setInterval(function () { var d = Date.now(); if (window.hasSaved && pend > 0 && (d - t0 > slow || d - last > 6000)) old(); else if (Date.now() - last > 20000) stuck('This is taking a while. Your connection may be slow.'); }, 1000);
 })();
 </script>
 <script type="module" src="game.js" onerror="bootFail()"></script>

@@ -9,12 +9,12 @@ export const A = { mesh: {}, meta: null };
 const inline = () => window.ASSETS;                          // the single-file build carries its assets with it
 // One download. Gives up when nothing has arrived for a while, not when it is merely slow.
 async function grab(url) {
-  const stop = new AbortController(); let t; const arm = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), 12000); window.beat?.(); }; arm();
+  const stop = new AbortController(); let t; const arm = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), 12000); window.beat?.(); }; arm(); window.beat?.(1);
   try {
     const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw Object.assign(new Error(url + ' ' + r.status), { stale: r.status === 409 });
     const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); arm(); if (done) break; parts.push(value); n += value.length; }
     const out = new Uint8Array(n); n = 0; for (const p of parts) { out.set(p, n); n += p.length; } return out.buffer;
-  } finally { clearTimeout(t); }
+  } finally { clearTimeout(t); window.beat?.(-1); }
 }
 const bytes = async (name, step) => {
   let b; if (inline()) b = Uint8Array.from(atob(inline()[name]), c => c.charCodeAt(0)).buffer;
