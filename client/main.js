@@ -13,7 +13,7 @@ import { KINDS, FIRST_DRAGON, ELEMENTS, cleanName } from '../shared/sim.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, TURRET_AT, raycast, clamp, lerp, angDiff } from '../shared/world.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
-const NICE = { teacher: 'Teacher', sub: 'Substitute', principal: 'Principal', bot: 'Robot', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON' };
+const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON' };
 const SOLO_ONLY = !!window.SOLO_ONLY;
 
 let view, arms, inp;

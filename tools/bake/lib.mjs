@@ -4,7 +4,7 @@ import { MeshoptSimplifier as MS } from 'meshoptimizer';
 import { readFileSync } from 'node:fs';
 await MS.ready;
 export const L = { sand: 0, crack: 1, cliff: 2, block: 3, plaster: 4, wood: 5, rust: 6, floor: 7, cloth: 8, leather: 9, scales: 10, steel: 11, cactus: 12, bone: 13, pistol: 14, rifle: 15, rifle2: 16, katana: 17, barrel: 18, crate: 19, chest: 20, boulder: 21, milcrate: 22, trunk: 23 };
-export const GLOW = 1, TEAM = 2, LAMP = 3;                // flags: creature glow colour, player colour, emits its own tint
+export const GLOW = 1, TEAM = 2, LAMP = 3, PAINT = 4;     // flags: creature glow colour, player colour, emits its own tint, keeps its own tint whatever the creature's palette
 export const TILE = [3.2, 2.6, 6, 3, 3.2, 1.7, 2, 3.4, 0.4, 0.6, 0.34, 0.28, 0.24, 0.8];
 export const V = {
   add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],

@@ -102,7 +102,7 @@ function shoot(h, inp, view, net, on) {
     if (!c.hits.length && c.wall < 159 && !g.blast) view.impact(...end, d);
     if (g.blast) setTimeout(() => net.send(['x', ...end.map(v => Math.round(v * 100) / 100)]), last / 62 * 1000);
   }
-  let top = 0; for (const [e, v] of tally) { net.send(['h', e.id, v.crit, h.code, v.n]); e.hit = 1; e.shown = 3; top = Math.max(top, v.crit ? 2 : 1); } if (top) on.mark(top === 2 ? 'head' : 'body');
+  let top = 0; for (const [e, v] of tally) { net.send(['h', e.id, v.crit, h.code, v.n]); e.hit = 1; e.head = v.crit; e.shown = 3; top = Math.max(top, v.crit ? 2 : 1); } if (top) on.mark(top === 2 ? 'head' : 'body');
   // Recoil: a small climb with a repeatable wander, and it settles back by itself.
   const [ku, ks] = g.kick, calm = ads ? 0.8 : 1, first = g.auto && gun.run < 4 ? 0.75 : 1; rec.gp += ku * calm * first; rec.gy += (Math.sin(gun.run * 0.62) * ks * 0.7 + (Math.random() - 0.5) * ks) * calm;
   gun.kickV += clamp(ku * 90, 0.45, 2.4); gun.twist += (Math.random() - 0.5) * clamp(ku * 6, 0.04, 0.16); gun.bloom = Math.min(1, gun.bloom + (g.auto ? 0.13 : 0.5)); if (ku > 0.02) fx.shake = Math.max(fx.shake, 0.2); snd.shot(g.id, 0, h.up);
