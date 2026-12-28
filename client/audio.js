@@ -11,15 +11,20 @@ export function unlock() {
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const w = ac.createBufferSource(), wf = ac.createBiquadFilter(), wg = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); w.buffer = noiseBuf; w.loop = true; wf.type = 'bandpass'; wf.frequency.value = 320; wf.Q.value = 0.9; wg.gain.value = 0.05; lfo.frequency.value = 0.11; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(wg.gain); w.connect(wf); wf.connect(wg); wg.connect(out); w.start(); lfo.start(); wind = wg;
     const o = ac.createOscillator(), of = ac.createBiquadFilter(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = 60; of.type = 'lowpass'; of.frequency.value = 900; og.gain.value = 0; o.connect(of); of.connect(og); og.connect(out); o.start(); whir = { o, og };
-    drum = setInterval(music, 90);
+    drum = setInterval(music, 90); mind();
   }
   if (ac.state !== 'running') ac.resume().catch(() => {});
 }
+// iOS stops the sound for a call, Siri, the lock screen or unplugged headphones, and only lets it back on after a touch. Now and then it claims to be running while its clock stands still.
+const revive = () => { if (ac && ac.state !== 'running' && ac.state !== 'closed' && !document.hidden) ac.resume().catch(() => {}); };
+const mind = () => { for (const n of ['touchend', 'click', 'keydown']) addEventListener(n, revive, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend().catch(() => {}); else revive(); }); };
+let clock = -1, still = 0; const pulse = () => { if (document.hidden || ac.state !== 'running') return; still = ac.currentTime === clock ? still + 1 : 0; clock = ac.currentTime; if (still > 14) { still = 0; ac.suspend().then(() => ac.resume()).catch(() => {}); } };
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.8 : 0; }
 export function setHeat(v) { heat = v; }
 export const bus = () => ac && { ac, out, noise: noiseBuf };      // for score.js
 let echo = false;
-export function spin(v) { if (!whir) return; whir.og.gain.setTargetAtTime(v * 0.13, ac.currentTime, 0.04); whir.o.frequency.setTargetAtTime(50 + v * 190, ac.currentTime, 0.05); }
+let spun = 0; export function spin(v) { if (!whir || v === spun) return; spun = v;      // only changes: a lasting node remembers every one it was ever sent
+  whir.og.gain.setTargetAtTime(v * 0.13, ac.currentTime, 0.04); whir.o.frequency.setTargetAtTime(50 + v * 190, ac.currentTime, 0.05); }
 const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
 function hiss(t, d, vol, type, f0, f1, q = 0.8, at = 0.002) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, at, vol, d); s.connect(f); f.connect(g); g.connect(out); if (echo) g.connect(wet); s.start(t, Math.random()); s.stop(t + d + 0.1); }
 function tone(t, d, vol, type, f0, f1, at = 0.002) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); env(g, t, at, vol, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.1); }
@@ -73,7 +78,7 @@ function build() {
   const lane = (list, n, to) => { for (let i = 0; i < n; i++) { const g = ac.createGain(); g.connect(to); list.push({ g, s: null }); } }, comp = ac.createDynamicsCompressor(), soft = ac.createWaveShaper(), far = ac.createBiquadFilter(), c = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2; c[i] = Math.tanh(x * 1.1) * 0.97; }
   comp.threshold.value = -13; comp.ratio.value = 3.5; comp.knee.value = 8; comp.attack.value = 0.004; comp.release.value = 0.09; soft.curve = c; const trim = ac.createGain(); trim.gain.value = 0.62; far.type = 'lowpass'; far.frequency.value = 1900; far.Q.value = 0.4; far.connect(out); lane(near, 7, out); lane(away, 5, far); out.disconnect(); out.connect(comp); comp.connect(trim); trim.connect(soft); soft.connect(ac.destination); rig = { n: 0, f: 0, k: 0 };
 }
-function voice(b, t, vol, rate, far) { if (!rig) build(); const list = far ? away : near, L = list[(far ? rig.f++ : rig.n++) % list.length], s = ac.createBufferSource(); if (L.s) try { L.s.stop(t); } catch {} L.s = s; s.buffer = b; s.playbackRate.value = rate; L.g.gain.setValueAtTime(vol, t); s.connect(L.g); s.start(t); s.stop(t + b.duration / rate + 0.02); }
+function voice(b, t, vol, rate, far) { if (!rig) build(); const list = far ? away : near, L = list[(far ? rig.f++ : rig.n++) % list.length], s = ac.createBufferSource(); if (L.s) try { L.s.stop(t); } catch {} L.s = s; s.buffer = b; s.playbackRate.value = rate; L.g.gain.cancelScheduledValues(0); L.g.gain.setValueAtTime(vol, t); s.connect(L.g); s.start(t); s.stop(t + b.duration / rate + 0.02); }
 const foley = (k, vol) => voice(piece(k), ac.currentTime, vol, 0.95 + Math.random() * 0.1);
 export function inside(v) { hall = v; }
 let shotAt = 0;
@@ -95,6 +100,7 @@ export function play(name, dist = 0) {
 // Taiko loop. Heat (0 to 1) adds hits as the fight builds.
 let next = 0;
 function music() {
+  pulse();
   if (!ac || ac.state !== 'running' || !on || heat <= 0) { next = 0; return; }
   if (next < ac.currentTime) next = ac.currentTime + 0.05;
   while (next < ac.currentTime + 0.2) { const b = beat++ % 16, big = b === 0 || b === 6 || b === 10, small = heat > 0.4 && (b === 3 || b === 8 || b === 13 || b === 14); if (big) tone(next, 0.32, 0.3, 'sine', 95, 42); if (small) tone(next, 0.13, 0.16, 'sine', 190, 105); if (heat > 0.8 && b % 2) hiss(next, 0.03, 0.05, 'highpass', 5000, 5000); next += 0.155; }

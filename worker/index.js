@@ -7,7 +7,7 @@ import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
 const HOLD = 300000;              // how long a match waits for phones that locked, crashed or lost signal
-const BURST = 90;                 // messages a phone may send at once after a stall; it refills at 12 a tick
+const BURST = 200;                // messages a phone may send at once after a stall: five seconds of 20 positions and 18 shots; it refills at 12 a tick
 
 // Files are packed into the Worker as ready-compressed bytes. A free Worker gets 10 ms of CPU, so nothing is decoded here.
 // Asked for by hash they never change. A hash we do not have means the page is older or newer than this Worker.

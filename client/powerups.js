@@ -82,7 +82,7 @@ export class PowerUps {
     for (const o of list) { let q = this.items.get(o[0]); if (!q) { const [, x, y, z, k, t] = o, h = 0.9, n = LOW ? [0, 0] : [clamp((ground(x + h, z, y + 0.6) - ground(x - h, z, y + 0.6)) / (2 * h), -0.5, 0.5), clamp((ground(x, z + h, y + 0.6) - ground(x, z - h, y + 0.6)) / (2 * h), -0.5, 0.5)]; this.items.set(o[0], q = { id: o[0], x, y, z, k, n, left: t, age: t >= LIFE - 1 ? 0 : 9, spin: R() * 6, hop: 0, flash: 0 }); } if (abs(q.left - o[5] + 0.5) > 0.9) q.left = o[5] - 0.5; q.seen = m; }
     for (const q of this.items.values()) if (q.seen !== m) { this.items.delete(q.id); if (q.left > 1.6) this.last[q.k] = q; else this.fade(q); } this.insta = m ? m.m[8] : 0;
   }
-  clear() { this.items.clear(); this.fly.length = this.bursts.length = this.bits.length = 0; this.nuke = null; this.insta = this.white = 0; this.slash = 9; this.edge[3] = 0; }
+  clear() { this.items.clear(); this.last.length = this.fly.length = this.bursts.length = this.bits.length = 0; this.nuke = null; this.insta = this.white = 0; this.slash = 9; this.edge[3] = 0; }
   fade(q) { for (let i = 0; i < 8; i++) this.v.fx.add(q.x + (R() - 0.5) * 0.5, q.y + 0.5 + R() * 0.5, q.z + (R() - 0.5) * 0.5, 0, 0.8 + R(), 0, COL[q.k], 0.12, 0.6, {}); }
   // A flare any reward may use: the mystery box, the altars and the forge look like the pickups do
   burst(x, y, z, col, s = 1) { if (this.bursts.length > 4) this.bursts.shift(); this.bursts.push({ x, y, z, c: col, t: 0, s }); this.v.fx.burst(x, y + 0.8, z, LOW ? 8 : 20, 6 * s, col, 0.13, 0.7, { grav: 5, kind: SPARK }); this.v.fx.add(x, y + 0.8, z, 0, 0, 0, col.map(v => v * 0.8 + 0.2), 3.2 * s, 0.22, { grow: 2 }); }

@@ -17,6 +17,8 @@ let bannerAt = -9e9, crowd = false; export const quiet = () => !crowd && perform
 export function banner(big, small = '', cls = '') { bannerAt = performance.now(); text('bigtext', big); text('smalltext', small); pop('banner', 'show ' + cls); }
 export function feed(parts) { const d = document.createElement('div'); for (const [t, c] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; d.append(s); } $('feed').prepend(d); while ($('feed').children.length > 4) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 4500); }
 export function money(n) { const el = document.createElement('i'); el.textContent = (n > 0 ? '+' : '') + n; el.className = n > 0 ? 'up' : 'dn'; el.style.setProperty('--x', (18 + Math.random() * 50 | 0) + 'px'); el.style.setProperty('--y', (-30 + Math.random() * 46 | 0) + 'px'); $('cash').append(el); if ($('cash').children.length > 9) $('cash').children[1].remove(); setTimeout(() => el.remove(), 1000); }
+// Everything that plays once would play again when the screen comes back for the next match
+export function tidy() { for (const id of ['banner', 'powerBig', 'hit', 'round']) $(id)?.setAttribute('class', ''); for (const id of ['feed', 'dirs']) $(id).textContent = ''; powerIcons([0, 0, 0, 0, 0]); crowd = false; tog('hud', 'crowd', false); bannerAt = -9e9; }
 export function hurtFrom(sx, sz) { const a = Math.atan2(sx - me.x, -(sz - me.z)) + me.yaw, el = document.createElement('i'); el.style.transform = `rotate(${a}rad)`; $('dirs').append(el); setTimeout(() => el.remove(), 1100); }
 
 // Round tally: scratched strokes to five, then numerals, like chalk on a cell wall.
