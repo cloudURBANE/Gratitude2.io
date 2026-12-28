@@ -25,7 +25,7 @@ const image = b => createImageBitmap(new Blob([b], { type: 'image/webp' }));
 const pixels = (im, x, y, w, h, W = w, H = h) => { const c = pixels.c ||= document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y, w, h, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
 const rest = () => new Promise(r => setTimeout(r));
 
-export async function load(progress, size) {
+export async function load(progress, size, upload) {
   let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (8 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky'].map(s => s + '.webp');
   const [bin, ...files] = await Promise.all(['world.bin', ...names].map(q => bytes(q, step)));
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
@@ -36,19 +36,23 @@ export async function load(progress, size) {
     const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; A.mesh[name] = g;
   }
-  const S = size, px = S * S * 4, col = new Uint8Array(px * LAYERS), nrm = new Uint8Array(px * LAYERS);
-  // Unpacked, each sheet is 25 MB. One at a time, or Safari closes the tab on phones with 2 GB. In slices, so the page stays alive.
-  for (let k = 0; k < 5; k++) {
-    const im = await image(files[k]); files[k] = null; const to = k % 4 ? nrm : col, c = [0, 0, 1, 2, 3][k];
-    for (let l = 0; l < LAYERS; l++) {
-      const d = pixels(im, l % COLS * CELL, (l / COLS | 0) * CELL, CELL, CELL, S, S), o = l * px;
-      if (k) for (let i = 0; i < px; i += 4) to[o + i + c] = d[i]; else for (let i = 0; i < px; i += 4) { col[o + i] = d[i]; col[o + i + 1] = d[i + 1]; col[o + i + 2] = d[i + 2]; nrm[o + i + 3] = 255; }
-      step(0.2); if (l % 8 === 7) await rest();
+  const S = size, px = S * S * 4;
+  const arr = (data, an) => { const t = new THREE.DataArrayTexture(data, S, S, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; upload(t); return t; };
+  // Unpacked, each sheet is 25 MB and so is each finished array on an iPad. One sheet and one array at a time, or Safari closes the tab on phones with 2 GB. In slices, so the page stays alive.
+  const stack = async (sheets, an) => {                       // [sheet, channel it goes to]; the first one may bring all three colours
+    const to = new Uint8Array(px * LAYERS).fill(255);
+    for (const [k, c] of sheets) {
+      const im = await image(files[k]); files[k] = null;
+      for (let l = 0; l < LAYERS; l++) {
+        const d = pixels(im, l % COLS * CELL, (l / COLS | 0) * CELL, CELL, CELL, S, S), o = l * px;
+        if (c < 0) for (let i = 0; i < px; i += 4) { to[o + i] = d[i]; to[o + i + 1] = d[i + 1]; to[o + i + 2] = d[i + 2]; } else for (let i = 0; i < px; i += 4) to[o + i + c] = d[i];
+        step(0.2); if (l % 8 === 7) await rest();
+      }
+      im.close();
     }
-    im.close();
-  }
-  const arr = (data, an) => { const t = new THREE.DataArrayTexture(data, S, S, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
-  U.uAlb.value = arr(col, 4); U.uNrm.value = arr(nrm, 2);
+    const t = arr(to, an); await rest(); return t;
+  };
+  U.uAlb.value = await stack([[0, -1], [4, 3]], 4); U.uNrm.value = await stack([[1, 0], [2, 1], [3, 2]], 2);
   const V = M.vol, lm = await image(files[5]), li = pixels(lm, 0, 0, V.nx * 3, V.nz * 6), cells = V.nx * V.ny * V.nz, a = new Uint8Array(cells * 4), b = new Uint8Array(cells * 4), W = V.nx * 3;
   for (let k = 0; k < V.ny; k++) for (let j = 0; j < V.nz; j++) for (let i = 0; i < V.nx; i++) { const q = (i + V.nx * (j + V.nz * k)) * 4, p = (((k / 3 | 0) * V.nz + j) * W + (k % 3) * V.nx + i) * 4, r = p + V.nz * 3 * W * 4; for (let m = 0; m < 3; m++) { a[q + m] = li[p + m]; b[q + m] = li[r + m]; } a[q + 3] = b[q + 3] = 255; }
   const vol = d => { const t = new THREE.Data3DTexture(d, V.nx, V.nz, V.ny); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uVol.value = vol(a); U.uDir.value = vol(b); A.vol = a;

@@ -11,7 +11,7 @@ const norm = v => { const l = hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l
 export class Batch {                                         // all creatures of one kind, one draw call. `far` draws the light version; shadows always do
   constructor(name, max, scene, shadow, far) {
     const rig = this.rig = A.meta.rigs[name].map(([a, b, up]) => { const z = norm(sub(b, a)), x = norm(cross(up, z)), y = cross(z, x); return { a, len: len(a, b), x, y, z }; }); this.w = 4 + rig.length * 3; this.data = new Float32Array(this.w * max * 4); this.max = max;
-    this.tex = new THREE.DataTexture(this.data, this.w, max, THREE.RGBAFormat, THREE.FloatType); const base = geo(name), make = index => { const g = new THREE.InstancedBufferGeometry(); g.index = index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.instanceCount = 0; return g; }, light = base.far || base.index, g = this.g = make(far ? light : base.index), sg = this.sg = far || light === base.index ? g : make(light);
+    this.tex = new THREE.DataTexture(this.data, this.w, max, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; this.tex.onUpdate = () => { this.tex.onUpdate = null; this.sent = true; }; const base = geo(name), make = index => { const g = new THREE.InstancedBufferGeometry(); g.index = index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); g.instanceCount = 0; return g; }, light = base.far || base.index, g = this.g = make(far ? light : base.index), sg = this.sg = far || light === base.index ? g : make(light);
     this.mesh = new THREE.Mesh(g, material(name, { SKIN: '' }, { uBones: { value: this.tex } })); this.mesh.frustumCulled = false; scene.add(this.mesh); this.cast = new THREE.Mesh(sg, depthOf(name, { SKIN: '' }, { uBones: { value: this.tex } })); this.cast.frustumCulled = false; shadow.add(this.cast);
   }
   begin() { this.n = 0; }
@@ -20,7 +20,7 @@ export class Batch {                                         // all creatures of
     const q = this.rig[i]; let zx = b[0] - a[0], zy = b[1] - a[1], zz = b[2] - a[2]; const l = hypot(zx, zy, zz) || 1e-6; zx /= l; zy /= l; zz /= l; let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx; const k = 1 / (hypot(xx, xy, xz) || 1e-6); xx *= k; xy *= k; xz *= k; const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx, s = l / q.len, X = q.x, Y = q.y, Z = q.z, A = q.a, D = this.data; let o = (r * this.w + 4 + i * 3) * 4;
     for (let k = 0; k < 3; k++) { const p = (k === 0 ? xx : k === 1 ? xy : xz) * S, u = (k === 0 ? yx : k === 1 ? yy : yz) * S, w = (k === 0 ? zx : k === 1 ? zy : zz) * s, m0 = p * X[0] + u * Y[0] + w * Z[0], m1 = p * X[1] + u * Y[1] + w * Z[1], m2 = p * X[2] + u * Y[2] + w * Z[2]; D[o++] = m0; D[o++] = m1; D[o++] = m2; D[o++] = a[k] - m0 * A[0] - m1 * A[1] - m2 * A[2]; }
   }
-  end() { this.g.instanceCount = this.sg.instanceCount = this.n; this.mesh.visible = this.cast.visible = this.n > 0; if (this.n) this.tex.needsUpdate = true; }
+  end() { this.g.instanceCount = this.sg.instanceCount = this.n; this.mesh.visible = this.cast.visible = this.n > 0; if (this.n) { if (this.sent) this.tex.image.height = this.n; this.tex.needsUpdate = true; } }      // after the first time only the rows in use are sent
 }
 // Two-segment limb: where does the elbow go?
 export function bend(a, c, l1, l2, pole) { let d = sub(c, a), D = hypot(...d); const M = (l1 + l2) * 0.995; if (D > M) { d = d.map(v => v * M / D); D = M; c[0] = a[0] + d[0]; c[1] = a[1] + d[1]; c[2] = a[2] + d[2]; } const u = [d[0] / D, d[1] / D, d[2] / D], x = clamp((l1 * l1 - l2 * l2 + D * D) / (2 * D), -l1, l1), h = Math.sqrt(max(0, l1 * l1 - x * x)), k = dot(pole, u), p = norm([pole[0] - u[0] * k, pole[1] - u[1] * k, pole[2] - u[2] * k]); return [a[0] + u[0] * x + p[0] * h, a[1] + u[1] * x + p[1] * h, a[2] + u[2] * x + p[2] * h]; }
@@ -92,7 +92,7 @@ export class Zoo {
   }
   frame(dt, t, enemies, ninjas, eye, team, guns, onThud) {
     for (const b of this.all) b.begin(); this.halos.begin(); this.globes.begin(); this.eye = eye; const spots = [], order = this.order; order.length = 0; for (const e of enemies.values()) if (!e.dragon) order.push(e); for (const e of this.dead) if (!e.dragon) order.push(e);
-    for (const e of order) { e.d = (e.x - eye.x) ** 2 + (e.z - eye.z) ** 2 + (e.dead ? 9 : 0); e.close = false; } order.sort(nearer); for (let i = 0; i < min(order.length, LOW ? 3 : CLOSE); i++) order[i].close = order[i].d < 200;
+    for (const e of order) { e.d = (e.x - eye.x) ** 2 + (e.z - eye.z) ** 2 + (e.dead ? 9 : 0); e.close = false; } order.sort(nearer); for (let i = 0; i < min(order.length, LOW ? 2 : CLOSE); i++) order[i].close = order[i].d < 200;
     for (const e of enemies.values()) {
       e.hit = max(0, e.hit - dt * 7); e.shown = max(0, e.shown - dt);
       if (e.dragon) { const P = e.P = poseDragon(e, dt, t, eye), h = e.sph = [], z = e.size, s = (p, r, c = 0) => h.push([p[0], p[1], p[2], r, c]); s(mid(P[0], P.head, 0.35), 0.62 * z, 1); s(P[1], 0.45 * z); s(P[2], 0.5 * z); s(P[4], 0.98 * z); s(P[5], 0.8 * z); s(P[7], 0.4 * z); for (const w of P.wing) { s(w.e, 0.6 * z); s(mid(w.e, w.t[1], 0.4), 0.85 * z); } }

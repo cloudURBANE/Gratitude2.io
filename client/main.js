@@ -37,10 +37,17 @@ function onNet(m) {
   else if (m.t === 'full') { leave(); say(`That room is full (${m.max} ninjas).`); }
   else if (m.t === 'bye') { leave(); say('You left the match, or opened it somewhere else.'); }
 }
-let wave = -1;
+let wave = -1, told = false;
+// Empty pockets, full pistol. The start of every match, the second one in the same room too.
+function outfit() {
+  Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, next: 0, reload: 0, swap: 0, ads: 0, run: 0, bloom: 0, blade: 0, spin: 0, queued: false }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); fx.shake = 0;
+  Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0, open: 0, slow: 0, dash: 0, dashCd: 0, eyeOff: 0, land: 0 }); told = false;
+}
+function report(a) { told = true; text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]); }
 function onSnap(m) {
   if (!net) return; const o = net.solo ? 0 : m.T - performance.now(); clockOff = clockOff === null || o > clockOff ? o : clockOff + (o - clockOff) * 0.02;
   latest = m; m.pm = new Map(m.p.map(p => [p[0], p])); m.em = new Map(m.e.map(e => [e[0], e])); snaps.push(m); if (snaps.length > 12) snaps.shift();
+  if (m.w < 1 && wave > 0) { outfit(); spawnMe(); }      // played again: the gates are shut, so back to the bunker with everyone
   me.open = m.m[0]; me.boards = m.m[1]; view.sync(m); me.turret = m.m[7] === me.id;
   const p = m.pm.get(me.id);
   if (p) {
@@ -53,7 +60,7 @@ function onSnap(m) {
   for (const q of [...view.enemies.values()]) if (q.id > 0 && !m.em.has(q.id)) view.gone(q);
   if (m.w !== wave) { wave = m.w; hud.round(m.w); } if (p && inp.touch && !menu.diving() && !$('chalk').classList.contains('on')) offerPreset(me.hp < me.maxHp);
   tog('downed', 'on', me.down > 0 && m.ph !== 'over'); if (me.down) { text('downText', net.solo || m.p.length < 2 ? `Back up in ${Math.ceil(me.down)}. Self revives left: ${Math.max(0, me.lives)}` : me.rev > 0 ? 'Getting revived' : `A teammate can revive you. Respawn in ${Math.ceil(me.down)}`); sty('revfill', 'transform', `scaleX(${me.rev})`); }
-  const over = m.ph === 'over'; tog('over', 'on', over); if (over) text('overTimer', `New match in ${Math.ceil(m.tm)}`);
+  const over = m.ph === 'over'; tog('over', 'on', over); if (over && !told) report(m.w); if (over) text('overTimer', `New match in ${Math.ceil(m.tm)}`);
   let hurt = null; if (!me.down) for (const q of m.p) if (q[0] !== me.id && q[11] > 0 && Math.hypot(q[1] - me.x, q[3] - me.z) < 2.4) hurt = q; tog('reviving', 'on', !!hurt); if (hurt) { text('revName', 'Reviving ' + (roster.get(hurt[0])?.[1] || 'ninja')); sty('revbar', 'transform', `scaleX(${hurt[12]})`); }
   snd.setHeat(m.ph === 'fight' ? (view.enemies.size > 9 ? 0.9 : view.enemies.size > 3 ? 0.6 : 0.3) : 0.1);
 }
@@ -75,7 +82,7 @@ function event(v) {
   else if (t === 'W') { snd.play('gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner('Hold the bunker', 'Rebuild windows, earn points, open the gates'); }
   else if (t === 'C') snd.play('clear');
   else if (t === '10') { banner('Round 10', 'Death Machine for everyone. The tower turret is live.', 'red'); sting('death'); }
-  else if (t === 'O') { text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); snd.play('down'); const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]); }
+  else if (t === 'O') { report(a); snd.play('down'); }
   else if (t === 'G') { const p = POWER[b]; view.power.take(b, a, mine, $('cash')); powerPop(b); sting(p.id, mine ? 0 : 9); banner(p.name, p.id === 'death' ? mine ? 'Hold fire, it never runs out' : nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'death' && mine) gun.spin = 0; }
   else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (KINDS[b] === 'mega' ? 0.4 : 1)); else voice(KINDS[b], 'wind', far(c, d, e)); }
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
@@ -145,7 +152,7 @@ const left = () => { const b = session.get('back'); return b && Date.now() - b.a
 function resume(b) { if (!b.solo) menu.setRoom(b.room); if (b.n > 1) view.quality('low'); start(b.solo, b.solo, true); }      // two crashes in a row: ease off the graphics
 function start(solo, cont, quiet) {
   if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = cleanName($('name').value || 'Ninja ' + (10 + Math.random() * 89 | 0)); $('name').value = name; store.set('name', name);
-  me.color = color; arms.setColor(color); Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, reload: 0, swap: 0, ads: 0, shots: 0, blade: 0, spin: 0 }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0 }); wave = -1; hud.clearBoard(); latest = null; tips.reset();
+  me.color = color; arms.setColor(color); outfit(); gun.shots = 0; wave = -1; hud.clearBoard(); latest = null; tips.reset();
   playing = true; paused = false; inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
   if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, save: cont ? store.get('solo') : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy }, onNet);
@@ -166,7 +173,7 @@ function wire() {
   $('upright').onclick = () => { upright = true; hintTurn(); }; const fit = () => { view.resize(); hintTurn(); }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => { session.set('bye', document.hidden ? 1 : 0); if (!document.hidden) { last = performance.now(); net?.wake(); if (playing) { snd.unlock(); awake(); } } else { inp.reset(); if (playing && net?.solo) openMenu(true); } });
   // Safari takes the graphics away when memory runs out. Start afresh, but do not go round in circles.
-  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); if (gone) return; const n = (session.get('lost') || 0) + 1; session.set('lost', n); if (n > 4) { session.set('lost', 0); net?.close(); body.classList.remove('ready', 'playing'); $('loading').textContent = 'This phone ran out of graphics memory. Close other tabs and apps, then open the game again.'; } else comeBack(); });
+  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); if (gone) return; const n = (session.get('lost') || 0) + 1; session.set('lost', n); if (n > 4) { session.set('lost', 0); if (playing) leave(); menu.hide(); body.classList.remove('ready', 'show3d', 'logo2'); window.bootStop('This phone ran out of graphics memory. Close other tabs and apps, then try again.'); } else comeBack(); });
   addEventListener('pagehide', e => { session.set('bye', 1); if (!e.persisted) { gone = true; view.r.forceContextLoss(); } }); addEventListener('pageshow', () => session.set('bye', 0));      // hand the memory back at once, or a reload needs room for two games
 }
 async function boot() {
