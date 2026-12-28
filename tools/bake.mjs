@@ -2,7 +2,9 @@
 import { writeFileSync, mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { naga, serpent, dragon, ninja, hand } from './bake/creatures.mjs';
+import { naga, serpent, dragon, ninja } from './bake/creatures.mjs';
+import { hand } from './bake/hands.mjs';
+import { shell } from './bake/pistol.mjs';
 import { guns } from './bake/guns.mjs';
 import { scene, LAMPS } from './bake/scene.mjs';
 import { gltf, xform, L } from './bake/lib.mjs';
@@ -17,6 +19,6 @@ else { const L = await bake(stat.map(k => world[k]), LAMPS, 96); log('light'); w
 const all = { ...world }, meta = { vol: VOL, sun: SUN, sunc: SUNC, lamps: LAMPS, rigs: {}, guns: {} };
 for (const [n, f] of Object.entries({ naga, viper: () => serpent(false), cobra: () => serpent(true), dragon, ninja: () => ninja(dir) })) { const c = f(); all[n] = c.mesh; meta.rigs[n] = c.bones.map(b => [b.a, b.b, b.up].map(v => v.map(x => Math.round(x * 1e4) / 1e4))); }
 all.katana = gltf(dir, 'antique_katana_01', /./, { antique_katana_01: L.katana }, 1100, xform([0, 0, 0], [-Math.PI / 2, 0, 0]));
-all.handR = hand(false); all.handL = hand(true); for (const [id, g] of Object.entries(guns(dir))) { const { g: a, s, m, ...rest } = g; all[id] = a; if (s) all[id + '_s'] = s; if (m) all[id + '_m'] = m; meta.guns[id] = rest; } log('models');
+all.handR = hand('R'); all.handC = hand('C'); all.handL = hand('L'); all.shell = shell(undefined, false, 9); for (const [id, g] of Object.entries(guns(dir))) { const { g: a, s, m, ...rest } = g; all[id] = a; if (s) all[id + '_s'] = s; if (m) all[id + '_m'] = m; meta.guns[id] = rest; } log('models');
 const size = writeWorld(root + 'assets/world.bin', meta, all); log('world.bin', size, 'KB brotli');
 try { log('light.webp', statSync(root + 'assets/light.webp').size >> 10, 'KB'); } catch {}

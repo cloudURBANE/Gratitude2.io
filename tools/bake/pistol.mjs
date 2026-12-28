@@ -148,5 +148,5 @@ export function shell(m = new Part(), live, seg = 12) { m.turn([[4.45, -9.5], [4
 
 export function pistol() {
   const g = frame(3000); trim(g); barrel(g); const s = slide(), m = magazine(); for (const q of [g, s, m]) q.fine = true;
-  return { g, s, m, sight: SIGHT * MM, muzzle: [0, 0, -0.131], port: [0.012, 0.007, -0.018], right: [0, -0.066, 0.045], left: [-0.004, -0.058, 0.02], cup: true, travel: 0.037, down: [0, AX[0], AX[1]] };
+  return { g, s, m, sight: SIGHT * MM, muzzle: [0, 0, -0.131], port: [0.012, 0.007, -0.018], right: [0, -0.066, 0.045], left: [0, -0.066, 0.045], cup: true, travel: 0.037, down: [0, AX[0], AX[1]] };
 }

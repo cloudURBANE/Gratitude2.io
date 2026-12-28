@@ -48,7 +48,7 @@ def pistol():
     edge = np.minimum(v, 1 - v) * (s1 - s0); wear = smooth(0.50, 0.68, chip * 0.42 + fine * 0.2 + 0.36 * np.exp(-edge / 2.3) + 0.02); halo = np.exp(-edge / 8)
     scr = np.zeros((N, N), np.float32)
     for _ in range(46): x, y, g, l = rng.random() * N, s0 + rng.random() * 92, rng.normal(0, 0.12), 10 + rng.exponential(45); t = np.arange(0, l, 0.6); yy = (y + np.sin(g) * t).astype(int).clip(s0, s1 - 1); scr[yy, (x + np.cos(g) * t).astype(int) % N] = np.maximum(scr[yy, (x + np.cos(g) * t).astype(int) % N], (0.15 + rng.random() * 0.5) * np.sin(np.pi * (t / l)))
-    c = 0.205 + 0.006 * blast + 0.02 * (slow - 0.5) + 0.05 * halo * rub + 0.09 * scr; c = c * (1 - wear) + (0.68 + 0.1 * chip) * wear
+    c = 0.188 + 0.006 * blast + 0.02 * (slow - 0.5) + 0.05 * halo * rub + 0.09 * scr; c = c * (1 - wear) + (0.68 + 0.1 * chip) * wear
     put(SLIDE, grey(c, (0.985, 0.995, 1.03)), n * 0, 0.38 + 0.03 * blast + 0.10 * (slow - 0.5) - 0.07 * halo * rub - 0.10 * wear - 0.1 * scr, 0.92)
     # machined edges: v across, brightest along the middle, broken up so it never reads as an outline
     e0, e1 = EDGE; v = 1 - np.abs((Y - e0) / (e1 - e0) * 2 - 1); w = smooth(0.36, 0.66, noise(16, 41, 5, cw=9) * 0.62 + noise(60, 42, 2) * 0.2 + v * 0.22); c = 0.27 * (1 - w) + (0.66 + 0.1 * fine) * w
