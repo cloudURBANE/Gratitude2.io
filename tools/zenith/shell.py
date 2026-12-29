@@ -6,7 +6,7 @@ ROOMS = [
     ('z5', -22.3, -9.4, -8.9, 22.3, 8.6, -4.42), ('z6', -23, -32, -9, 23, -9.0, -4.42),
     ('z3', 2, -8.42, -4.42, 22, 8.42, -.38), ('z4', -22, -8.42, -4.42, 2, 8.42, -.38),
     ('z1', -22, -8.42, -.38, -7, 8.42, 4.1), ('z0', -7, -8.42, -.38, 9, 8.42, 4.1), ('z2', 9, -8.42, -.38, 22, 8.42, 4.1),
-    ('z9', -22, -8.42, 36.0, 22, 8.42, 39.0)]
+    ('z9', -22, -8.42, 36.0, 22, 8.42, 39.0), ('z9', -21.9, 8.4, 36.0, -.1, 11.62, 39.0)]
 WALLS_ = WALLS
 def ground_floor():
     zone('tower'); H = 3.5
@@ -89,15 +89,18 @@ def streets():
     W = WALLS['w_avenue'] = inner((22, -1), (42.5, -1), hill(-1) - .3, 3.0, .3); W.cuts.append((9.4, 12.6, 0, 3.3)); W.holes.append(rect(9.4, -.1, 12.6, 2.95)); zone('ave'); W.build('concrete')
     # low wall between the avenue and the lot
     zone('lot'); box((21.9, -11.6, LOW + 1.), (.35, 6.2, 2.1), 'concrete', coll=True)
+WING = 11.7                                                                     # the west wing stands 3.2 m further out over the sidewalk than the east wing, as the real one does
 def top():
     """The fourteenth floor: apartments on both sides of one corridor."""
     zone('tower'); H = 2.62; z = HIGH
-    N = WALLS['n14'] = Wall((22, 8.5, z - .3), pi, 44, 3.3, .3); S = WALLS['s14'] = Wall((-22, -8.5, z - .3), 0, 44, 3.3, .3)
-    for x in (-19, -14.2, -8, -3.2, 3.2, 8, 14.2, 19): glaze(N, 22 - x, .3 + .75, 2.6, 1.6, 2, 1)
+    N = WALLS['n14'] = Wall((22, 8.5, z - .3), pi, 22, 3.3, .3); NW = WALLS['n14w'] = Wall((0, WING, z - .3), pi, 22, 3.3, .3); S = WALLS['s14'] = Wall((-22, -8.5, z - .3), 0, 44, 3.3, .3)
+    for x in (3.2, 8, 14.2, 19): glaze(N, 22 - x, .3 + .75, 2.6, 1.6, 2, 1)
+    for x in (-19, -14.2, -8, -3.2): glaze(NW, -x, .3 + .75, 2.6, 1.6, 2, 1)
+    NW.build('siding'); Wall((0, 8.5, z - .3), pi / 2, WING - 8.5, 3.3, .3).build('concrete')      # the west wing stands further out over the street
     for x in (-19, -14.2, -8.6, 8.6, 14.2): glaze(S, x + 22, .3 + .75, 2.6, 1.6, 2, 1)
     glaze(S, 5.2 + 22, .3 + .75, 1.6, 1.6, 1, 1); N.build('siding'); S.build('siding')
-    for k, x in ((-1, -22), (1, 22)): W = Wall((x, 8.5 * k * -1, z - .3), k * pi / 2, 17, 3.3, .3); (k < 0 and glaze(W, 8.5, 1.05, 1.5, 1.6)); W.build('siding')
-    zone('z9'); slab(-21.7, -8.2, 21.7, 8.2, z, 'carpet', .3, under='concrete'); W = None
+    W = Wall((-22, WING, z - .3), -pi / 2, 8.5 + WING, 3.3, .3); glaze(W, WING, 1.05, 1.5, 1.6); W.build('concrete'); Wall((22, -8.5, z - .3), pi / 2, 17, 3.3, .3).build('concrete')
+    zone('z9'); slab(-21.7, -8.2, 21.7, 8.2, z, 'carpet', .3, under='concrete'); slab(-21.7, 8.2, -.3, WING - .3, z, 'carpet', .3, under='concrete'); W = None
     for y in (1.1, -1.1):
         for a, b in (((-21.7, y), (21.7, y)),) if y > 0 else (((-21.7, y), (-3, y)), ((3.4, y), (19.4, y))):
             W = inner(a, b, z, H, .16)
@@ -106,7 +109,7 @@ def top():
             W.build('drywall')
     core(z, H)
     for x in (-11, 0, 11):
-        W = inner((x, 1.1), (x, 8.2), z, H, .16)
+        W = inner((x, 1.1), (x, WING - .3 if x < 0 else 8.5 if x == 0 else 8.2), z, H, .16)
         if x: door(W, 4.6, 1.9, 2.3, frame=None)
         W.build('drywall')
     for x in (-11, 11):
@@ -114,20 +117,20 @@ def top():
     W = inner((3.4, -8.2), (3.4, -5.5), z, H, .16); door(W, 1.35, 1.5, 2.2); W.build('drywall'); inner((-3, -8.2), (-3, -5.5), z, H, .16).build('drywall') if False else None
     # stairs to the roof
     W = inner((19.4, -1.2), (21.7, -1.2), z, H); door(W, 1.2, 2.0, 2.2); W.build('drywall'); inner((19.4, -8.2), (19.4, -1.2), z, 2.98).build('drywall'); stairs((20.6, -2.2), (20.6, -5.8), 2.0, z, TOP, 'concrete')
-    slab(-21.7, -8.2, 21.7, 8.2, TOP, 'gravel', .3, holes=((19.6, -5.75, 21.6, -1.6),), under='ceiling')
+    slab(-21.7, -8.2, 21.7, 8.2, TOP, 'gravel', .3, holes=((19.6, -5.75, 21.6, -1.6),), under='ceiling'); slab(-21.7, 8.2, -.3, WING - .3, TOP, 'gravel', .3, under='ceiling')
 def roof_():
     zone('z10'); z = TOP
-    for a, b in (((22, 8.5), (-6.8, 8.5)), ((-9.2, 8.5), (-22, 8.5)), ((-22, 8.5), (-22, -8.5)), ((-22, -8.5), (22, -8.5)), ((22, -8.5), (22, 8.5))):
+    for a, b in (((22, 8.5), (-.3, 8.5)), ((0, 8.2), (0, WING)), ((0, WING), (-22, WING)), ((-22, WING), (-22, -8.5)), ((-22, -8.5), (22, -8.5)), ((22, -8.5), (22, 3.3)), ((22, 5.7), (22, 8.5))):
         a, b = Vector((*a, z - .3)), Vector((*b, z - .3)); d = b - a; W = Wall(a, math.atan2(d.y, d.x), d.length, 1.4, .3); W.build('siding'); c = (a + b) / 2; rz = math.atan2(d.y, d.x); n = Vector((-d.y, d.x, 0)).normalized(); col((*(c + n * .15).xy, z + 3), (d.length, .3, 6), rz, k='body'); W.bx(d.length / 2, 1.42, -.15, d.length, .06, .4, 'metal', snow=1)
     # the lift house and the stair head
     for a, b in (((-6, -1.5), (-6, -8)), ((-6, -8), (6, -8)), ((6, -8), (6, -1.5)), ((6, -1.5), (-6, -1.5))): inner(a, b, z, 3, .2).build('block')
     slab(-6.1, -8.1, 6.1, -1.4, z + 3.1, 'gravel', .2)
     W = inner((19.4, -8.2), (19.4, -1.2), z, 2.7); W.F, W.o; door(W, 1.75, 1.6, 2.2); W.build('siding'); inner((21.7, -1.2), (19.4, -1.2), z, 2.7).build('siding'); slab(19.2, -8.4, 22, -1, z + 2.85, 'gravel', .2)
-    # the swing stage hangs here; its way in is the gap in the parapet
+    # the swing stage hangs at the east wall; its way in is the gap in the parapet
 def edge():
     """What only stops bodies: the ends of the streets, and the sky over them."""
     b = lambda x0, y0, x1, y1, z0=-9., z1=30.: col(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), k='body')
-    b(-31, 8, -30.4, 30, -1); b(-31, 29.3, 43, 29.9, -1); b(42.4, -33, 43, 30, -5); b(-29, -32.9, 43, -32.3, -4.4); b(-28.9, -33, -28.3, -8, -4.4); b(-30.4, 8.0, -22, 8.5, -1); b(-28.9, -8.6, -22, -8.1, -4.4)
+    b(-22, 8.6, 0, WING, 4.2, 35.8); b(-31, 8, -30.4, 30, -1); b(-31, 29.3, 43, 29.9, -1); b(42.4, -33, 43, 30, -5); b(-29, -32.9, 43, -32.3, -4.4); b(-28.9, -33, -28.3, -8, -4.4); b(-30.4, 8.0, -22, 8.5, -1); b(-28.9, -8.6, -22, -8.1, -4.4)
 def build(lit=()):
     ground_floor(); low(); tunnels(); bowery(); streets(); top(); roof_(); edge(); lamps(lit); import doors; doors.build()
 def lamps(lit=()):

@@ -1,6 +1,7 @@
 // Traces the rock faces you can see at body height and writes them to shared/cliffs.js, so the canyon stops you where the rock is and not in thin air.
 // It also writes down how tall everything drawn is, which is what the dragons fly over.
 // Run after a bake that moves the canyon: node tools/cliffs.mjs
+import { fromPlanes } from '../shared/planes.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { MeshoptDecoder as D } from 'meshoptimizer';
 import { colliders, ridges } from '../shared/world.js';
@@ -10,7 +11,7 @@ const G = 0.1, X0 = -25, Z0 = -31, NX = 660, NZ = 620, LO = 0.7, HI = 1.7, N = N
 const seen = new Uint8Array(N), TC = 1.5, TN = 96, tops = new Float32Array(TN * TN).fill(-9);
 for (const [n, h] of Object.entries(M.mesh)) {
   if (!/^(bunker|court|canyon|cliff|edge)/.test(n)) continue;
-  const P = new Uint8Array(h.n * 8), ix = new Uint8Array(h.i * h.sz); D.decodeVertexBuffer(P, h.n, 8, new Uint8Array(bin, body + h.P[0], h.P[1])); D.decodeIndexBuffer(ix, h.i, h.sz, new Uint8Array(bin, body + h.I[0], h.I[1]));
+  const raw = new Uint8Array(bin, body + h.P[0], h.P[1]), P = h.z ? fromPlanes('P', raw, h.n, 8) : new Uint8Array(h.n * 8), ix = new Uint8Array(h.i * h.sz); if (!h.z) D.decodeVertexBuffer(P, h.n, 8, raw); D.decodeIndexBuffer(ix, h.i, h.sz, new Uint8Array(bin, body + h.I[0], h.I[1]));
   const p = new Int16Array(P.buffer), I = h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), v = i => [0, 1, 2].map(k => p[i * 4 + k] / 32767 * h.s + h.c[k]), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   for (let t = 0; t < h.i; t += 3) {
     const a = v(I[t]), b = v(I[t + 1]), c = v(I[t + 2]);

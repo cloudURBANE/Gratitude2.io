@@ -1,5 +1,6 @@
 // Asset loading and the one shader family that draws the whole game: photo-scanned materials in texture
 // arrays, per-pixel lighting, a baked bounce-light volume, a sun shadow map and filmic tone mapping.
+import { fromPlanes } from '../shared/planes.js';
 import * as THREE from 'three';
 import { MeshoptDecoder } from '../node_modules/meshoptimizer/meshopt_decoder_reference.js';   // plain JavaScript: works where WebAssembly is blocked
 
@@ -32,14 +33,13 @@ export async function load(progress, size, upload) {
   const [bin, ...files] = await Promise.all(['world.bin', ...names].map(q => bytes(q, step)));
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {
-    const g = new THREE.BufferGeometry(), get = (k, st) => { const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, new Uint8Array(bin, body + h[k][0], h[k][1])); return o.buffer; };
+    const g = new THREE.BufferGeometry(), get = (k, st) => { const b = new Uint8Array(bin, body + h[k][0], h[k][1]); if (h.z) return fromPlanes(k, b, h.n, st).buffer; const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, b); return o.buffer; };
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(get('U', 4)), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
     if (h.L) g.setAttribute('aLm', new THREE.BufferAttribute(new Uint16Array(get('L', 4)), 2, true));
     if (h.B) { g.setAttribute('aB', new THREE.BufferAttribute(new Uint8Array(get('B', 4)), 4, false)); g.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(get('W', 4)), 4, true)); }
     const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.r || h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; if (h.b) g.boundingBox = new THREE.Box3(new THREE.Vector3(...h.b), new THREE.Vector3(...h.b.slice(3))); A.mesh[name] = g;
   }
-  for (const [n, o] of [['ppsh', 'smg'], ['double', 'shotgun'], ['garand', 'ar'], ['ak', 'ar'], ['gale', 'storm'], ['lodestone', 'storm']]) if (!M.guns[n]) { M.guns[n] = M.guns[o]; for (const e of ['', '_s', '_m', '_l']) if (A.mesh[o + e]) A.mesh[n + e] = A.mesh[o + e]; }      // TEMP until the six new models are packed
   const S = size, px = S * S * 4;
   const arr = (data, an) => { const t = new THREE.DataArrayTexture(data, S, S, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; upload(t); return t; };
   // Unpacked, each sheet is 25 MB and so is each finished array on an iPad. One sheet and one array at a time, or Safari closes the tab on phones with 2 GB. In slices, so the page stays alive.

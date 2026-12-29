@@ -15,7 +15,7 @@ export function stepRides(dt, view) {
       else {
         // An open platform: it holds you up, its rails hold you in, and you only step off where it has arrived
         if (me.y <= s.y + 0.05 || (s.t && me.vy <= 0 && me.y - s.y < 0.6)) { me.y = s.y; me.vy = 0; me.air = false; me.jumps = 0; }
-        if (s.t || !s.end) { me.x = clamp(me.x, q.x - q.hx + 0.35, q.x + q.hx - 0.35); me.z = Math.max(me.z, q.z - q.hz + 0.3); if (s.t || Math.abs(me.x - q.x) > 0.85) me.z = Math.min(me.z, q.z + q.hz - 0.3); }
+        if (s.t || !s.end) { me.z = clamp(me.z, q.z - q.hz + 0.35, q.z + q.hz - 0.35); me.x = Math.min(me.x, q.x + q.hx - 0.3); if (s.t || Math.abs(me.z - q.z) > 0.85) me.x = Math.max(me.x, q.x - q.hx + 0.3); }      // the tower is on its west side
         me.good = [me.x, me.y, me.z]; me.lostT = 0;
       }
     }

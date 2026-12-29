@@ -29,14 +29,14 @@ export const DOORS = [
   { x: -13, z: -8.1, axis: 'x', f: LOW, sw: 1, cost: 0, zones: [LOBBY, FLOOR14], name: 'the power' },
   { x: -1.5, z: 1.2, axis: 'x', w: 0.9, f: 0, gate: 0, end: 0, cost: 0, zones: [LOBBY, LOBBY], name: 'the elevator', k: 'slide' },
   { x: -1.5, z: 1.2, axis: 'x', w: 0.9, f: HIGH, gate: 0, end: 1, cost: 0, zones: [FLOOR14, FLOOR14], name: 'the elevator', k: 'slide' },
-  { x: -8, z: -8.7, axis: 'x', w: 1.2, f: TOP, gate: 1, end: 0, cost: 0, zones: [ROOF, ROOF], name: 'the swing stage' },
+  { x: 22.2, z: -4.5, axis: 'z', w: 1.2, f: TOP, gate: 1, end: 0, cost: 0, zones: [ROOF, ROOF], name: 'the swing stage' },
 ].map(d => ({ w: 1.3, f: 0, ...d, late: d.gate !== undefined ? 1 : 0 }));
 export const SWITCH = DOORS.findIndex(d => d.sw), GATES = DOORS.reduce((m, d, i) => m | (d.gate !== undefined ? 1 << i : 0), 0);
 // What carries people. from: the floor at each end. The lift is a closed car: it shuts, travels and opens on another floor. The swing stage
-// is a window cleaner's platform on two ropes in the open air, so its height is real all the way down. on: the switch or door it needs.
+// is a painters' platform on two ropes at the blank east wall, so its height is real all the way down. on: the switch or door it needs.
 export const RIDES = [
   { x: -1.5, z: 2.75, hx: 1.25, hz: 1.35, from: [0, HIGH], time: 7, cost: 250, closed: true, on: SWITCH, call: [[0.35, 0.6], [0.35, 0.6]], name: 'the elevator' },
-  { x: -8, z: -9.75, hx: 3.1, hz: 0.62, from: [TOP, 0.35], time: 13, cost: 250, closed: false, on: DOORS.findIndex(d => d.zones[1] === ROOF), call: [[-9.8, -7.6], [-8, -11.2]], name: 'the swing stage' },
+  { x: 23.2, z: -4.5, hx: 0.62, hz: 3.1, from: [TOP, 0.1], time: 13, cost: 250, closed: false, on: DOORS.findIndex(d => d.zones[1] === ROOF), call: [[20.9, -4.5], [24.9, -4.5]], name: 'the swing stage' },
 ];
 
 // n points into the room. Skeletons appear at `from`, tear the boards off at `out` and climb through to `inn`.
@@ -69,7 +69,7 @@ export const SPAWN = { x: 1, y: 0, z: -5.5, yaw: Math.PI };
 export const START = LOBBY, LEVELS = true;
 
 export function zoneOf(x, z, y = 0) {
-  if (y > 30) return y > TOP - 1.1 ? ROOF : z < -8.6 ? ROOF : FLOOR14;
+  if (y > 30) return y > TOP - 1.1 || x > 22.1 ? ROOF : FLOOR14;
   if (Math.abs(x) < 22.3 && z > -8.6 && z < 8.8) return y < LOW - 1.2 ? TUNNEL : y < -1 ? (x < 2 ? BOILER : GARAGE) : x < -7 ? COMMUNITY : x > 9 ? SALON : LOBBY;
   if (y < LOW - 1.2) return z < 9.6 ? TUNNEL : BOWERY;
   return z < (x > 22 ? 1 : -5) ? STREET : LOT;
@@ -98,7 +98,7 @@ export const outside = (x, z, y) => { const q = zoneOf(x, z, y); return q === ST
 
 /* ---------- what dragons need to know (sky.js) ---------- */
 export const HOLE = { x: 1, z: 20, y: DEEP, zone: BOWERY };      // where the lot fell in: the only way a dragon can get at someone below
-const TALL = [[-23, 23, -9.5, 9.5, 43], [-60, 60, -60, -29, 15], [42.5, 60, -29, 10, 15], [-60, -30.5, -29, 32, 9]];      // the tower, the far side of the street, the library, the block to the west
+const TALL = [[-23, 1, -12.7, 9.5, 43], [0, 24, -9.5, 9.5, 43], [-60, 60, -60, -29, 15], [42.5, 60, -29, 10, 15], [-60, -30.5, -29, 32, 9]];      // the tower, the far side of the street, the library, the block to the west
 export const tall = (x, z) => { let h = 0; for (const [x0, x1, z0, z1, y] of TALL) if (x > x0 - 0.75 && x < x1 + 0.75 && z > z0 - 0.75 && z < z1 + 0.75) h = Math.max(h, y); return h; };
 // The height of the ground where a dragon may land, or false
 export const padAt = (x, z) => z > -26 && z < -13 && x > -26 && x < 38 ? 0 : z > 13 && z < 29 && x > -24 && x < 38 && Math.hypot(x - HOLE.x, z - HOLE.z) > 7 ? LOW : false;

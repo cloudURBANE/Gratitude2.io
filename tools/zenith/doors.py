@@ -41,6 +41,6 @@ def build():
     for i, z in ((13, 0), (14, HIGH)):                                          # elevator doors: brushed steel, they slide aside
         F = frame(i, -1.5, 1.2, 'x', z); paint(.95, .95, .97)
         for s in (-1, 1): bx(F, (s * .452, 1.12, 0), (.9, 2.23, .04), 'steel', .004)
-    F = frame(15, -8, -8.65, 'x', TOP); paint(.95, .55, .12)                    # the gate in the parapet: a chain across
+    F = frame(15, 22.15, -4.5, 'z', TOP); paint(.95, .55, .12)                    # the gate in the parapet: a chain across
     for s in (-1, 1): bx(F, (s * .6, .95, 0), (1.18, .05, .05), 'metal', .012); bx(F, (s * .6, .5, 0), (1.18, .05, .05), 'metal', .012); bx(F, (s * 1.14, .5, 0), (.06, 1., .06), 'metal', .012)
     paint()
