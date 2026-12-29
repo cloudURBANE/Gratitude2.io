@@ -1,7 +1,7 @@
 // The referee. Runs inside the Cloudflare Durable Object for multiplayer and
 // inside the browser for solo. Owns rounds, enemies, points, purchases and damage.
 // Phones own their own movement and aim, which is what makes shooting feel instant.
-import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf, solids } from './world.js';
+import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf, solids, roundOf, START, dropTop, outside, orbitIn, PLAY, LEVELS } from './world.js';
 import { clearance, lane, PADS, PERCHES, HOLE } from './sky.js';
 import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 import * as frost from './frost.js';
@@ -35,7 +35,8 @@ export const kit = p => Object.fromEntries(KIT.map(k => [k, k === 'guns' ? p.gun
 const r2 = v => Math.round(v * 100) / 100;
 const stretch = (p, e) => (!(p.fl & 16) && Math.abs(p.y - e.y) > 0.8 ? 0.5 : 0);      // extra reach for someone standing on a crate or rock
 const num = (v, lo, hi) => (Number.isFinite(v) ? clamp(v, lo, hi) : 0);
-const near = (p, o, d) => Math.hypot(p.x - o.x, p.z - o.z) < d;
+const near = (p, o, d) => Math.hypot(p.x - o.x, p.z - o.z) < d && (o.f === undefined || Math.abs(p.y - o.f) < 2.6);      // f: the floor it stands on, where a map has several
+const ALL = (1 << DOORS.length) - 1;
 
 export function cleanName(s) {
   const n = String(s ?? '').replace(/[^\p{L}\p{N} _.'!-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
@@ -57,10 +58,10 @@ export class Game {
   save() { return { v: SAVE, wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
   restore(s) {
     if (s?.v !== SAVE || !(s.wave > 0)) return false;
-    this.reset(8); if (s.ice) this.ice = true; this.wave = Math.min(999, s.wave | 0); this.open = s.open & 7; this.box.at = clamp(s.box | 0, 0, 2); this.turret.on = this.wave >= 10; return true;
+    this.reset(8); if (s.ice) this.ice = true; this.wave = Math.min(999, s.wave | 0); this.open = s.open & ALL | roundOf(this.wave, 1, this.ice).open; this.box.at = clamp(s.box | 0, 0, BOXES.length - 1); this.turret.on = this.wave >= 10; return true;
   }
   addPlayer(id, name, color, saved, easy) {
-    const p = { id, name: cleanName(name), color: num(color | 0, 0, 7), x: SPAWN.x, y: 0, z: SPAWN.z, yaw: 0, pitch: 0, fl: 0, shots: 0, seen: this.time, easy: !!easy };
+    const p = { id, name: cleanName(name), color: num(color | 0, 0, 7), x: SPAWN.x, y: SPAWN.y || 0, z: SPAWN.z, yaw: SPAWN.yaw || 0, pitch: 0, fl: 0, shots: 0, seen: this.time, easy: !!easy };
     this.fresh(p);
     if (saved) { Object.assign(p, kit(saved)); p.hp = this.maxHp(p); }
     else if (this.wave > 1) p.pts = Math.min(3000, 500 + this.wave * 250);     // a late arrival can afford a gun
@@ -129,13 +130,13 @@ export class Game {
     this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), p.id, crit, e.x, e.y, e.z, pts * (this.double > 0 ? 2 : 1), gun);
     if (this.bots && !this.queue.length && !this.enemies.length) this.drop(e.x, e.z, 'ammo', true, e.y + 0.6);           // the last robot always leaves a Max Ammo
     else if (drag) this.drop(e.x, e.z, isHuge(e.k) ? 'ammo' : null, true);
-    else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z)) { this.dropsLeft--; this.drop(e.x, e.z, null, false, e.y + 0.6); }
+    else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z, e.y)) { this.dropsLeft--; this.drop(e.x, e.z, null, false, e.y + 0.6); }
   }
   remove(e) { const i = this.enemies.indexOf(e); if (i >= 0) this.enemies.splice(i, 1); }
   // top: the highest floor it may land on, so a drop in the bunker does not end up on the roof
-  drop(x, z, want, far, top = zoneOf(x, z) ? 4.2 : 1.2) {
+  drop(x, z, want, far, top = dropTop(x, z)) {
     let b = { x, z, y: 0 };
-    if (far && (!walkable(x, z) || !this.zoneOpen(zoneOf(x, z)) || this.field[cellOf(x, z)] > 1e8)) { const p = this.live()[0]; if (!p) return; const a = this.rand() * 6.283; b = { x: p.x + Math.cos(a) * 2.5, z: p.z + Math.sin(a) * 2.5, y: 0 }; top = p.y + 0.6; }
+    if (far && (!walkable(x, z, top) || !this.zoneOpen(zoneOf(x, z, top)) || !(this.field[cellOf(x, z, top)] < 1e8))) { const p = this.live()[0]; if (!p) return; const a = this.rand() * 6.283; b = { x: p.x + Math.cos(a) * 2.5, z: p.z + Math.sin(a) * 2.5, y: 0 }; top = p.y + 0.6; }
     pushOut(b, this.mask); b.y = ground(b.x, b.z, top, this.mask);
     const pool = ['ammo', 'insta', 'double', 'nuke', ...(this.wave >= 10 ? ['death', 'death'] : [])], id = want || pool[(this.rand() * pool.length) | 0];
     this.drops.push({ id: this.nextId++, x: b.x, y: b.y, z: b.z, k: POWER.findIndex(q => q.id === id), t: 26 });
@@ -149,7 +150,7 @@ export class Game {
   /* ----- spending points ----- */
   use(p, kind, i, slot) {
     if (p.down) return; const no = why => this.ev('?', p.id, why), pay = (n, why) => { if (p.pts < n) { no('poor'); return false; } p.pts -= n; this.ev('$', p.id, -n, why); return true; };
-    if (kind === 'door') { const d = DOORS[i]; if (d && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; if (!this.box.st && !this.zoneOpen(this.box.at === 0 ? 1 : 2)) this.moveBox(); this.ev('O!', i, p.id); } }
+    if (kind === 'door') { const d = DOORS[i]; if (d && !d.late && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; if (!this.box.st && !this.zoneOpen(BOXES[this.box.at].zone)) this.moveBox(); this.ev('O!', i, p.id); } }
     else if (kind === 'wall') {
       const w = WALLBUYS[i]; if (!w || !near(p, w, 3)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
       if (own) { if (pay(own.up ? 2500 : Math.round(GUNS[g].price / 2), 'ammo')) this.ev('M', p.id, g); } else if (pay(GUNS[g].price, 'gun')) this.give(p, g, slot);
@@ -160,14 +161,14 @@ export class Game {
       if (b.st === 0) { if (!pay(950, 'box')) return; b.st = 1; b.t = 3.6; b.pid = p.id; b.uses++; const pool = []; GUNS.forEach((g, k) => { if (g.box && !p.guns.some(q => q.g === k)) for (let n = 0; n < g.box; n++) pool.push(k); }); b.gun = b.uses > 3 && this.rand() < 0.22 ? -1 : pool[(this.rand() * pool.length) | 0]; this.ev('T', 1, p.id); }
       else if (b.st === 2 && b.pid === p.id) { this.give(p, b.gun, slot); b.st = 0; b.t = 0; this.ev('T', 0, p.id); }
     } else if (kind === 'board') {
-      const w = WINDOWS[i]; if (!w || !near(p, { x: w.inn[0], z: w.inn[1] }, 2.4) || this.boards[i] >= BOARDS || (p.boardT || 0) > this.time) return; if (this.enemies.some(e => e.win === i && e.mode === 'climb')) return;
+      const w = WINDOWS[i]; if (!w || !near(p, { x: w.inn[0], z: w.inn[1], f: w.f }, 2.4) || this.boards[i] >= BOARDS || (p.boardT || 0) > this.time) return; if (this.enemies.some(e => e.win === i && e.mode === 'climb')) return;
       p.boardT = this.time + 0.45; this.boards[i]++; const n = this.boards$.get(p.id) || 0; if (n < 8) { this.boards$.set(p.id, n + 1); this.earn(p, PTS.board); } this.ev('W+', i, this.boards[i], p.id);
     } else if (kind === 'turret') { const T = this.turret; if (T.pid === p.id) T.pid = 0; else if (T.on && !T.pid && Math.hypot(p.x - TURRET_AT.x, p.z - TURRET_AT.z) < 2.6 && Math.abs(p.y - TURRET_AT.y) < 1.5) T.pid = p.id; }
   }
   give(p, g, slot) { if (p.guns.some(q => q.g === g)) return this.ev('M', p.id, g); const fresh = { g, up: 0 }, k = p.guns.findIndex(q => q.g === slot); if (p.guns.length < 2) p.guns.push(fresh); else p.guns[k < 0 ? 0 : k] = fresh; this.ev('Y', p.id, g); }
 
   // The box goes to another spot people can reach. If there is none, it stays put.
-  moveBox() { const to = BOXES.map((_, i) => i).filter(i => i !== this.box.at && this.zoneOpen(i === 0 ? 1 : 2)); if (to.length) this.box.at = to[(this.rand() * to.length) | 0]; }
+  moveBox() { const to = BOXES.map((_, i) => i).filter(i => i !== this.box.at && this.zoneOpen(BOXES[i].zone)); if (to.length) this.box.at = to[(this.rand() * to.length) | 0]; }
 
   /* ----- enemies hurting players ----- */
   hurt(p, dmg, sx, sz, kind) {
@@ -181,15 +182,16 @@ export class Game {
 
   /* ----- rounds ----- */
   startWave() {
-    const w = ++this.wave, n = this.crowd(), many = 1 + 0.5 * (n - 1), q = this.queue = [], boss = w % 10 === 0, bots = w % 10 === 5, elder = this.ice && frost.iceRound(w); this.bots = bots;
+    const w = ++this.wave, n = this.crowd(), many = 1 + 0.5 * (n - 1), q = this.queue = [], { mega: boss, bots, elder, dragons, open } = roundOf(w, n, this.ice); this.bots = bots;
     if (bots) for (let i = 6 * Math.round((3 + w * 0.2) * many); i > 0; i--) q.push('bot');                 // rounds 5, 15, 25: nothing but fast little robots, in packs of six
     else {
       const horde = Math.round(Math.min(5 + (w - 1) * 2.5, 34) * many * (boss || elder ? 0.6 : 1)), heads = w >= 4 ? Math.round((w - 2) * 0.35 * many) : 0, subs = w >= 2 ? Math.round(horde * 0.2) : 0;
       for (let i = 0; i < horde; i++) q.push(i < heads ? 'principal' : i < heads + subs ? 'sub' : 'teacher');
       for (let i = q.length - 1; i > 0; i--) { const j = (this.rand() * (i + 1)) | 0;[q[i], q[j]] = [q[j], q[i]]; }
-      if (boss) q.unshift('mega'); else if (elder) q.unshift('frost'); else if (w >= 2) { const d = Math.min(5, 1 + Math.floor((w - 2) / 4) + (n > 2 ? 1 : 0)); for (let i = 0; i < d; i++) q.splice(2 + (this.rand() * (q.length - 2)) | 0, 0, ELEMENTS[(w - 2 + i) % 4]); }
+      if (boss) q.unshift('mega'); else if (elder) q.unshift('frost'); else for (let i = 0; i < dragons; i++) q.splice(2 + (this.rand() * (q.length - 2)) | 0, 0, ELEMENTS[(w - 2 + i) % 4]);
     }
     this.phase = 'fight'; this.spawnT = 1.5; this.dropsLeft = 2 + Math.min(3, w >> 2); this.boards$.clear(); this.ev('W', w, boss ? 1 : bots ? 2 : elder ? 3 : 0);
+    if (open & ~this.open) { this.open |= open; this.flowT = 0; this.ev('O!', 99, 0); }                      // what stayed shut until now gives way
     if (w === 10) { this.turret.on = true; for (const p of this.players.values()) p.death = 30; this.ev('10'); }
     for (const p of this.players.values()) if (p.down) this.raise(p, 1);
   }
@@ -205,7 +207,7 @@ export class Game {
       // Rounds 1 and 2 shamble, then more of them jog, then more of them run.
       const w = this.wave, r = this.rand(), run = clamp((w - 6) * 0.1, 0, 0.7), jog = clamp((w - 1) * 0.13, 0, 1);
       e.top = k === 'bot' ? 4.6 + Math.min(1.4, w * 0.05) + this.rand() * 0.5 : k === 'principal' ? 1.9 + Math.min(1, w * 0.05) : k === 'sub' ? 2.9 + Math.min(1.2, w * 0.08) : r < run ? 4.5 + this.rand() * 0.5 : r < jog ? 2.7 + this.rand() * 0.6 : 1.45 + this.rand() * 0.45;
-      if (at) Object.assign(e, { x: at.x, z: at.z, mode: 'rise', t: 1.5 }); else this.place(e);
+      if (at) Object.assign(e, { x: at.x, z: at.z, y: at.y || 0, mode: 'rise', t: 1.5 }); else this.place(e);
       const p = this.target(e); if (p) e.yaw = Math.atan2(e.x - p.x, e.z - p.z);
     }
     this.enemies.push(e); this.ev('A', e.id, KINDS.indexOf(k), e.x, e.y, e.z); return e;
@@ -214,12 +216,15 @@ export class Game {
   place(e) {
     Object.assign(e, { y: 0, win: -1, inside: false, next: null, speed: 0, still: 0, px: 1e9, pz: 1e9 });
     // Come from somewhere near the action: windows if anyone is in the bunker, burrows in open zones
-    const zs = new Set(this.live().map(p => zoneOf(p.x, p.z))), spots = []; if (zs.has(0) || !this.open) WINDOWS.forEach((v, i) => spots.push(['w', i], ['w', i])); for (const b of BURROWS) if (zs.has(b[0]) && this.zoneOpen(b[0]) && !this.live().some(p => Math.hypot(p.x - b[1], p.z - b[2]) < 6)) spots.push(['b', b]);
+    const zs = new Set(this.live().map(p => zoneOf(p.x, p.z, p.y))), spots = []; WINDOWS.forEach((v, i) => { if (zs.has(v.zone) || (!this.open && v.zone === START)) spots.push(['w', i], ['w', i]); }); for (const b of BURROWS) if (zs.has(b[0]) && this.zoneOpen(b[0]) && !this.live().some(p => Math.hypot(p.x - b[1], p.z - b[2]) < 6)) spots.push(['b', b]);
+    if (!spots.length && LEVELS) {      // a room with no way in for them: come through the ones next to it
+      const by = new Set(DOORS.flatMap((d, i) => (this.open >> i & 1 && d.zones.some(q => zs.has(q)) ? d.zones : []))); WINDOWS.forEach((v, i) => { if (by.has(v.zone)) spots.push(['w', i]); }); for (const b of BURROWS) if (by.has(b[0])) spots.push(['b', b]);
+    }
     if (!spots.length) for (const b of BURROWS) if (this.zoneOpen(b[0])) spots.push(['b', b]);
     const [t, v] = spots.length ? spots[(this.rand() * spots.length) | 0] : ['w', 0];
-    if (t === 'w' && e.k !== 'principal') { const o = WINDOWS[v], j = (this.rand() - 0.5) * 2.4; Object.assign(e, { x: o.from[0] + (o.nz ? j : 0), z: o.from[1] + (o.nx ? j : 0), win: v, mode: 'rise', t: 1.3, next: 'window' }); } else { const b = t === 'b' ? v : BURROWS.find(q => this.zoneOpen(q[0])) || [0, 0, 11]; Object.assign(e, { x: b[1] + this.rand() - 0.5, z: b[2] + this.rand() - 0.5, mode: 'rise', t: 1.6 }); }
+    if (t === 'w' && e.k !== 'principal') { const o = WINDOWS[v], j = (this.rand() - 0.5) * 2.4; Object.assign(e, { x: o.from[0] + (o.nz ? j : 0), z: o.from[1] + (o.nx ? j : 0), y: o.y, win: v, mode: 'rise', t: 1.3, next: 'window' }); } else { const b = t === 'b' ? v : BURROWS.find(q => this.zoneOpen(q[0])) || [0, 0, 11]; Object.assign(e, { x: b[1] + this.rand() - 0.5, z: b[2] + this.rand() - 0.5, y: b[3] || 0, mode: 'rise', t: 1.6 }); }
   }
-  target(e) { let best = null, bd = 1e9; for (const p of this.live()) { const d = Math.hypot(p.x - e.x, p.z - e.z) - (e.angry === p.id ? 5 : 0); if (d < bd) { bd = d; best = p; } } return best; }
+  target(e) { let best = null, bd = 1e9; for (const p of this.live()) { const d = Math.hypot(p.x - e.x, p.z - e.z) - (e.angry === p.id ? 5 : 0) + (HOLE.zone && isDragon(e.k) && !outside(p.x, p.z, p.y) ? 200 : 0); if (d < bd) { bd = d; best = p; } } return best; }
 
   step(dt) {
     this.time += dt; this.insta = Math.max(0, this.insta - dt); this.double = Math.max(0, this.double - dt);
@@ -267,10 +272,10 @@ export class Game {
       if (e.mode === 'window') { e.mode = 'tear'; e.t = 0.9; }
       if (this.boards[e.win] <= 0) { Object.assign(e, { mode: 'climb', t: 1.15, sx: e.x, sz: e.z }); return; }
       e.st = ST.tear;                                                    // tears boards, and claws anyone who stands too close
-      if (e.t <= 0) { const v = this.live().find(q => Math.hypot(q.x - w.inn[0], q.z - w.inn[1]) < 1.0); if (v && e.cd <= 0 && this.boards[e.win] < 4) { e.cd = 1.6; this.hurt(v, s.dmg * 0.6, e.x, e.z, 'claw'); } this.boards[e.win]--; e.t = e.k === 'bot' ? 0.6 : 1.25; this.ev('W-', e.win, this.boards[e.win]); }
+      if (e.t <= 0) { const v = this.live().find(q => Math.hypot(q.x - w.inn[0], q.z - w.inn[1]) < 1.0 && Math.abs(q.y - w.y) < 2.5); if (v && e.cd <= 0 && this.boards[e.win] < 4) { e.cd = 1.6; this.hurt(v, s.dmg * 0.6, e.x, e.z, 'claw'); } this.boards[e.win]--; e.t = e.k === 'bot' ? 0.6 : 1.25; this.ev('W-', e.win, this.boards[e.win]); }
       return;
     }
-    if (e.mode === 'climb') { e.st = ST.climb; const w = WINDOWS[e.win], u = clamp(1 - e.t / 1.15, 0, 1); e.x = e.sx + (w.inn[0] - e.sx) * u; e.z = e.sz + (w.inn[1] - e.sz) * u; e.y = Math.sin(u * Math.PI) * 0.95; if (e.t <= 0) { e.y = 0; e.mode = 'hunt'; e.inside = true; } return; }
+    if (e.mode === 'climb') { e.st = ST.climb; const w = WINDOWS[e.win], u = clamp(1 - e.t / 1.15, 0, 1); e.x = e.sx + (w.inn[0] - e.sx) * u; e.z = e.sz + (w.inn[1] - e.sz) * u; e.y = w.y + Math.sin(u * Math.PI) * 0.95; if (e.t <= 0) { e.y = w.y; e.mode = 'hunt'; e.inside = true; } return; }
     if (e.mode === 'wind') {                                              // the tell: rears back, then lunges. Step away and it misses
       e.st = ST.wind; e.speed *= Math.exp(-6 * dt); if (p) e.yaw += clamp(angDiff(e.yaw, Math.atan2(e.x - p.x, e.z - p.z)), -2.6 * dt, 2.6 * dt);
       if (e.t <= 0) { e.mode = 'strike'; e.st = ST.strike; e.t = 0.32; e.cd = s.rest; for (const q of this.live()) { const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(angDiff(e.yaw, Math.atan2(-dx, -dz))); if (d < s.reach + 0.45 + stretch(q, e) && a < 1 && Math.abs(q.y - e.y) < (q.fl & 16 ? 1.7 : 2.5) && (Math.abs(q.y - e.y) >= 0.8 || sees(e.x, e.y + 1.2, e.z, q.x, q.y + 1.2, q.z, this.mask))) this.hurt(q, s.dmg, e.x, e.z, 'bite'); } }
@@ -284,9 +289,9 @@ export class Game {
     if (e.k === 'principal' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.mask)) { e.mode = 'spit'; e.st = ST.aim; e.t = 0.9; return; }
     // Wedged somewhere it cannot get out of? Dig down and come up nearer, so a round can always be finished.
     if (d < 3.2 || Math.hypot(e.x - e.px, e.z - e.pz) > 1.2) { e.px = e.x; e.pz = e.z; e.still = 0; } else if ((e.still += dt) > 9) { this.place(e); return; }
-    let dir = d < 9 && up < 1.2 && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.mask) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
-    if (!dir) dir = [dx / d, dz / d];
-    this.advance(e, dir[0], dir[1], d < 1.1 ? 0 : e.top, dt);
+    let dir = d < 9 && up < 1.2 && (!LEVELS || ground(e.x + dx / d * 0.9, e.z + dz / d * 0.9, e.y, this.mask) > e.y - 1.2) && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.mask) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
+    if (!dir) dir = [dx / d, dz / d]; e.leap = !!dir[2];
+    this.advance(e, dir[0], dir[1], d < 1.1 && up < 2.6 ? 0 : e.top, dt);
   }
   advance(e, dx, dz, top, dt) {
     let sx = dx, sz = dz;                                                  // spread out instead of stacking up
@@ -294,9 +299,10 @@ export class Game {
     for (const q of this.enemies) if (q.st === ST.stand && isDragon(q.k) && q.y - e.y < 4) { const ax = e.x - q.x, az = e.z - q.z, l = Math.hypot(ax, az) || 1, R = 2.6 * STAT[q.k].size; if (l < R) { sx += ax / l * (R - l) * 2; sz += az / l * (R - l) * 2; } }      // round a landed dragon, not through it
     const want = Math.atan2(-sx, -sz), off = angDiff(e.yaw, want); e.yaw += clamp(off, -4.2 * dt, 4.2 * dt);
     const lurch = e.top < 2.4 ? 1 + 0.35 * Math.sin(this.time * 3.4 + e.seed) : 1, go = top * lurch * Math.max(0.15, Math.cos(clamp(off, -1.4, 1.4)));
-    e.speed += (go - e.speed) * Math.min(1, dt * 5); e.x -= Math.sin(e.yaw) * e.speed * dt; e.z -= Math.cos(e.yaw) * e.speed * dt;
+    const ox = e.x, oz = e.z; e.speed += (go - e.speed) * Math.min(1, dt * 5); e.x -= Math.sin(e.yaw) * e.speed * dt; e.z -= Math.cos(e.yaw) * e.speed * dt;
     if (!(e.win >= 0 && !e.inside)) pushOut(e, this.mask, 0.38, 1.2);
-    const g = ground(e.x, e.z, e.y, this.mask); e.y += clamp(g - e.y, -9 * dt, 6 * dt);
+    let g = ground(e.x, e.z, e.y, this.mask); if (LEVELS && !e.leap && g < e.y - 1.2) { const was = ground(ox, oz, e.y, this.mask); if (was > e.y - 1.2) { e.x = ox; e.z = oz; g = was; e.speed *= 0.5; } }      // jostled at the edge of a floor: keeps its feet, unless down is the way it wants to go
+    e.y += clamp(g - e.y, -9 * dt, 6 * dt);
   }
 
   /* ----- dragons ----- */
@@ -304,16 +310,16 @@ export class Game {
   // They come down in two ways only: a dive along a lane checked to be free, or straight down onto a pad (sky.js) where all of them fits.
   stepDragon(e, p, dt) {
     const s = STAT[e.k], z = s.size, big = isHuge(e.k), body = e.mode === 'swoop' ? slim(z) : 2 * z; e.t -= dt; e.st = 0;
-    if (!p) { p = { x: 0, y: 0, z: 0 }; if (e.mode !== 'orbit' && e.mode !== 'land') e.mode = 'orbit'; if (e.mode === 'orbit') e.t = 2; }
-    const indoors = zoneOf(p.x, p.z) === 0 && p.y < 3.3, c = indoors ? HOLE : p, d = Math.hypot(c.x - e.x, c.z - e.z), high = clearance(e.x, e.z, 4.4 * z) + 1.4 * z, others = this.enemies.filter(q => q !== e && isDragon(q.k)), rank = others.filter(q => q.id < e.id).length;
+    if (!p) { p = { x: PLAY.x, y: 0, z: PLAY.z }; if (e.mode !== 'orbit' && e.mode !== 'land') e.mode = 'orbit'; if (e.mode === 'orbit') e.t = 2; }
+    const indoors = !outside(p.x, p.z, p.y), c = indoors ? HOLE : p, d = Math.hypot(c.x - e.x, c.z - e.z), high = clearance(e.x, e.z, 4.4 * z) + 1.4 * z, others = this.enemies.filter(q => q !== e && isDragon(q.k)), rank = others.filter(q => q.id < e.id).length;
     let tx = e.x, tz = e.z, ty, speed = s.speed, turn = big ? 0.9 : 1.6, hover = false, dive = false, pad = null;
     if (e.mode === 'orbit') {
-      const R = indoors ? big ? 16 : 11 : big ? 24 : 16, a = Math.atan2(e.z - c.z, e.x - c.x) + e.dir * 0.7; tx = clamp(c.x + Math.cos(a) * R, -48, 48); tz = clamp(c.z + Math.sin(a) * R, -48, 48);
-      ty = Math.max(high, p.y + (big ? 13 : 9)) + rank * 3.5 + Math.sin(this.time * 0.7 + e.id) * 1.2; if (e.t <= 0 && d < R + 15) this.choose(e, p, indoors);
+      const R = indoors ? big ? 16 : 11 : big ? 24 : 16, a = Math.atan2(e.z - c.z, e.x - c.x) + e.dir * 0.7; [tx, tz] = orbitIn(c.x + Math.cos(a) * R, c.z + Math.sin(a) * R);
+      ty = Math.max(high, (indoors ? 0 : p.y) + (big ? 13 : 9)) + rank * 3.5 + Math.sin(this.time * 0.7 + e.id) * 1.2; if (e.t <= 0 && d < R + 15 && (!indoors || HOLE.zone === zoneOf(p.x, p.z, p.y))) this.choose(e, p, indoors);
     } else if (e.mode === 'aim') {
       e.st = ST.aim; hover = true; speed = 3; ty = Math.max(high, Math.min(e.y, p.y + (big ? 15 : 11))); const clear = this.mark(e, p);
       if (indoors || d > 22 || !clear) { tx = c.x; tz = c.z; speed = 7; }
-      if (e.t <= 0 && (clear || (e.wait += dt) > 2.6)) { this.attack(e, clear || !indoors ? p : { x: HOLE.x + this.rand() * 2 - 1, y: 0, z: HOLE.z + this.rand() * 2 - 1 }); if (--e.n > 0) e.t = e.el === 'ice' ? 0.6 : 0.85; else this.rest(e); }
+      if (e.t <= 0 && (clear || (e.wait += dt) > 2.6)) { this.attack(e, clear || !indoors ? p : { x: HOLE.x + this.rand() * 2 - 1, y: HOLE.y, z: HOLE.z + this.rand() * 2 - 1 }); if (--e.n > 0) e.t = e.el === 'ice' ? 0.6 : 0.85; else this.rest(e); }
     } else if (e.mode === 'line') {                                       // flies round to the start of the lane, then dives
       tx = p.x - e.ux * 23; tz = p.z - e.uz * 23; ty = Math.max(high, p.y + 9); if (Math.hypot(tx - e.x, tz - e.z) < 6) e.go = true; if (e.go) { tx = p.x - e.ux * 8; tz = p.z - e.uz * 8; turn *= 1.5; } const D = Math.hypot(tx - e.x, tz - e.z), l = d || 1, ux = (p.x - e.x) / l, uz = (p.z - e.z) / l;
       if (d > 11 && d < 24 && -Math.sin(e.yaw) * ux - Math.cos(e.yaw) * uz > 0.8 && this.runway(e, p, ux, uz)) { Object.assign(e, { mode: 'swoop', t: 4.2, past: false, hits: [] }); this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); }
@@ -346,7 +352,7 @@ export class Game {
   choose(e, p, indoors) {
     const r = this.rand(), big = isHuge(e.k), busy = m => this.enemies.some(q => q !== e && q.mode === m); e.n = 0;
     if (!indoors && ((e.k === 'earth' && r < 0.65) || (big && r < 0.3))) {      // a free place to land in the yard you are in, near but not on top of you
-      const zone = zoneOf(p.x, p.z), best = (big ? PERCHES : PADS).map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).filter(({ q, d }) => q.zone === zone && this.zoneOpen(zone) && d > (big ? 0 : 4) && d < (big ? 30 : 19) && !this.enemies.some(o => o !== e && o.mode === 'land' && Math.hypot(o.pad.x - q.x, o.pad.z - q.z) < 12)).sort((a, b) => a.d - b.d);
+      const zone = zoneOf(p.x, p.z, p.y), best = (big ? PERCHES : PADS).map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).filter(({ q, d }) => q.zone === zone && this.zoneOpen(zone) && d > (big ? 0 : 4) && d < (big ? 30 : 19) && !this.enemies.some(o => o !== e && o.mode === 'land' && Math.hypot(o.pad.x - q.x, o.pad.z - q.z) < 12)).sort((a, b) => a.d - b.d);
       if (best.length) { Object.assign(e, { mode: 'land', t: 9, pad: best[(this.rand() * Math.min(2, best.length)) | 0].q }); return this.ev('A', e.id, KINDS.indexOf(e.k), e.x, e.y, e.z); }
     }
     if (!indoors && r < (big ? 0.5 : 0.45) && !busy('swoop') && !busy('line')) {      // the free lane that needs the least turning
@@ -363,7 +369,7 @@ export class Game {
   }
   // Lightning needs open sky. In the bunker it comes in through the hole in the roof.
   strike(x, y, z, dmg) {
-    if (raycast(x, y + 1, z, 0, 1, 0, 40, this.mask) < 39.9) { if (zoneOf(x, z) !== 0) return; x = HOLE.x + this.rand() * 1.6 - 0.8; z = HOLE.z + this.rand() * 1.6 - 0.8; y = 0; }
+    if (raycast(x, y + 1, z, 0, 1, 0, 40, this.mask) < 39.9) { if (zoneOf(x, z, y) !== HOLE.zone) return; x = HOLE.x + this.rand() * 1.6 - 0.8; z = HOLE.z + this.rand() * 1.6 - 0.8; y = HOLE.y; }
     const o = { x, z, y: ground(x, z, y + 0.3, this.mask), r: 2.2, t: 1.25, dmg }; this.zones.push(o); this.ev('Z', o.x, o.y, o.z, o.r, o.t);
   }
   shoot(k, x, y, z, p, dmg, fan = 0) {
@@ -380,7 +386,7 @@ export class Game {
       this.ev('X', o.id, SHOT_KEYS.indexOf(o.k), o.x, o.y, o.z); return false;
     });
     this.zones = this.zones.filter(o => { if ((o.t -= dt) > 0) return true; for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < o.r && Math.abs(p.y - o.y) < 3.5) this.hurt(p, o.dmg, o.x, o.z, o.k || 'storm'); this.ev(o.k === 'ice' ? 'FS' : 'B', o.x, o.y, o.z); return false; });
-    this.rings = this.rings.filter(o => { o.r += 11 * dt; for (const p of this.live()) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (!o.hit.includes(p.id) && Math.abs(d - o.r) < 0.75) { if (p.y < 0.45 && zoneOf(p.x, p.z) === zoneOf(o.x, o.z)) this.hurt(p, o.dmg, o.x, o.z, 'slam'); o.hit.push(p.id); } } return o.r < o.max; });
+    this.rings = this.rings.filter(o => { o.r += 11 * dt; for (const p of this.live()) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (!o.hit.includes(p.id) && Math.abs(d - o.r) < 0.75) { if (p.y < 0.45 && zoneOf(p.x, p.z, p.y) === zoneOf(o.x, o.z, 0)) this.hurt(p, o.dmg, o.x, o.z, 'slam'); o.hit.push(p.id); } } return o.r < o.max; });
     this.drops = this.drops.filter(o => { for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7 && Math.abs(p.y - o.y) < 2.5) { this.power(p, o.k); return false; } return (o.t -= dt) > 0; });
   }
 

@@ -1,41 +1,9 @@
 // The arena. Pure data + maths, no rendering, so the server and every phone
 // build exactly the same desert from the same seed.
 
-import { CLIFFS, CORES } from './cliffs.js';
-export const ARENA = 60;          // hard outer limit
-export const GRID = 112;          // terrain cells per side
-export const SIZE = 200;          // terrain width in metres
-export const STEP = 0.55;         // height a player walks up without jumping
-export const BODY_R = 0.4;
-export const BODY_H = 1.75;
-export const EYE = 1.6;
-
-export function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const hash = (x, z) => {
-  let h = Math.imul(x, 374761393) + Math.imul(z, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
-export function noise(x, z) {     // smooth value noise, -1..1
-  const ix = Math.floor(x), iz = Math.floor(z);
-  let fx = x - ix, fz = z - iz;
-  fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz);
-  const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1);
-  return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * 2 - 1;
-}
-export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const lerp = (a, b, t) => a + (b - a) * t;
-export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
-
+import { CLIFFS, CORES, TOPS } from './cliffs.js';
+import { setup, solid, colliders, SIZE, GRID, STEP, rng, noise, clamp, lerp, smooth, insideTop, sees } from './space.js';
+export * from './space.js';
 function rawHeight(x, z) {
   const R = Math.hypot(x, z);
   let h = (1.7 * noise(x * 0.035 + 9, z * 0.035) + 0.5 * noise(x * 0.09, z * 0.09 + 4)) * smooth(42, 56, R);
@@ -64,8 +32,7 @@ export function terrain(x, z) {
 // are 1 + the spot the mystery box is at (0: nowhere). A collider can belong to a gate, to a box
 // spot, or be a window blocker that stops bodies but not bullets.
 export const props = [];
-export const colliders = [], ridges = [];
-export const solids = (open, box) => (open & 7) | (box + 1) << 3;
+export const ridges = [];
 export const DOORS = [
   { x: 0, z: 8, axis: 'x', cost: 750, zones: [0, 1], name: 'the courtyard' },
   { x: 8, z: 14, axis: 'z', cost: 1000, zones: [0, 2], name: 'the bone canyon' },
@@ -74,7 +41,7 @@ export const DOORS = [
 // n points into the room. Skeletons appear at `out`, tear the boards off, climb through to `inn`.
 export const WINDOWS = [
   { x: -8, z: 11.2, nx: 1, nz: 0 }, { x: -8, z: 16.8, nx: 1, nz: 0 }, { x: -4, z: 20, nx: 0, nz: -1 }, { x: 4, z: 20, nx: 0, nz: -1 },
-].map(w => ({ ...w, out: [w.x - w.nx * 1.1, w.z - w.nz * 1.1], from: [w.x - w.nx * 3.1, w.z - w.nz * 3.1], inn: [w.x + w.nx * 1.1, w.z + w.nz * 1.1] }));
+].map(w => ({ ...w, zone: 0, y: 0, out: [w.x - w.nx * 1.1, w.z - w.nz * 1.1], from: [w.x - w.nx * 3.1, w.z - w.nz * 3.1], inn: [w.x + w.nx * 1.1, w.z + w.nz * 1.1] }));
 export const BOARDS = 5;
 export const BURROWS = [
   [1, -16, -20], [1, -16.5, -1], [1, 9.5, -20.5], [1, 9, 3], [1, -17, -11], [1, -9, 4],
@@ -87,16 +54,16 @@ export const WALLBUYS = [
 export const SHRINES = [
   { perk: 3, x: 6.9, z: 9.3, rot: -Math.PI / 2, zone: 0 }, { perk: 0, x: -17.6, z: -16, rot: Math.PI / 2, zone: 1 }, { perk: 1, x: 32, z: -12, rot: -Math.PI / 2, zone: 2 }, { perk: 2, x: 11.2, z: -22.6, rot: 0, zone: 1 },
 ];
-export const BOXES = [{ x: -15.6, z: -6, rot: Math.PI / 2 }, { x: 31.4, z: 9, rot: -Math.PI / 2 }, { x: 24, z: -22, rot: 0 }];
+export const BOXES = [{ x: -15.6, z: -6, rot: Math.PI / 2, zone: 1 }, { x: 31.4, z: 9, rot: -Math.PI / 2, zone: 2 }, { x: 24, z: -22, rot: 0, zone: 2 }];
 export const FORGE_AT = { x: 23.5, z: 11.6 };
 export const TURRET_AT = { x: 0, y: 4, z: -6.6 };
 export const SPAWN = { x: 0, z: 14 };
 
-// Every shape has the same fields in the same order: rays ask hundreds of them at a time, and mixed shapes cost a phone five times the memory
-const solid = (cyl, x, z, r, hx, hz, y0, y1, rot, o = {}) => colliders.push({ cyl, x, z, r, hx, hz, y0, y1, c: Math.cos(rot), s: Math.sin(rot), br: cyl ? r : Math.hypot(hx, hz), win: o.win, door: o.door, box: o.box, stair: o.stair, cliff: o.cliff });
 const cyl = (x, z, r, y0, y1, o) => solid(true, x, z, r, r, r, y0, y1, 0, o);
 const box = (x, z, hx, hz, y0, y1, rot = 0, o) => solid(false, x, z, 0, hx, hz, y0, y1, rot, o);
 export const WALL_H = 3.3;
+// The hole in the bunker roof lets light and bullets through, not ninjas: climbing out would skip the gates
+setup({ terrain, doors: DOORS.length, lid: (x, z, y) => (y <= WALL_H && x > -8.4 && x < 8.4 && z > 7.6 && z < 20.4 ? WALL_H : Infinity) });
 export const ROOF = [[-8.4, 2.6, 7.6, 20.4], [5.4, 8.4, 7.6, 20.4], [2.6, 5.4, 7.6, 14.6], [2.6, 5.4, 17.6, 20.4]];
 
 (function layout() {
@@ -156,102 +123,6 @@ export const ROOF = [[-8.4, 2.6, 7.6, 20.4], [5.4, 8.4, 7.6, 20.4], [2.6, 5.4, 7
   for (let i = 0; i < 130; i++) { const x = -19 + R() * 54, z = -24 + R() * 49; if (!inside(x, z) || !free(x, z, 0.5)) continue; props.push({ k: ['bush', 'pebble', 'pebble', 'prickly'][(R() * 4) | 0], x, z, y: 0, seed: (R() * 1e6) | 0 }); }
 })();
 
-// Which colliders can matter at a spot, by 4 m square, filled in when first asked. Bodies ask thousands of times a second.
-const squares = new Map(), NONE = [];
-function around(x, z) {
-  if (!(Math.abs(x) < 120 && Math.abs(z) < 120)) return NONE; const i = Math.floor(x / 4), j = Math.floor(z / 4), k = i * 100 + j; let l = squares.get(k); if (l) return l;
-  l = colliders.filter(c => { const r = c.br + 5; return Math.max(0, i * 4 - c.x, c.x - i * 4 - 4) < r && Math.max(0, j * 4 - c.z, c.z - j * 4 - 4) < r; }); squares.set(k, l); return l;
-}
-const gone = (c, open) => c.door !== undefined ? (open >> c.door & 1) === 1 : c.box !== undefined && open >> 3 !== c.box + 1;
-function insideTop(c, x, z, pad) {
-  const dx = x - c.x, dz = z - c.z;
-  if (c.cyl) return dx * dx + dz * dz < (c.r + pad) * (c.r + pad);
-  return Math.abs(dx * c.c - dz * c.s) < c.hx + pad && Math.abs(dx * c.s + dz * c.c) < c.hz + pad;
-}
-// Highest thing underfoot that a body at height y can stand on.
-export function ground(x, z, y, open = 0) {
-  let g = terrain(x, z);
-  for (const c of around(x, z)) if (c.y1 > g && c.y1 <= y + STEP && !c.win && c.door === undefined && insideTop(c, x, z, 0.15) && !gone(c, open)) g = c.y1;
-  return g;
-}
-export function ceiling(x, z, y) {
-  // The hole in the bunker roof lets light and bullets through, not ninjas: climbing out would skip the gates
-  let top = y <= WALL_H && x > -8.4 && x < 8.4 && z > 7.6 && z < 20.4 ? WALL_H : Infinity;
-  for (const c of around(x, z)) if (c.y0 < top && c.y0 >= y && insideTop(c, x, z, 0)) top = c.y0;
-  return top;
-}
-// Slide a standing body out of walls. b = {x, y, z}
-// The body is round and the deepest contact goes first. Taken one by one in list order, the end of the next stretch of a
-// flat wall would shove you back the way you came, and corners would catch on nothing.
-export function pushOut(b, open = 0, r = BODY_R, h = BODY_H) {
-  const list = around(b.x, b.z);
-  for (let pass = 0; pass < 6; pass++) {
-    let deep = 1e-4, nx = 0, nz = 0;
-    for (const c of list) {
-      const dx = b.x - c.x, dz = b.z - c.z, far = c.br + r; if (dx * dx + dz * dz > far * far || b.y + STEP >= c.y1 || b.y + h <= c.y0 || gone(c, open)) continue;
-      if (c.cyl) { const d = Math.hypot(dx, dz) || 0.001; if (far - d > deep) { deep = far - d; nx = dx / d; nz = dz / d; } continue; }
-      const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c, qx = lx - clamp(lx, -c.hx, c.hx), qz = lz - clamp(lz, -c.hz, c.hz), d = Math.hypot(qx, qz); let ux, uz, w;
-      if (d > 1e-6) { w = r - d; ux = qx / d; uz = qz / d; } else { const px = c.hx - Math.abs(lx), pz = c.hz - Math.abs(lz); ux = px < pz ? (lx < 0 ? -1 : 1) : 0; uz = px < pz ? 0 : lz < 0 ? -1 : 1; w = r + Math.min(px, pz); }
-      if (w > deep) { deep = w; nx = ux * c.c + uz * c.s; nz = uz * c.c - ux * c.s; }
-    }
-    if (!nx && !nz) break; b.x += nx * deep; b.z += nz * deep;
-  }
-  const R = Math.hypot(b.x, b.z);
-  if (R > ARENA) { b.x *= ARENA / R; b.z *= ARENA / R; }
-}
-
-// Distance along a ray to the first solid thing, or max. d must be unit length.
-export function raycast(ox, oy, oz, dx, dy, dz, max, open = 0) {
-  let best = max; const flat = dx * dx + dz * dz + 1e-9;
-  for (const c of colliders) {
-    if (c.win || gone(c, open)) continue;
-    const cx = c.x - ox, cz = c.z - oz, along = cx * dx + cz * dz;
-    if (along < -c.br || along - c.br > best) continue;
-    const wide = cx * dz - cz * dx; if (wide * wide > c.br * c.br * flat) continue;      // passes it by: most of them, so ask this first
-    if (c.cyl) {
-      const a = dx * dx + dz * dz;
-      if (a > 1e-6) {
-        const disc = along * along - a * (cx * cx + cz * cz - c.r * c.r);
-        if (disc < 0) continue;
-        const t = (along - Math.sqrt(disc)) / a, y = oy + dy * t;
-        if (t > 0 && t < best && y > c.y0 && y < c.y1) best = t;
-      }
-      if (dy < 0 && oy > c.y1) {
-        const t = (c.y1 - oy) / dy, x = ox + dx * t - c.x, z = oz + dz * t - c.z;
-        if (t < best && x * x + z * z < c.r * c.r) best = t;
-      }
-    } else {
-      const lx = -cx * c.c + cz * c.s, lz = -cx * c.s - cz * c.c;
-      const rx = dx * c.c - dz * c.s, rz = dx * c.s + dz * c.c;
-      let t0 = 0, t1 = best, hit = true;
-      for (let k = 0; k < 3; k++) {
-        const o = k === 0 ? lx : k === 1 ? oy : lz, d = k === 0 ? rx : k === 1 ? dy : rz, lo = k === 0 ? -c.hx : k === 1 ? c.y0 : -c.hz, hi = k === 0 ? c.hx : k === 1 ? c.y1 : c.hz;
-        if (Math.abs(d) < 1e-7) { if (o < lo || o > hi) { hit = false; break; } continue; }
-        let a = (lo - o) / d, b = (hi - o) / d; if (a > b) { const q = a; a = b; b = q; }
-        if (a > t0) t0 = a; if (b < t1) t1 = b;
-        if (t0 > t1) { hit = false; break; }
-      }
-      if (hit && t0 > 0) best = t0;
-    }
-  }
-  let prev = 0;
-  for (let t = 0.7; prev < best; t += 0.7 + t * 0.012) {
-    const u = Math.min(t, best);
-    if (oy + dy * u < terrain(ox + dx * u, oz + dz * u)) {
-      let a = prev, b = u;
-      for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (oy + dy * m < terrain(ox + dx * m, oz + dz * m)) b = m; else a = m; }
-      return b;
-    }
-    if (u >= best || (dy > 0 && oy + dy * u > 45)) break;
-    prev = u;
-  }
-  return best;
-}
-export function sees(ax, ay, az, bx, by, bz, open = 0) {
-  const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz) || 1;
-  return raycast(ax, ay, az, dx / d, dy / d, dz / d, d, open) >= d - 0.05;
-}
-
 /* ---------- navigation ---------- */
 // One metre cells. Enemies walk downhill on the distance-to-nearest-player field,
 // which is what makes them round corners and bunch up through doorways.
@@ -290,6 +161,12 @@ export function downhill(field, x, z, at = 0) {                    // direction 
 }
 export const walkable = (x, z) => { const c = cellOf(x, z); return c >= 0 && walk[c] === walk[c]; };
 export function zoneOf(x, z) { return x > -8.3 && x < 8.3 && z > 8 && z < 20.3 ? 0 : x > 14 || (x > 8 && z > 7) ? 2 : 1; }
+// What a round is made of. Every tenth is a Mega Dragon, rounds 5, 15, 25 are robots, and where the Elder lives (ice) it comes first and then every fifth.
+export const roundOf = (w, n, ice) => ({ mega: w % 10 === 0, bots: w % 10 === 5, elder: ice && w % 5 === 1, dragons: w >= 2 ? Math.min(5, 1 + Math.floor((w - 2) / 4) + (n > 2 ? 1 : 0)) : 0, open: 0 });
+export const LEVELS = false;           // one floor to walk on
+export const START = 0;                 // the room you begin in
+export const dropTop = (x, z) => (zoneOf(x, z) ? 4.2 : 1.2);      // the highest floor a drop may land on, so one in the bunker does not end up on the roof
+export const outside = (x, z, y) => !(zoneOf(x, z) === 0 && y < 3.3);      // under open sky, where a dragon can get at you
 export const zoneOpen = (z, open) => { if (z === 0) return true; const a = open & 1, b = open & 2, c = open & 4; return z === 1 ? !!(a || (b && c)) : !!(b || (a && c)); };
 // Is this somewhere a player may be, given which gates are open? The yard behind the bunker is reached through the canyon.
 export function allowed(x, z, open) {
@@ -299,3 +176,12 @@ export function allowed(x, z, open) {
 }
 // Standing up high on something other than the tower, where nothing could reach you.
 export const perched = p => p.y > 2.3 && !(Math.abs(p.x) < 5.2 && Math.abs(p.z + 9) < 5.2) && !(p.x > -12.4 && p.x < 0 && Math.abs(p.z + 9) < 1.8);
+/* ---------- what dragons need to know (sky.js) ---------- */
+export const tall = (x, z, k) => Math.max((TOPS.charCodeAt(k) - 40) / 2, terrain(x, z));       // the highest thing drawn there
+export const padAt = (x, z) => zoneOf(x, z) !== 0 && !(z > 8.3 && x < 8.3);                  // a yard a small dragon may land in
+// The Mega Dragon is too big to land in the yards, so it perches on the two roofs that can carry it.
+export const PERCHES = [{ x: 0, z: -9, y: 11, zone: 1 }, { x: 25.5, z: -9, y: 4.5, zone: 2 }];
+// The hole blown in the bunker roof. It is the only way a dragon can get at someone inside.
+export const HOLE = { x: 4, z: 16.1, y: 0, zone: 0 };
+export const PLAY = { x: 0, z: 0 };                                                           // where dragons circle while nobody stands
+export const orbitIn = (x, z) => [clamp(x, -48, 48), clamp(z, -48, 48)];
