@@ -195,7 +195,7 @@ export class Game {
   power(p, k) {
     const id = POWER[k].id; this.ev('G', p.id, k);
     if (id === 'insta') this.insta = 30; else if (id === 'double') this.double = 30; else if (id === 'death') p.death = 30;
-    else if (id === 'nuke') { for (const e of [...this.enemies]) if (!isDragon(e.k)) { this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), 0, 0, e.x, e.y, e.z, 0, 0); } else { e.hp = Math.max(1, e.hp - e.max * 0.3); } for (const q of this.players.values()) this.earn(q, 400); }
+    else if (id === 'nuke') { for (const e of [...this.enemies]) if (!isDragon(e.k)) { this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), 0, 0, e.x, e.y, e.z, 0, 0); } else { e.hp = Math.max(1, e.hp - e.max * 0.3); } for (const q of this.players.values()) this.earn(q, 400); if (this.bots && !this.queue.length && !this.enemies.length) this.drop(p.x, p.z, 'ammo', true, p.y + 0.6); }
   }
 
   /* ----- spending points ----- */
@@ -203,12 +203,12 @@ export class Game {
     if (p.down) return; const no = why => this.ev('?', p.id, why), pay = (n, why) => { if (p.pts < n) { no('poor'); return false; } p.pts -= n; this.ev('$', p.id, -n, why); return true; };
     if (kind === 'door') { const d = DOORS[i]; if (d && !d.late && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; if (!this.box.st && !this.zoneOpen(BOXES[this.box.at].zone)) this.moveBox(); this.ev('O!', i, p.id); } }
     else if (kind === 'wall') {
-      const w = WALLBUYS[i]; if (!w || !near(p, w, 3)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
+      const w = WALLBUYS[i]; if (!w || !near(p, w, 3) || !this.zoneOpen(w.zone)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
       if (own) { if (pay(own.up ? 2500 : Math.round(GUNS[g].price / 2), 'ammo')) this.ev('M', p.id, g); } else if (pay(GUNS[g].price, 'gun')) this.give(p, g, slot);
-    } else if (kind === 'perk') { const s = SHRINES[i]; if (!s || !near(p, s, 3)) return; const q = PERKS[s.perk], cost = q.solo && this.crowd() === 1 ? q.solo : q.cost; if (!this.has(p, s.perk) && pay(cost, 'perk')) { p.perks |= 1 << s.perk; if (s.perk === 0) p.hp = 230; if (s.perk === 3 && this.crowd() === 1) p.lives++; this.ev('S', p.id, s.perk); } }
+    } else if (kind === 'perk') { const s = SHRINES[i]; if (!s || !near(p, s, 3) || !this.zoneOpen(s.zone)) return; const q = PERKS[s.perk], cost = q.solo && this.crowd() === 1 ? q.solo : q.cost; if (!this.has(p, s.perk) && pay(cost, 'perk')) { p.perks |= 1 << s.perk; if (s.perk === 0) p.hp = 230; if (s.perk === 3 && this.crowd() === 1) p.lives++; this.ev('S', p.id, s.perk); } }
     else if (kind === 'forge') { if (!near(p, FORGE_AT, 3.4)) return; const own = p.guns.find(q => q.g === slot); if (own && !own.up && pay(FORGE.cost, 'forge')) { own.up = 1; this.ev('F', p.id, slot); } }
     else if (kind === 'box') {
-      const b = this.box; if (!near(p, BOXES[b.at], 3)) return;
+      const b = this.box; if (!near(p, BOXES[b.at], 3) || !this.zoneOpen(BOXES[b.at].zone)) return;          // nothing is sold through the wall of a room still shut
       if (b.st === 0) { if (!pay(950, 'box')) return; b.st = 1; b.t = 3.6; b.pid = p.id; b.uses++; const pool = []; GUNS.forEach((g, k) => { if (g.box && !p.guns.some(q => q.g === k)) for (let n = 0; n < g.box; n++) pool.push(k); }); b.gun = b.uses > 3 && this.rand() < 0.22 ? -1 : pool[(this.rand() * pool.length) | 0]; this.ev('T', 1, p.id); }
       else if (b.st === 2 && b.pid === p.id) { this.give(p, b.gun, slot); b.st = 0; b.t = 0; this.ev('T', 0, p.id); }
     } else if (kind === 'board') {
