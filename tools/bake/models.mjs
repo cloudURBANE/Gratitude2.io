@@ -8,7 +8,7 @@ import { hand } from './hands.mjs';
 import { shell } from './pistol.mjs';
 export const rigOf = bones => bones.map(b => [b.a, b.b, b.up].map(v => v.map(x => Math.round(x * 1e4) / 1e4)));
 export const body = (name, f) => async () => { const c = f(); c.mesh.lod = c.lod; c.mesh.top = c.top; return { meshes: { [name]: c.mesh }, rig: rigOf(c.bones) }; };
-const gun = id => async () => { const { g, s, m, l, ...rest } = guns(null)[id]; return { meshes: { [id]: g, ...(s && { [id + '_s']: s }), ...(m && { [id + '_m']: m }), ...(l && { [id + '_l']: l }) }, gun: rest }; };
+const gun = id => async () => { const { g, s, m, l, ...rest } = guns(null, id)[id]; return { meshes: { [id]: g, ...(s && { [id + '_s']: s }), ...(m && { [id + '_m']: m }), ...(l && { [id + '_l']: l }) }, gun: rest }; };
 export const MODELS = {
   dragon: body('dragon', dragon), teacher: body('teacher', tweed), teacher2: body('teacher2', chalk), sub: body('sub', coach), principal: body('principal', marrow), bot: body('bot', sharpener), globe: async () => ({ meshes: { globe: globe() } }), femur: async () => ({ meshes: { femur: femur() } }), gear: async () => ({ meshes: { gear: gear() } }),
   hands: async () => ({ meshes: { handR: hand('R'), handC: hand('C'), handL: hand('L') } }),
