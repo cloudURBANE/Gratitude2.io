@@ -1,5 +1,6 @@
 // Asset loading and the one shader family that draws the whole game: photo-scanned materials in texture
 // arrays, per-pixel lighting, a baked bounce-light volume, a sun shadow map and filmic tone mapping.
+import { fromPlanes } from '../shared/planes.js';
 import * as THREE from 'three';
 import { MeshoptDecoder } from '../node_modules/meshoptimizer/meshopt_decoder_reference.js';   // plain JavaScript: works where WebAssembly is blocked
 
@@ -32,7 +33,7 @@ export async function load(progress, size, upload) {
   const [bin, ...files] = await Promise.all(['world.bin', ...names].map(q => bytes(q, step)));
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {
-    const g = new THREE.BufferGeometry(), get = (k, st) => { const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, new Uint8Array(bin, body + h[k][0], h[k][1])); return o.buffer; };
+    const g = new THREE.BufferGeometry(), get = (k, st) => { const b = new Uint8Array(bin, body + h[k][0], h[k][1]); if (h.z) return fromPlanes(k, b, h.n, st).buffer; const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, b); return o.buffer; };
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(get('U', 4)), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
     if (h.B) { g.setAttribute('aB', new THREE.BufferAttribute(new Uint8Array(get('B', 4)), 4, false)); g.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(get('W', 4)), 4, true)); }
     const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
