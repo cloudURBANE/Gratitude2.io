@@ -3,13 +3,13 @@
 #play>*{pointer-events:none}#pads{position:absolute;inset:0;transition:opacity .25s}#pads.dim{opacity:.3}body:not(.touch) .touchonly{display:none}
 /* controls: pads.js sets where and how big. Smoked glass, a hairline rim and a white shape. Only FIRE has a colour. */
 #pads>button{--f:18 18 21;pointer-events:auto;position:absolute;display:none;place-items:center;border-radius:50%;border:1.5px solid rgba(255,255,255,.38);color:#fff;padding:0;touch-action:none;background:linear-gradient(rgb(var(--f)/.5),rgb(var(--f)/.72));box-shadow:0 0 0 1px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.28);transition:transform .09s,background .12s}
-.touch #pads>button,.editing #pads>button{display:grid}.touch:not(.editing) #pads>#bladeB:not(.on),.touch:not(.two) #pads>#fire2B,.touch:not(.editing) #pads>#use:not(.on){display:none}
+.touch #pads>button,.editing #pads>button{display:grid}.touch:not(.two) #pads>#fire2B,.touch:not(.editing) #pads>#use:not(.on){display:none}
 #pads svg{width:50%;height:50%;pointer-events:none;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}#pads .line{fill:none;stroke:currentColor;stroke-width:2.1}
 #pads>.dn{transform:scale(.94);background:rgba(255,255,255,.34);border-color:#fff}
 #pads>#fireB,#pads>#fire2B{background:radial-gradient(circle at 50% 30%,rgba(216,58,36,.82),rgba(150,24,14,.82));border-color:rgba(255,190,176,.7)}#pads>#fireB.dn,#pads>#fire2B.dn{background:#e8482e;border-color:#fff}#fireB svg{width:52%;height:52%}
 #pads>#aimB.lock{background:#f4efe6;color:#17161a;border-color:#fff}#aimB.lock svg{filter:none}
-#bladeB.on{animation:arrive .18s ease-out}@keyframes arrive{0%{transform:scale(.8);opacity:0}}
-#pads #dashRing{position:absolute;inset:-2px;width:auto;height:auto;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:butt;transform:rotate(-90deg);stroke-dasharray:100;opacity:0;filter:none}#dashB.cool #dashRing{opacity:.95}#pads>#dashB.cool{color:rgba(255,255,255,.38);border-color:rgba(255,255,255,.14)}
+@keyframes arrive{0%{transform:scale(.8);opacity:0}}
+#pads>#bladeB:not(.on),#pads>#aimB.idle{color:rgba(255,255,255,.45);border-color:rgba(255,255,255,.18)}
 /* the gun card: tap the name to swap, the magazine to reload */
 #ammoBox{position:absolute;display:flex;white-space:nowrap;font-size:16px;border-radius:.85em;background:linear-gradient(rgba(18,18,21,.56),rgba(18,18,21,.76));box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 0 0 1px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.28);overflow:hidden}
 #ammoBox button{position:relative;height:100%;border:0;padding:0 .95em;background:none;color:#fff;text-align:left;touch-action:none}.touch #ammoBox button{pointer-events:auto}#ammoBox button+button::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:rgba(255,255,255,.2)}
@@ -20,7 +20,7 @@
 body:not(.touch) #ammoBox{left:auto!important;right:calc(20px + var(--sr))!important;bottom:calc(16px + var(--sb))!important;height:56px!important;font-size:17px!important}
 /* use, open, buy, rebuild: words first, hand and price under the thumb */
 #pads>#use{border-radius:999px;grid-auto-flow:column;gap:.6em;padding:0 0 0 1.1em;border-color:rgba(255,255,255,.45);white-space:nowrap;text-align:left;background:rgba(18,18,21,.8)}#pads>#use.on{animation:arrive .16s ease-out}#pads>#use.dn{background:rgba(60,58,62,.9)}
-#use>span{max-width:13em}#useText{display:block;font:650 .94em/1.15 var(--ui)}#useNote{white-space:normal;font:500 .72em/1.15 var(--ui);max-width:11.500em;color:rgba(255,255,255,.72)}#useNote:empty,#useCost:empty{display:none}
+#use>span{max-width:13em}#useText{display:block;font:650 .94em/1.15 var(--ui)}#useNote{display:block;white-space:normal;font:500 .72em/1.15 var(--ui);max-width:14em;color:rgba(255,255,255,.72)}#useNote:empty,#useCost:empty{display:none}
 #use>i{display:grid;place-items:center;align-content:center;height:calc(100% - 6px);margin-right:3px;min-width:3.2em;padding:0 .6em;border-radius:999px;background:var(--gold);color:#1b1206}#pads #use svg{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:2.3;filter:none}
 #useCost{font:800 1.08em/.9 var(--disp);font-variant-numeric:tabular-nums}#use.poor>i{background:rgba(255,255,255,.16);color:rgba(255,255,255,.7)}#use.poor #useCost{color:#ff8a72}#pads>#use.shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}.lefty #use{direction:rtl}.lefty #use>*{direction:ltr}.lefty #pads>#use{padding:0 1.1em 0 0}.lefty #use>i{margin:0 0 0 3px}
 body:not(.touch) #pads>#use.on{display:grid;left:50%!important;right:auto!important;bottom:26%!important;height:52px!important;font-size:16px!important;transform:translateX(-50%);animation:none!important}body:not(.touch) #useText::before{content:"F  ";color:var(--gold)}
@@ -82,7 +82,7 @@ body:not(.touch) #pads>#use.on{display:grid;left:50%!important;right:auto!import
 #lost{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);border-radius:16px;padding:14px 22px;display:none}#lost.on{display:block;z-index:4;text-align:center}#alone{display:block;margin:12px auto 0}#alone[hidden]{display:none}
 
 /* small phones, sideways, with Safari's bar showing */
-@media(max-height:345px){#use>span{max-width:8.5em}#pads #useText{white-space:normal;line-height:1}#hud{--m:64px}#round svg{height:27px;width:34px}#round{font-size:32px}#cash{font-size:23px}#left{font-size:13px}#board{font-size:12px;max-width:150px}#board div:nth-child(n+3){display:none}#banner{top:16%}#tip{font-size:13px;padding:6px 11px}}
+@media(max-height:345px){#pads>#use{padding-left:.8em}.lefty #pads>#use{padding:0 .8em 0 0}#use>span{max-width:9.1em}#pads #useText{font-size:.86em}#hud{--m:64px}#round svg{height:27px;width:34px}#round{font-size:32px}#cash{font-size:23px}#left{font-size:13px}#board{font-size:12px;max-width:150px}#board div:nth-child(n+3){display:none}#banner{top:16%}#tip{font-size:13px;padding:6px 11px}}
 @media(max-width:800px) and (min-aspect-ratio:1/1){#tc{left:calc(var(--m) + 158px + var(--sl));transform:none;width:calc(100vw - var(--m) - 158px - 72px - var(--sl) - var(--sr))}.lefty #tc{left:calc(72px + var(--sl))}}
 @media(max-height:500px){.crowd #feed,.tipping #feed{display:none}#powers{font-size:16px;gap:1px 12px}}@media(max-height:300px){#feed,#board div:nth-child(n+2){display:none!important}}
 @media(max-height:400px){#pick{padding:10px 12px}#pick p{margin:8px 0 6px}#pick button{padding:8px}#pick button svg{width:28px;height:28px}}@media(max-aspect-ratio:1/1){#pick p{grid-template-columns:1fr}}

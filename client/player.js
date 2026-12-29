@@ -12,18 +12,16 @@ const fwd = new THREE.Vector3();
 export function dirFrom(p, y) { const c = Math.cos(p); return fwd.set(-Math.sin(y) * c, Math.sin(p), -Math.cos(y) * c); }
 
 export function movePlayer(dt, inp, view) {
-  me.slow = Math.max(0, me.slow - dt); me.dashCd = Math.max(0, me.dashCd - dt); me.eyeOff *= Math.exp(-13 * dt); me.land *= Math.exp(-7 * dt);
-  if (me.turret) { me.lean *= Math.exp(-8 * dt); me.sway *= Math.exp(-14 * dt); me.pace = 1; Object.assign(me, { x: TURRET_AT.x + Math.sin(me.yaw) * 0.95, y: TURRET_AT.y, z: TURRET_AT.z + Math.cos(me.yaw) * 0.95, vx: 0, vy: 0, vz: 0, air: false, sprint: false, speed: 0 }); inp.take('dash'); return; }
+  me.slow = Math.max(0, me.slow - dt); me.eyeOff *= Math.exp(-13 * dt); me.land *= Math.exp(-7 * dt);
+  if (me.turret) { me.lean *= Math.exp(-8 * dt); me.sway *= Math.exp(-14 * dt); me.pace = 1; Object.assign(me, { x: TURRET_AT.x + Math.sin(me.yaw) * 0.95, y: TURRET_AT.y, z: TURRET_AT.z + Math.cos(me.yaw) * 0.95, vx: 0, vy: 0, vz: 0, air: false, sprint: false, run: 0, speed: 0 }); return; }
   const h = held(), ads = gun.ads > 0.4, high = !me.air && perched(me); let ix = inp.move.x, iy = inp.move.y; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } if (me.down) ix = iy = 0; if (high) { ix *= 0.2; iy *= 0.2; const k = Math.exp(-13.4 * dt); me.vx *= k; me.vz *= k; }
   const push = inp.soft ? inp.sprint : inp.keySprint, wind = has(2);
   me.sprint = push && iy > 0.4 && !inp.held.aim && !inp.held.fire && gun.reload <= 0 && !me.down && gun.next < 0.02 && !aim.auto && gun.blade <= 0;
-  let top = (me.sprint ? 7 : 4.7) * (wind ? 1.13 : 1) * h.def.move; if (iy < -0.2) top *= 0.85; if (ads) top *= h.def.scope ? 0.45 : 0.62; if (me.slow) top *= 0.55;
+  me.run = clamp(me.run + (me.sprint ? dt / (wind ? 0.2 : 0.4) : -dt / 0.2), 0, 1);      // a run is built up and eased out of, never switched on
+  let top = lerp(4.7, 7, me.run * me.run * (3 - 2 * me.run)) * (wind ? 1.13 : 1) * h.def.move; if (iy < -0.2) top *= 0.85; if (ads) top *= h.def.scope ? 0.45 : 0.62; if (me.slow) top *= 0.55;
   const s = Math.sin(me.yaw), c = Math.cos(me.yaw), wx = (ix * c - iy * s) * top, wz = (-ix * s - iy * c) * top;
-  const line = __SCHOOL__ && pull(dt, inp, dirFrom(me.pitch + rec.p, me.yaw + rec.y), gun.blade > 0.3); if (line) me.dash = 0;
-  if (inp.take('dash') && me.dashCd <= 0 && !me.down) {
-    const l = Math.hypot(wx, wz), dx = l > 0.5 ? wx / l : -s, dz = l > 0.5 ? wz / l : -c; me.dash = 0.19; me.dashMax = me.dashCd = wind ? 1.3 : 2.4; me.vx = dx * 16; me.vz = dz * 16; me.vy = Math.max(me.vy, 1.1); snd.play('dash'); view.puff(me.x, me.y + 0.2, me.z, 6);
-  }
-  if (me.dash > 0) me.dash -= dt; else {                       // weight: quick to start, a beat to stop
+  const line = __SCHOOL__ && pull(dt, inp, dirFrom(me.pitch + rec.p, me.yaw + rec.y), gun.blade > 0.3);
+  {                                                            // weight: quick to start, a beat to stop
     const moving = Math.hypot(wx, wz) > 0.1, rate = line ? 3 : me.air && Math.hypot(me.vx, me.vz) > 8 ? 5 : me.air ? 16 : moving ? 38 : 30, dvx = wx - me.vx, dvz = wz - me.vz, d = Math.hypot(dvx, dvz), k = d > 0 ? Math.min(1, rate * dt / d) : 0; me.vx += dvx * k; me.vz += dvz * k;
   }
   me.coyote = me.air ? me.coyote - dt : 0.1; me.buffer -= dt; if (inp.take('jump')) me.buffer = 0.13;
@@ -35,9 +33,9 @@ export function movePlayer(dt, inp, view) {
   for (let i = 0; i < n; i++) { me.x += me.vx * dt / n; me.z += me.vz * dt / n; pushOut(me, me.mask); }
   // What really moved is what counts for footsteps and sway. A wall eats whatever speed you are not still pushing into it, so you never have to peel yourself off.
   const mx = me.x - x0, mz = me.z - z0, px = mx - me.vx * dt, pz = mz - me.vz * dt, pl = Math.hypot(px, pz), sp = Math.min(Math.hypot(me.vx, me.vz), Math.hypot(mx, mz) / dt);
-  if (pl > 1e-5 && me.dash <= 0) { const nx = px / pl, nz = pz / pl, into = -(me.vx * nx + me.vz * nz) - Math.max(0, -(wx * nx + wz * nz)); if (into > 0) { me.vx += nx * into; me.vz += nz * into; } }
+  if (pl > 1e-5) { const nx = px / pl, nz = pz / pl, into = -(me.vx * nx + me.vz * nz) - Math.max(0, -(wx * nx + wz * nz)); if (into > 0) { me.vx += nx * into; me.vz += nz * into; } }
   // Bodies are solid: you get shoved round the horde rather than walking through it
-  if (!me.down && me.dash <= 0) for (const e of view.enemies.values()) if (!isHuge(e.k)) { const R = e.dragon ? 1.4 * e.size : e.k === 'principal' ? 0.95 : e.k === 'bot' ? 0.45 : 0.72, dx = me.x - e.x, dz = me.z - e.z, d = Math.hypot(dx, dz); if (d < R && d > 0.01 && Math.abs(e.y - me.y) < 1.3 && e.st !== 5) { me.x += dx / d * (R - d) * Math.min(1, dt * 14); me.z += dz / d * (R - d) * Math.min(1, dt * 14); pushOut(me, me.mask); } }
+  if (!me.down) for (const e of view.enemies.values()) if (!isHuge(e.k)) { const R = e.dragon ? 1.4 * e.size : e.k === 'principal' ? 0.95 : e.k === 'bot' ? 0.45 : 0.72, dx = me.x - e.x, dz = me.z - e.z, d = Math.hypot(dx, dz); if (d < R && d > 0.01 && Math.abs(e.y - me.y) < 1.3 && e.st !== 5) { me.x += dx / d * (R - d) * Math.min(1, dt * 14); me.z += dz / d * (R - d) * Math.min(1, dt * 14); pushOut(me, me.mask); } }
   me.vy -= (line ? 9 : 20.5) * dt; const head = me.y + BODY_H; me.y += me.vy * dt; if (me.vy > 0) { const lid = ceiling(me.x, me.z, head - 0.05); if (me.y + BODY_H > lid) { me.y = lid - BODY_H; me.vy = 0; } }
   const g = ground(me.x, me.z, me.y - Math.min(0, me.vy * dt), me.mask);
   if (me.y <= g || (!me.air && me.vy <= 0 && me.y - g < 0.55)) { if (me.air && me.vy < -4) { me.land = Math.min(1, -me.vy / 12); snd.play('land'); } me.eyeOff += me.air ? Math.min(0, me.y - g - Math.min(0, me.vy * dt)) : me.y - g; me.y = g; me.vy = 0; me.air = false; me.jumps = 0; } else me.air = true;

@@ -23,14 +23,14 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 
 | | iPhone and iPad | Keyboard |
 |---|---|---|
-| Move, sprint | left thumb, push past the ring to run | WASD, Shift |
+| Move, sprint | left thumb, push up to the arrows to run | WASD, Shift |
 | Look | drag on the right, also while holding FIRE | mouse |
 | Fire, aim | red button, crosshair button | click, right click |
-| Jump, dash | arrow up, double chevron | Space, C or E (C on Frostbell) |
+| Jump | arrow up, twice for a double jump | Space |
 | Wire (Frostbell) | the hook button | E |
 | Use, buy, rebuild | the pill that appears next to FIRE | F |
 | Reload, swap | tap the magazine, tap the gun name | R, Q |
-| Katana | tap the gun name to draw it, or the blade button when something is close | 2, or V |
+| Katana | the blade button, lit when something is close; tap the gun name to keep it in hand | 2, or V |
 
 After one visit with internet the whole game is saved on the phone, so it opens and plays solo without a signal. Rooms with friends need internet. `node tools/offline-check.mjs` proves it, also with a stuck, lying or half-updated server.
 

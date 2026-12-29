@@ -5,12 +5,12 @@ import { sty } from './hud.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), body = document.body;
 // [in from the firing hand's edge, up from the bottom (tab: from the fan's middle), size]. use and card are pills: their near edge is given, their width follows the text.
 const SETS = {
-  wide: { fire: [124, 100, 88], aim: [102, 194, 64], jump: [42, 70, 60], dash: [198, 54, 60], blade: [180, 179, 60], use: [178, 113, 50], card: [240, 36, 52], fire2: [46, 196, 60], rest: [106, 106] },
-  tall: { fire: [98, 142, 88], aim: [60, 234, 62], jump: [44, 60, 58], dash: [120, 50, 58], blade: [144, 226, 58], use: [12, 292, 48], card: [8, 36, 52], fire2: [46, 262, 56], rest: [84, 152] },
-  tab: { fire: [132, 0, 92], aim: [112, 100, 70], jump: [46, -34, 66], dash: [214, -54, 66], blade: [200, 84, 66], use: [192, 14, 58], card: [20, -146, 60], fire2: [60, 130, 64], rest: [132, 0] },
+  wide: { fire: [124, 100, 88], aim: [102, 194, 64], jump: [42, 70, 60], blade: [180, 179, 60], use: [178, 113, 50], card: [240, 36, 52], fire2: [46, 196, 60], rest: [106, 106] },
+  tall: { fire: [98, 142, 88], aim: [60, 234, 62], jump: [44, 60, 58], blade: [144, 226, 58], use: [12, 292, 48], card: [8, 36, 52], fire2: [46, 262, 56], rest: [84, 152] },
+  tab: { fire: [132, 0, 92], aim: [112, 100, 70], jump: [46, -34, 66], blade: [200, 84, 66], use: [192, 14, 58], card: [20, -146, 60], fire2: [60, 130, 64], rest: [132, 0] },
 };
-if (__SCHOOL__) { SETS.wide.wire = [262, 100, 60]; SETS.tall.wire = [176, 118, 56]; SETS.tab.wire = [268, 26, 66]; }
-const EL = { fire: 'fireB', aim: 'aimB', jump: 'jumpB', dash: 'dashB', blade: 'bladeB', use: 'use', card: 'ammoBox', fire2: 'fire2B', ...(__SCHOOL__ ? { wire: 'wireB' } : {}) }, IDS = Object.keys(EL), PILL = { use: 1, card: 1 };
+if (__SCHOOL__) { SETS.wide.wire = [198, 54, 60]; SETS.tall.wire = [176, 118, 56]; SETS.tab.wire = [214, -54, 66]; }
+const EL = { fire: 'fireB', aim: 'aimB', jump: 'jumpB', blade: 'bladeB', use: 'use', card: 'ammoBox', fire2: 'fire2B', ...(__SCHOOL__ ? { wire: 'wireB' } : {}) }, IDS = Object.keys(EL), PILL = { use: 1, card: 1 };
 export const G = { w: 1, h: 1, tab: false, tall: false, R: 52, gain: 1, rest: [0, 0], key: '', at: {}, editing: false };
 export const SPLIT = 0.42;                                   // this much of the screen belongs to the walking thumb
 export const onStickSide = x => (opt.lefty ? G.w - x : x) < G.w * SPLIT;
@@ -38,7 +38,7 @@ function place() {
 }
 // The nearest control to a finger. Areas reach past the drawn edge and meet each other, so nothing falls in a crack.
 const REACH = { fire: 26, use: 10, swap: 8, reload: 8 };
-const shown = id => G.editing || (id === 'use' || id === 'blade' ? $(EL[id]).classList.contains('on') : id !== 'fire2' || opt.fire2);
+const shown = id => G.editing || (id === 'use' ? $('use').classList.contains('on') : id !== 'fire2' || opt.fire2);
 export function hit(x, y) {
   let b = null, bd = 1e9; const try1 = (id, d) => { const over = d - (REACH[id] || 17) * (G.tab ? 1.25 : 1); if (over <= 0 && d < bd) { bd = d; b = id; } };
   for (const id of IDS) {

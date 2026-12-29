@@ -44,7 +44,7 @@ let wave = -1, told = false;
 // Empty pockets, full pistol. The start of every match, the second one in the same room too.
 function outfit() {
   Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, next: 0, reload: 0, swap: 0, ads: 0, run: 0, bloom: 0, blade: 0, spin: 0, queued: false, knife: false }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); fx.shake = 0;
-  Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0, open: 0, mask: 0, slow: 0, dash: 0, dashCd: 0, eyeOff: 0, land: 0, sway: 0, pace: 1 }); told = false;
+  Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0, open: 0, mask: 0, slow: 0, run: 0, eyeOff: 0, land: 0, sway: 0, pace: 1 }); told = false;
 }
 function report(a) { told = true; text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]); }
 function onSnap(m) {
@@ -101,7 +101,7 @@ function event(v) {
   else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z)); if (a === 3) { feed([['The box hopped away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) view.power.reward(view.boxAt, 0.5, [0.45, 0.75, 1]), snd.play('perk', far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z)); }
   else if (t === '?') { if (mine) { snd.play('dry'); hud.pop('use', 'on poor shake'); } }
 }
-function spawnMe() { if (__SCHOOL__) cutLine(); me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: SPAWN.y || 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 }); gun.reload = 0; }
+function spawnMe() { if (__SCHOOL__) cutLine(); me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: SPAWN.y || 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, run: 0 }); gun.reload = 0; }
 
 /* ================= interpolation ================= */
 function lerpWorld(dt) {
@@ -133,7 +133,7 @@ function draw(ts) {
   lerpWorld(dt); assist(dt, Math.hypot(look.dx, look.dy), inp, view);
   for (let left = dt; left > 0.0005; left -= 1 / 60) movePlayer(Math.min(left, 1 / 60), inp, view); if (still) snd.spin(0); else { weapons(dt, inp, view, net, on); interact(dt); }
   fx.shake *= Math.exp(-6 * dt); const q = fx.shake * fx.shake * 0.05, wide = view.w >= view.h, z = gun.ads * gun.ads * (3 - 2 * gun.ads), sway = me.sway * (1 - gun.ads * 0.85), run = me.pace;
-  const base = wide ? clamp(2 * Math.atan(Math.tan(0.72) / cam.aspect) * 57.3, 45, 62) : 72, fov = base * lerp(1, h.def.zoom, z) * (1 + (arms.run || 0) * 0.06 + (me.dash > 0 ? 0.08 : 0)); cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-24 * dt)); cam.updateProjectionMatrix();
+  const base = wide ? clamp(2 * Math.atan(Math.tan(0.72) / cam.aspect) * 57.3, 45, 62) : 72, fov = base * lerp(1, h.def.zoom, z) * (1 + (arms.run || 0) * 0.06); cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-24 * dt)); cam.updateProjectionMatrix();
   me.fall = lerp(me.fall, me.down ? 1 : 0, 1 - Math.exp(-5 * dt)); const breathe = h.def.scope && gun.ads > 0.8 ? 0.0011 : 0.0004, slash = gun.blade > 0 ? Math.sin(clamp((0.65 - gun.blade) / 0.4, 0, 1) * 3.14) : 0;
   cam.position.set(me.x + Math.cos(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run, me.y + EYE + me.eyeOff - me.land * 0.16 - me.fall * 1.15 - Math.abs(Math.cos(me.bob)) * 0.045 * sway * run, me.z - Math.sin(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run);
   cam.rotation.set(me.pitch + rec.p + (Math.random() - 0.5) * q + Math.sin(now * 1.3) * breathe - me.land * 0.05 + Math.cos(me.bob * 2) * 0.0028 * sway * run, me.yaw + rec.y + (Math.random() - 0.5) * q + Math.sin(now * 0.8) * breathe + slash * 0.05, me.fall * 0.5 + (Math.random() - 0.5) * q - me.lean * 0.016 + Math.sin(me.bob) * 0.0045 * sway * run - slash * 0.05); cam.updateMatrixWorld();

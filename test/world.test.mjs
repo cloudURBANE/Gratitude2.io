@@ -8,7 +8,7 @@ import { PADS, PERCHES, clearance } from '../shared/sky.js';
 import { movePlayer } from '../client/player.js';
 import { me, gun } from '../client/state.js';
 const view = { enemies: new Map(), puff() {} }, thumb = (o = {}) => ({ move: { x: 0, y: 1 }, held: {}, pressed: {}, soft: false, keySprint: true, take(k) { const v = !!o[k]; o[k] = false; return v; }, o });
-const stand = (x, z, yaw, open = 7, box = 0) => { Object.assign(me, { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, air: false, jumps: 0, coyote: 0, buffer: 0, dash: 0, dashCd: 0, slow: 0, down: 0, bob: 0, open, mask: W.solids(open, box), good: null, lostT: 0, turret: false, perks: 0, speed: 0, eyeOff: 0, land: 0 }); Object.assign(gun, { next: -1, reload: 0, ads: 0, blade: 0, swap: 0 }); };
+const stand = (x, z, yaw, open = 7, box = 0) => { Object.assign(me, { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, air: false, jumps: 0, coyote: 0, buffer: 0, run: 0, slow: 0, down: 0, bob: 0, open, mask: W.solids(open, box), good: null, lostT: 0, turret: false, perks: 0, speed: 0, eyeOff: 0, land: 0 }); Object.assign(gun, { next: -1, reload: 0, ads: 0, blade: 0, swap: 0 }); };
 
 test('running along a wall made of several pieces never stops you at the joints', () => {
   const inp = thumb(); for (const [x, z, yaw] of [[13.2, 4, -0.35], [14.8, 4, 0.35], [0.5, 19.3, 1.9]]) { stand(x, z, yaw); let slow = 0; for (let i = 0; i < 70; i++) { movePlayer(1 / 60, inp, view); if (i > 15 && me.speed < 3) slow++; } assert.ok(slow < 3, `caught ${slow} times from ${x},${z}, ended ${me.x.toFixed(1)},${me.z.toFixed(1)}`); }
@@ -17,10 +17,10 @@ test('no one is stopped by a mystery box that is not there', () => {
   W.BOXES.forEach((b, i) => { for (let at = 0; at < 3; at++) { const q = { x: b.x + 0.1, y: 0, z: b.z + 0.1 }; W.pushOut(q, W.solids(7, at)); const moved = Math.hypot(q.x - b.x - 0.1, q.z - b.z - 0.1) > 0.3; assert.equal(moved, at === i, `spot ${i}, box at ${at}`); } });
 });
 test('the traced rock belongs to the canyon we build', () => assert.equal(CORES.length, W.ridges.length, 'run node tools/cliffs.mjs'));
-test('jumping and dashing never gets you out of the map or past a shut gate', () => {
+test('jumping and running never gets you out of the map or past a shut gate', () => {
   const r = W.rng(21); for (let open = 0; open < 8; open++) for (let k = 0; k < 40; k++) {
     let x = 0, z = 14; if (open) for (let t = 0; t < 200; t++) { x = -20 + r() * 56; z = -25 + r() * 50; const f = { x, y: 0, z }; W.pushOut(f, open); if (W.walkable(x, z) && W.allowed(x, z, open) && f.x === x && f.z === z) break; x = 0; z = 14; }
-    stand(x, z, r() * 6.283, open, k % 3); const inp = thumb(); let out = 0; for (let i = 0; i < 900; i++) { me.yaw += (r() - 0.5) * 0.12; if (r() < 0.03) inp.o.jump = true; if (r() < 0.01) inp.o.dash = true; movePlayer(1 / 60, inp, view); out = !me.air && !W.allowed(me.x, me.z, open) ? out + 1 : 0; assert.ok(out < 160 && Number.isFinite(me.x) && me.y > -3, `open ${open}: ${me.x.toFixed(1)},${me.y.toFixed(1)},${me.z.toFixed(1)}`); }
+    stand(x, z, r() * 6.283, open, k % 3); const inp = thumb(); let out = 0; for (let i = 0; i < 900; i++) { me.yaw += (r() - 0.5) * 0.12; if (r() < 0.03) inp.o.jump = true; movePlayer(1 / 60, inp, view); out = !me.air && !W.allowed(me.x, me.z, open) ? out + 1 : 0; assert.ok(out < 160 && Number.isFinite(me.x) && me.y > -3, `open ${open}: ${me.x.toFixed(1)},${me.y.toFixed(1)},${me.z.toFixed(1)}`); }
   }
 });
 test('dragons go over things and round each other, never through, and stand only where they fit', () => {
