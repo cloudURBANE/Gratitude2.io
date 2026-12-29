@@ -34,3 +34,14 @@ function play(seed, wave, open, spot, secs) {
 const HERE = { lobby: [1, -4, 0], community: [-14, 2, 0], salon: [15, 2, 0], garage: [12, 2, W.LOW], boiler: [-14, 0, W.LOW], tunnel: [4.5, 0, W.DEEP], bowery: [-5, 24, W.DEEP], street: [0, -18, 0], avenue: [30, -4, 0], lot: [-8, 20, W.LOW], 'the fourteenth floor': [-6, 0, W.HIGH], roof: [-14, -3, W.TOP] };
 for (const [name, [x, z, y]] of Object.entries(HERE)) test(`the dead reach you in the ${name}`, () => { const q = near({ x, z, f: y }); assert.ok(q, 'a place to stand'); const t = play(3, 6, ALL & ~W.GATES, q, 75); assert.ok(t.near > 20, `only ${t.near} close`); });
 test('dragons come over the street and the lot, and a boss lands', () => { for (const s of [{ x: 0, y: 0, z: -18 }, { x: -8, y: W.LOW, z: 20 }]) { const t = play(5, 10, ALL & ~W.GATES, s, 60); assert.ok(t.dragons > 200); } });
+const rider = (open, at, pts = 1000) => { const g = new Game(W.rng(4)), p = g.addPlayer(1, 'A', 0); g.wave = 1; g.timer = 1e3; g.open = open; Object.assign(p, at, { pts }); return { g, p, run: s => { for (let t = 0; t < s; t += TICK) { g.queue.length = 0; p.seen = g.time; g.step(TICK); } } }; };
+test('the elevator: dead without power, 250 points, shut while it moves, and it takes whoever stands in it', () => {
+  const q = W.RIDES[0], { g, p, run } = rider(1, { x: q.x, y: 0, z: q.z }); run(0.2); g.message(1, ['u', 'ride', 0]); run(0.2); assert.equal(p.pts, 1000); assert.equal(g.rides[0].t, 0);
+  g.open |= 1 << W.SWITCH; run(0.2); const [low, high] = [0, 1].map(e => 1 << W.DOORS.findIndex(d => d.gate === 0 && d.end === e)); assert.ok(g.open & low && !(g.open & high)); g.message(1, ['u', 'ride', 0]); run(1); assert.equal(p.pts, 750); assert.ok(!(g.open & (low | high)), 'both doors shut on the way');
+  g.spawn('teacher', [q.x, q.z]); const e = g.enemies.at(-1); Object.assign(e, { x: q.x + 0.4, z: q.z, y: 0, st: 0 }); run(q.time / 2 + 0.1); assert.ok(Math.abs(e.y - W.HIGH) < 0.6, `the dead in the car go along, not to ${e.y}`);
+  run(q.time / 2); assert.equal(g.rides[0].end, 1); assert.ok(g.open & high && !(g.open & low));
+});
+test('the swing stage: goes from the roof to the street once the roof is open, and comes back when called for nothing', () => {
+  const q = W.RIDES[1], { g, p, run } = rider(1 << W.SWITCH | 1 << q.on, { x: q.x, y: W.TOP, z: q.z }); run(0.2); g.message(1, ['u', 'ride', 1]); run(q.time + 1); assert.equal(g.rides[1].end, 1); assert.equal(p.pts, 750);
+  Object.assign(p, { x: q.call[1][0], z: q.call[1][1], y: 0 }); g.rides[1].end = 0; run(0.2); g.message(1, ['u', 'ride', 1]); run(q.time + 1); assert.equal(g.rides[1].end, 1); assert.equal(p.pts, 750);
+});
