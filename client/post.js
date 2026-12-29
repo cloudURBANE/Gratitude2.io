@@ -37,7 +37,7 @@ vec4 mirror(vec2 q,float z){ vec3 p=at(q,z); vec2 w0=(camW*vec4(p,1.)).xz; vec3 
 // A front of thick air running away from where a horn was blown: things just behind it swim, things just ahead of it are still
 vec2 swim(vec2 q){ float z=far(q); vec3 p=(camW*vec4(at(q,min(z,40.)),1.)).xyz, e=uEye, d=normalize(p-e); float off=length(e-gA.xyz), k=0.; vec3 s=p-gA.xyz; float D=length(s), a=gC<-.5?1.:smoothstep(gC,mix(gC,1.,.35),dot(s/max(D,.01),gB.xyz)); k=a*exp(-pow((D-gA.w)/(D<gA.w?2.2:.7),2.));
   if(gC>-.5&&off<1.5){ float b=smoothstep(gC,mix(gC,1.,.5),dot(d,gB.xyz)); k=max(k,b*step(gA.w,z*1.05)*.45); }
-  vec2 w=q*vec2(tan2.x/tan2.y,1.)*(gC<-.5?14.:9.); float t=uT*5.; return vec2(vn(w+vec2(t,gA.w))+vn(w*2.7-vec2(gA.w,t))*.5,vn(w*1.1+vec2(-t,7.+gA.w))+vn(w*2.9+vec2(3.,t))*.5)*k*gB.w*.034/max(.6,sqrt(gA.w)*.45); }
+  vec2 w=q*vec2(tan2.x/tan2.y,1.)*(gC<-.5?14.:9.); float t=uT*5.; return vec2(vn(w+vec2(t,gA.w))+vn(w*2.7-vec2(gA.w,t))*.5,vn(w*1.1+vec2(-t,7.+gA.w))+vn(w*2.9+vec2(3.,t))*.5)*k*gB.w*.024/max(.6,sqrt(gA.w)*.45); }
 void main(){ vec2 bent=gB.w>.01?clamp(u+swim(u),.002,.998):u; vec2 u=bent; vec4 c=textureLod(tC,u,0.); vec3 c0=c.rgb; float z=far(u), l; vec2 m=u-.5;
   { vec3 a=textureLod(tC,u+vec2(px.x,0.),0.).rgb, b=textureLod(tC,u-vec2(px.x,0.),0.).rgb, d=textureLod(tC,u+vec2(0.,px.y),0.).rgb, e=textureLod(tC,u-vec2(0.,px.y),0.).rgb, lo=min(c0,min(min(a,b),min(d,e))), hi=max(c0,max(max(a,b),max(d,e)));      // sharpened more where the picture is soft than where an edge is already hard
     vec3 k=-sqrt(clamp(min(lo,1.-hi)/max(hi,vec3(.001)),0.,1.))*.16; c.rgb=clamp((c0+k*(a+b+d+e))/(1.+4.*k),lo*.9,hi*1.1); }
