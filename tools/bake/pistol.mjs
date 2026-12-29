@@ -34,9 +34,9 @@ const PORT = [-3, -37], PX = -6.6, PY = 1.2;
 // right half of the cross-section from the bottom edge up to the flat top. d: how deep a serration bites, e: how far the ends are rounded off
 const outline = (d = 0, e = 0) => { const w = W - d - e, t = TOP - e * 0.8; return [[w - 0.45, LOW], [w, LOW + 0.45], [w, 7.1 - (d ? 0 : 0) - e * 0.5], [w - 0.35, 7.65 - e * 0.5 + 0 * d], [9.35 - e * 0.4, t - 0.4], [8.85 - e * 0.4, t], [0, t]]; };
 function slide() {
-  const m = new Part(), st = [[Z0, 0, 0.9], [Z0 - 0.9, 0, 0], [Z0 - 6, 0, 0]];
-  for (let i = 0; i < 9; i++) { const z = Z0 - 7 - i * 3.5; st.push([z, 0, 0], [z - 0.45, 0.85, 0], [z - 1.55, 0.85, 0], [z - 2.0, 0, 0]); }
-  st.push([PORT[0], 0, 0], [PORT[1], 0, 0]); for (let i = 0; i < 6; i++) { const z = Z1 + 31.5 - i * 3.5; st.push([z, 0, 0], [z - 0.45, 0.85, 0], [z - 1.55, 0.85, 0], [z - 2.0, 0, 0]); } st.push( [Z1 + 2.6, 0, 0], [Z1 + 0.8, 0, 0.9], [Z1, 0, 2.2]);
+  const m = new Part(), st = [[Z0, 0, 0.9], [Z0 - 0.9, 0, 0], [Z0 - 4.5, 0, 0]];
+  for (let i = 0; i < 13; i++) { const z = Z0 - 5.5 - i * 2.35; st.push([z, 0, 0], [z - 0.35, 0.62, 0], [z - 0.95, 0.62, 0], [z - 1.3, 0, 0]); }
+  st.push([PORT[0], 0, 0], [PORT[1], 0, 0]); st.push([Z1 + 9, 0, 0], [Z1 + 3.2, 0, 0.75], [Z1 + 0.9, 0, 1.5], [Z1, 0, 2.4]);
   const S3 = 1 / sqrt(2), n0 = { side: [1, 0, 0], ch: [S3, S3, 0], up: [0, 1, 0], low: [0, -1, 0] }, rows = [['low', 'side', 'edge'], ['side', 'side', 'side'], ['side', 'ch', 'edge'], ['ch', 'ch', 'ch'], ['ch', 'up', 'edge'], ['up', 'up', 'top']];
   for (const s of [1, -1]) for (let k = 0; k < rows.length; k++) for (let i = 0; i < st.length - 1; i++) {
     let j = i + 1; if (k > 3) { while (j < st.length - 1 && st[i][2] === 0 && st[j][2] === 0 && st[j][0] > PORT[0]) j++; }                              // the top has no serrations, so it needs no cuts there
@@ -48,7 +48,7 @@ function slide() {
   }
   // ends. The front has the barrel and guide rod openings in it.
   const cap = (z, e, holes, n) => { const o = outline(0, e), pts = [...o.slice(0, 6), ...o.slice(0, 6).reverse().map(([x, y]) => [-x, y])], sh = new THREE.Shape(pts.map(p => new THREE.Vector2(...p))); for (const [y, r, c = 24] of holes) { const h = new THREE.Path(); for (let i = 0; i < c; i++) h.lineTo(cos(-i / c * 2 * PI) * r, y + sin(-i / c * 2 * PI) * r); sh.holes.push(h); } const g = new THREE.ShapeGeometry(sh), q = g.attributes.position, I = g.index; for (let i = 0; i < I.count; i += 3) m.face([0, 1, 2].map(k => [q.getX(I.getX(i + k)), q.getY(I.getX(i + k)), z]), n, endUV); };
-  cap(Z0, 0.9, [], [0, 0, 1]); cap(Z1, 2.2, [[0, 7.1], [-9.7, 2.9, 14]], [0, 0, -1]);
+  cap(Z0, 0.9, [], [0, 0, 1]); cap(Z1, 2.4, [[0, 7.1], [-9.7, 2.9, 14]], [0, 0, -1]);
   for (const [y, r] of [[0, 7.1], [-9.7, 2.9]]) { m.turn([[r, Z1 + 14], [r, Z1 + 0.4]], [0, y], 'slide', { seg: r > 4 ? 24 : 14, tint: 0.35 }); m.turn([[r, Z1 + 0.4], [r + 0.05, Z1 - 0.02]], [0, y], 'edge', { seg: r > 4 ? 24 : 14 }); } for (const f of m.v.slice(-1)) void f;
   // ejection port: breech face, front wall, floor and thin bright lips
   const [z0, z1] = PORT, dark = 0.3, wall = (z, n) => m.face([[PX, 0.4, z], [W, 0.4, z], [W, 7.1, z], [9.35, TOP - 0.4, z], [PX, TOP, z]], n, endUV, dark * 1.5); wall(z0, [0, 0, -1]); wall(z1, [0, 0, 1]); m.face([[PX, TOP, z0], [PX, TOP, z1], [PX, -2, z1], [PX, -2, z0]], [1, 0, 0], sideUV, dark); m.face([[W, PY, z0], [W, PY, z1], [7, PY - 0.6, z1], [7, PY - 0.6, z0]], [0.1, 1, 0], sideUV, dark * 1.6); m.face([[PX, -2, z0], [W - 1, -2, z0], [W - 1, -2, z1], [PX, -2, z1]], [0, 1, 0], sideUV, 0.12);
@@ -74,8 +74,7 @@ function selector(m) {
 
 /* ---------- barrel ---------- */
 function barrel(m) {
-  const T = -113.2, E = T - 17, pts = [[4.45, E + 1.1], [4.75, E + 0.35], [5.5, E], [6.05, E + 0.15], [6.25, E + 0.7]], pitch = 1.05; for (let i = 0; i < 12; i++) { const z = E + 0.95 + i * pitch; pts.push([6.55, z + 0.3], [5.9, z + 0.8]); }
-  const Zs = E + 0.95 + 12 * pitch; pts.push([5.9, Zs + 0.2], [5.9, Zs + 1.0], [6.75, Zs + 1.35], [6.8, Zs + 1.6], [6.8, Z1 + 16]); m.turn(pts, [0, 0], 'steel', { seg: 20, hard: 0.8, tint: p => p[0] < 6.1 && p[1] > E + 1 && p[0] > 5.5 ? 0.45 : 1 });
+  const E = Z1 - 1.3; m.turn([[4.45, E + 1.0], [4.75, E + 0.3], [5.4, E], [6.1, E + 0.15], [6.6, E + 0.55], [6.8, E + 1.2], [6.8, Z1 + 16]], [0, 0], 'steel', { seg: 26, hard: 0.7 });
   m.turn([[4.4, E + 26], [4.45, E + 1.1]], [0, 0], 'steel', { seg: 22, tint: 0.16 }); m.face(Array.from({ length: 12 }, (_, i) => [cos(i / 12 * 2 * PI) * 4.5, sin(i / 12 * 2 * PI) * 4.5, E + 14]), [0, 0, -1], () => [0, row('steel', 0.5)], 0.02);
   // chamber hood, sitting in the port
   const z0 = PORT[0] - 0.5, z1 = PORT[1] + 0.7, P = [[PX + 0.6, 2], [PX + 0.6, TOP - 0.75], [PX + 0.95, TOP - 0.45], [8.4, TOP - 0.45], [8.95, TOP - 0.7], [11.7, 7.4], [12.05, 6.8], [12.05, 0.4]], nn = [[-1, 0], [0, 1], [0, 1], [0.7, 0.7], [0.7, 0.7], [1, 0], [1, 0]], bev = [0, 1, 0, 1, 0, 1, 0];
@@ -89,7 +88,7 @@ const poly = pts => (z, y) => { let d = 1e9, s = 1; for (let i = 0, j = pts.leng
 const smin = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k); return b * (1 - h) + a * h - k * h * (1 - h); }, smax = (a, b, k) => -smin(-a, -b, k), slab = (d2, x, h, r) => { const a = d2 + r, b = abs(x) - h + r; return min(max(a, b), 0) + hypot(max(a, 0), max(b, 0)) - r; };
 const spline = (P, n = 6) => { const out = [], m = P.length; for (let i = 0; i < m; i++) { const p = [-1, 0, 1, 2].map(k => P[(i + k + m) % m]); if (P[i][2]) { out.push(P[i]); if (P[(i + 1) % m][2]) continue; } for (let k = P[i][2] ? 1 : 0; k < n; k++) { const t = k / n; out.push([0, 1].map(q => 0.5 * (2 * p[1][q] + (p[2][q] - p[0][q]) * t + (2 * p[0][q] - 5 * p[1][q] + 4 * p[2][q] - p[3][q]) * t * t + (3 * p[1][q] - p[0][q] - 3 * p[2][q] + p[3][q]) * t * t * t))); } } return out; };
 const body = poly([[-109, -12.7], [56, -12.7], [57, -18], [44, -30], [2, -31], [-44, -28], [-56, -25.2], [-108.4, -24.2]]);                               // [z, y], third value: corner
-const gripP = poly(spline([[-6, -27, 1], [53, -17, 1], [63.5, -17.2, 1], [65.5, -19.5], [62, -23], [54.5, -29], [52.2, -37], [56, -50], [63, -66], [69.5, -82], [76.5, -100], [79.4, -108, 1], [30.5, -112.5, 1], [25.8, -100], [20.6, -86], [15.6, -72], [10.4, -58], [4.6, -46], [-1.2, -38]], 5));
+const gripP = poly(spline([[-6, -27, 1], [53, -17, 1], [61.2, -17.2, 1], [62.4, -19.2], [59.6, -23], [53.8, -29], [52.2, -37], [56, -50], [63, -66], [69.5, -82], [76.5, -100], [79.4, -108, 1], [30.5, -112.5, 1], [25.8, -100], [20.6, -86], [15.6, -72], [10.4, -58], [4.6, -46], [-1.2, -38]], 5));
 const guardO = poly([[2, -24], [-55.5, -24], [-57.2, -46], [-56, -52.5], [-50, -55.6], [-20, -55.4], [-4, -52], [4, -46], [8, -38]]), guardI = poly(spline([[-4, -28], [-14, -26.2], [-40, -26.2], [-49.4, -28.4], [-51.4, -36], [-50.6, -47.6], [-46.4, -50.9], [-24, -50.9], [-12, -49.4], [-5.2, -44], [-3.2, -36]], 4)), well = [18, 11.2];
 const alongG = (y, z) => (y + 27) * AX[0] + (z - 24) * AX[1], acrossG = (y, z) => (z - 24) * -AX[0] + (y + 27) * AX[1];
 function frameD(x, y, z) {
@@ -149,10 +148,10 @@ export function shell(m = new Part(), live, seg = 12) { m.turn([[4.45, -9.5], [4
 // The one in other players' hands: a single mesh with the same outline and texture, a tenth of the triangles.
 function far() {
   const g = frame(420), mid = (Z0 + Z1) / 2; g.block([W * 2, TOP - LOW, Z0 - Z1], [0, (TOP + LOW) / 2, mid], 'slide', { b: 2.6 }); g.block([8, 0.6, 34], [6.4, TOP, -20], 'steel', { b: 0.2 }); g.block([14, 15, 4], [0, -1, Z0 + 1.6], 'steel', { b: 0.8 });
-  g.block([3.4, 5, 4], [0, TOP + 2, Z1 + 8], 'slide', { b: 0.4 }); g.block([20, 5, 6], [0, TOP + 2, Z0 - 8], 'slide', { b: 0.6 }); g.turn([[3, -131], [6.6, -131], [6.8, -112]], [0, 0], 'steel', { seg: 9 }); g.block([2.5, 19, 5], [0, -34, -21], 'poly', { b: 0.4 });
+  g.block([3.4, 5, 4], [0, TOP + 2, Z1 + 8], 'slide', { b: 0.4 }); g.block([20, 5, 6], [0, TOP + 2, Z0 - 8], 'slide', { b: 0.6 }); g.turn([[3, -115.3], [6.6, -115.3], [6.8, -112]], [0, 0], 'steel', { seg: 9 }); g.block([2.5, 19, 5], [0, -34, -21], 'poly', { b: 0.4 });
   const d = 122; g.block([21, 92, 34], [0, -27 + d * AX[0] + 2.8 * AX[1], 24 + d * AX[1] - 2.8 * AX[0]], 'poly', { b: 1.6, rot: [-A, 0, 0] }); return g;
 }
-export function pistol() {
-  const g = frame(3000); trim(g); barrel(g); const s = slide(), m = magazine(), l = far(); for (const q of [g, s, m, l]) q.fine = true;
-  return { g, s, m, l, sight: SIGHT * MM, muzzle: [0, 0, -0.131], port: [0.012, 0.007, -0.018], right: [0, -0.066, 0.045], left: [0, -0.066, 0.045], cup: true, travel: 0.037, down: [0, AX[0], AX[1]] };
+export function pistol(tris = 3000) {
+  const g = frame(tris); trim(g); barrel(g); const s = slide(), m = magazine(), l = far(); for (const q of [g, s, m, l]) q.fine = true;
+  return { g, s, m, l, sight: SIGHT * MM, muzzle: [0, 0, -0.1155], port: [0.012, 0.007, -0.018], right: [0, -0.066, 0.045], left: [0, -0.066, 0.045], cup: true, travel: 0.037, down: [0, AX[0], AX[1]] };
 }

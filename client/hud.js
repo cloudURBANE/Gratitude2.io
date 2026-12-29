@@ -1,5 +1,5 @@
 // All screen furniture. DOM is only touched when a value changes.
-import { me, gun, held, has, store } from './state.js';
+import { me, gun, held, has, store, armed } from './state.js';
 import { GUNS, GUN, FORGE, PERKS, POWER, magOf } from '../shared/guns.js';
 import { ELEMENTS, isHuge } from '../shared/sim.js';
 import { DOORS, WINDOWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, BOARDS, clamp } from '../shared/world.js';
@@ -43,7 +43,7 @@ function drawMap(view) {
 
 export function frame(dt, view, aim, inp, latest, roster) {
   const h = held(), g = h.def; text('ammo', h.ammo.mag === Infinity ? '\u221e' : String(h.ammo.mag)); text('mag', h.ammo.mag === Infinity ? '' : ' / ' + h.ammo.res); text('gunname', h.special || (h.up ? g.forged || g.name + ' +' : g.name)); tog('ammoBox', 'low', h.ammo.mag <= magOf(h.g, h.up) * 0.25); tog('ammoBox', 'forged', !!h.up);
-  const full = magOf(h.g, h.up), other = h.special ? undefined : gun.slots[1 - gun.at]; sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other === undefined ? '' : GUNS[other].name); tog('ammoBox', 'solo', other === undefined);
+  const steel = armed(h), full = magOf(h.g, h.up), other = h.special ? '' : steel ? g.name : gun.slots.length > 1 ? GUNS[gun.slots[1 - gun.at]].name : 'Katana'; if (steel) text('gunname', 'Katana'); tog('ammoBox', 'steel', steel); sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other); tog('ammoBox', 'solo', !other);
   const life = me.down ? 0 : clamp(me.hp / me.maxHp, 0, 1); sty('hpfill', 'transform', `scaleX(${life.toFixed(2)})`); tog('hp', 'low', life < 0.4);
   text('pts', String(me.pts)); sty('hurt', 'opacity', me.down ? '0.9' : clamp((0.72 - me.hp / me.maxHp) * 1.35, 0, 0.92).toFixed(2));
   const spread = 4 + (g.hip * 260 | 0) + gun.bloom * 14 + (me.air ? 8 : 0) + Math.min(6, me.speed), hide = gun.ads > 0.5 || me.sprint || me.down || gun.reload > 0 || gun.blade > 0.1; sty('cross', '--g', spread.toFixed(0) + 'px'); sty('cross', 'opacity', hide ? '0' : '0.9'); tog('cross', 'hot', !!aim.hot);

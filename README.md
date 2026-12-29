@@ -13,6 +13,11 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 - **Elder Ice Dragon:** a boss made for the coming ice map. Until that map exists it visits rooms named `ICE` (also `ICE2`, `ICE3`...) in round 1 and every fifth round after. Anyone with the link `?room=ICE` joins the same fight.
 - **Enemies:** Mr. Tweed and Ms. Chalk (teachers), Coach Rattle (fast), Headmaster Marrow (big, throws chalk globes), Sharpeners (little robots), fire, ice, storm and earth dragons, and the Mega Dragon.
 
+## Maps
+
+- **The bunker**, the original: `/`
+- **Frostbell**, a snowed-in school at night with two giant dragons: `/frostbell/`. Same title, same names, colors and room codes, up to four players. You start with the Glock 19 switch; the katana is your second weapon. It needs internet and about 60 to 95 MB the first time.
+
 ## Controls
 
 | | iPhone and iPad | Keyboard |
@@ -23,7 +28,7 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 | Jump, dash | arrow up, double chevron | Space, C or E |
 | Use, buy, rebuild | the pill that appears next to FIRE | F |
 | Reload, swap | tap the magazine, tap the gun name | R, Q |
-| Katana | blade button, appears when something is close | V |
+| Katana | tap the gun name to draw it, or the blade button when something is close | 2, or V |
 
 After one visit with internet the whole game is saved on the phone, so it opens and plays solo without a signal. Rooms with friends need internet. `node tools/offline-check.mjs` proves it, also with a stuck, lying or half-updated server.
 
@@ -34,6 +39,7 @@ Pause has three ways to shoot (Easy, Standard, Pro), a left-handed layout and "M
 - `shared/` is the game itself (rules, map, guns). The same code runs on the server and, for solo, in the browser.
 - `worker/` is one Cloudflare Worker. Each room is a Durable Object running the match 20 times a second. It fits the free plan.
 - `client/` is the renderer and controls: three.js with its own shaders. Materials are photo scans in texture arrays, bounce light is path traced ahead of time into a small 3D grid, and bodies are posed by code, not canned clips. It lowers sharpness and then lighting by itself when a phone struggles.
+- `maps/frostbell/` is the Frostbell map: its own renderer (Babylon.js), served as plain files. Its rooms (`shared/relay.js`, `FrostRoom` in the Worker) only pass messages; the first player's device runs the infected and dragons, and another takes over if it drops out. Its art comes from `tools/frostbell/`. `node tools/frostbell/coop-check.mjs` plays it with two browsers.
 - `tools/bake.mjs` builds everything in `assets/` from the scans. You only need it to change the art.
 
 ```

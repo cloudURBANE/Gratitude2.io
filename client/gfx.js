@@ -210,6 +210,8 @@ void main(){
   vec3 R=reflect(-Vw,nw); vec3 Fe=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); vec3 room=L0*1.1;
 #if defined(GUN)&&!defined(LOW)
   room*=max(.1,1.+1.2*dot(D,R))*(.2+.7*smoothstep(-.4,.7,R.y));      // held guns mirror the room: bright where its light comes from, dark toward the floor
+  if(metal>.4){ vec3 Q=normalize(R+gr*(vW*vec3(3.,5.,3.4)+vec3(0.,.25,1.1))); float ew=.04+rough*.4, az=atan(Q.z,Q.x);      // polished steel shows shapes that slide along it as it moves: lit wall, dark gaps, a dim ceiling
+    float band=smoothstep(ew,-ew*.4,abs(Q.y-.30)-.10)*(.35+.65*smoothstep(-ew*3.,ew*3.,sin(az*3.+.9))), low=smoothstep(ew,-ew,abs(Q.y+.16)-.03)*.35; room*=.42+4.2*band+low; }
 #endif
   float ins=.35+.4*rough;
 #ifdef GUN

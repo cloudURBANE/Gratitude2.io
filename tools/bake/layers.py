@@ -31,28 +31,28 @@ def pistol():
     grain = soft(rng.random((N, N)), 0.9); grain = (grain - grain.mean()) / grain.std(); wide = noise(7, 2, 5); fib = np.zeros((N, N), np.float32)
     for _ in range(1500):
         x, y, g, l = rng.random() * N, rng.random() * N, rng.random() * 3.14, 2 + rng.random() * 5; t = np.arange(0, l, 0.6); fib[(y + np.sin(g) * t).astype(int) % N, (x + np.cos(g) * t).astype(int) % N] = 0.4 + rng.random() * 0.6
-    base = 0.222 + 0.008 * grain + 0.030 * (wide - 0.5) + 0.03 * fib; pn = slope(grain * 0.10 + fib * 0.1, 1.0); pr = 0.56 + 0.035 * grain + 0.16 * (wide - 0.5) - 0.12 * fib
+    base = 0.128 + 0.006 * grain + 0.022 * (wide - 0.5) + 0.02 * fib; pn = slope(grain * 0.10 + fib * 0.1, 1.0); pr = 0.50 + 0.035 * grain + 0.14 * (wide - 0.5) - 0.10 * fib
     put(POLY, grey(base, (1, 1, 1.03)), pn, pr, 0)
     # grip panel: u = down the grip, v = front to back. Irregular raised points inside a moulded border.
-    p = 7.4; ci, cj = np.floor(X / p), np.floor(Y / (p * 0.866)); best = np.full((N, N), 9.0, np.float32); tone = np.zeros((N, N), np.float32); jit = rng.random((60, 80, 3)).astype(np.float32)
+    p = 4.4; ci, cj = np.floor(X / p), np.floor(Y / (p * 0.866)); best = np.full((N, N), 9.0, np.float32); tone = np.zeros((N, N), np.float32); jit = rng.random((80, 120, 3)).astype(np.float32)
     for dj in (-1, 0, 1):
         for di in (-1, 0, 1):
-            j, i = cj + dj, ci + di; q = jit[(j.astype(int)) % 60, (i.astype(int)) % 80]; cx = (i + 0.5 + 0.5 * (j % 2) - 0.25 + (q[..., 0] - 0.5) * 0.42) * p; cy = (j + 0.5 + (q[..., 1] - 0.5) * 0.42) * p * 0.866; d = np.hypot(X - cx, Y - cy) / (p * 0.5); on = d < best; best = np.where(on, d, best); tone = np.where(on, q[..., 2], tone)
+            j, i = cj + dj, ci + di; q = jit[(j.astype(int)) % 80, (i.astype(int)) % 120]; cx = (i + 0.5 + 0.5 * (j % 2) - 0.25 + (q[..., 0] - 0.5) * 0.42) * p; cy = (j + 0.5 + (q[..., 1] - 0.5) * 0.42) * p * 0.866; d = np.hypot(X - cx, Y - cy) / (p * 0.5); on = d < best; best = np.where(on, d, best); tone = np.where(on, q[..., 2], tone)
     bump = (1 - smooth(0.42, 0.98, best)) * (0.8 + 0.2 * tone)
     v = Y / 233; e = np.minimum(np.minimum(X - 62 - 60 * smooth(0.35, 0.0, v) - 34 * smooth(0.6, 1, v), 496 - X), np.minimum(Y - 25, 209 - Y)); inside = smooth(0, 3.5, e); lip = np.exp(-((e + 3.5) / 2.2) ** 2)
-    hand = smooth(0.45, 0.8, noise(4, 8, 4)); h = bump * inside * 1.0 - lip * 0.55; c = base * (1 - 0.5 * inside * (1 - bump)) + inside * bump ** 2 * (0.02 + 0.05 * hand) - lip * 0.06
-    put(GRIP, grey(c, (1, 1, 1.03)), slope(h, 1.05) + pn * 0.6, pr + 0.05 * inside - 0.17 * inside * bump * hand + 0.1 * lip, 0)
-    # slide: satin black over blasted steel. v = 0 and 1 are the long edges, where the finish has rubbed through.
+    hand = smooth(0.45, 0.8, noise(4, 8, 4)); h = bump * inside * 1.0 - lip * 0.55; c = base * (1 - 0.5 * inside * (1 - bump)) + inside * bump ** 2 * (0.012 + 0.025 * hand) - lip * 0.035
+    put(GRIP, grey(c, (1, 1, 1.03)), slope(h, 0.62) + pn * 0.6, pr + 0.05 * inside - 0.17 * inside * bump * hand + 0.1 * lip, 0)
+    # slide: gunmetal. Dark, but bright enough to mirror the room, which is what makes it read as steel. v = 0 and 1 are the long edges, where the finish has rubbed through.
     # Its normals stay dead flat: the sheets are lossy, and faint relief comes back as blotches that ruin a clean reflection.
     s0, s1 = SLIDE; v = ((Y - s0) / (s1 - s0)).clip(0, 1); blast = soft(rng.random((N, N)), 0.7); blast = (blast - blast.mean()) / blast.std(); slow = noise(5, 31, 5); rub = noise(26, 32, 3, cw=4); chip = noise(40, 33, 4); fine = noise(90, 34, 2, cw=30)
-    edge = np.minimum(v, 1 - v) * (s1 - s0); wear = smooth(0.50, 0.68, chip * 0.42 + fine * 0.2 + 0.36 * np.exp(-edge / 2.3) + 0.02); halo = np.exp(-edge / 8)
+    edge = np.minimum(v, 1 - v) * (s1 - s0); wear = 0.7 * smooth(0.62, 0.80, chip * 0.42 + fine * 0.2 + 0.36 * np.exp(-edge / 1.6) + 0.02); halo = np.exp(-edge / 8)
     scr = np.zeros((N, N), np.float32)
     for _ in range(46): x, y, g, l = rng.random() * N, s0 + rng.random() * 92, rng.normal(0, 0.12), 10 + rng.exponential(45); t = np.arange(0, l, 0.6); yy = (y + np.sin(g) * t).astype(int).clip(s0, s1 - 1); scr[yy, (x + np.cos(g) * t).astype(int) % N] = np.maximum(scr[yy, (x + np.cos(g) * t).astype(int) % N], (0.15 + rng.random() * 0.5) * np.sin(np.pi * (t / l)))
-    c = 0.188 + 0.006 * blast + 0.02 * (slow - 0.5) + 0.05 * halo * rub + 0.09 * scr; c = c * (1 - wear) + (0.68 + 0.1 * chip) * wear
-    put(SLIDE, grey(c, (0.985, 0.995, 1.03)), n * 0, 0.38 + 0.03 * blast + 0.10 * (slow - 0.5) - 0.07 * halo * rub - 0.10 * wear - 0.1 * scr, 0.92)
+    c = 0.232 + 0.005 * blast + 0.02 * (slow - 0.5) + 0.035 * halo * rub + 0.05 * scr; c = c * (1 - wear) + (0.50 + 0.1 * chip) * wear
+    put(SLIDE, grey(c, (0.985, 0.995, 1.03)), n * 0, 0.30 + 0.02 * blast + 0.10 * (slow - 0.5) - 0.06 * halo * rub - 0.06 * wear - 0.08 * scr, 1.0)
     # machined edges: v across, brightest along the middle, broken up so it never reads as an outline
-    e0, e1 = EDGE; v = 1 - np.abs((Y - e0) / (e1 - e0) * 2 - 1); w = smooth(0.36, 0.66, noise(16, 41, 5, cw=9) * 0.62 + noise(60, 42, 2) * 0.2 + v * 0.22); c = 0.27 * (1 - w) + (0.66 + 0.1 * fine) * w
-    put(EDGE, grey(c, (0.99, 0.995, 1.02)), n * 0, 0.40 - 0.13 * w + 0.03 * blast, 0.95)
+    e0, e1 = EDGE; v = 1 - np.abs((Y - e0) / (e1 - e0) * 2 - 1); w = 0.75 * smooth(0.50, 0.80, noise(16, 41, 5, cw=9) * 0.62 + noise(60, 42, 2) * 0.2 + v * 0.22); c = 0.27 * (1 - w) + (0.52 + 0.1 * fine) * w
+    put(EDGE, grey(c, (0.99, 0.995, 1.02)), n * 0, 0.34 - 0.10 * w + 0.03 * blast, 1.0)
     # bare steel, turned: fine rings across u, a little heat straw and blue
     ring = np.asarray(rng.random((1, N)), np.float32).repeat(N, 0); ring = soft(ring, 0.6); ring = (ring - ring.mean()) / ring.std(); heat = noise(3, 51, 3)
     c = grey(0.70 + 0.022 * ring + 0.10 * (slow - 0.5)) * (1 + (heat - 0.5)[..., None] * np.array([0.10, 0.0, -0.10], np.float32)); put(STEEL, c, slope(ring * 0.05 + blast * 0.012, 1.0), 0.27 + 0.025 * ring + 0.12 * (slow - 0.5), 1.0)

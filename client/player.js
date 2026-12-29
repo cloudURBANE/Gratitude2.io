@@ -1,6 +1,6 @@
 // Movement, aim assist and shooting. Everything here is local so it answers instantly.
 import * as THREE from 'three';
-import { me, gun, rec, look, fx, opt, held, has, fill } from './state.js';
+import { me, gun, rec, look, fx, opt, held, has, fill, armed, KNIFE } from './state.js';
 import { GUNS, GUN, BLADE, magOf } from '../shared/guns.js';
 import { STAT, isHuge } from '../shared/sim.js';
 import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, clamp, lerp, angDiff } from '../shared/world.js';
@@ -78,24 +78,32 @@ export function weapons(dt, inp, view, net, on) {
   snd.prep(); snd.inside(zoneOf(me.x, me.z) === 0); const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
   const quick = has(1) ? 0.5 : 1, reloadT = g.reload * quick;
   if (h.special !== gun.special) { gun.special = h.special; gun.reload = 0; gun.swap = 0.3; gun.want = -1; gun.next = 0.25; inp.held.aim = false; }
-  const swapTo = i => { if (i === gun.at || !gun.slots[i] && gun.slots[i] !== 0 || h.special) return; gun.want = i; gun.swap = 0.42; gun.reload = 0; inp.held.aim = false; snd.play('click'); };
-  for (const [k, i] of [['gun1', 0], ['gun2', 1]]) if (inp.take(k) && can) swapTo(i); if (inp.take('swap') && can && gun.slots.length > 1) swapTo(1 - gun.at);
-  if (gun.swap > 0) { const was = gun.swap; gun.swap -= dt; if (was > 0.21 && gun.swap <= 0.21 && gun.want >= 0) { gun.at = gun.want; gun.want = -1; gun.run = 0; gun.next = 0; gun.bolt = 9; gun.spin = 0; snd.play('clack'); return; } }
+  if (gun.slots.length > 1) gun.knife = false; const steel = armed(h); let out = false;
+  const swapTo = i => { if (i === KNIFE ? steel || gun.slots.length > 1 : (i === gun.at && !steel) || (!gun.slots[i] && gun.slots[i] !== 0)) return; if (h.special) return; out = true; gun.want = i; gun.swap = 0.42; gun.reload = 0; inp.held.aim = false; snd.play('click'); };
+  for (const [k, i] of [['gun1', 0], ['gun2', 1]]) if (inp.take(k) && can) swapTo(i && gun.slots.length < 2 ? KNIFE : i); if (inp.take('swap') && can) swapTo(steel ? gun.at : gun.slots.length > 1 ? 1 - gun.at : KNIFE);
+  if (gun.swap > 0) { const was = gun.swap; gun.swap -= dt; if (was > 0.21 && gun.swap <= 0.21 && gun.want >= 0) { gun.knife = gun.want === KNIFE; if (!gun.knife) gun.at = gun.want; gun.want = -1; gun.run = 0; gun.next = 0; gun.bolt = 9; gun.spin = 0; snd.play(gun.knife ? 'swish' : 'clack'); return; } }
+  if (steel && !out) {      // the katana is out: FIRE cuts, and nothing else a gun does applies
+    inp.take('reload'); inp.held.aim = false; const tap = inp.take('fire'), near = opt.auto && aim.hot && aim.d < BLADE.reach + 0.4; if ((tap || inp.held.fire || near || inp.take('blade')) && !me.down && !me.turret && gun.swap <= 0 && gun.blade <= 0) { gun.blade = BLADE.gap; gun.bladeHit = false; snd.play('swish'); }
+  }
   const start = () => { if (gun.reload <= 0 && gun.swap <= 0 && A.mag < magOf(h.g, h.up) && A.res > 0) { gun.reload = reloadT; gun.stage = 0; snd.play('click'); if (g.scope) inp.held.aim = false; } };
-  if (inp.take('reload') && can) start();
+  if (inp.take('reload') && can && !steel) start();
   if (gun.reload > 0) { gun.reload -= dt; const u = 1 - gun.reload / reloadT; const Q = g.cues, dry = A.mag === 0; if (gun.stage === 0 && u > Q[0]) { gun.stage = 1; snd.play('magout'); } if (gun.stage === 1 && u > Q[1]) { gun.stage = 2; snd.play('magin'); } if (gun.stage === 2 && Q[2] && u > Q[2]) { gun.stage = 3; if (dry) snd.play('clack'); } if (gun.reload <= 0) { const n = Math.min(A.res, magOf(h.g, h.up) - A.mag); A.mag += n; A.res -= n; if (!Q[2]) snd.play('clack'); } }
   if (inp.take('blade') && !me.down && gun.blade <= 0 && !me.turret) { gun.blade = BLADE.gap; gun.bladeHit = false; gun.reload = 0; snd.play('swish'); }
   if (gun.blade > 0 && gun.blade < BLADE.gap - 0.13 && !gun.bladeHit) { gun.bladeHit = true; slash(view, net, on); }
+  if (steel) { aim.auto = false; gun.queued = false; gun.run = 0; gun.spin = 0; gun.wasAds = false; gun.ads = clamp(gun.ads - dt / 0.15, 0, 1); ease(dt, false, g); return; }
   const tap = inp.take('fire');
   aim.auto = opt.auto && aim.hot && aim.d < Math.min(48, g.range * 1.15) && can && gun.reload <= 0 && (!g.scope || gun.ads > 0.85);
   const pull = g.auto ? inp.held.fire || tap || aim.auto : tap || aim.auto || gun.queued || (inp.held.fire && inp.soft && gun.next < -0.03);      // on glass, holding FIRE keeps a single-shot gun going
-  if (can && gun.reload <= 0 && A.mag <= 0 && gun.next < g.gap - 0.2 && !me.turret) { if (A.res > 0) start(); else if ((tap || inp.held.fire || (opt.auto && aim.hot)) && !h.special && gun.slots.length > 1) { const o = gun.slots[1 - gun.at], q = gun.ammo[o]; if (!q || q.mag + q.res > 0) swapTo(1 - gun.at); } }      // empty: reload, or reach for the other gun
+  if (can && gun.reload <= 0 && A.mag <= 0 && gun.next < g.gap - 0.2 && !me.turret) { if (A.res > 0) start(); else if ((tap || inp.held.fire || (opt.auto && aim.hot)) && !h.special && gun.slots.length > 1) { const o = gun.slots[1 - gun.at], q = gun.ammo[o]; if (!q || q.mag + q.res > 0) swapTo(1 - gun.at); } else if ((tap || inp.held.fire) && !h.special) swapTo(KNIFE); }      // empty: reload, or reach for the other gun
   gun.spin = clamp(gun.spin + (g.spin && (inp.held.fire || aim.auto) && can && gun.reload <= 0 ? dt / g.spin : -dt / 0.7), 0, 1); if (g.spin && gun.spin > 0.05) snd.spin(gun.spin); else snd.spin(0);
   if (pull && can && gun.reload <= 0) { if (A.mag <= 0) { if (tap) snd.play('dry'); start(); gun.queued = false; } else if (g.spin && gun.spin < 0.95) { /* spooling */ } else if (gun.next <= 0) { gun.queued = false; shoot(h, inp, view, net, on); } else if (!g.auto && tap && gun.next < 0.25) gun.queued = true; }
   if (g.gap < 0.12 && gun.bolt > g.gap * 1.8 && gun.bolt - dt <= g.gap * 1.8) snd.ring(gun.run);
   if (!inp.held.fire && !aim.auto && gun.next < -0.08) gun.run = 0;
   if (g.bolt && gun.bolt > 0.34 && gun.bolt - dt <= 0.34) snd.play('clack');
   const wantAds = inp.held.aim && can && !(gun.reload > 0 && g.scope) && !me.down; if (wantAds && !gun.wasAds) gun.snap = 0.17; gun.wasAds = wantAds; gun.ads = clamp(gun.ads + (wantAds ? dt / g.adsT : -dt / 0.15), 0, 1);
+  ease(dt, pull, g);
+}
+function ease(dt, pull, g) {      // recoil and kick settling
   const settle = pull && g.auto ? 5 : g.auto ? 9 : 6; rec.gp *= Math.exp(-settle * dt); rec.gy *= Math.exp(-6 * dt); const k = 1 - Math.exp(-(g.auto ? 34 : 24) * dt); rec.p += (rec.gp - rec.p) * k; rec.y += (rec.gy - rec.y) * k;
   gun.kickV += (-gun.kick * 420 - gun.kickV * 26) * dt; gun.kick += gun.kickV * dt; gun.twist *= Math.exp(-12 * dt); gun.flash -= dt * (g.gap < 0.07 ? 36 : 20);
 }
@@ -132,5 +140,5 @@ function slash(view, net, on) {
   if (!b) return; net.send(['h', b.id, 0, 100, 1]); b.hit = 1; b.shown = 3; const q = b.sph[1] || [b.x, b.y + 1, b.z]; view.blood(q[0], q[1], q[2], fwd, b, 1); on.mark('body'); snd.play('slice'); fx.shake = Math.max(fx.shake, 0.22);
   if (bd > 0.7) { const l = Math.hypot(b.x - me.x, b.z - me.z); me.vx += (b.x - me.x) / l * 5; me.vz += (b.z - me.z) / l * 5; }
 }
-export function gotGun(g, slotList, up) { gun.up[g] = up; fill(g); const i = slotList.indexOf(g); gun.slots = slotList; if (i >= 0) { gun.at = i; gun.swap = 0.2; gun.want = -1; gun.reload = 0; gun.bolt = 9; } }
+export function gotGun(g, slotList, up) { gun.up[g] = up; fill(g); const i = slotList.indexOf(g); gun.slots = slotList; if (i >= 0) { gun.at = i; gun.swap = 0.2; gun.want = -1; gun.reload = 0; gun.bolt = 9; gun.knife = false; } }
 void GUNS; void GUN;

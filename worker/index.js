@@ -1,9 +1,11 @@
-// One Worker serves the page, one Durable Object per room runs the match.
+// One Worker serves the page, one Durable Object per room runs the match. The Frostbell map is plain files in maps/, served before this runs;
+// its rooms (/frost) only pass messages between the players.
 import { DurableObject } from 'cloudflare:workers';
 import { brotliDecompressSync } from 'node:zlib';
 import site, { BUILD, MEDIA } from '../dist/site.js';
 import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
 import { iceRoom } from '../shared/frost.js';
+import { Relay } from '../shared/relay.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
@@ -39,27 +41,40 @@ async function media(req, url, env) {
 // Who is in a room, for the menu. One answer serves everybody for a few seconds, and a burst of questions about many rooms is
 // turned away here, so asking can never cost more than a handful of room wake-ups. A room that is asleep answers and goes back to sleep.
 const seen = new Map(); let looks = 0, lookT = 0;
-async function who(url, env) {
+async function who(url, env, rooms, at) {
   const room = (url.searchParams.get('room') || 'DOJO').toUpperCase(), now = Date.now(), headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   if (!ROOM.test(room)) return new Response('Bad room', { status: 400 });
-  const q = seen.get(room); if (q && now - q.at < 5000) return Response.json(q.body, { headers });
+  const id = at + room, q = seen.get(id); if (q && now - q.at < 5000) return Response.json(q.body, { headers });
   if (now - lookT > 10000) { lookT = now; looks = 0; } if (++looks > 25) return new Response('Later', { status: 429, headers });
-  try { const body = { ...await env.ROOM.get(env.ROOM.idFromName(room)).peek() }; if (seen.size > 200) seen.clear(); seen.set(room, { at: now, body }); return Response.json(body, { headers }); } catch { return new Response('Later', { status: 503, headers }); }
+  try { const body = { ...await rooms.get(rooms.idFromName(room)).peek() }; if (seen.size > 200) seen.clear(); seen.set(id, { at: now, body }); return Response.json(body, { headers }); } catch { return new Response('Later', { status: 503, headers }); }
 }
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === '/who') return req.method === 'GET' ? who(url, env) : new Response('Method not allowed', { status: 405 });
-    if (url.pathname !== '/ws') return page(req, url, env);
+    const frost = url.pathname.startsWith('/frost/'), rooms = frost ? env.FROST : env.ROOM, path = frost ? url.pathname.slice(6) : url.pathname;
+    if (path === '/who') return req.method === 'GET' ? who(url, env, rooms, url.pathname) : new Response('Method not allowed', { status: 405 });
+    if (path !== '/ws') return page(req, url, env);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
     const origin = req.headers.get('Origin');
     if (origin && URL.parse(origin)?.host !== url.host) return new Response('Wrong origin', { status: 403 });
     const room = (url.searchParams.get('room') || 'DOJO').toUpperCase();
     if (!ROOM.test(room)) return new Response('Bad room', { status: 400 });
-    return env.ROOM.get(env.ROOM.idFromName(room)).fetch(req);
+    return rooms.get(rooms.idFromName(room)).fetch(req);
   },
 };
+
+// A Frostbell room: a line between the players. See shared/relay.js.
+export class FrostRoom extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.relay = new Relay(); }
+  async fetch(req) {
+    const q = new URL(req.url).searchParams, [client, ws] = Object.values(new WebSocketPair()); ws.accept();
+    const id = this.relay.join({ name: q.get('name'), color: q.get('color'), key: (q.get('key') || '').slice(0, 40) }, s => ws.send(s), why => { try { ws.close(4000, why); } catch {} });
+    if (!id) ws.close(4001, 'Room full'); else { ws.addEventListener('message', ev => this.relay.message(id, ev.data)); for (const e of ['close', 'error']) ws.addEventListener(e, () => this.relay.leave(id)); }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  peek() { return this.relay.peek(); }
+}
 
 export class GameRoom extends DurableObject {
   constructor(ctx, env) {
