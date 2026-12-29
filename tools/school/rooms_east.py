@@ -535,12 +535,24 @@ def refectory():
         glow(0, -1.35, .75, (1., .5, .2), 1.6); candle(1.45, -.62, .93, .16, .03); candle(-1.5, -.65, .93, .1, .03); glow(.2, -1.0, 1.75, power=1.5)
     with at(26.35, -1.25, rz=.1): lathe(0, 0, 0, ((0, .22), (.05, .26), (.4, .28), (.42, .24), (.2, .2)), 'iron', n=9); [bk(R.uniform(-.1, .1), R.uniform(-.1, .1), .2, .1, .1, .1, 'earth', CHAR, R.random(), jit=.02) for _ in range(4)]
     # the roof came down along the south side: burnt beams leaning on the stairwell wall, slates and snow over them
-    for a, b, w, c in (((28.7, -11.5, .1), (28.2, -13.5, 4.9), .3, CHAR), ((27.3, -11.9, .08), (28.0, -13.7, 5.6), .26, (.32, .29, .28)), ((29.35, -11.3, .1), (28.9, -13.6, 5.2), .28, CHAR), ((26.6, -13.1, .3), (29.6, -12.3, .7), .28, CHAR), ((28., -12.9, 2.6), (29.6, -12.75, 2.3), .2, (.32, .29, .28))): beam(a, b, w, w * 1.1, c=c, jit=.02)
+    SN[0] = 0      # charred timber and slate: the patchy dusting read as paint splashed over them
+    for a, b, w, c in (((28.7, -11.5, .1), (28.2, -13.5, 4.9), .3, CHAR), ((27.3, -11.9, .08), (28.0, -13.7, 5.6), .26, (.32, .29, .28)), ((29.35, -11.3, .1), (28.9, -13.6, 5.2), .28, CHAR), ((26.6, -13.1, .3), (29.6, -12.3, .7), .28, CHAR), ((28., -12.9, 2.6), (29.6, -12.75, 2.3), .2, (.32, .29, .28))):
+        beam(a, b, w, w * 1.1, c=c, jit=.02); top = Vector(b); d = (top - Vector(a)).normalized()      # each broke off ragged
+        for q in range(4): o = Vector((R.uniform(-.3, .3) * w, R.uniform(-.3, .3) * w, 0)); beam(top + o - d * .12, top + o * .5 + d * R.uniform(.1, .42), w * R.uniform(.16, .34), w * R.uniform(.12, .26), c=(.58, .46, .34), jit=.015)
     J = [(0, .1), (.5, 0), (.9, .15), (1.4, -.05), (2.1, .1), (2.35, 1.2), (2.2, 2.6), (2.35, 3.9), (1.7, 4.5), (1.2, 4.2), (.7, 4.6), (.1, 4.1), (.2, 2.9), (-.1, 1.6)]
     T_ = Matrix.Translation((29.45, -11.6, .12)) @ RZ(pi) @ Matrix.Rotation(math.atan2(4.3, 1.5), 4, 'X'); sheet([J], 'wood', (.3, .28, .28), T_, .05, 1.6, True)      # a piece of the roof that slid down whole: boards, battens and what is left of its slates
     for k in range(4): beam(T_ @ Vector((-.05, .5 + k * 1.05, -.07)), T_ @ Vector((2.35, .5 + k * 1.05, -.07)), .09, .09, c=CHAR)
-    old = NOW[1]; [emit([T_ @ Vector(v) for v in ((x, y, .1), (x + .34, y, .1), (x + .34, y + .42, .06), (x, y + .42, .06))], [(0, 1, 2, 3)], 'rock', vary((.5, .55, .66), .25)) for x, y in [(.2 + i * .35 + (j % 2) * .12, .5 + j * .36) for j in range(9) for i in range(5)] if noise.noise((x * 1.1, y * .9, 4)) > -.12]
-    stones(28.5, -12.7, 1.3, .7, 22, .6, 1.); cap((28.6, -12.8, .3), 2.4, 1.2, .5, .1); cap((28.4, -14.8, 4.7), 2.4, 2.4, .35); cap((24.6, -15.2, 4.7), 3.2, 3.6, .4); col((28.35, -12.55, .9), (2.4, 1.6, 1.8)); splinters(27.2, -10.8, .9, 6, CHAR, .03)
+    for j in range(13):      # slates in courses, each lapping the one below, with chipped tails, gaps and a few slipped
+        y0 = .2 + j * .31; x = .06 + (j % 2) * .13 + R.uniform(-.03, .03)
+        while x < 2.05:
+            w = R.uniform(.2, .29); x0, x = x, x + w + .008
+            if noise.noise((x0 * 1.3 + 7, y0 * 1.1, 2.5)) < -.16 or x0 + w > 2.24 or (y0 > 3.9 and (x0 < .25 or x0 > 1.55)): continue
+            slip = R.random() < .09; dy = -R.uniform(.08, .2) if slip else R.uniform(-.015, .015); turn = R.uniform(-.22, .22) if slip else R.uniform(-.03, .03)
+            chip = R.uniform(.02, .09); left = R.random() < .5; tail = R.uniform(0, .035)
+            P = [(0, chip if left else tail), (chip * 1.3 if left else w - chip * 1.3, 0), (w, tail if left else chip), (w, .44), (0, .44)]
+            M = T_ @ Matrix.Translation((x0, y0 + dy, 0)) @ RZ(turn); top = [M @ Vector((u, v, .105 - v * .09 + (.012 if slip else 0))) for u, v in P]; low = [M @ Vector((u, v, .085 - v * .09)) for u, v in P[:3]]
+            c = vary((.46, .51, .63), .34); emit(top, [(0, 1, 2, 3, 4)], 'rock', c); emit(top[:3] + low, [(0, 3, 4, 1), (1, 4, 5, 2)], 'rock', tuple(v * .55 for v in c))
+    stones(28.5, -12.7, 1.3, .7, 22, .6, 1.); cap((28.6, -12.8, .3), 2.4, 1.2, .5, .1); cap((28.4, -14.8, 4.7), 2.4, 2.4, .35); cap((24.6, -15.2, 4.7), 3.2, 3.6, .4); col((28.35, -12.55, .9), (2.4, 1.6, 1.8)); splinters(27.2, -10.8, .9, 6, CHAR, .03); SN[0] = 1
     hit(28.6, -13.0, 1.8, 2., .8, 3.)
     # a whole truss came down across the middle: a centrepiece to fight round
     with at(28.0, -6.5, .0, .32):
