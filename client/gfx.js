@@ -25,6 +25,8 @@ const bytes = async (name, step) => {
 const TONE = __SCHOOL__ ? {} : { 0: [1.12, 1.06, 1, 0.85], 2: [1.14, 1.08, 1.04, 0.85], 3: [1.02, 1.02, 1.04, 0.72], 4: [1.08, 1.08, 1.08, 0.85], 5: [1.12, 1.1, 1.08, 0.72], 12: [1.0, 1.02, 0.92, 0.72], 22: [1.05, 1, 0.95, 0.8] };      // gain and saturation per material, applied once while unpacking
 function tone(l, d) { const q = TONE[l]; if (q) for (let i = 0; i < d.length; i += 4) { const g = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; for (let k = 0; k < 3; k++) d[i + k] = (g + (d[i + k] - g) * q[3]) * q[k]; } }
 const image = b => createImageBitmap(new Blob([b], { type: 'image/webp' }));
+// A sheet is packed in blocks that reach over from one cell into the next: the outermost pixels of a cell take the color just inside
+const hem = (d, S) => { const w = new Uint32Array(d.buffer, d.byteOffset, S * S); for (let i = 0; i < S; i++) { w[i * S] = w[i * S + 1] = w[i * S + 2]; w[i * S + S - 1] = w[i * S + S - 2] = w[i * S + S - 3]; } w.copyWithin(0, S * 2, S * 3); w.copyWithin(S, S * 2, S * 3); w.copyWithin(S * (S - 1), S * (S - 3), S * (S - 2)); w.copyWithin(S * (S - 2), S * (S - 3), S * (S - 2)); };
 const pixels = (im, x, y, w, h, W = w, H = h) => { const c = pixels.c ||= document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y, w, h, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
 // Guns come without texture coordinates: in the hand their finish is laid on by position, anywhere else a slanted projection does
 const slant = (P, h) => { const o = new Int16Array(h.n * 2), r = 3.4 / 8 * h.s * 32767; h.us = 8; for (let i = 0; i < h.n; i++) { const x = P[i * 4] / 32767, y = P[i * 4 + 1] / 32767, z = P[i * 4 + 2] / 32767; o[i * 2] = (z + x * 0.45) * r; o[i * 2 + 1] = (y + x * 0.75) * r; } return o; };
@@ -50,7 +52,7 @@ export async function load(progress, size, upload) {
     for (const [k, c] of sheets) {
       const im = await image(files[k]); files[k] = null;
       for (let l = 0; l < LAYERS; l++) {
-        const d = pixels(im, l % COLS * CELL, (l / COLS | 0) * CELL, CELL, CELL, S, S), o = l * px;
+        const d = pixels(im, l % COLS * CELL, (l / COLS | 0) * CELL, CELL, CELL, S, S), o = l * px; if (__ZENITH__) hem(d, S);
         if (c < 0) { tone(l, d); for (let i = 0; i < px; i += 4) { to[o + i] = d[i]; to[o + i + 1] = d[i + 1]; to[o + i + 2] = d[i + 2]; } } else for (let i = 0; i < px; i += 4) to[o + i + c] = d[i];
         step(0.2); if (l % 8 === 7) await rest();
       }
@@ -192,9 +194,15 @@ void main(){
 #endif
 #endif
 #if defined(SCHOOL)&&!defined(SKIN)&&!defined(GUN)
-  if(flag<.5){ float up=smoothstep(.12,.7,N.y); vec3 s1=texture(uAlb,vec3(vW.xz*.21+vW.y*vec2(.19,.16),7.)).rgb; t.rgb*=.72+s1.g*.78;      // broad patches of wear, so no two repeats of a texture match
+  if(flag<.5){ float up=smoothstep(.12,.7,N.y); 
+#ifdef ZENITH
+    vec3 s1=texture(uAlb,vec3(abs(N.y)>.6?vW.xz*.17:vec2(vW.x+vW.z*.93,vW.y)*.17,7.)).rgb; if(vL<30.5) t.rgb*=.8+s1.g*.55;
+#else
+    vec3 s1=texture(uAlb,vec3(vW.xz*.21+vW.y*vec2(.19,.16),7.)).rgb; t.rgb*=.72+s1.g*.78;
+#endif
+      // broad patches of wear, so no two repeats of a texture match
 #ifndef LOW
-    if(uFine>.5&&vL!=19.&&vL!=8.){ vec3 q=vec3(vUv*4.3+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(15.,2.,dist); t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.45*f; m.xy+=(texture(uNrm,q).xy-.5)*.7*f; }      // a second, finer grain close up
+    if(uFine>.5&&vL!=19.&&vL!=8.&&vL<30.5){ vec3 q=vec3(vUv*4.3+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(15.,2.,dist); t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.45*f; m.xy+=(texture(uNrm,q).xy-.5)*.7*f; }      // a second, finer grain close up
 #endif
     float ds=vL==19.?1.:smoothstep(.34,.6,vS*up*1.05+(vS>.02?(t.g-.42)*.35+(s1.g-.37)*1.3:0.)); if(ds>0.){ vec3 q=vec3(vW.xz*.23+vW.y*.11,19.); vec3 sn=texture(uAlb,q).rgb; float big=texture(uAlb,vec3(vW.xz*.043,19.)).g; t.rgb=mix(t.rgb*tint,sn*vec3(.86,.9,.95)*(.7+big*.36),ds); tint=vec3(1.); t.a*=1.-ds; m.z=mix(m.z,.82,ds);
 #ifndef LOW

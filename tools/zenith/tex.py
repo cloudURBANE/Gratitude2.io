@@ -5,7 +5,7 @@ from PIL import Image, ImageFilter
 H = os.path.dirname(os.path.abspath(__file__)); SRC = H + '/tex/'; A = H + '/../../assets/'; OUT = H + '/../../maps/zenith/'; os.makedirs(OUT, exist_ok=True); S = 512
 # layer: scan, mean brightness wanted, how much of its own colour it keeps, contrast, tint
 LAY = {2: ('concrete', .44, .35, 1.1, (1, .99, .96)), 3: ('block', .5, .15, 1.25, (1, 1, .98)), 7: ('floor', .36, .5, 1.3, (1, 1, 1)), 12: ('siding', .56, 0, 1.1, (1, 1, 1)), 18: ('asphalt', .25, .3, 1.15, (.97, 1, 1.03)), 19: ('snow', .8, .8, .8, (1, 1, 1)), 21: ('brick', .33, .85, 1.15, (1, .95, .92)),
-  22: ('metal', .52, .0, 1.1, (1, 1, 1)), 23: ('brownstone', .3, .5, 1.2, (1.08, .98, .9)), 24: ('carpet', .34, .15, 1.3, (1, 1, 1)), 25: ('tile', .74, .25, 1.1, (1, 1, .98)), 27: ('sidewalk', .4, .25, 1.2, (1, 1, 1)), 28: ('gravel', .3, .3, 1.3, (1, 1, 1)), 29: ('drywall', .72, .1, 1.1, (1, 1, .99))}
+  22: ('metal', .52, .0, 1.1, (1, 1, 1)), 23: ('brownstone', .3, .5, 1.2, (1.08, .98, .9)), 24: ('carpet', .34, .1, .7, (1, 1, 1)), 25: ('tile', .74, .25, 1.1, (1, 1, .98)), 27: ('sidewalk', .4, .25, 1.2, (1, 1, 1)), 28: ('gravel', .3, .3, 1.3, (1, 1, 1)), 29: ('drywall', .72, .1, 1.1, (1, 1, .99))}
 def load(n): return np.asarray(Image.open(SRC + n + '.jpg').convert('RGB').resize((S, S), Image.LANCZOS)).astype(np.float32) / 255
 def cell(l): return slice((l // 4) * S, (l // 4) * S + S), slice((l % 4) * S, (l % 4) * S + S)
 def blur(a, r):
