@@ -58,7 +58,7 @@ log('places', Object.keys(table).length, 'mean pieces', (Object.values(table).re
 
 /* ---------- pack ---------- */
 const w = Object.fromEntries(chunks.map(c => [c, new Mesh()])); let kept = 0; for (let i = 0; i < n; i++) {
-  if (!vis[i] && chunk[i] < D0) continue; kept++; const nm = H.mats[MA[i]], [layer, , flag = 0] = MAT[nm], m = w[chunks[chunk[i]]], tint = nm === 'lamp' && TI[i * 3 + 2] === 1 ? [1.12, 0.78, 0.42] : nm === 'glassdark' ? [0.16, 0.19, 0.24] : nm === 'ice' ? [0.66, 0.78, 0.88] : [0, 1, 2].map(k => TI[i * 3 + k]);
+  if (!vis[i] && chunk[i] < D0) continue; kept++; const nm = H.mats[MA[i]], [layer, , flag = 0] = MAT[nm], m = w[chunks[chunk[i]]], tint = nm === 'lamp' && TI[i * 3 + 2] === 1 ? [1.12, 0.78, 0.42] : nm === 'glassdark' ? [0.16, 0.19, 0.24] : nm === 'ice' ? [0.34, 0.42, 0.5] : [0, 1, 2].map(k => TI[i * 3 + k]);
   m.t.push(...[0, 1, 2].map(k => { const a = i * 9 + k * 3, b = m.vert([P[a], P[a + 1], P[a + 2]], [N[a], N[a + 1], N[a + 2]], [UV[i * 6 + k * 2], UV[i * 6 + k * 2 + 1]], tint, layer, { flag, ao: flag === 3 ? 1 : 0.1 + 0.9 * ao[who[i * 3 + k]] }); m.v[b].s = nm === 'snow' ? 1 : Math.min(1, SN[i * 3 + k]); return b; }));
 }
 { const q = new Mesh(); SHRINES.forEach((s, i) => { altar(q, { x: s.x, z: s.z, rot: s.rot || 0, perk: s.perk ?? i }); const k = 'z' + zoneOf(s.x, s.z, s.f), m = w[k]; for (let a = 0; a < q.t.length; a++) m.t.push(m.v.push({ ...q.v[q.t[a]], p: q.v[q.t[a]].p.map((v, e) => e === 1 ? v + s.f : v) }) - 1); q.v.length = q.t.length = 0; }); }      // the four altars

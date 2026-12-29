@@ -6,7 +6,7 @@ import { setup, solid, colliders, STEP, clamp, insideTop, sees, around, gone } f
 export * from './space.js';
 
 /* ---------- the rooms ---------- */
-export const CLASS = 0, LIBRARY = 1, DORM = 2, ROPES = 3, HALL = 4, CHAPEL = 5, INFIRMARY = 6, REFECTORY = 7, VAULT = 8, YARD = 9;
+export const CLASS = 0, LIBRARY = 1, DORM = 2, ROPES = 3, HALL = 4, CHAPEL = 5, INFIRMARY = 6, REFECTORY = 7, VAULT = 8, YARD = 9, BRIDGE = 10;
 // f: the floor the thing stands on. late: shut until round 10, and then it opens by itself.
 export const DOORS = [
   { x: -28, z: 3.7, axis: 'x', cost: 750, zones: [CLASS, LIBRARY], name: 'the library' },
@@ -18,6 +18,8 @@ export const DOORS = [
   { x: 28, z: -18.4, axis: 'x', f: 1.4, cost: 1000, zones: [CHAPEL, INFIRMARY], name: 'the infirmary' },
   { x: 28, z: 0.3, axis: 'x', cost: 1000, zones: [INFIRMARY, REFECTORY], name: 'the refectory' },
   { x: 29.4, z: 15.45, axis: 'z', cost: 1250, zones: [REFECTORY, VAULT], name: 'the vault stairs' },
+  { x: -22.4, z: -8, axis: 'z', f: 4.8, w: 1.1, cost: 1250, zones: [LIBRARY, BRIDGE], name: 'the bridge' },
+  { x: 22.4, z: -8, axis: 'z', f: 4.8, w: 1.1, cost: 1250, zones: [BRIDGE, INFIRMARY], name: 'the bridge' },
   { x: 4, z: -16, axis: 'x', f: 1.4, late: 1, cost: 0, zones: [HALL, YARD], name: 'the great doors' },
   { x: -22.4, z: -5, axis: 'z', late: 1, cost: 0, zones: [LIBRARY, YARD], name: 'the west gate' },
   { x: 22.4, z: 6.75, axis: 'z', late: 1, w: 2.2, cost: 0, zones: [REFECTORY, YARD], name: 'the breach' },
@@ -32,7 +34,7 @@ export const WINDOWS = [
 export const BOARDS = 5;
 // zone, x, z, floor
 export const BURROWS = [
-  [LIBRARY, -28.4, -4.5, 0], [ROPES, -30.3, -21.5, 0], [ROPES, -17.5, -18.6, 0], [HALL, -6.5, -24.6, 1.4], [HALL, 6.5, -24.5, 1.4], [CHAPEL, 17.5, -28, 1.4], [CHAPEL, 29, -27.5, 1.4], [INFIRMARY, 30.8, -14.2, 0],
+  [LIBRARY, -28.4, -4.5, 0], [ROPES, -30.3, -21.5, 0], [ROPES, -17.5, -18.6, 0], [HALL, -6.5, -24.6, 1.4], [HALL, 6.5, -24.5, 1.4], [CHAPEL, 17.5, -28, 1.4], [CHAPEL, 25.8, -20.2, 1.4], [INFIRMARY, 30.8, -14.2, 0],
   [REFECTORY, 25.6, 11.8, 0], [REFECTORY, 30.4, 8, 0], [VAULT, -8, 4.8, -5], [VAULT, 8, 4.8, -5], [VAULT, 0, 15.6, -5], [YARD, -16, 13, 0], [YARD, 14, 13, 0], [YARD, 17, -6, 0], [YARD, -15, -9, 0], [YARD, 3, 14, 0],
 ];
 export const WALLBUYS = [
@@ -50,6 +52,7 @@ export const START = CLASS, LEVELS = true;
 
 export function zoneOf(x, z, y = 0) {
   const n = -z;
+  if (y > 4 && Math.abs(x) <= 22.4 && n > 6.2 && n < 9.8) return BRIDGE;
   if (n < -2.4 && (y < -0.6 || (n < -13.6 && y < 4.4 && Math.abs(x) < 29.4 && Math.abs(x) > 22))) return VAULT;
   if (x < -22.4 || (x < -13 && n > 16.4)) return x > -22.4 ? (y > 5.9 ? HALL : ROPES) : n < -3.7 ? (y > 4.3 ? DORM : CLASS) : n < 13.3 ? LIBRARY : ROPES;
   if (n > 18.4) return x < 12.3 ? HALL : CHAPEL;
@@ -59,7 +62,7 @@ export function zoneOf(x, z, y = 0) {
 // A room is open when open doors lead there from the classroom.
 let zo = -1, zm = 0;
 export function zoneOpen(z, open) {
-  if (open !== zo) { zo = open; zm = 1; for (let k = 0; k < 9; k++) DOORS.forEach((d, i) => { if (open >> i & 1 && (zm >> d.zones[0] & 1 || zm >> d.zones[1] & 1)) zm |= 1 << d.zones[0] | 1 << d.zones[1]; }); }
+  if (open !== zo) { zo = open; zm = 1; for (let k = 0; k < 11; k++) DOORS.forEach((d, i) => { if (open >> i & 1 && (zm >> d.zones[0] & 1 || zm >> d.zones[1] & 1)) zm |= 1 << d.zones[0] | 1 << d.zones[1]; }); }
   return (zm >> z & 1) === 1;
 }
 const inShell = (x, z) => x > -33.3 && x < 33.3 && z > -30.3 && z < 18.3;
@@ -88,7 +91,7 @@ const floorUnder = (x, z, y) => { let g = -9; for (const c of around(x, z)) if (
 // Standing up high on something that is not a floor, where nothing could reach you.
 export const perched = p => p.y - floorUnder(p.x, p.z, p.y) > 2.3;
 export const dropTop = () => 1.9;
-export const outside = (x, z, y) => zoneOf(x, z, y) === YARD;
+export const outside = (x, z, y) => { const q = zoneOf(x, z, y); return q === YARD || q === BRIDGE; };      // the bridge is open to the sky's teeth
 
 /* ---------- navigation ---------- */
 // One metre cells, and in every cell as many floors as there are above one another. Enemies walk downhill on the distance to the nearest
@@ -145,9 +148,9 @@ export function downhill(field, x, z, at = 0) {                    // direction 
 export const paths = () => ({ count: NN, walk, to, doorOf, boxOf });
 
 /* ---------- what dragons need to know (sky.js) ---------- */
-const HIGH = [[-34, -22, -25.5, 18.4, 16], [22, 34, -18, 18.4, 16], [-13, 34, -31, -18, 21], [-1.5, 9.5, -18, -15.2, 21.5], [-22.6, -12.4, -25.6, -15.4, 46], [19, 26, 16.4, 23.6, 13.5], [0, 8, 17, 19, 8.6]];      // roofs, the gable, the bell tower, the corner turret, the south gate
+const HIGH = [[-34, -22, -25.5, 18.4, 16], [22, 34, -18, 18.4, 16], [-13, 34, -31, -18, 21], [-1.5, 9.5, -18, -15.2, 21.5], [-22.6, -12.4, -25.6, -15.4, 46], [19, 26, 16.4, 23.6, 13.5], [0, 8, 17, 19, 8.6], [-22.4, 22.4, -9.6, -6.4, 9.4]];      // roofs, the gable, the bell tower, the corner turret, the south gate, the covered bridge
 export const tall = (x, z) => { let h = 0; for (const [x0, x1, z0, z1, y] of HIGH) if (x > x0 - 0.75 && x < x1 + 0.75 && z > z0 - 0.75 && z < z1 + 0.75) h = Math.max(h, y); return h; };
-export const padAt = (x, z) => zoneOf(x, z, 0) === YARD && z > -8 && z < 16.5;
+export const padAt = (x, z) => zoneOf(x, z, 0) === YARD && z > -5.5 && z < 16.5;
 export const PERCHES = [{ x: 8, z: 3, y: 0, zone: YARD }, { x: 3, z: 6, y: 0, zone: YARD }];      // the open middle of the yard, the one place big enough
 // The hall's roof fell in here. It is the only way a dragon can get at someone inside.
 export const HOLE = { x: -4, z: -22.2, y: 1.4, zone: HALL };

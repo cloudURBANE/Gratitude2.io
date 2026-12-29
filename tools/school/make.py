@@ -5,11 +5,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import kit, shell
 T0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); shell.build(); SHELL = len(PARTS)
-for m in ('rooms_west', 'rooms_east', 'forge'):
+for m in ('rooms_west', 'rooms_east', 'forge', 'wonders'):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), m + '.py')):
         R.seed(m); __import__(m).build()
 shell.lids(); out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-CH = ['court', 'north', 'tower', 'west', 'east'] + [f'z{i}' for i in range(9)] + [f'door{i}' for i in range(12)]; MI = {m: i for i, m in enumerate(MATERIALS)}; POS, NOR, UV, SN, TI, MA, CK = [[] for _ in range(7)]; RV = [(CH.index(r[0]), np.array(r[1:4]), np.array(r[4:7])) for r in shell.ROOMS]
+CH = ['court', 'north', 'tower', 'west', 'east'] + [f'z{i}' for i in range(9)] + [f'door{i}' for i in range(14)]; MI = {m: i for i, m in enumerate(MATERIALS)}; POS, NOR, UV, SN, TI, MA, CK = [[] for _ in range(7)]; RV = [(CH.index(r[0]), np.array(r[1:4]), np.array(r[4:7])) for r in shell.ROOMS]
+# each room's stone has its own colour
+LOOK = {CH.index(k): v for k, v in dict(z0=(1.12, .96, .76), z1=(.68, .62, .57), z2=(.9, .84, .78), z3=(.7, .78, .9), z4=(.92, .9, .9), z5=(1.08, 1.08, 1.06), z6=(.92, 1.04, .98), z7=(.66, .8, 1.02), z8=(.66, .66, .56)).items()}
 for o in PARTS:
     me = o.data; me.calc_loop_triangles(); n = len(me.loop_triangles)
     if not n: continue
@@ -26,8 +28,12 @@ for o in PARTS:
         for i, lo, hi in RV[::-1]: k = ((q > lo) & (q < hi)).all(1); ck[k] = i
         room = ck >= 5; s = np.where(room[:, None], np.where(ck[:, None] == 12, s, 0 if m != 'snow' else 1), s)          # it only snows in the open and in the ruined refectory
         if m == 'slate': mt[room] = MI['wood']
+    if m == 'ice' and o['zone'] == 'z7': s = np.clip((.22 - p[:, :, 2]) * 3.2, 0, .55)                                 # ice on the floor is clear and dark, frosted only at its root
+    tt = np.array(np.broadcast_to(np.array(o['tint'][:], np.float32), (n, 3)))
+    if m == 'ashlar':
+        for i, tone in LOOK.items(): tt[ck == i] *= np.array(tone, np.float32)
     uv = uv / np.array([SCALE[MATERIALS[k]] for k in mt])[:, None, None]
-    for L_, v in ((POS, p), (NOR, no), (UV, uv), (SN, s), (TI, np.broadcast_to(np.array(o['tint'][:], np.float32), (n, 3))), (MA, mt), (CK, ck)): L_.append(v)
+    for L_, v in ((POS, p), (NOR, no), (UV, uv), (SN, s), (TI, tt), (MA, mt), (CK, ck)): L_.append(v)
 P, N_, U, S, TT, M_, C_ = [np.concatenate(v) for v in (POS, NOR, UV, SN, TI, MA, CK)]
 g = lambda v: np.stack([v[..., 0], v[..., 2], -v[..., 1]], -1)                          # to the game's axes
 hd = json.dumps(dict(n=len(P), chunks=CH, mats=MATERIALS, lamps=LAMPS)).encode(); hd += b' ' * (-len(hd) % 4)

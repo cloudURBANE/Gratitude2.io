@@ -63,7 +63,7 @@ def hall():
     for x in (-10.2, -5.2, -.2, 4.8): truss(x + .8, 18.8, 30, 12.6, 6.6)
     for x in (15.5, 19.5, 23.5, 27.5, 31): truss(x, 18.8, 30, 12.6, 6.6)
     zone('door4'); leaves(W, 9.1, 2.8, 2.9, 1.4); zone('door5'); leaves(D, 4.2, 2.8, 2.9, 0); zone('door6'); leaves(N, 41, 2.6, 2.7, 1.4)
-    zone('door9'); plate([d], .16, 'wood', G.T(-.35), 0, 0)
+    zone('door11'); plate([d], .16, 'wood', G.T(-.35), 0, 0)
     for y in (2.2, 3.5):
         for k in (-1, 1): G.bx(5 + k * .68, y, -.24, 1.1, .1, .05, 'iron', snow=0); G.bx(5 + k * .68, y, -.46, 1.1, .1, .05, 'iron', snow=0)
     G.bx(5, 3.1, -.25, .05, 3.4, .06, 'iron', snow=0); box(G.at(5, 2.9, -.62), (3.1, .16, .24), 'wood', snow=0); box(G.at(5, 4., -.62), (3.1, .16, .24), 'wood', snow=0)   # barred from inside
@@ -122,10 +122,13 @@ def wing(sgn):
     """The two long wings beside the yard. West: school rooms on two floors. East: infirmary and the ruined refectory."""
     E = sgn > 0; zone('east' if E else 'west'); y0, y1 = -18, (18 if E else 25.2); L = y1 - y0; W = Wall((sgn * 22, y1 if E else y0, 0), -pi / 2 if E else pi / 2, L, 9.2); X = (lambda y: y1 - y) if E else (lambda y: y - y0); WALLS['wing_e' if E else 'wing_w'] = W
     boards, sealed, butt = ((4, 11), (14.6, 7.5, -2.4, -12.2, -15.6), (17.4, 12.8, 9.2, 5.8, 1.9, -.6, -10.6, -13.9, -17.4)) if E else ((-11.5, -7.5, .8, 9.2), (-15.4, -3.7, 13.), (-17.4, -13.4, -9.5, -5.4, -1.5, 2.8, 7.2, 11.1, 14.9))
-    for y in boards: W.boarded(X(y)); W.window(X(y), 5.6, 1.6, 2.9, lit=y in (-7.5, 4))
+    W.door(X(8), 2.2, 2.5, 4.8)                                        # out onto the bridge
+    for y in boards:
+        W.boarded(X(y))
+        if y != 9.2: W.window(X(y), 5.6, 1.6, 2.9, lit=y in (-7.5, 4))
     for y in sealed:
         if y != -3.7: W.window(X(y), 1.2, 1.6, 3.1)
-        if y != -3.7: W.window(X(y), 5.6, 1.6, 2.9, lit=y in (-15.4, 14.6))
+        if y not in (-3.7, 7.5): W.window(X(y), 5.6, 1.6, 2.9, lit=y in (-15.4, 14.6))
     if E:                                                             # the breach
         st = 4.5; br = 5; n = 8; c = (br + .5) * st; jag = [(c - 2.6, 0), (c + 2.5, 0), (c + 2.1, 1.3), (c + 2.7, 2.2), (c + 2.2, 3.6), (c + 3.0, 4.7), (c + 2.4, 6), (c + 3.2, 7.4), (c + 2.9, 9.21), (c - 3.0, 9.21), (c - 2.5, 7.6), (c - 3.1, 6.6), (c - 2.2, 5.3), (c - 2.8, 3.9), (c - 2.1, 2.8), (c - 2.7, 1.4)]
         left = [(0, 0)] + [jag[0]] + jag[:8:-1] + [(0, 9.2)]; right = [jag[1], (L, 0), (L, 9.2)] + jag[8:1:-1]; W.holes_ = W.holes
@@ -133,13 +136,16 @@ def wing(sgn):
         W.cuts.append((c - 2.1, c + 2.1, 0, 9.2)); W.solid()
         for q in range(26): p = R.choice(jag[2:]); W.bx(p[0] + R.uniform(-.25, .25), p[1] + R.uniform(-.3, .3), -.4 + R.uniform(-.2, .2), R.uniform(.35, .75), .42, R.uniform(.5, .8), 'ashlar', jag=.07)
         for s_ in (-1, 1): p = W.at(c + s_ * 3.1, 0, .9); rubble(p.x, p.y, 1.6, 1.1, 34, 0, .9, 1.1); p = W.at(c + s_ * 2.7, 0, -1.6); rubble(p.x, p.y, 1.2, .8, 22, 0, .7, .7)
-        segs = ((0, c - 3), (c + 3, L))
-        zone('door11'); p = W.at(c, 0, -.3); rubble(p.x, p.y, .9, 2.0, 60, 0, 1.0, 2.6)
+        segs = ((0, X(9.6)), (X(6.4), c - 3), (c + 3, L))
+        zone('door10'); leaves(W, X(8), 2.2, 2.5, 4.8)
+        zone('door13'); p = W.at(c, 0, -.3); rubble(p.x, p.y, .9, 2.0, 60, 0, 1.0, 2.6)
         for q in range(6): box(W.at(c - 1.7 + q * .68, 1.7 + .3 * math.sin(q * 2.3), -.35 + .25 * math.sin(q * 1.7)), (.26, .3, 4.6), 'wood', W.rz, rx=.35 * math.sin(q * 1.9), ry=.4 * math.cos(q * 2.7))
         zone('east')
     else:
-        W.door(X(5), 2.6, 2.9, 0); W.door(X(20.5), 3., 2.9, 0, frame=None); W.window(X(5), 5.6, 1.6, 2.9, lit=True); W.build(); segs = ((0, X(16)),); zone('door10'); leaves(W, X(5), 2.6, 2.9, 0); zone('west')
-    for y in butt: W.buttress(X(y), 7.2, .8, .8)
+        W.door(X(5), 2.6, 2.9, 0); W.door(X(20.5), 3., 2.9, 0, frame=None); W.window(X(5), 5.6, 1.6, 2.9, lit=True); W.build(); segs = ((0, X(6.4)), (X(9.6), X(16))); zone('door12'); leaves(W, X(5), 2.6, 2.9, 0)
+        zone('door9'); leaves(W, X(8), 2.2, 2.5, 4.8); zone('west')
+    for y in butt:
+        if y not in (7.2, 9.2): W.buttress(X(y), 7.2, .8, .8)
     for a, b in segs:
         W.band(4.9, .24, .16, a, b); W.band(9.1, .36, .3, a, b); W.parapet(9.2, a, b, .05); W.icicles(8.9, .36, a, b, 5, .9); W.icicles(4.8, .2, a, b, 3, .35)
     # outer wall and gables
@@ -251,6 +257,41 @@ def yard():
     # cliff under the overlook
     for i in range(46): x = -30 + i * 1.35; box((x, -24 + R.uniform(-1.2, .8), -3 + R.uniform(-2, .6)), (R.uniform(2, 4), R.uniform(2, 4), R.uniform(3.5, 7)), 'rock', R.random() * 6, jag=.7)
 
+def skybridge():
+    """A roofed stone bridge from the library's upper floor to the ward's, over the yard on two piers. Its arcade is open to shoot through."""
+    zone('court'); D = 4.8; y0, y1 = 6.5, 9.5; cy = 8.
+    slab(-22.9, y0, 22.9, y1, D, 'floor', .45)
+    for x in (-8., 8.):
+        box((x, cy, 2.2), (1.7, 3.3, 4.4), 'ashlar', coll=True); box((x, cy, .3), (2.1, 3.7, .6), 'trim', bev=.08); box((x, cy, 2.0), (1.86, 3.46, .2), 'trim', bev=.05)
+        for k in (-1, 1): box((x, cy + k * 1.8, 1.45), (.9, .5, 2.9), 'ashlar', coll=True); box((x, cy + k * 1.8, 3.0), (1.0, .6, .24), 'trim', bev=.08); cap((x, cy + k * 1.8, 3.12), .9, .55, .14)
+    for a, b, lo in ((-22., -8.85, 1.7), (-7.15, 7.15, 2.0), (8.85, 22., 1.7)):
+        arc = [(a + (b - a) * t, lo + (4.0 - lo) * math.sqrt(max(0, 1 - (2 * t - 1)**2))) for t in (i / 18 for i in range(19))]
+        plate([[(a, 4.38)] + arc + [(b, 4.38)]], 2.9, 'ashlar', Matrix.Translation((0, cy, 0)) @ Matrix.Rotation(pi / 2, 4, 'X'), 0, 0)
+        for k in (-1, 1):
+            for (u, v), (s_, t_) in zip(arc, arc[1:]):
+                d = math.hypot(s_ - u, t_ - v); box(((u + s_) / 2, cy + k * 1.5, (v + t_) / 2 + .08), (d - .03, .16, .34), 'trim', ry=-math.atan2(t_ - v, s_ - u), bev=.02, snow=0)
+    for k, y in ((-1, y0 + .16), (1, y1 - .16)):
+        box((0, y + k * .14, D - .22), (45.6, .12, .24), 'trim', bev=.04); col((0, y, D + 1.75), (45.6, .3, 3.5), k='bars')
+        for i in range(16):
+            x = -22 + 2.75 * i; m = x + 1.375; gone = -3. < m < 3.6
+            box((m, y, D + .46), (2.75, .3, .92), 'ashlar', snow=0, bev=0); box((m, y, D + .99), (2.75, .46, .14), 'trim', snow=0, bev=.03); cap((m, y + k * .2, D + 1.05), 2.6, .2, .08)
+            box((x, y, D + 2.05), (.26, .34, 2.0), 'trim', snow=0, bev=.04); box((x, y, D + 1.16), (.36, .44, .22), 'trim', snow=0, bev=.04)
+            if gone: box((m, y, D + 1.55), (.055, .055, 1.0), 'iron', snow=0, bev=0); continue
+            top = [(x + .13 + 2.49 * t, D + 2.05 + .68 * (1 - abs(2 * t - 1)**1.8)) for t in (j / 12 for j in range(13))]
+            plate([[(x, D + 3.05), (x, D + 2.05)] + top + [(x + 2.75, D + 2.05), (x + 2.75, D + 3.05)]], .26, 'trim', Matrix.Translation((0, y, 0)) @ Matrix.Rotation(pi / 2, 4, 'X'), 0, 0)
+            box((m, y, D + 1.9), (.09, .09, 1.7), 'trim', snow=0, bev=.02)
+        box((22, y, D + 2.05), (.26, .34, 2.0), 'trim', snow=0, bev=.04)
+    for i in range(17):                                                  # the roof's frame, whole even where the slates are gone
+        x = -22 + 2.75 * i; box((x, cy, D + 3.12), (.18, 3.2, .18), 'wood', snow=0, bev=.02)
+        box((x, cy, D + 3.65), (.14, .14, 1.0), 'wood', snow=0, bev=.01)
+        for k in (-1, 1): box((x, cy + k * .8, D + 3.66), (.14, 2.05, .16), 'wood', rx=-k * .72, snow=0, bev=.02)
+    box((0, cy, D + 4.3), (45.6, .2, .2), 'trim', snow=0)
+    for a, b in ((-22.4, -3.2), (3.8, 22.4)):
+        roof((a, y0 + .1, D + 3.1), (b, y0 + .1, D + 3.1), (0, 1, 0), 1.45, 1.25, over=.4, th=.14); roof((b, y1 - .1, D + 3.1), (a, y1 - .1, D + 3.1), (0, -1, 0), 1.45, 1.25, over=.4, th=.14)
+        col(((a + b) / 2, cy, D + 3.45), (b - a, 3.2, .3), k='roof')
+    for x, k in ((-2.6, -1), (-1.2, 1), (2.9, -1), (3.4, 1)): box((x, cy + k * 1.25, D + 3.4), (.9, .14, .16), 'wood', R.uniform(-.5, .5), ry=.45 * k, jag=.02)
+    for x, y, sx, sy, h in ((-1.0, 8.9, 2.4, .8, .2), (1.8, 7.1, 2.0, .7, .16), (.4, 8.0, 2.6, 1.4, .06)): cap((x, y, D), sx, sy, h)
+
 def lids():
     """What only stops bodies: nobody lands on a roof or leaves over the edge of the yard. And flat stand-ins for the sloping roofs."""
     global COL; COL[:] = [c for c in COL if c['k'] != 'slate']; b = lambda c, s: col(c, s, k='body')
@@ -258,4 +299,4 @@ def lids():
     for x0, x1, y0, y1, z in ((-13, -7.3, 18, 30.6, 12.6), (-7.3, -1, 24.6, 30.6, 12.6), (-1, 33.5, 18, 30.6, 12.6), (-33.5, -22, -18, 25.2, 9.4), (22, 33.5, -18, -9.8, 9.4), (26, 33.5, -9.8, -3.8, 9.4), (22, 33.5, -3.8, 18, 9.4)): col(((x0 + x1) / 2, (y0 + y1) / 2, z + .15), (x1 - x0, y1 - y0, .3), k='roof')
     b((22.6, -6.75, 11), (.6, 7, 4))
 
-def build(): ground(); hall(); tower(); wing(-1); wing(1); inside(); vault(); yard()
+def build(): ground(); hall(); tower(); wing(-1); wing(1); inside(); vault(); yard(); skybridge()

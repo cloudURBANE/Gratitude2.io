@@ -318,7 +318,7 @@ def hall():
     with stool_: stool()
     splinters(9.4, 20.9, 1.0, 7, OAK, F); splinters(-7.4, 26.2, .8, 6, DARK, F); splinters(3., 26.6, 1., 4, OAK, F); stones(-8.4, 23.2, .8, .5, 6, .16, .05); stones(11.6, 21.0, .3, .5, 5, .25, .2)
     # fire and light
-    brazier(1.35, 19.65, 1.5); brazier(6.75, 19.6, 1.5); wheel(5.6, 23.3, 5.9, 1.05, 12.6); wheel(.6, 24.7, 6.9, .95, 12.6, False, .42)
+    brazier(1.35, 19.65, 1.5); brazier(6.75, 19.6, 1.5); wheel(5.6, 20.6, 5.9, 1.05, 12.6); wheel(.6, 20.3, 6.9, .95, 12.6, False, .42)
     # gallery: what was carried up here
     oil(-11., 25.4, 8.6, 11.2, 1.2); oil(2.4, 28.9, 8.7, 12.6, 1.2); old = FL[0]; FL[0] = 6.4
     with at(-3.6, 29.6, 6.4, .02): bench(3., coll=True)
@@ -392,7 +392,7 @@ def chapel():
         grid_(lambda u, v: ((u - .5) * 1.3, (.53 - .06 * abs(math.sin(u * 14)) if v < .01 else .525 if v < .5 else -.1), [.42 + .1 * noise.noise((u * 9, 0, 0)), 1.012, 1.012][round(v * 2)]), 8, 2, 'cloth', RED)
         for x, h in ((-1.15, .5), (1.12, .42), (-.95, .3)): lathe(x, -.2, 1., ((0, .1), (.03, .1), (.06, .03), (h - .05, .025), (h, .07)), 'steel', BRASS, 6); candle(x, -.2, 1. + h, .18, .028)
         glow(0, .2, 1.9, power=1.8)
-    stand(30.2, 22.3, F + .24, 1.7); stand(30.35, 26.3, F + .24, 1.7); splinters(30.4, 25.5, .7, 4)
+    splinters(30.9, 25.5, .5, 4)
     # pews: a few still in line, the rest dragged into barricades
     for x, y, rz, l in ((21.7, 25.2, -pi / 2 + .03, 2.0), (23.05, 25.15, -pi / 2 - .05, 2.0), (24.5, 25.05, -pi / 2 + .12, 2.0), (21.75, 21.5, .07, 2.2)):
         with at(x, y, rz=rz): pew(l); hit(0, 0, 0, l, .6, 1.)
@@ -502,9 +502,9 @@ def infirmary():
     for i, y in enumerate((9.4, 11.3)):
         with at(31.95, y, rz=-pi / 2 + (.03, -.06)[i]): ibed(i == 1, vary(LINEN), blanket=GREY); hit(0, 0, 0, .95, 2.05, .95)
     with at(31.65, 10.4, rz=.03): curtain(2.4, drawn=.75, c=(.66, .68, .62), torn=.35)
-    for i, y in enumerate((7.35, 9.2)):
+    for i, y in enumerate((10.35, 11.8)):
         with at(23.9, y, rz=pi / 2 + (.02, .08)[i]): ibed(i == 0, vary(LINEN), blanket=(.36, .4, .38)); hit(0, 0, 0, .95, 2.05, .95)
-    with at(24.1, 8.3, rz=-.04): curtain(2.3, drawn=.9, c=(.62, .6, .52), torn=.4)
+    with at(24.1, 11.08, rz=-.04): curtain(2.3, drawn=.9, c=(.62, .6, .52), torn=.4)
     with at(27.8, 9.9, rz=.2): table(1.5, .75, .76, (.6, .66, .62)); [bk(-.2 + i * .04, .03 * i, .76 + .035 * i, .34, .24, .035, 'leather', vary((.8, .6, .5), .3), rz=R.uniform(-.4, .4)) for i in range(4)]; lathe(.45, 0, .76, ((0, .09), (.03, .09), (.06, .04), (.13, .04)), 'iron', n=6); lathe(.45, 0, .89, ((0, .05), (.06, .065), (.17, .045)), 'lamp', n=6); glow(.45, 0, 1.15, power=1.4)
     with at(28.3, 9.0, rz=2.6): chair((.6, .66, .62))
     with at(31.2, 12.7, 4.82, 1.5): stretcher()
@@ -652,7 +652,7 @@ def vault():
     stones(-10.2, -3.7, .5, .4, 10, .4, .4); stones(10.3, -12.9, .4, .5, 9, .4, .4); stones(-1.5, -16.5, .3, .2, 4, .2, .1); splinters(8.9, -7.6, .6, 4)
     skull(-9.6, -13.9 + .2, F, .8); skull(6.35, -15.55, F, 2.2, tilt=.5); skull(-3.6, -4.45, F, .4, tilt=1.2)
 
-BURROWS = dict(z4=((-6.5, 24.6, 1.4), (6.5, 24.5, 1.4)), z5=((17.5, 28, 1.4), (29, 27.5, 1.4)), z6=((30.8, 14.2, 0),), z7=((25.6, -11.8, 0), (30.4, -8, 0)), z8=((-8, -4.8, -5), (8, -4.8, -5), (0, -15.6, -5)))
+BURROWS = dict(z4=((-6.5, 24.6, 1.4), (6.5, 24.5, 1.4)), z5=((17.5, 28, 1.4), (25.8, 20.2, 1.4)), z6=((30.8, 14.2, 0),), z7=((25.6, -11.8, 0), (30.4, -8, 0)), z8=((-8, -4.8, -5), (8, -4.8, -5), (0, -15.6, -5)))
 def build():
     hall(); chapel(); infirmary(); refectory(); vault(); FL[0] = 0
     for z, ps in BURROWS.items(): zone(z); R.seed('burrow' + z); [burrow(*p) for p in ps]
