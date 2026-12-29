@@ -86,10 +86,10 @@ function event(v) {
   else if (t === 'N') { if (mine) snd.play('down'); else feed([[nm(a), col(a)], [' is down, go help']]); }
   else if (t === 'U') { if (mine) { snd.play('up'); if (b && me.y < (__SCHOOL__ ? LOWEST + 1 : -5)) spawnMe(); } }
   else if (t === 'V') { feed([[nm(a), col(a)], [' revived '], [nm(b), col(b)]]); }
-  else if (t === 'W') { snd.play('gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b === 3) banner('Elder Ice Dragon', __ZENITH__ ? 'It has come in off the lake' : __SCHOOL__ ? 'It is waiting in the yard' : 'Watch the ground', 'power'); else if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner(...(__ZENITH__ ? ['Hold the tower', 'Rebuild windows, earn points, open the doors'] : __SCHOOL__ ? ['Hold the school', 'Rebuild windows, earn points, open the doors'] : ['Hold the bunker', 'Rebuild windows, earn points, open the gates'])); }
+  else if (t === 'W') { snd.play(b === 1 || b === 3 ? 'boss' : 'gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b === 3) banner('Elder Ice Dragon', __ZENITH__ ? 'It has come in off the lake' : __SCHOOL__ ? 'It is waiting in the yard' : 'Watch the ground', 'power'); else if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner(...(__ZENITH__ ? ['Hold the tower', 'Rebuild windows, earn points, open the doors'] : __SCHOOL__ ? ['Hold the school', 'Rebuild windows, earn points, open the doors'] : ['Hold the bunker', 'Rebuild windows, earn points, open the gates'])); }
   else if (t === 'C') snd.play('clear');
   else if (t === '10') { banner('Round 10', __ZENITH__ ? 'Death Machine for everyone. The truck turret on Superior Street is live.' : __SCHOOL__ ? 'The great doors are down. Death Machine for everyone.' : 'Death Machine for everyone. The tower turret is live.', 'red'); sting('death'); }
-  else if (t === 'O') { report(a); snd.play('down'); }
+  else if (t === 'O') { report(a); snd.play('over'); }
   else if (t === 'G') { const p = POWER[b]; view.power.take(b, a, mine, $('cash')); powerPop(b); sting(p.id, mine ? 0 : 9); banner(p.name, p.id === 'death' ? mine ? 'Hold fire, it never runs out' : nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'death' && mine) gun.spin = 0; }
   else if (t === 'FS') { view.frost.spike(a, b, c); const q = far(a, b, c); snd.play('crack', q, 0.7); jolt(q, 9, 0.5); }
   else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (isHuge(KINDS[b]) ? 0.4 : 1)); else voice(KINDS[b], 'wind', far(c, d, e)); }
@@ -104,7 +104,7 @@ function event(v) {
   else if (t === 'O!') { snd.play('door'); view.puffDoor(a); feed([[nm(b), col(b)], [' opened ' + DOORS[a].name]]); }
   else if (t === 'W-') { const w = WINDOWS[a]; snd.play('crack', far(w.x, 1, w.z)); view.board(a, b, false); }
   else if (t === 'W+') { if (c === me.id) tips.did$('board'); const w = WINDOWS[a]; snd.play('hammer', far(w.x, 1, w.z)); view.board(a, b, true); }
-  else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z)); if (a === 3) { feed([['The box hopped away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) view.power.reward(view.boxAt, 0.5, [0.45, 0.75, 1]), snd.play('perk', far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z)); }
+  else if (t === 'T') { snd.chest(a, far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z), !!GUNS[c]?.wonder, b > 0); if (a === 3) feed([['The box hopped away. Points refunded.', '#f1c27a']]); if (a === 2) view.power.reward(view.boxAt, 0.5, [0.45, 0.75, 1]); }
   else if (t === '?' && b === 'iron') { if (mine) { const q = gun.ammo[GUN.lodestone]; if (q) q.mag++; snd.play('dry'); } }      // no room for another lump: the round goes back in
   else if (t === '?') { if (mine) { snd.play('dry'); hud.pop('use', 'on poor shake'); } }
 }

@@ -91,7 +91,7 @@ export function weapons(dt, inp, view, net, on) {
   }
   const start = () => { if (gun.reload <= 0 && gun.swap <= 0 && A.mag < magOf(h.g, h.up) && A.res > 0) { gun.reload = reloadT; gun.stage = 0; snd.play('click'); if (g.scope) inp.held.aim = false; } };
   if (inp.take('reload') && can && !steel) start();
-  if (gun.reload > 0) { gun.reload -= dt; const u = 1 - gun.reload / reloadT; const Q = g.cues, dry = A.mag === 0; if (gun.stage === 0 && u > Q[0]) { gun.stage = 1; snd.play('magout'); } if (gun.stage === 1 && u > Q[1]) { gun.stage = 2; snd.play('magin'); } if (gun.stage === 2 && Q[2] && u > Q[2]) { gun.stage = 3; if (dry) snd.play('clack'); } if (gun.reload <= 0) { const n = Math.min(A.res, magOf(h.g, h.up) - A.mag); A.mag += n; A.res -= n; if (!Q[2]) snd.play('clack'); } }
+  if (gun.reload > 0) { gun.reload -= dt; const u = 1 - gun.reload / reloadT; const Q = g.cues, dry = A.mag === 0; if (gun.stage === 0 && u > Q[0]) { gun.stage = 1; snd.cue(g.id, 1); } if (gun.stage === 1 && u > Q[1]) { gun.stage = 2; snd.cue(g.id, 2); } if (gun.stage === 2 && Q[2] && u > Q[2]) { gun.stage = 3; snd.cue(g.id, 3, dry); } if (gun.reload <= 0) { const n = Math.min(A.res, magOf(h.g, h.up) - A.mag); A.mag += n; A.res -= n; if (!Q[2]) snd.cue(g.id, 3); } }
   if (inp.take('blade') && !me.down && gun.blade <= 0 && !me.turret) { gun.blade = BLADE.gap; gun.bladeHit = false; gun.reload = 0; snd.play('swish'); }
   if (gun.blade > 0 && gun.blade < BLADE.gap - 0.13 && !gun.bladeHit) { gun.bladeHit = true; slash(view, net, on); }
   if (steel) { aim.auto = false; gun.queued = false; gun.run = 0; gun.spin = 0; gun.wasAds = false; gun.ads = clamp(gun.ads - dt / 0.15, 0, 1); ease(dt, false, g); return; }
@@ -104,7 +104,7 @@ export function weapons(dt, inp, view, net, on) {
   if (pull && can && !held1 && gun.reload <= 0) { if (A.mag <= 0) { if (tap) snd.play('dry'); start(); gun.queued = false; } else if (g.spin && gun.spin < 0.95) { /* spooling */ } else if (gun.next <= 0) { gun.queued = false; shoot(h, inp, view, net, on); } else if (!g.auto && tap && gun.next < 0.25) gun.queued = true; }
   if (g.gap < 0.12 && gun.bolt > g.gap * 1.8 && gun.bolt - dt <= g.gap * 1.8) snd.ring(gun.run);
   if (!inp.held.fire && !aim.auto && gun.next < -0.08) gun.run = 0;
-  if (g.bolt && gun.bolt > 0.34 && gun.bolt - dt <= 0.34) snd.play('clack');
+  if (g.bolt && gun.bolt > 0.34 && gun.bolt - dt <= 0.34) snd.cue(g.id, 4);
   const wantAds = inp.held.aim && can && !(gun.reload > 0 && g.scope) && !me.down; if (wantAds && !gun.wasAds) gun.snap = 0.17; gun.wasAds = wantAds; gun.ads = clamp(gun.ads + (wantAds ? dt / g.adsT : -dt / 0.15), 0, 1);
   ease(dt, pull, g);
 }

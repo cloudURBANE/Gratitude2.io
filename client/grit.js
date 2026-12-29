@@ -1,5 +1,5 @@
 // The sound of the place: dry throats, bone, timber, iron, thunder and wind. Every sound is written sample by sample into a buffer
-// once, like the gunshots in shots.js, so nothing is downloaded and playing one costs a single voice. No beeps, no tunes.
+// once, like the gunshots in shots.js, so nothing is downloaded and playing one costs a single voice. No beeps. Music and the box are in pieces.js.
 const { sin, cos, exp, tanh, abs, max, min, PI, pow } = Math, TAU = 2 * PI;
 export const RATE = 24000;      // plenty for these, and half the work for an old phone
 const dice = s => () => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; const t = Math.imul(s ^ s >>> 12, 0x297a2d39); return ((t ^ t >>> 15) >>> 0) / 4294967296; };
@@ -9,11 +9,11 @@ class Res { constructor(q) { this.k = 1 / q; this.l = this.b = 0; this.g = this.
 function done(d, peak = 0.9, drive = 1, fade = 0.03) { let lp = 0, hi = 0; const k = 1 - exp(-TAU * 28 / RATE); for (let i = 0; i < d.length; i++) { lp += (d[i] - lp) * k; d[i] = tanh((d[i] - lp) * drive); hi = max(hi, abs(d[i])); } const n = fade * RATE | 0, g = peak / (hi || 1); for (let i = 0; i < d.length; i++) d[i] *= g * min(1, (d.length - i) / n); return d; }
 // A throat: uneven glottal pulses, every other one weaker so it rattles, breath leaking through, shaped by a mouth that opens and shuts
 function throat(d, r, { from = 0, len, pitch, mouth, rasp = 0.5, breath = 0.4, size = 1, vol = 1, attack = 0.12, wet = 0 }) {
-  const a = new Res(5), b = new Res(7), c = new Res(8), e = new Res(1.2), n = len * RATE | 0, o = from * RATE | 0; let ph = 0, jit = 1, alt = 1, odd = 0, wob = 0, gur = 0;
+  const a = new Res(5), b = new Res(7), c = new Res(8), e = new Res(1.2), n = len * RATE | 0, o = from * RATE | 0; let ph = 0, jit = 1, alt = 1, odd = 0, wob = 0, gur = 0, m = 0, hz = 0, sh = 0, sg = 0;
   for (let i = 0; i < n && o + i < d.length; i++) {
-    const u = i / n; if (!(i & 31)) wob += (r() - 0.5 - wob) * 0.12; ph += pitch(u) * (1 + wob * 0.5) * jit / RATE; if (ph >= 1) { ph -= 1; jit = 1 + (r() - 0.5) * 0.22 * rasp; odd ^= 1; alt = odd ? 1 : 1 - rasp * (0.4 + r() * 0.5); gur = r() < wet ? 0 : 1; }
-    const p = ph < 0.55 ? sin(ph / 0.55 * PI) ** 2 : 0, w = r() * 2 - 1, src = ((p - 0.27) * alt + (ph > 0.55 && ph < 0.6 ? -0.9 * alt : 0) + w * breath * (0.25 + p)) * (0.35 + 0.65 * gur), m = mouth(u);
-    const y = a.run(src, (300 + 480 * m) / size) * 1.1 + b.run(src, (850 + 520 * m) / size) * 0.8 + c.run(src, 2500 / size) * 0.35 + e.run(w, 3200) * breath * 0.12; d[o + i] += y * vol * min(1, u / attack) * pow(1 - u, 0.8);
+    const u = i / n; if (!(i & 15)) { if (!(i & 31)) wob += (r() - 0.5 - wob) * 0.12; m = mouth(u); sg = (vol * min(1, u / attack) * pow(1 - u, 0.8) - sh) / 16; hz = pitch(u) * (1 + wob * 0.5) / RATE; } ph += hz * jit; if (ph >= 1) { ph -= 1; jit = 1 + (r() - 0.5) * 0.22 * rasp; odd ^= 1; alt = odd ? 1 : 1 - rasp * (0.4 + r() * 0.5); gur = r() < wet ? 0 : 1; }
+    const p = ph < 0.55 ? sin(ph / 0.55 * PI) ** 2 : 0, w = r() * 2 - 1, src = ((p - 0.27) * alt + (ph > 0.55 && ph < 0.6 ? -0.9 * alt : 0) + w * breath * (0.25 + p)) * (0.35 + 0.65 * gur);
+    const y = a.run(src, (300 + 480 * m) / size) * 1.1 + b.run(src, (850 + 520 * m) / size) * 0.8 + c.run(src, 2500 / size) * 0.35 + e.run(w, 3200) * breath * 0.12; d[o + i] += y * (sh += sg);
   } return d;
 }
 // Something struck: a click and a handful of tones that die at their own speed. Wood and bone are short and dull, iron rings
@@ -23,7 +23,7 @@ function thud(d, t, vol, f0, f1, tau, hard = 1.5) { const o = t * RATE | 0, k = 
 const BONE = (r, k = 1) => [[620 * k, 0.5, 0.011], [1180 * k, 0.4, 0.007], [2050 * k, 0.25, 0.004]], WOOD = k => [[170 * k, 0.8, 0.035], [410 * k, 0.5, 0.02], [930 * k, 0.25, 0.009]], IRON = k => [[96 * k, 0.6, 0.3], [233 * k, 0.4, 0.22], [517 * k, 0.28, 0.13], [1130 * k, 0.14, 0.06]];
 const splinter = (d, r, t, len, n, vol, k = 1) => { for (let i = 0; i < n; i++) { const u = r() ** 1.6; knock(d, r, t + u * len, vol * (1 - u * 0.7) * (0.4 + r() * 0.6), BONE(r, k * (0.7 + r() * 0.8)), 0.9, 1800 + r() * 1800); } };
 // slow notes that rub against each other, for dread
-function strings(d, r, t, len, vol, notes, cut, shape) { const o = t * RATE | 0, n = len * RATE | 0; for (const hz of notes) for (const det of [0.994, 1.005]) { let ph = r(), lp = 0, lq = 0, wob = 0; for (let i = 0; i < n && o + i < d.length; i++) { const u = i / n; if (!(i & 63)) wob += (r() - 0.5 - wob) * 0.05; ph += hz * det * (1 + wob * 0.02) / RATE; if (ph > 1) ph -= 1; const k = 1 - exp(-TAU * cut(u) / RATE); lp += (ph * 2 - 1 - lp) * k; lq += (lp - lq) * k; d[o + i] += lq * vol * shape(u); } } }
+function strings(d, r, t, len, vol, notes, cut, shape) { const o = t * RATE | 0, n = len * RATE | 0; for (const hz of notes) for (const det of [0.994, 1.005]) { let ph = r(), lp = 0, lq = 0, wob = 0, w = 0, k = 0, g = shape(0) * vol, dg = 0; for (let i = 0; i < n && o + i < d.length; i++) { if (!(i & 63)) { const u = i / n; wob += (r() - 0.5 - wob) * 0.05; w = hz * det * (1 + wob * 0.02) / RATE; k = 1 - exp(-TAU * cut(u) / RATE); dg = (shape(min(1, u + 64 / n)) * vol - g) / 64; } g += dg; ph += w; if (ph > 1) ph -= 1; lp += (ph * 2 - 1 - lp) * k; lq += (lp - lq) * k; d[o + i] += lq * g; } } }
 const swell = p => u => u < p ? (u / p) ** 2 : pow((1 - u) / (1 - p), 1.5);
 
 const KIT = {
@@ -62,17 +62,11 @@ const KIT = {
   heart: [1, r => { const d = make(0.55); thud(d, 0, 1, 62, 38, 0.06); thud(d, 0.2, 0.7, 56, 35, 0.06); air(d, r, 0, 0.05, 0.05, 200); return done(d, 0.8, 1.3); }],
   down: [1, r => { const d = make(3); thud(d, 0, 1.2, 110, 26, 0.35, 2); strings(d, r, 0, 3, 0.5, [55, 58.3, 82.4, 87.3], u => 700 - 550 * u, swell(0.1)); return done(d, 0.85, 1.8, 0.6); }],
   breath: [1, r => { const d = make(1.1); air(d, r, 0, 0.8, 1, u => 700 + 900 * u, 1.3, u => sin(min(1, u * 1.1) * PI) ** 2); thud(d, 0.72, 0.6, 62, 40, 0.07); return done(d, 0.5, 1.2); }],
-  // the match
-  round: [1, r => { const d = make(6.4); strings(d, r, 0, 6.2, 0.5, [55, 58.3, 77.8, 110, 116.5, 220, 233], u => 200 + 2100 * sin(min(1, u * 1.45) * PI) ** 2, swell(0.42)); air(d, r, 0, 2.7, 0.7, u => 250 + 900 * u * u, 1.2, u => u * u * u); thud(d, 2.65, 0.7, 98, 30, 0.45, 2.4); knock(d, r, 2.65, 0.8, [[73, 1, 1.4], [109, 0.5, 1.1], [173, 0.7, 1.1], [241, 0.6, 0.9], [397, 0.4, 0.6], [611, 0.2, 0.4]], 0.7, 900); throat(d, r, { from: 3.3, len: 1.9, pitch: u => 58 * at(u, 0, 0.9, 0.4, 1.2, 1, 0.7), mouth: u => 0.5 * sin(u * PI), rasp: 0.9, breath: 0.7, size: 1.2, vol: 0.4, attack: 0.3 }); return done(d, 0.9, 1.7, 1); }],
-  clear: [1, r => { const d = make(5); [[0, 73.4], [0.05, 77.8], [1.15, 55], [1.2, 82.4], [2.3, 36.7], [2.34, 38.9]].forEach(([t, f]) => knock(d, r, t, 0.8, [[f, 1, 1.3], [f * 2.01, 0.9, 1.1], [f * 3.03, 0.8, 0.8], [f * 4.1, 0.6, 0.5], [f * 6.2, 0.3, 0.3]], 0.2, 900)); strings(d, r, 0.4, 4.4, 0.22, [146.8, 220, 233], () => 700, swell(0.3)); return done(d, 0.75, 1.3, 1.2); }],
+  // what you earn
   perk: [1, r => { const d = make(2.2); knock(d, r, 0, 0.5, [[1450, 0.4, 0.05], [2210, 0.3, 0.04]], 0.6, 3500); air(d, r, 0.05, 0.4, 0.4, 2600, 0.8); strings(d, r, 0.1, 2, 0.5, [73.4, 110, 146.8, 155.6], u => 200 + 1000 * u * (1 - u) * 4, swell(0.35)); thud(d, 0.12, 0.9, 88, 40, 0.16); return done(d, 0.75, 1.5, 0.5); }],
   power: [1, r => { const d = make(2.6); knock(d, r, 0, 1, IRON(1.6), 1, 1500); thud(d, 0, 1, 95, 30, 0.3); strings(d, r, 0, 2.5, 0.5, [55, 73.4, 82.4, 110], u => 250 + 1600 * u * (1 - u), swell(0.25)); air(d, r, 0, 1.8, 0.3, u => 3000 - 2400 * u, 1); return done(d, 0.85, 1.7, 0.6); }],
-  // the box: a warped clockwork winding down in a creaking chest
-  box: [1, r => { const d = make(3.7); knock(d, r, 0, 0.8, WOOD(0.7), 0.8, 900); [[0.3, 311], [0.62, 293], [0.98, 233], [1.38, 247], [1.84, 185], [2.36, 196], [2.96, 146]].forEach(([t, f]) => knock(d, r, t, 0.34, [[f, 0.8, 0.5], [f * 2.76, 0.4, 0.22], [f * 5.4, 0.15, 0.08]], 0.25, 3500)); for (let i = 0; i < 40; i++) knock(d, r, 0.2 + i * 0.05 + i * i * 0.0009, 0.1, [[1500 + r() * 400, 0.4, 0.004]], 0.7, 2800); strings(d, r, 0, 3.6, 0.14, [73.4, 77.8], () => 240, swell(0.6)); return done(d, 0.7, 1.4, 0.4); }],
-  laugh: [1, r => { const d = make(2.6); for (let i = 0; i < 7; i++) throat(d, r, { from: 0.05 + i * 0.27 + i * i * 0.008, len: 0.24, pitch: u => (92 - i * 5) * (1.15 - 0.35 * u), mouth: u => 0.9 - 0.7 * u, rasp: 0.7, breath: 0.7, size: 1.3, vol: 1 - i * 0.07, attack: 0.12 }); return done(d, 0.8, 2.6, 0.3); }],
-  // under everything: wind over the canyon and a note so low you feel it more than hear it. The end is folded into the start, so it loops without a seam
-  place: [1, r => { const n = 14 * RATE, x = 2 * RATE, d = new Float32Array(n + x), a = new Res(1.4), b = new Res(5), c = new Res(0.8); let g = 0.4, h = 0.3, gt = 0.5, ht = 0.3, p = 0, q = 0; for (let i = 0; i < d.length; i++) { if (!(i % 9000)) { gt = 0.15 + r() * 0.85; ht = r() * r(); } g += (gt - g) * 0.00006; h += (ht - h) * 0.00008; const w = r() * 2 - 1; p += TAU * 41.2 / RATE; q += TAU * 43.7 / RATE; d[i] = a.run(w, 210 + 330 * g) * g * 0.8 + b.run(w, 640 + 260 * h) * h * 0.35 + c.run(w, 85) * 0.5 + (sin(p) + sin(q)) * 0.09; } const o = d.slice(0, n); for (let i = 0; i < x; i++) { const u = i / x; o[i] = d[i] * Math.sqrt(u) + d[n + i] * Math.sqrt(1 - u); } let m = 0; for (const v of o) m = max(m, abs(v)); return o.map(v => v * 0.7 / m); }],
-  dread: [1, r => { const n = 12 * RATE, x = 2 * RATE, d = new Float32Array(n + x); strings(d, r, 0, 14, 0.4, [73.4, 77.8, 110, 116.5, 174.6], u => 520 + 260 * sin(u * 23), () => 1); const o = d.slice(0, n); for (let i = 0; i < x; i++) { const u = i / x; o[i] = d[i] * Math.sqrt(u) + d[n + i] * Math.sqrt(1 - u); } let m = 0; for (const v of o) m = max(m, abs(v)); return o.map(v => v * 0.7 / m); }],
 };
 export const TAKES = Object.fromEntries(Object.entries(KIT).map(([k, v]) => [k, v[0]]));
 export const grit = (name, i) => KIT[name][1](dice(i * 7919 + name.length * 104729 + name.charCodeAt(0) * 31 + name.charCodeAt(1)), i);
+// for pieces.js
+export { dice, make, at, Res, done, throat, knock, air, thud, splinter, BONE, WOOD, IRON, swell };
