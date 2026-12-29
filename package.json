@@ -9,7 +9,7 @@
     "media": "node tools/media.mjs",
     "dev": "node tools/build.mjs && node tools/media.mjs --local && wrangler dev",
     "deploy": "node tools/build.mjs && node tools/media.mjs && wrangler deploy",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --import ./test/define.mjs --test test/*.test.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

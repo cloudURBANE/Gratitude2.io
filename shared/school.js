@@ -124,8 +124,9 @@ export function flow(field, sources, open) {
   field.fill(1e9); let head = 0, tail = 0; const box = open >> DOORS.length;
   const add = (c, d) => { if (field[c] > d && (doorOf[c] < 0 || open >> doorOf[c] & 1) && (boxOf[c] < 0 || box !== boxOf[c] + 1)) { field[c] = d; queue[tail++] = c; return true; } return false; };
   for (const p of sources) {
-    const py = p.y || 0, c = cellOf(p.x, p.z, py); if (c >= 0 && py - walk[c] < 9 && (add(c, 0) || field[c] === 0)) continue;
-    const y = py + 0.6; for (let r = 1, hit = false; r <= 3 && !hit; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r) { const n = cellOf(p.x + i, p.z + j, py); if (n < 0 || y - walk[n] > 5) continue; const [x, z] = cellPos(n); if (sees(p.x, y, p.z, x, Math.max(y, walk[n] + 0.6), z, open) && add(n, r)) hit = true; }
+    const py = p.y || 0, c = cellOf(p.x, p.z, py), under = c >= 0 && py - walk[c] < 9; if (under && py - walk[c] < 1.6 && (add(c, 0) || field[c] === 0)) continue;
+    const y = py + 0.6; let hit = false; for (let r = 1; r <= 3 && !hit; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r) { const n = cellOf(p.x + i, p.z + j, py); if (n < 0 || y - walk[n] > (under ? 2.2 : 5)) continue; const [x, z] = cellPos(n); if (sees(p.x, y, p.z, x, Math.max(y, walk[n] + 0.6), z, open) && add(n, r)) hit = true; }
+    if (!hit && under) add(c, 0);      // on nothing and beside nothing: falling, so make for the floor below
   }
   while (head < tail) { const c = queue[head++], d = field[c] + 1; for (const q of pre[c]) add(q, d); }
   return field;

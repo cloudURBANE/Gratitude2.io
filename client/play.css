@@ -88,3 +88,5 @@ body:not(.touch) #pads>#use.on{display:grid;left:50%!important;right:auto!import
 @media(max-height:400px){#pick{padding:10px 12px}#pick p{margin:8px 0 6px}#pick button{padding:8px}#pick button svg{width:28px;height:28px}}@media(max-aspect-ratio:1/1){#pick p{grid-template-columns:1fr}}
 @media(max-height:345px){#banner.power{top:25%}#powerBig{top:1px;width:76px;height:76px;margin-left:-38px}}
 @media(prefers-reduced-motion:reduce){#banner.show{animation-name:fade}#round.flash,#pads>#use.shake,.pw.on{animation:none}#powerBig.go{animation-name:fade}}
+#cross.wire::after{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;box-sizing:border-box;border:1.5px solid rgba(214,232,246,.85);border-radius:50%;clip-path:polygon(0 0,30% 0,50% 50%,70% 0,100% 0,100% 30%,50% 50%,100% 70%,100% 100%,70% 100%,50% 50%,30% 100%,0 100%,0 70%,50% 50%,0 30%)}
+#pads>#wireB:not(.on){color:rgba(255,255,255,.4);border-color:rgba(255,255,255,.16)}

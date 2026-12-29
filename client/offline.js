@@ -4,7 +4,7 @@ export const offline = () => cut || !navigator.onLine, isSaved = () => saved;
 export function heard(ok, own) { if (cut !== !ok || own) { cut = !ok; tell(ok && own); } }      // own: the phone itself says so
 export function keep(changed) {
   tell = changed; addEventListener('online', () => { heard(true, true); go(); }); addEventListener('offline', () => heard(false, true));
-  let busy = false, n = 0; const sw = !window.SOLO_ONLY && navigator.serviceWorker, again = () => { busy = false; if (n++ < 4) setTimeout(go, 15000); };
+  let busy = false, n = 0; const sw = !__SCHOOL__ && !window.SOLO_ONLY && navigator.serviceWorker, again = () => { busy = false; if (n++ < 4) setTimeout(go, 15000); };
   // The worker is only installed once every file is in. If the line drops half-way it is thrown away, so ask again.
   const go = () => {
     if (!sw || busy || saved) return; busy = true;
@@ -16,5 +16,5 @@ export function keep(changed) {
 let missed = 0;      // one lost request (a phone just unlocked, a lift) is not the end of the internet
 export async function peek(room) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 6000);
-  try { const q = await fetch('who?room=' + room, { cache: 'no-store', signal: stop.signal }); const w = q.ok ? await q.json() : null; missed = 0; heard(w ? true : [400, 429, 503].includes(q.status)); return w; } catch { if (!document.hidden && (missed++ || !navigator.onLine)) heard(false); return null; } finally { clearTimeout(t); }
+  try { const q = await fetch((__SCHOOL__ ? '/frost/' : '') + 'who?room=' + room, { cache: 'no-store', signal: stop.signal }); const w = q.ok ? await q.json() : null; missed = 0; heard(w ? true : [400, 429, 503].includes(q.status)); return w; } catch { if (!document.hidden && (missed++ || !navigator.onLine)) heard(false); return null; } finally { clearTimeout(t); }
 }

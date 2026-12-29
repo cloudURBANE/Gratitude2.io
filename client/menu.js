@@ -6,7 +6,7 @@ import * as reel from './film.js';
 import { svg } from './letters.js';
 import { offline, isSaved, peek, keep } from './offline.js';
 import { geo, material } from './gfx.js';
-import { me, opt, store, fx } from './state.js';
+import { me, opt, store, fx, SAVE } from './state.js';
 import { $, css } from './hud.js';
 import { NINJA, NINJA_NAME } from './palette.js';
 import { KINDS } from '../shared/sim.js';
@@ -19,7 +19,7 @@ export const pickedColor = () => color, room = () => roomOf($('room').value), se
 export const say = t => { $('msg').textContent = t; };
 
 /* ================= before the game is here ================= */
-const RULES = ['Rule 1. Never leave a window without boards.', 'Homework: aim for the head. It pays 100 points, the body only 60.', 'Art class: colors on the wall mean guns. Bring points.', 'Geography: open the gates. The best guns are far from the bunker.', 'Music class: when the blue light sings, spin the mystery box.', 'Sports: tap jump twice to jump again in the air.', 'Biology: dragons keep their weak spot where they keep their teeth.', 'Never leave a friend on the floor. Stand close to revive them.', 'Every fifth round the robots come out of the supply closet.', 'Round 10. Bring a friend. Bring two.', 'Detention lasts until you beat your best round.'];
+const RULES = __SCHOOL__ ? ['The dead come through the windows. Keep them boarded.', 'Aim for the head. It pays 100 points, the body only 60.', 'Chalk on the wall means a gun. Bring points.', 'Every door opens another room, and another way in for them.', 'Upstairs is a way out as well as a trap. Know where you can drop.', 'The forge is under the yard. Both stairs lead to it.', 'Tap jump twice to jump again in the air.', 'Hold the wire on a beam or a wall and it pulls you there.', 'Never leave a friend on the floor. Stand close to revive them.', 'Nine rounds inside. In the tenth the great doors come down.'] : ['Rule 1. Never leave a window without boards.', 'Homework: aim for the head. It pays 100 points, the body only 60.', 'Art class: colors on the wall mean guns. Bring points.', 'Geography: open the gates. The best guns are far from the bunker.', 'Music class: when the blue light sings, spin the mystery box.', 'Sports: tap jump twice to jump again in the air.', 'Biology: dragons keep their weak spot where they keep their teeth.', 'Never leave a friend on the floor. Stand close to revive them.', 'Every fifth round the robots come out of the supply closet.', 'Round 10. Bring a friend. Bring two.', 'Detention lasts until you beat your best round.'];
 let rule = Math.random() * RULES.length | 0, ruleT = 0, nailed = 0;
 const nextRule = () => { const r = $('rule'); r.textContent = RULES[rule++ % RULES.length]; r.classList.remove('new'); void r.offsetWidth; r.classList.add('new'); };
 export function progress(p) {
@@ -49,17 +49,17 @@ export function init(o) {
   NINJA.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', css(c)); b.setAttribute('aria-label', NINJA_NAME[i] + ' scarf'); b.onclick = () => { const same = i === color; color = i; store.set('color', i); paint(); score.ui('cloth'); if (!same) cheer(); }; $('colors').append(b); }); paint();
   const name = $('name'); name.value = store.get('name', ''); $('room').value = roomOf(params.get('room') || window.ROOM); roomLabel(); name.oninput = note; note();
   $('form').onsubmit = e => { e.preventDefault(); if (!SOLO && !navigator.onLine) on.alone(); else on.start(SOLO); }; $('solo').onclick = () => on.start(true); $('cont').onclick = () => on.start(true, true); $('replay').onclick = () => film(0); $('replay').hidden = SOLO || !reel.HAS; $('invite').onclick = $('invite0').onclick = invite;
-  $('frostmap').onclick = e => { if (!navigator.onLine) { e.preventDefault(); say('Frostbell needs internet.'); return; } const n = $('name').value.trim(); if (n) store.set('name', n); store.set('color', color); }; if (SOLO) { $('frostmap').hidden = $('solo').hidden = $('roomRow').hidden = $('invite0').hidden = true; } offer();
+  $('frostmap').onclick = e => { if (!navigator.onLine) { e.preventDefault(); say(__SCHOOL__ ? 'The other map needs internet.' : 'Frostbell needs internet.'); return; } const n = $('name').value.trim(); if (n) store.set('name', n); store.set('color', color); }; if (SOLO) { $('frostmap').hidden = $('solo').hidden = $('roomRow').hidden = $('invite0').hidden = true; } offer();
   for (const f of [name, $('room')]) { f.addEventListener('focus', () => { if (!matchMedia('(pointer:coarse)').matches) return; body.classList.add('typing'); body.classList.toggle('inroom', f.id === 'room'); }); f.addEventListener('blur', () => setTimeout(() => { if (document.activeElement === f) return; body.classList.remove('typing', 'inroom'); scrollTo(0, 0); fit(); }, 160)); }      // a moment later, or the button under the thumb moves away before the tap lands
   $('room').oninput = roomLabel; $('room').onchange = () => { $('room').value = room(); $('roomRow').open = false; ask(true); }; $('room').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('room').blur(); } };
   $('menu').addEventListener('pointerdown', e => { const b = e.target.closest('button,label,summary'); if (b && !b.closest('#colors')) score.ui(b.classList.contains('chalky') ? 'chalk' : 'tap'); if (!e.target.closest('#roomRow')) $('roomRow').open = false; });
   keep(back => { note(); if (!offline() && $('who').textContent.startsWith('No internet')) $('who').textContent = ''; status(); if (open && back) ask(true); });
   $('go').addEventListener('pointerdown', () => score.ui('plank')); nails = new THREE.InstancedMesh(geo('board'), material('board'), N); nails.frustumCulled = nails.visible = false; view.scene.add(nails);
 }
-const roomLabel = () => { $('roomText').textContent = room() ? 'Room ' + room() : 'Room code'; $('frostmap').href = 'frostbell/' + (room() ? '?room=' + room() : ''); };      // the other map, same room
+const roomLabel = () => { $('roomText').textContent = room() ? 'Room ' + room() : 'Room code'; $('frostmap').href = (__SCHOOL__ ? '/' : 'frostbell/') + (room() ? '?room=' + room() : ''); };      // the other map, same room
 const paint = () => { [...$('colors').children].forEach((b, i) => { b.classList.toggle('sel', i === color); b.setAttribute('aria-pressed', i === color); }); document.documentElement.style.setProperty('--team', css(NINJA[color])); };
 const note = () => { const n = $('name').value.trim(); $('name').classList.toggle('ask', !n && !store.get('name')); $('goNote').textContent = !SOLO && !navigator.onLine ? $('cont').hidden ? 'Solo, no internet' : 'Continue solo, no internet' : !SOLO && offline() ? 'Solo if there is no answer' : n ? (n === store.get('name') ? 'Continue as ' : 'Play as ') + n : 'Jump into the fight'; };
-export function offer() { const w = store.get('solo')?.game?.wave; $('cont').hidden = !(w > 0); if (w > 0) words($('cont'), 'Continue, round ' + (w + 1)); words($('solo'), w > 0 ? 'New solo' : 'Play solo'); note(); }
+export function offer() { const w = store.get(SAVE)?.game?.wave; $('cont').hidden = !(w > 0); if (w > 0) words($('cont'), 'Continue, round ' + (w + 1)); words($('solo'), w > 0 ? 'New solo' : 'Play solo'); note(); }
 const words = (el, t) => { el.innerHTML = svg(t.toUpperCase().replace(',', ''), { d: 5 }) + '<span class="sr"></span>'; el.lastChild.textContent = t; };
 async function invite(e) {
   const b = e.currentTarget.querySelector('span') || e.currentTarget, was = b.textContent, u = new URL(location.href), r = room(); u.search = ''; if (r && r !== 'DOJO') u.searchParams.set('room', r);
@@ -78,19 +78,19 @@ async function ask(now) {
 }
 
 /* ================= the live title scene ================= */
-const HOME = { x: 0.1, z: 3.5 }, LANES = [['teacher', -9, 1, 0.62, 0], ['teacher', 7, -1.5, 0.5, 5], ['sub', -13, -3.2, 0.9, 11]]; let cast = null, clock = 0, cheerT = 0, turn = 0, touched = 0, odd = false, owed = 0;
+const OX = __SCHOOL__ ? 4.2 : 0, OZ = __SCHOOL__ ? -5 : 0, HOME = { x: 0.1 + OX, z: 3.5 + OZ }, LANES = [['teacher', -9, 1, 0.62, 0], ['teacher', 7, -1.5, 0.5, 5], ['sub', -13, -3.2, 0.9, 11]].map(l => [l[0], l[1] + OX, l[2] + OZ, l[3], l[4]]); let cast = null, clock = 0, cheerT = 0, turn = 0, touched = 0, odd = false, owed = 0;
 const wide = () => view.w > view.h;
 export function scene(dt, now) {      // returns the time to draw, or 0 to sit this frame out: left alone for a while, the phone gets to cool down
   if (performance.now() - touched > 20000 && (odd = !odd)) { owed = dt; return 0; } dt += owed; owed = 0;
   if (!cast) { view.gap = true; const n = view.ninja(-1, '', color); n.tag.visible = false; Object.assign(n, { x: HOME.x, y: 0, z: HOME.z, yaw: Math.PI, gunId: 1 }); cast = { n, foes: LANES.map((l, i) => Object.assign(view.enemy(-2 - i, KINDS.indexOf(l[0]), l[1], 0, l[2], 0), { lane: l })), fly: view.enemy(-9, KINDS.indexOf('fire'), 0, 14, 0, 0) }; clock = 0; }
   clock += dt; const { n, foes, fly } = cast, a = now * 0.27; n.ci = color; cheerT = Math.max(0, cheerT - dt); const c = cheerT > 0 ? 1 - cheerT / 0.75 : 1; n.fl = c < 0.55 ? 32 : 0; n.yaw = Math.PI + 0.42 + Math.sin(now * 0.4) * 0.22 + turn * (1 - ease(c)); n.pitch = 0.04 + Math.sin(now * 0.7) * 0.04; n.y = c < 1 ? Math.sin(Math.min(1, c * 1.6) * Math.PI) * 0.5 : 0; if (c < 0.6) n.fl |= 16;
-  for (const e of foes) { const [, x0, z, v, t0] = e.lane, s = Math.sign(-x0), run = (clock * v + t0) % 26; e.x = x0 + s * run * 0.85; e.z = z + Math.sin(now * 0.5 + t0) * 0.35; e.yaw = s > 0 ? -Math.PI / 2 : Math.PI / 2; e.st = 0; e.y = 0; }
-  fly.x = -7 + Math.cos(a) * 9; fly.z = -15 + Math.sin(a) * 6; fly.y = 9 + Math.sin(a * 2) * 1.3; fly.yaw = Math.atan2(Math.sin(a), -Math.cos(a)); fly.st = Math.sin(now * 0.5) > 0.7 ? 1 : 0;
+  for (const e of foes) { const [, x0, z, v, t0] = e.lane, s = Math.sign(OX - x0), run = (clock * v + t0) % 26; e.x = x0 + s * run * 0.85; e.z = z + Math.sin(now * 0.5 + t0) * 0.35; e.yaw = s > 0 ? -Math.PI / 2 : Math.PI / 2; e.st = 0; e.y = 0; }
+  fly.x = -7 + OX + Math.cos(a) * 9; fly.z = (__SCHOOL__ ? -17 : -15) + Math.sin(a) * 6; fly.y = (__SCHOOL__ ? 27 : 9) + Math.sin(a * 2) * 1.3; fly.yaw = Math.atan2(Math.sin(a), -Math.cos(a)); fly.st = Math.sin(now * 0.5) > 0.7 ? 1 : 0;
   shot(now); const cam = view.cam; cam.fov = lens(); cam.updateProjectionMatrix(); cam.position.copy(P0); cam.rotation.set(R0.x, R0.y, Math.sin(now * 0.21) * 0.006); cam.updateMatrixWorld(); if (!still) view.light(P0.x - 0.7, 2.3, HOME.z + 1.9, 7 + Math.sin(now * 7) * 0.5 + Math.sin(now * 11.3) * 0.4); return dt;
 }
 const P0 = new THREE.Vector3(), R0 = new THREE.Vector2(), T = new THREE.Vector3(), lens = () => wide() ? 50 : 66;
 function shot(now) {      // eye level, always gliding, the ninja kept between the logo and the banner
-  const g = still ? 0 : now, s = Math.sin(g * 0.13), w = wide(); P0.set(w ? 1.55 + s * 0.75 : 0.5 + s * 0.6, 1.32 + Math.sin(g * 0.19) * 0.12, w ? 6.75 + Math.cos(g * 0.13) * 0.35 : 7.35); T.set(HOME.x + (w ? 0.95 : 0), w ? 1.72 : 0.58, HOME.z); const dx = T.x - P0.x, dy = T.y - P0.y, dz = T.z - P0.z; R0.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz));
+  const g = still ? 0 : now, s = Math.sin(g * 0.13), w = wide(); P0.set(OX + (w ? 1.55 + s * 0.75 : 0.5 + s * 0.6), 1.32 + Math.sin(g * 0.19) * 0.12, OZ + (w ? 6.75 + Math.cos(g * 0.13) * 0.35 : 7.35)); T.set(HOME.x + (w ? 0.95 : 0), w ? 1.72 : 0.58, HOME.z); const dx = T.x - P0.x, dy = T.y - P0.y, dz = T.z - P0.z; R0.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz));
 }
 const rgb = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
 function smoke(n, k) { const c = rgb(NINJA[color]); view.fx.burst(n.x, n.y + 0.9, n.z, 14 * k | 0, 2.6 * k, c.map(v => v * 0.55), 0.55 * k, 0.8, { glow: 0, grow: 1.1, alpha: 0.7, kind: 2, drag: 2.5 }); view.fx.burst(n.x, n.y + 1, n.z, 12 * k | 0, 5, c, 0.09, 0.7, { grav: 5 }); }
@@ -100,7 +100,7 @@ function cheer() { if (!cast) return; cheerT = 0.75; turn = (Math.random() < 0.5
 const LEN = 2.25, SHUT = 1.28, STEP = 0.075, N = 7; let dive = null, nails = null;
 export const diving = () => !!dive;
 export function go() {      // the match has already been started behind this
-  if (!cast || still || AUTO) return false;
+  if (!cast || still || AUTO || __SCHOOL__) return false;
   body.classList.add('dive', 'leaving'); setTimeout(() => body.classList.remove('leaving'), 420); dive = { t0: performance.now(), hit: 0, p: P0.clone(), r: R0.clone(), fov: lens(), rang: false, foes: cast.foes.map((e, i) => [e.x = [-2.6, 1.7, 0.2][i], e.z = [-1.2, -0.4, -3.4][i]]) };
   smoke(cast.n, 1.5); score.ui('puff'); score.ui('whoosh', 0.2); for (const e of ['touchstart', 'mousedown', 'keydown']) addEventListener(e, skip, { capture: true }); return true;
 }

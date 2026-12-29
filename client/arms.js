@@ -5,16 +5,24 @@ import { me, gun, look, held, armed } from './state.js';
 import { GUNS, BLADE } from '../shared/guns.js';
 import { NINJA } from './palette.js';
 import { Brass } from './brass.js';
+import { wire } from './wire.js';
 import { clamp, lerp } from '../shared/world.js';
 const { sin, cos, exp, PI, max, min } = Math, damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt)), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, bell = (u, a, b, c, d) => ease((u - a) / (b - a)) * (1 - ease((u - c) / (d - c)));
 // spent case size and where it leaves the gun, for the guns that throw brass (the pistol carries its own port)
 const CASE = { pistol: [1.15], ar: [1.35, 0.022, 0.012, -0.02], smg: [1.1, 0.02, 0.008, -0.03], lmg: [1.6, 0.032, 0.0, -0.02], minigun: [1.6, 0.05, -0.05, 0.05] };
 const HIP = { pistol: [0.052, -0.062, -0.3], magnum: [0.08, -0.098, -0.43], minigun: [0.14, -0.2, -0.36], shotgun: [0.088, -0.102, -0.34], sniper: [0.085, -0.108, -0.32], storm: [0.092, -0.1, -0.36], crossbow: [0.09, -0.105, -0.34], lmg: [0.092, -0.115, -0.34], smg: [0.085, -0.1, -0.36] }, EYE = { pistol: 0.32, magnum: 0.38, sniper: 0.24, shotgun: 0.2, minigun: 0.3, crossbow: 0.2 };
+// The thrower strapped to the left forearm: a short barrel, a drum of wire and two straps
+function launcher() {
+  const g = new THREE.Group(), m = new THREE.ShaderMaterial({ vertexShader: 'varying vec3 n,p; void main(){ n=normalize(normalMatrix*normal); p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 n,p; float h(vec3 q){ return fract(sin(dot(floor(q*420.),vec3(12.9,78.2,37.7)))*43758.5); } void main(){ vec3 N=normalize(n); float s=pow(max(0.,dot(N,normalize(vec3(-.3,.8,.5)))),14.),d=.5+.5*N.y; gl_FragColor=vec4(vec3(.07,.078,.09)*(.45+d*.8)*(.86+.22*h(p))+vec3(.42,.47,.55)*s*.55,1.); }' });
+  const add = (geo, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); q.frustumCulled = false; g.add(q); }; const c = (a, b, l, n = 14) => new THREE.CylinderGeometry(a, b, l, n);
+  add(c(0.011, 0.013, 0.13), 0, 0.075, -0.02, PI / 2); add(c(0.0155, 0.0155, 0.022), 0, 0.075, -0.078, PI / 2); add(c(0.027, 0.027, 0.022, 20), 0, 0.074, 0.066, 0, PI / 2); add(c(0.03, 0.03, 0.004, 20), -0.013, 0.074, 0.066, 0, PI / 2); add(c(0.03, 0.03, 0.004, 20), 0.013, 0.074, 0.066, 0, PI / 2); add(new THREE.BoxGeometry(0.03, 0.012, 0.13), 0, 0.058, 0.02); return g;
+}
 export class Arms {
   constructor(view) {
     this.view = view; this.team = { value: new THREE.Vector3(1, 0, 0) }; const x = this.x = { uG2W: { value: new THREE.Matrix4() }, uForge: { value: new THREE.Vector3() }, uTeam: this.team }, M = (n, d = {}) => { const m = mesh(n, { GUN: '', ...d }, x); m.frustumCulled = false; return m; }; this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; view.gunScene.add(this.root); this.g = {};
     for (const q of GUNS) { const o = new THREE.Group(), r = { o, def: A.meta.guns[q.id], body: M(q.id) }; o.add(r.body); if (A.mesh[q.id + '_s']) o.add(r.s = M(q.id + '_s')); if (A.mesh[q.id + '_m']) o.add(r.m = M(q.id + '_m')); o.visible = false; this.root.add(o); this.g[q.id] = r; }
     this.R = M('handR', { TINTED: '' }); this.L = M('handL', { TINTED: '' }); this.C = M('handC', { TINTED: '' }); for (const h of [this.R, this.L, this.C]) { h.rotation.order = 'YXZ'; this.root.add(h); } this.blade = new THREE.Group(); this.blade.rotation.order = 'YXZ'; const k = M('katana'); k.rotation.x = PI / 2; k.position.y = 0.14; this.blade.add(k); this.bh = M('handR', { TINTED: '' }); this.bh.scale.setScalar(0.82); this.blade.add(this.bh); view.gunScene.add(this.blade);
+    if (__SCHOOL__) { this.W = M('handL', { TINTED: '' }); this.W.rotation.order = 'YXZ'; this.W.visible = false; this.wrist = new THREE.Vector3(); this.wd = new THREE.Vector3(); this.reelGun = launcher(); this.W.add(this.reelGun); view.gunScene.add(this.W); }
     this.flash = this.makeFlash(); this.root.add(this.flash); this.run = 0; this.dip = 0; this.sx = this.sy = this.vx = this.vy = 0; this.tilt = 0; this.spin = 0; this.reach = 0; this.shown = null; this.raise = 0; this.hot = 0; this.climb = 0; this.puffT = 0; this.shots = 0; this.brass = new Brass(view.scene); this.wisp = this.makeWisp(); this.root.parent.add(this.wisp); this.v = new THREE.Vector3(); this.guard = [0, 0, 0, 0, 0, 0]; this.jolt = [0, 0, 0, 0, 0, 0]; this.turn = [0, 0, 0]; this.lh = [0, 0, 0]; this.left = new Float64Array(9); this.mag = [0, 0, 0, 0];
   }
   // four blades along the barrel and one flower across it. `sd` reshapes it every shot, `kind` picks how many points the flower has.
@@ -65,10 +73,16 @@ void main(){ float y=v.y,x=v.x*2.-1.,a=0.; for(float i=0.;i<2.;i++){ float c=(n(
     this.root.position.set(x, y, zz); this.root.rotation.set(rx, ry, rz); this.root.visible = !scoped && !me.turret && !steel; this.reach = damp(this.reach, 0, 5, dt); const rr = this.reach; this.R.position.set(...D.right); if (id === 'sniper' && cyc > 0.02) { this.R.position.x += bell(cyc, 0, 0.3, 1, 2) * 0.02; this.R.position.y += cyc * 0.06; this.R.position.z += cyc * 0.05; } this.R.rotation.set(D.over ? 0.1 : 0, 0, 0);
     if (D.over) lr = [0.2, 0, PI]; const H = cup ? this.C : this.L, o = cup ? this.L : this.C; o.visible = false; H.visible = !off; H.position.set(lh[0], lh[1] + rr * 0.03, lh[2] - rr * 0.12); if (lr) H.rotation.set(lr[0], lr[1], lr[2]); else H.rotation.set(0, 0, 0);
     this.effects(dt, id, g, h, D, z, view, scoped, fast);
+    if (__SCHOOL__) this.throwArm(dt, t, view, H, tall);
     this.blade.visible = (blade >= 0 || steel) && !me.turret; const G = this.guard; if (steel) {      // carried low and across, edge up, breathing and swinging with the steps
       const tl = tall; G[0] = 0.285 * tl + sin(b) * 0.014 * mv - this.sx * 0.35 + run * 0.03; G[1] = -0.262 - Math.abs(cos(b)) * 0.014 * mv + this.sy * 0.3 - this.dip * 0.06 + sin(t * 1.6) * 0.003 - down * 0.4; G[2] = -0.52; G[3] = -0.62 + this.sy * 0.8 + cos(b * 2) * 0.01 * mv - down * 0.6 - run * 0.35; G[4] = 0.12 + this.sx * 1.1 + run * 0.35; G[5] = 0.40 - this.tilt * 0.07 + sin(b) * 0.03 * mv; }
     if (steel && blade < 0) { this.blade.position.set(G[0], G[1], G[2]); this.blade.rotation.set(G[3], G[4], G[5]); }
     if (blade >= 0) { const s = ease(blade / 0.5), w = 1 - ease(blade / 0.18), o = ease((blade - 0.6) / 0.4); this.blade.position.set(lerp(0.3, -0.2, s) + w * 0.1, lerp(-0.08, -0.2, s) - w * 0.2 - o * 0.45, -0.46 - sin(s * PI) * 0.14); this.blade.rotation.set(lerp(0.45, 0.05, s) - sin(s * PI) * 0.35, lerp(-0.25, 0.4, s), lerp(-0.85, 1.05, s)); if (steel) { const k = 1 - bell(blade, 0, 0.12, 0.66, 1), B = this.blade; B.position.set(lerp(B.position.x, G[0], k), lerp(B.position.y, G[1], k), lerp(B.position.z, G[2], k)); B.rotation.set(lerp(B.rotation.x, G[3], k), lerp(B.rotation.y, G[4], k), lerp(B.rotation.z, G[5], k)); } } void q;
+  }
+  // The left arm throws the wire: up and straight at the anchor, a hard kick back as the hook leaves, then it takes the strain
+  throwArm(dt, t, view, H, tall) {
+    const a = ease(wire.arm), W = this.W; W.visible = a > 0.02; if (!W.visible) return; H.visible = false; const d = this.wd; if (wire.out) { d.set(...wire.p).sub(view.cam.position).applyQuaternion(view.cam.quaternion.clone().invert()); d.normalize(); } const yaw = clamp(Math.atan2(-d.x, -d.z), -0.9, 0.9), pit = clamp(Math.asin(clamp(d.y, -1, 1)), -0.7, 1.1), hum = wire.on ? 0.0022 : 0, k = wire.kick;
+    W.position.set(lerp(-0.2, -0.125 * tall, a) - sin(yaw) * 0.05 + sin(t * 83) * hum, lerp(-0.34, -0.1, a) + sin(pit) * 0.07 + k * 0.012 + cos(t * 97) * hum, lerp(-0.2, -0.44, a) + k * 0.09 + (wire.on ? -0.03 : 0)); W.rotation.set(pit * 0.8 + k * 0.16 - (1 - a) * 0.7, yaw * 0.8 - 0.05, 0.25); W.updateMatrix(); this.world(this.wrist.set(0, 0.075, -0.09).applyMatrix4(W.matrix), view);
   }
   // The pistol's reload, u from 0 to 1: the empty magazine drops free, the left hand comes up with a full one, seats it with a slap, and the slide goes home.
   swapMag(u, empty, lean, D, lh, mag, lr, J) {

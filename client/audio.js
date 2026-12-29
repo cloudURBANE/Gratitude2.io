@@ -32,8 +32,15 @@ export const live = () => (ac && on && ac.state === 'running' ? ac : null);
 export { hiss, tone };
 // How loud each sound of grit.js is, and which one a moment in the game asks for
 const LOUD = { groan: 0.5, snarl: 0.75, gasp: 0.7, shriek: 0.6, brute: 0.85, bones: 0.55, gear: 0.5, wreck: 0.6, hit: 0.5, head: 0.8, kill: 0.6, slice: 0.8, crack: 0.8, hammer: 0.7, door: 0.95, buy: 0.6, dry: 0.7, step: 0.2, land: 0.45, roar: 0.95, boom: 1, thunder: 1, whoosh: 0.5, warn: 0.65, zap: 0.7, hurt: 0.75, heart: 0.8, down: 0.85, breath: 0.8, round: 0.85, clear: 0.7, perk: 0.6, power: 0.75, box: 0.6, laugh: 0.75 };
+// The wire: a steel snap and the line singing out, the bite, and the drum winding in
+let drum = null;
+export function reel(v) {
+  if (!v) { if (drum) { drum.g.gain.setTargetAtTime(0, ac.currentTime, 0.04); drum.o.stop(ac.currentTime + 0.3); drum.n.stop(ac.currentTime + 0.3); drum = null; } return; } if (!ac || !on || ac.state !== 'running' || drum) return;
+  const t = ac.currentTime, o = ac.createOscillator(), n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), q = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(46, t); o.frequency.exponentialRampToValueAtTime(118, t + 0.7); n.buffer = noiseBuf; n.loop = true; f.type = 'bandpass'; f.Q.value = 2.6; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2300, t + 0.8); q.gain.value = 1.4; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + 0.06); o.connect(f); n.connect(q); q.connect(f); f.connect(g); g.connect(out); o.start(t); n.start(t); drum = { o, n, g };
+}
 const AS = { gong: 'round', up: 'breath' }, OWN = {
   click(v) { foley(0, 0.3 * v); }, clack(v) { foley(2, 0.5 * v); }, magout(v) { foley(0, 0.55 * v); }, magin(v) { foley(1, 0.8 * v); },
+  wire(v, t) { foley(2, 0.7 * v); tone(t, 0.09, 0.5 * v, 'triangle', 210, 60); hiss(t + 0.01, 0.26, 0.34 * v, 'bandpass', 5200, 1500, 2.2, 0.01); }, latch(v, t) { foley(2, 0.9 * v); tone(t, 0.3, 0.16 * v, 'triangle', 1480, 1390); tone(t, 0.2, 0.09 * v, 'sine', 2730, 2600); hiss(t, 0.09, 0.5 * v, 'bandpass', 1500, 500, 0.9); },
   swish(v, t) { hiss(t, 0.18, 0.3, 'bandpass', 700, 2600, 1.1, 0.05); }, jump(v, t) { hiss(t, 0.14, 0.12, 'bandpass', 420, 900, 0.8, 0.03); }, dash(v, t) { hiss(t, 0.24, 0.3, 'bandpass', 380, 1500, 0.9, 0.05); },
 };
 /* Guns. Each has a few takes rendered to buffers (shots.js), so a shot is one or two voices instead of a dozen oscillators. */

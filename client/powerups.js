@@ -87,7 +87,7 @@ export class PowerUps {
   // A flare any reward may use: the mystery box, the altars and the forge look like the pickups do
   burst(x, y, z, col, s = 1) { if (this.bursts.length > 4) this.bursts.shift(); this.bursts.push({ x, y, z, c: col, t: 0, s }); this.v.fx.burst(x, y + 0.8, z, LOW ? 8 : 20, 6 * s, col, 0.13, 0.7, { grav: 5, kind: SPARK }); this.v.fx.add(x, y + 0.8, z, 0, 0, 0, col.map(v => v * 0.8 + 0.2), 3.2 * s, 0.22, { grow: 2 }); }
 
-  reward(o, lift, c) { this.burst(o.x, (o.y || 0) + lift * 0.5, o.z, typeof c === 'number' ? rgb(c) : c, 1); }
+  reward(o, lift, c) { this.burst(o.x, (o.y ?? o.f ?? 0) + lift * 0.5, o.z, typeof c === 'number' ? rgb(c) : c, 1); }
 
   /* ----- someone picked one up ----- */
   take(k, who, mine, h) {

@@ -1,11 +1,11 @@
-// One Worker serves the page, one Durable Object per room runs the match. The Frostbell map is plain files from maps/, kept in storage like the film;
-// its rooms (/frost) only pass messages between the players.
+// One Worker serves the page, one Durable Object per room runs the match. The second map, the school at /frostbell/, comes from storage like the film,
+// and its rooms (/frost) run the same game on the school's walls (dist/school-sim.js).
 import { DurableObject } from 'cloudflare:workers';
 import { brotliDecompressSync } from 'node:zlib';
 import site, { BUILD, MEDIA } from '../dist/site.js';
 import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
 import { iceRoom } from '../shared/frost.js';
-import { Relay } from '../shared/relay.js';
+import * as school from '../dist/school-sim.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
@@ -33,9 +33,13 @@ async function media(req, url, env) {
   if (url.pathname === '/frostbell') return Response.redirect(url.origin + '/frostbell/' + url.search, 307);
   const f = MEDIA[url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname]; if (!f) return new Response('Not found', { status: 404 });
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-  const headers = { 'Content-Type': f.type, 'Cache-Control': /^(text|application\/json)/.test(f.type) ? 'no-cache' : 'public, max-age=86400', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
+  const want = url.searchParams.get('v'); if (want && want !== f.tag) return new Response('Different version', { status: 409, headers: { 'Cache-Control': 'no-store' } });
+  const headers = { 'Content-Type': f.type, 'Cache-Control': want ? 'public, max-age=31536000, immutable' : /^text/.test(f.type) ? 'no-cache' : 'public, max-age=86400', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
   if ((req.headers.get('If-None-Match') || '').includes(f.tag)) return new Response(null, { status: 304, headers });
-  try { const body = await env.MEDIA.get(f.key, { type: 'stream', cacheTtl: 86400 }); if (body) return new Response(body, { headers }); } catch (e) { console.error('media', e); }
+  try {
+    const plain = f.br && !/\bbr\b/.test(req.headers.get('Accept-Encoding') || ''), body = await env.MEDIA.get(f.key, { type: plain ? 'arrayBuffer' : 'stream', cacheTtl: 86400 }); if (f.br) headers.Vary = 'Accept-Encoding';
+    if (body) return plain ? new Response(brotliDecompressSync(new Uint8Array(body)), { headers }) : f.br ? new Response(body, { headers: { ...headers, 'Content-Encoding': 'br' }, encodeBody: 'manual' }) : new Response(body, { headers });
+  } catch (e) { console.error('media', e); }
   return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
 }
 
@@ -65,19 +69,9 @@ export default {
   },
 };
 
-// A Frostbell room: a line between the players. See shared/relay.js.
-export class FrostRoom extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.relay = new Relay(); }
-  async fetch(req) {
-    const q = new URL(req.url).searchParams, [client, ws] = Object.values(new WebSocketPair()); ws.accept();
-    const id = this.relay.join({ name: q.get('name'), color: q.get('color'), key: (q.get('key') || '').slice(0, 40) }, s => ws.send(s), why => { try { ws.close(4000, why); } catch {} });
-    if (!id) ws.close(4001, 'Room full'); else { ws.addEventListener('message', ev => this.relay.message(id, ev.data)); for (const e of ['close', 'error']) ws.addEventListener(e, () => this.relay.leave(id)); }
-    return new Response(null, { status: 101, webSocket: client });
-  }
-  peek() { return this.relay.peek(); }
-}
-
+// sim: the rules this room plays by, which know the map
 export class GameRoom extends DurableObject {
+  get sim() { return { Game }; }
   constructor(ctx, env) {
     super(ctx, env);
     this.socks = new Map();     // player id -> { ws, key, n }
@@ -88,7 +82,7 @@ export class GameRoom extends DurableObject {
       try { const s = await ctx.storage.get('match'); if (s && Date.now() - s.at < HOLD * 2 && this.game.restore(s.game)) { this.match = s.match; this.emptyAt = Date.now(); this.kits = new Map(s.kits.map(([k, v]) => [k, { ...v, at: Date.now() }])); this.saved = this.game.wave; } } catch (e) { console.error('restore', e); this.fresh(); }
     });
   }
-  fresh() { this.game = new Game(); this.kits = new Map(); this.match = Date.now(); this.emptyAt = 0; this.saved = 0; this.fails = 0; this.left = false; }      // kits: reconnect key -> what they had
+  fresh() { this.game = new this.sim.Game(); this.kits = new Map(); this.match = Date.now(); this.emptyAt = 0; this.saved = 0; this.fails = 0; this.left = false; }      // kits: reconnect key -> what they had
   persist() {
     const game = this.game.save(); if (!(game.wave > 0) || this.game.phase === 'over') return;
     const kits = new Map(this.kits); for (const [id, s] of this.socks) { const p = this.game.players.get(id); if (s.key && p) kits.set(s.key, kit(p)); }
@@ -99,7 +93,7 @@ export class GameRoom extends DurableObject {
   async fetch(req) {
     const q = new URL(req.url).searchParams, key = (q.get('key') || '').slice(0, 40);
     if (!this.loop && this.emptyAt && Date.now() - this.emptyAt > HOLD) { this.fresh(); this.forget(); }
-    this.game.ice = iceRoom(q.get('room') || '');
+    this.game.ice = !(this instanceof FrostRoom) && iceRoom(q.get('room') || '');
     // A phone coming back from the lock screen replaces its own old connection.
     if (key) for (const [id, s] of this.socks) if (s.key === key) this.drop(id, 'Reconnected elsewhere');
     const [client, ws] = Object.values(new WebSocketPair());
@@ -164,9 +158,10 @@ export class GameRoom extends DurableObject {
       if (this.game.time - (this.game.players.get(id)?.seen ?? 0) > 90) this.drop(id, 'Away too long');
     }
   }
-  rebuild() { const old = this.game; this.game = new Game(undefined, old.ice); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, kit(p), p.easy); }
+  rebuild() { const old = this.game; this.game = new this.sim.Game(undefined, old.ice); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, kit(p), p.easy); }
   say(msg) {
     const text = JSON.stringify(msg);
     for (const [id, s] of [...this.socks]) try { s.ws.send(text); } catch { this.drop(id); }
   }
 }
+export class FrostRoom extends GameRoom { get sim() { return school; } }

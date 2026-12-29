@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { me, gun, rec, look, fx, opt, held, has, fill, armed, KNIFE } from './state.js';
 import { GUNS, GUN, BLADE, magOf } from '../shared/guns.js';
 import { STAT, isHuge } from '../shared/sim.js';
-import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, clamp, lerp, angDiff } from '../shared/world.js';
+import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, outside, clamp, lerp, angDiff } from '../shared/world.js';
 import * as snd from './audio.js';
+import { pull } from './wire.js';
 
 export const aim = { id: 0, hot: false, clear: false, t: 0, slow: 1, auto: false, by: null, d: 0 };
 const fwd = new THREE.Vector3();
@@ -18,11 +19,12 @@ export function movePlayer(dt, inp, view) {
   me.sprint = push && iy > 0.4 && !inp.held.aim && !inp.held.fire && gun.reload <= 0 && !me.down && gun.next < 0.02 && !aim.auto && gun.blade <= 0;
   let top = (me.sprint ? 7 : 4.7) * (wind ? 1.13 : 1) * h.def.move; if (iy < -0.2) top *= 0.85; if (ads) top *= h.def.scope ? 0.45 : 0.62; if (me.slow) top *= 0.55;
   const s = Math.sin(me.yaw), c = Math.cos(me.yaw), wx = (ix * c - iy * s) * top, wz = (-ix * s - iy * c) * top;
+  const line = __SCHOOL__ && pull(dt, inp, dirFrom(me.pitch + rec.p, me.yaw + rec.y), gun.blade > 0.3); if (line) me.dash = 0;
   if (inp.take('dash') && me.dashCd <= 0 && !me.down) {
     const l = Math.hypot(wx, wz), dx = l > 0.5 ? wx / l : -s, dz = l > 0.5 ? wz / l : -c; me.dash = 0.19; me.dashMax = me.dashCd = wind ? 1.3 : 2.4; me.vx = dx * 16; me.vz = dz * 16; me.vy = Math.max(me.vy, 1.1); snd.play('dash'); view.puff(me.x, me.y + 0.2, me.z, 6);
   }
   if (me.dash > 0) me.dash -= dt; else {                       // weight: quick to start, a beat to stop
-    const moving = Math.hypot(wx, wz) > 0.1, rate = me.air ? 16 : moving ? 38 : 30, dvx = wx - me.vx, dvz = wz - me.vz, d = Math.hypot(dvx, dvz), k = d > 0 ? Math.min(1, rate * dt / d) : 0; me.vx += dvx * k; me.vz += dvz * k;
+    const moving = Math.hypot(wx, wz) > 0.1, rate = line ? 3 : me.air && Math.hypot(me.vx, me.vz) > 8 ? 5 : me.air ? 16 : moving ? 38 : 30, dvx = wx - me.vx, dvz = wz - me.vz, d = Math.hypot(dvx, dvz), k = d > 0 ? Math.min(1, rate * dt / d) : 0; me.vx += dvx * k; me.vz += dvz * k;
   }
   me.coyote = me.air ? me.coyote - dt : 0.1; me.buffer -= dt; if (inp.take('jump')) me.buffer = 0.13;
   if (me.buffer > 0 && !me.down) {
@@ -36,12 +38,12 @@ export function movePlayer(dt, inp, view) {
   if (pl > 1e-5 && me.dash <= 0) { const nx = px / pl, nz = pz / pl, into = -(me.vx * nx + me.vz * nz) - Math.max(0, -(wx * nx + wz * nz)); if (into > 0) { me.vx += nx * into; me.vz += nz * into; } }
   // Bodies are solid: you get shoved round the horde rather than walking through it
   if (!me.down && me.dash <= 0) for (const e of view.enemies.values()) if (!isHuge(e.k)) { const R = e.dragon ? 1.4 * e.size : e.k === 'principal' ? 0.95 : e.k === 'bot' ? 0.45 : 0.72, dx = me.x - e.x, dz = me.z - e.z, d = Math.hypot(dx, dz); if (d < R && d > 0.01 && Math.abs(e.y - me.y) < 1.3 && e.st !== 5) { me.x += dx / d * (R - d) * Math.min(1, dt * 14); me.z += dz / d * (R - d) * Math.min(1, dt * 14); pushOut(me, me.mask); } }
-  me.vy -= 20.5 * dt; const head = me.y + BODY_H; me.y += me.vy * dt; if (me.vy > 0) { const lid = ceiling(me.x, me.z, head - 0.05); if (me.y + BODY_H > lid) { me.y = lid - BODY_H; me.vy = 0; } }
+  me.vy -= (line ? 9 : 20.5) * dt; const head = me.y + BODY_H; me.y += me.vy * dt; if (me.vy > 0) { const lid = ceiling(me.x, me.z, head - 0.05); if (me.y + BODY_H > lid) { me.y = lid - BODY_H; me.vy = 0; } }
   const g = ground(me.x, me.z, me.y - Math.min(0, me.vy * dt), me.mask);
   if (me.y <= g || (!me.air && me.vy <= 0 && me.y - g < 0.55)) { if (me.air && me.vy < -4) { me.land = Math.min(1, -me.vy / 12); snd.play('land'); } me.eyeOff += me.air ? Math.min(0, me.y - g - Math.min(0, me.vy * dt)) : me.y - g; me.y = g; me.vy = 0; me.air = false; me.jumps = 0; } else me.air = true;
   // Rooftops, wall tops and cactuses are slippery, and there is no way round a shut gate: you end up back where you last stood fairly.
-  if (!me.air && !perched(me) && allowed(me.x, me.z, me.open)) { me.good = [me.x, me.y, me.z]; me.lostT = 0; }
-  else if (me.good && (!allowed(me.x, me.z, me.open) || perched(me))) {
+  const fair = allowed(me.x, me.z, me.open, me.y); if (!me.air && !perched(me) && fair) { me.good = [me.x, me.y, me.z]; me.lostT = 0; }
+  else if (me.good && (!fair || perched(me))) {
     const G = me.good, dx = G[0] - me.x, dz = G[2] - me.z, l = Math.hypot(dx, dz) || 1; me.lostT = (me.lostT || 0) + dt;
     if (me.lostT > 2.2 || me.y < -8) { [me.x, me.y, me.z] = G; me.vx = me.vy = me.vz = 0; me.lostT = 0; } else if (!me.air) { me.x += dx / l * 5 * dt; me.z += dz / l * 5 * dt; pushOut(me, me.mask); }
   }
@@ -75,7 +77,7 @@ export function assist(dt, turn, inp, view) {
 
 /* ---------- shooting ---------- */
 export function weapons(dt, inp, view, net, on) {
-  snd.prep(); snd.inside(zoneOf(me.x, me.z) === 0); const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
+  snd.prep(); snd.inside(__SCHOOL__ ? !outside(me.x, me.z, me.y) : zoneOf(me.x, me.z) === 0); const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
   const quick = has(1) ? 0.5 : 1, reloadT = g.reload * quick;
   if (h.special !== gun.special) { gun.special = h.special; gun.reload = 0; gun.swap = 0.3; gun.want = -1; gun.next = 0.25; inp.held.aim = false; }
   if (gun.slots.length > 1) gun.knife = false; const steel = armed(h); let out = false;

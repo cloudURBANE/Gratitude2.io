@@ -1,0 +1,28 @@
+// A quick look at the school while building it, without baking or starting the game (that is tools/school.mjs):
+//   python3 tools/school/make.py DIR && node tools/school/look.mjs DIR out.png "x,y,z,yaw,pitch" ["..."]     up to six views on one sheet
+// Blender metres: x east, y north, z up. yaw 0 looks north, 90 east. Eyes are 1.6 above the floor. Lamps light the rooms roughly; the game's own light is baked and better.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
+const root = new URL('../../', import.meta.url).pathname, [dir, out, ...views] = process.argv.slice(2);
+const page = `<canvas id=c></canvas><style>body{margin:0;background:#000}</style><script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script><script type=module>
+import * as T from 'three'; const V=${JSON.stringify(views)}, NO=${JSON.stringify((process.env.HIDE || '').split(','))};
+const b=await (await fetch('/tris')).arrayBuffer(), dv=new DataView(b), hl=dv.getUint32(0,true), H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl))); let at=4+hl; const n=H.n, F=k=>{const a=new Float32Array(b,at,n*k);at+=n*k*4;return a}; const P=F(9),N=F(9),U=F(6),S=F(3),TI=F(3),M=new Int32Array(b,at,n);at+=n*4;const C=new Int32Array(b,at,n);
+const img=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src='/alb'}), LAY={ashlar:3,trim:12,cobble:18,snow:19,slate:21,iron:22,copper:23,wood:5,rock:2,rust:6,plaster:4,floor:7,cloth:8,leather:9,bone:13,steel:11,earth:0};
+const tex=l=>{const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(img,l%4*512,(l>>2)*512,512,512,0,0,512,512);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
+const g=[];for(let i=0;i<n;i++)(g[M[i]]??=[]).push(i); const sc=new T.Scene(); sc.background=new T.Color('#1d2735'); sc.fog=new T.Fog('#1d2735',20,120); let tris=0;
+g.forEach((L,m)=>{const nm=H.mats[m];L=L.filter(i=>!NO.includes(H.chunks[C[i]]));tris+=L.length;const p=new Float32Array(L.length*9),q=new Float32Array(L.length*9),u=new Float32Array(L.length*6),c=new Float32Array(L.length*9);L.forEach((i,k)=>{p.set(P.subarray(i*9,i*9+9),k*9);q.set(N.subarray(i*9,i*9+9),k*9);u.set(U.subarray(i*6,i*6+6),k*6);for(let j=0;j<3;j++)for(let e=0;e<3;e++){const s=Math.min(1,S[i*3+j]*Math.max(0,N[(i*3+j)*3+1]-.25)*1.6);c[(k*3+j)*3+e]=TI[i*3+e]*(1-s)+s*(nm==='snow'?1:3.2)}});
+ const G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(p,3));G.setAttribute('normal',new T.BufferAttribute(q,3));G.setAttribute('uv',new T.BufferAttribute(u,2));G.setAttribute('color',new T.BufferAttribute(c,3));
+ const glow={lamp:'#ffb866',glass:'#c87a34',moon:'#6d86a8'}[nm], mt=glow?new T.MeshBasicMaterial({color:glow}):nm==='glassdark'?new T.MeshStandardMaterial({color:'#0b1016',roughness:.2}):nm==='ice'?new T.MeshStandardMaterial({color:'#7f9fb8',roughness:.15}):new T.MeshStandardMaterial({map:tex(LAY[nm]),vertexColors:true,roughness:.85}); sc.add(new T.Mesh(G,mt))});
+sc.add(new T.HemisphereLight('#8ea6c8','#4a4038',.9)); const sun=new T.DirectionalLight('#a9c2ea',1.1);sun.position.set(-30,40,30);sc.add(sun);
+const R=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});const w=960,h=540,cols=V.length>1?2:1,rows=Math.ceil(V.length/cols);R.setSize(w*cols,h*rows);R.setScissorTest(true);R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.5;R.outputColorSpace=T.SRGBColorSpace;
+const pl=[...Array(8)].map(()=>{const l=new T.PointLight('#ffb070',0,11,1.6);sc.add(l);return l});
+V.forEach((v,i)=>{const [x,y,z,ya,pi]=v.split(',').map(Number),k=new T.PerspectiveCamera(66,w/h,.05,300);k.rotation.order='YXZ';k.position.set(x,z,-y);k.rotation.set((pi||0)*Math.PI/180,-ya*Math.PI/180,0);
+ const L=H.lamps.filter(l=>l.k!=='flood').map(l=>[Math.hypot(l.p[0]-x,l.p[1]-y,(l.p[2]-z)*2),l]).sort((a,b)=>a[0]-b[0]).slice(0,8);pl.forEach((p,j)=>{const l=L[j]?.[1];if(!l){p.intensity=0;return}const o=l.n||[0,0,0],f=l.k==='moon'||l.k==='win'?.7:0;p.position.set(l.p[0]+o[0]*f,l.p[2]+o[2]*f,-l.p[1]-o[1]*f);p.color.set(l.k==='moon'?'#8fb0e0':l.c?new T.Color(...l.c):'#ffb070');p.intensity=(l.k==='moon'?7:12)*(l.k==='fire'?l.w||1:1)});
+ const X=(i%cols)*w,Y=(rows-1-(i/cols|0))*h;R.setViewport(X,Y,w,h);R.setScissor(X,Y,w,h);R.render(sc,k)}); document.title='ok '+tris;
+</script>`;
+const FILES = { '/tris': dir + '/school.tris', '/alb': root + 'maps/frostbell/albedo.webp' };
+const srv = createServer((q, r) => { const u = q.url.split('?')[0]; if (u === '/') return r.setHeader('content-type', 'text/html'), r.end(page); const f = FILES[u] || (u.startsWith('/three/') ? root + 'node_modules/three/build/' + u.slice(7) : ''); if (!f || !existsSync(f)) return r.writeHead(404), r.end(); r.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : f.endsWith('webp') ? 'image/webp' : 'application/octet-stream'); r.end(readFileSync(f)); }).listen(0);
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: views.length > 1 ? 1920 : 960, height: 540 * Math.ceil(views.length / (views.length > 1 ? 2 : 1)) } });
+p.on('pageerror', e => console.log(String(e))); p.on('console', m => m.type() === 'error' && console.log(m.text())); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => document.title.startsWith('ok'), null, { timeout: 110000 }); await p.screenshot({ path: out }); await b.close(); srv.close();

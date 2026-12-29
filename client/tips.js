@@ -1,6 +1,6 @@
 // First-match coaching: one short line at a time, shown when it matters, gone once you have done it. Never shown twice.
 import { me, gun, store } from './state.js';
-import { zoneOf } from '../shared/world.js';
+import { zoneOf, WINDOWS } from '../shared/world.js';
 import { text, tog, quiet } from './hud.js';
 
 let seen, cur = null, shown = 0, rest = 1.5, walked = 0, turned = 0, hurt = false, did = {};
@@ -9,8 +9,8 @@ const TIPS = [
   { id: 'look', touch: 'Drag anywhere on the right to look around.', key: 'Move the mouse to look around.', when: () => true, done: () => turned > 1.2 },
   { id: 'fire', touch: 'Hold the red button to fire, and slide it to steer your shots.', key: 'Click to fire. Right click to aim.', when: () => true, done: () => gun.shots > 3 },
   { id: 'dodge', touch: 'Step back when a teacher swings. The blue button dashes.', key: 'Step back when a teacher swings. E dashes.', when: () => hurt, done: () => me.dash > 0 },
-  { id: 'board', touch: 'Skeletons tear the boards off. Stand at a window and hold the hand button.', key: 'Skeletons tear the boards off. Stand at a window and hold F to rebuild.', when: () => /[0-4]/.test(me.boards) && zoneOf(me.x, me.z) === 0, done: () => did.board },
-  { id: 'gun', touch: 'You can afford the shotgun. Walk up to the chalk sign on the bunker wall.', when: s => s.w >= 1 && me.pts >= 500 && gun.slots.length < 2 && zoneOf(me.x, me.z) === 0 && did.kill, done: () => gun.slots.length > 1 },
+  { id: 'board', touch: 'Skeletons tear the boards off. Stand at a window and hold the hand button.', key: 'Skeletons tear the boards off. Stand at a window and hold F to rebuild.', when: () => /[0-4]/.test(me.boards) && (__SCHOOL__ ? WINDOWS.some((w, i) => me.boards[i] < 5 && Math.hypot(w.x - me.x, w.z - me.z) < 7) : zoneOf(me.x, me.z) === 0), done: () => did.board },
+  { id: 'gun', touch: __SCHOOL__ ? 'You can afford the shotgun. Walk up to the chalk sign on the classroom wall.' : 'You can afford the shotgun. Walk up to the chalk sign on the bunker wall.', when: s => s.w >= 1 && me.pts >= 500 && gun.slots.length < 2 && zoneOf(me.x, me.z, me.y) === 0 && did.kill, done: () => gun.slots.length > 1 },
   { id: 'gate', touch: 'Blue squares on the map are gates. Open one to reach better guns.', when: s => s.w >= 2 && me.pts >= 750 && !me.open, done: () => me.open > 0 },
   { id: 'box', touch: 'The blue light marks the mystery box. It gives a random gun for 950 points.', when: () => me.open > 0 && me.pts >= 950, done: s => s.m[3] > 0 },
 ];
