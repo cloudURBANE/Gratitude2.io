@@ -104,7 +104,7 @@ def top():
     for y in (1.1, -1.1):
         for a, b in (((-21.7, y), (21.7, y)),) if y > 0 else (((-21.7, y), (-3, y)), ((3.4, y), (19.4, y))):
             W = inner(a, b, z, H, .16)
-            for x in ((-19.5, -7.5, 2.5, 13.5) if y > 0 else (-12.5, -5.5, 5.5, 13.5)):
+            for x in ((-19.5, -7.5, 2.5, 13.5) if y > 0 else (-12.5, -5.5, 8.2, 13.5)):
                 if a[0] < x < b[0]: door(W, x - a[0], 1.4, 2.15)
             W.build('drywall')
     core(z, H)
