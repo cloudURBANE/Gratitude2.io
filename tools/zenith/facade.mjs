@@ -1,112 +1,67 @@
-// Gateway Tower after recladding. Superior Street elevation from Bob King's
-// photo in the Duluth News Tribune, "After months of work, renovated Gateway
-// Tower unveiled in full". The playable top floor keeps its actual openings.
-// Like the stage, these thin parts take their lighting from the air grid.
-export function facade(mesh) {
-  const blue = [.52, .91, 1.23], white = [1.24, 1.28, 1.31], grey = [.63, .71, .81], frame = [.28, .29, .31];
-  const scale = (c, k) => c.map(v => v * k);
-  // Local u increases to the viewer's right. d measures out from the wall.
-  function elevation(x, z, nx, nz) {
-    return (u, y, w, h, d, color, layer = 12, flag = 0, uv) => {
-      const start = mesh.v.length;
-      for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-        const a = u + i * w, b = y + j * h;
-        const tex = uv ? [uv[i * 2], uv[1 + j * 2]] : [a / 2.4, b / 2.4];
-        mesh.vert([x + a * nz + d * nx, b, z - a * nx + d * nz], [nx, 0, nz], tex, color, layer, { flag });
-      }
-      mesh.tri(start, start + 1, start + 2);
-      mesh.tri(start, start + 2, start + 3);
+// The skin of the Gateway Tower, after its photographs: ribbed panels in narrow strips of blue and white, blue at the crown and white below, a dark flashing at
+// every floor, six windows to a wing set back in the wall, painted concrete at the ends. The windows go into a mesh of their own: client/zenith.js draws a room behind each.
+// The rooms on the ground and on the fourteenth floor keep their real openings. Every corner takes its light from the baked sheet of the wall behind it (sheet).
+const HIGH = 36.2, TOP = 39.2, WING = 11.7, ROW = 2.88, FOOT = 4.2, SILL = 1.05, TALL = 1.6;
+const BLUE = [.60, .98, 1.34], WHITE = [1.36, 1.40, 1.42], CONC = [1.38, 1.29, 1.29], DARK = [.20, .20, .21];
+// middle and width of the windows of one storey, measured from the viewer's left
+export const BAYS = p => Array.from({ length: 6 }, (_, i) => [(p ? 2.65 : 2.6) + 3.35 * i, i % 2 ? .95 : 2]);
+const scale = (c, k) => c.map(v => v * k);
+export function facade(mesh, win, sheet = () => null) {
+  let seed = 581; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  // A wall seen from outside: u runs to the viewer's right from (x, z), d stands out from it
+  const wall = (x, z, nx, nz) => {
+    const at = (u, y, d) => [x + u * nz + d * nx, y, z - u * nx + d * nz], lm = (u, y) => sheet(at(u, y, 0), [nx, 0, nz]);
+    const quad = (P, n, uv, c, layer, o = {}) => { const s = mesh.v.length; P.forEach(([u, y, d], i) => { const k = mesh.vert(at(u, y, d), [nx * n[2] + nz * n[0], n[1], nz * n[2] - nx * n[0]], uv[i], c, layer, o), l = lm(u, y); if (o.snow) mesh.v[k].s = o.snow; if (l) mesh.v[k].l = l; }); mesh.tri(s, s + 1, s + 2); mesh.tri(s, s + 2, s + 3); };
+    const face = (u, y, w, h, d, c, layer = 12, o) => { if (w > .002 && h > .002) quad([[u, y, d], [u + w, y, d], [u + w, y + h, d], [u, y + h, d]], [0, 0, 1], [[u, y], [u + w, y], [u + w, y + h], [u, y + h]].map(q => q.map(v => v / 2.4)), c, layer, o); };
+    const up = (u, y, w, d0, d1, c, layer = 22, snow = 1) => quad([[u, y, d1], [u + w, y, d1], [u + w, y, d0], [u, y, d0]], [0, 1, 0], [[u, d1], [u + w, d1], [u + w, d0], [u, d0]], c, layer, { snow });
+    const down = (u, y, w, d0, d1, c, layer = 22) => quad([[u, y, d0], [u + w, y, d0], [u + w, y, d1], [u, y, d1]], [0, -1, 0], [[u, d0], [u + w, d0], [u + w, d1], [u, d1]], c, layer);
+    const side = (u, y, h, d0, d1, s, c, layer = 22) => quad(s > 0 ? [[u, y, d1], [u, y, d0], [u, y + h, d0], [u, y + h, d1]] : [[u, y, d0], [u, y, d1], [u, y + h, d1], [u, y + h, d0]], [s, 0, 0], s > 0 ? [[d1, y], [d0, y], [d0, y + h], [d1, y + h]] : [[d0, y], [d1, y], [d1, y + h], [d0, y + h]], c, layer);
+    const bar = (u, y, w, h, d0, d1, c, layer = 22, snow = 1) => { face(u, y, w, h, d1, c, layer); up(u, y + h, w, d0, d1, c, layer, snow); down(u, y, w, d0, d1, c, layer); side(u, y, h, d0, d1, -1, c, layer); side(u + w, y, h, d0, d1, 1, c, layer); };
+    const glass = (P, w, h, kind = 0) => { const s = win.v.length, a = random() * 1.98, b = Math.ceil(random() * 15) / 15; P.forEach(([u, y, d], i) => { win.vert(at(u, y, d), [nx, 0, nz], [[0, 0], [1, 0], [1, 1], [0, 1]][i], [a, w / 3, h / 3], kind, { flag: 1 }); win.v.at(-1).s = b; }); win.tri(s, s + 1, s + 2); win.tri(s, s + 2, s + 3); };
+    // One storey of strips, cut round what is open. strips: how many narrow ones; ink: their colour on the ground colour
+    const clad = (u0, u1, y0, y1, holes, strips, ink, ground, d) => {
+      const n = Math.max(1, Math.round((u1 - u0) / .34)), on = new Set(); for (let i = 0; i < strips; i++) on.add(Math.min(n - 1, Math.max(0, Math.floor((i + .5 + (random() - .5) * .55) * n / strips))));
+      const cuts = [u0, u1, ...holes.flatMap(q => [q[0] - q[1] / 2, q[0] + q[1] / 2])].filter(u => u >= u0 - 1e-6 && u <= u1 + 1e-6); let from = 0;
+      for (let i = 1; i <= n; i++) if (i === n || on.has(i) !== on.has(from)) { const a = u0 + (u1 - u0) * from / n, b = u0 + (u1 - u0) * i / n, c = scale(on.has(from) ? ink : ground, .97 + random() * .06), X = [a, ...cuts.filter(u => u > a + 1e-4 && u < b - 1e-4), b].sort((p, q) => p - q); from = i;
+        for (let k = 0; k + 1 < X.length; k++) { const m = (X[k] + X[k + 1]) / 2; let y = y0; for (const q of holes.filter(q => Math.abs(m - q[0]) < q[1] / 2).sort((p, q) => p[2] - q[2])) { face(X[k], y, X[k + 1] - X[k], q[2] - y, d, c); y = q[3]; } face(X[k], y, X[k + 1] - X[k], y1 - y, d, c); } }
     };
-  }
-  function box(x, y, z, w, h, d, c) {
-    mesh.box(w, h, d, 22, c, [x, y, z], [0, 0, 0], { tile: 2 });
-  }
-
-  let seed = 581;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  function window(face, u, y, width, split) {
-    const lit = random() < .18, warm = random() < .75;
-    const light = scale(warm ? [.76, .54, .31] : [.39, .52, .59], .55 + random() * .45);
-    const glass = scale([.145, .21, .27], .6 + random() * .8);
-    face(u - .075, y - .075, width + .15, 1.49, .042, frame, 22);
-    face(u, y, width, 1.34, .053, lit ? light : glass, lit ? 0 : 11, lit ? 3 : 1);
-    if (random() < .46) {
-      const drop = .16 + random() * .98;
-      face(u, y + 1.34 - drop, width, drop, .065, lit ? scale(light, .49) : scale(grey, .68), 12, lit ? 3 : 0);
+    // The lining of an opening, from the skin back to the frame
+    const lining = (m, w, y0, y1, d0, d1) => { side(m - w / 2, y0, y1 - y0, d0, d1, 1, scale(DARK, 1.3)); side(m + w / 2, y0, y1 - y0, d0, d1, -1, scale(DARK, 1.3)); up(m - w / 2, y0, w, d0, d1, DARK, 22, .7); down(m - w / 2, y1, w, d0, d1, DARK); };
+    const window_ = (m, w, y) => {
+      const f = .065, a = m - w / 2, wide = w > 1.5, s = wide ? w * .64 : w, vent = random() < .11 && wide; lining(m, w, y, y + TALL, .06, .17);
+      for (const [u, v, p, q] of [[a, y, w, f], [a, y + TALL - f, w, f], [a, y + f, f, TALL - 2 * f], [a + w - f, y + f, f, TALL - 2 * f], ...(wide ? [[a + s - f / 2, y + f, f, TALL - 2 * f]] : [])]) face(u, v, p, q, .085, DARK, 22);
+      glass([[a, y, .055], [a + w, y, .055], [a + w, y + TALL, .055], [a, y + TALL, .055]], w, TALL);
+      if (vent) { const u0 = a + s, u1 = a + w - f, y0 = y + f, y1 = y + TALL - f; glass([[u0, y0, .42], [u1, y0, .42], [u1, y1, .11], [u0, y1, .11]], u1 - u0, y1 - y0, 3); bar(u0, y0 - .03, u1 - u0, .045, .39, .44, DARK, 22, 0); side(u0, y0, .05, .1, .42, -1, DARK); }      // pushed open at the foot for air
+    };
+    return { face, bar, clad, lining, window_, up };
+  };
+  // How the colours thin out from the crown to the street: count of strips, their colour, the ground
+  const PATTERN = [[8, WHITE, BLUE], [11, WHITE, BLUE], [14, WHITE, BLUE], [17, WHITE, BLUE], [20, WHITE, BLUE], [26, WHITE, BLUE], [24, BLUE, WHITE], [18, BLUE, WHITE], [13, BLUE, WHITE], [11, BLUE, WHITE], [13, BLUE, WHITE], [17, BLUE, WHITE], [23, BLUE, WHITE]];
+  const concrete = (w, u0, u1, y0, y1, d) => { w.face(u0, y0, u1 - u0, .05, d - .015, DARK, 2); w.face(u0, y0 + .05, u1 - u0, y1 - y0 - .05, d, scale(CONC, .95 + random() * .08), 2); };
+  // proud: the wing that stands forward. It has a concrete edge on both sides; the other one ends in the open slot beside the lifts
+  function wing(x, z, nz, proud, sham) {
+    const w = wall(x, z, 0, nz), bays = BAYS(proud), a = .9, b = proud ? 21.1 : 20.5;
+    for (let r = 0; r < 12; r++) {
+      const y = FOOT + (11 - r) * ROW, y1 = r ? y + ROW : TOP + 1.12, s = r ? y + .98 : HIGH - .3 + SILL;
+      w.clad(a, b, y, y1, bays.map(([m, k]) => [m, k, s, s + TALL]), ...PATTERN[r], .17);
+      for (const [i, [m, k]] of bays.entries()) if (r || i === sham) w.window_(m, k, s); else w.lining(m, k, s, s + TALL, 0, .17);
+      w.bar(a, y - .07, b - a, .15, 0, .225, DARK); for (const [p, q] of proud ? [[0, a], [b, 22]] : [[0, a]]) concrete(w, p, q, y, y1, .19);
+      if (!proud) { w.face(b, y, 22 - b, y1 - y, .012, [.09, .10, .11], 22); w.bar(b, y, 22 - b, r ? 1.28 : 4.4, 0, .11, scale(BLUE, .8), 12, .8); if (r) { w.bar(b, y + 1.5, 22 - b, .05, .06, .11, DARK, 22, 0); w.bar(b, y + ROW - .16, 22 - b, .16, 0, .13, scale(CONC, .7), 2, 0); } }
     }
-    if (split) face(u + width * .66, y, .07, 1.34, .078, frame, 22);
+    w.bar(0, TOP + 1.1, 22, .1, -.32, .27, DARK, 22, 1);
   }
-
-  // Irregular narrow strips of two finishes. More white near the ground,
-  // almost solid blue at the crown. Course joints are dark metal flashings.
-  function wing(x, z, dir, width, bays) {
-    const face = elevation(x, z, 0, dir);
-    for (let row = 0; row < 11; row++) {
-      const y = 4.2 + row * 2.88;
-      for (let i = 0; i < 40; i++) {
-        const color = ((i * 17 + row * 3) % 40 < 12 + row * 2.4) ? blue : white;
-        face(i * width / 40, y, width / 40, 2.88, .02, scale(color, .95 + random() * .07));
-      }
-      const step = width / bays;
-      for (let i = 0; i < bays; i++) {
-        const w = i % 2 ? step * .29 : step * .52;
-        window(face, (i + .5) * step - w / 2, y + 1.23, w, !(i % 2));
-      }
-      box(x + dir * width / 2, y, z + dir * .05, width, .21, .21, frame);
+  wing(22, -8.5, -1, false); wing(0, -WING, -1, true); wing(-22, 8.5, 1, false, 5); wing(0, WING, 1, true, 0);
+  // The ground floor, both sides, as two bands so that doors and shop windows stay as they are
+  const north = wall(22, -8.5, 0, -1), south = wall(-22, 8.5, 0, 1), N = [[21, 2.76, -.01, 2.9], ...[-4.6, 6.4, -11, -18, 12.4, 17.6].map(x => [22 - x, 2.04, .86, 3.12])], S = [[-5.2, 2.44], [6.1, 2.44], ...[-10, -14, -18, 12, 16].map(x => [x, 2.64])].map(([x, w]) => [x + 22, w, .88, 3.02]);
+  for (const [w, H] of [[north, N], [south, S]]) for (const [u0, u1] of [[0, 22], [22, 44]]) { w.clad(u0, u1, .0, 3.9, H, 21, BLUE, WHITE, .05); w.bar(u0, 3.9, 22, .3, 0, .12, DARK, 22, 1); }
+  // Ends of the slabs, and where the wings part
+  for (const s of [-1, 1]) {
+    const w = wall(s * 22, s > 0 ? WING : -WING, s, 0), long = WING + 8.5;
+    for (let r = 0; r < 12; r++) { const y = FOOT + r * ROW, y1 = r < 11 ? y + ROW : TOP + 1.12;
+      if (r < 11) concrete(w, 0, long, y, y1, .03);
+      else if (s < 0) { concrete(w, 0, WING - .75, y, y1, .03); concrete(w, WING + .75, long, y, y1, .03); w.face(WING - .75, y, 1.5, HIGH - .3 + SILL - y, .03, CONC, 2); w.face(WING - .75, HIGH - .3 + SILL + TALL, 1.5, y1 - HIGH + .3 - SILL - TALL, .03, CONC, 2); }
+      else { concrete(w, 0, long, y, 38.9, .03); w.face(0, 38.9, 15., y1 - 38.9, .03, CONC, 2); w.face(17.4, 38.9, long - 17.4, y1 - 38.9, .03, CONC, 2); }      // the swing stage reaches the gap in the parapet
     }
-    box(x + dir * width / 2, 35.9, z + dir * .05, width, .21, .21, frame);
-    // Carry the blue across the parapet and between the real windows.
-    const openings = dir === -1 ? [19, 14.2, 8, 3.2, -3.2, -8, -14.2, -19] : [-19, -14.2, -8.6, 5.2, 8.6, 14.2];
-    let edge = 0;
-    for (const center of openings) {
-      const u = (center - x) * dir, r = center === 5.2 ? .8 : 1.3;
-      if (u - r < 0 || u + r > width) continue;
-      face(edge, 36, u - r - edge, 2.6, .02, blue);
-      edge = u + r;
-    }
-    if (edge < width) face(edge, 36, width - edge, 2.6, .02, blue);
-    face(0, 36, width, .93, .028, blue);
-    face(0, 38.6, width, 1.7, .02, blue);
+    const q = wall(0, s * (s > 0 ? 8.5 : 8.5), -s, 0); for (let r = 0; r < 12; r++) concrete(q, 0, 3.2, FOOT + r * ROW, r < 11 ? FOOT + (r + 1) * ROW : TOP + 1.12, .03);
   }
-  wing(21.25, -8.5, -1, 19.4, 6);
-  wing(-5.65, -11.7, -1, 15.75, 6);
-  wing(-21.25, 8.5, 1, 42.5, 12);
-
-  const core = elevation(0, -11.7, 0, -1), link = elevation(1.85, -8.5, 0, -1);
-  const end = elevation(22, -8.5, 0, -1), west = elevation(-21.4, -11.7, 0, -1);
-  for (let row = 0; row < 12; row++) {
-    const y = 4.2 + row * 2.88, h = row === 11 ? 4.42 : 2.88;
-    for (const [face, width] of [[core, 5.65], [end, .75], [west, .6]]) {
-      face(0, y, width, .045, .024, frame);
-      if (row === 11 && face === core) {
-        // Window of the occupied corner apartment.
-        face(0, y + .045, 1.9, h - .045, .024, grey, 2);
-        face(4.5, y + .045, 1.15, h - .045, .024, grey, 2);
-        face(1.9, y + .045, 2.6, .98, .024, grey, 2);
-        face(1.9, 38.6, 2.6, 1.7, .024, grey, 2);
-      } else face(0, y + .045, width, h - .045, .024, grey, 2);
-    }
-    link(0, y, 1.85, h, .022, scale(blue, .85));
-    if (row < 11) window(link, .12, y + 1.23, 1.61, true);
-    for (const side of [-1, 1]) {
-      const wall = elevation(side * 22, side === 1 ? 8.5 : -11.7, side, 0);
-      const depth = side === 1 ? 17 : 20.2;
-      wall(0, y, depth, .046, .024, frame);
-      if (row === 11 && side < 0) {
-        wall(0, y + .046, 10.95, h - .046, .024, grey, 2);
-        wall(12.45, y + .046, depth - 12.45, h - .046, .024, grey, 2);
-        wall(10.95, y + .046, 1.5, .98, .024, grey, 2);
-        wall(10.95, 38.6, 1.5, 1.7, .024, grey, 2);
-      } else if (row === 11) {
-        // The swing stage reaches the gap in the east parapet, z -5.7 to -3.3.
-        wall(0, y + .046, depth, 38.9 - y - .046, .024, grey, 2);
-        wall(0, 38.9, 11.8, 1.4, .024, grey, 2);
-        wall(14.2, 38.9, 2.8, 1.4, .024, grey, 2);
-      } else wall(0, y + .046, depth, h - .046, .024, grey, 2);
-    }
-  }
-  // Use the same nameplate as the lobby directory, from the sign atlas.
-  core(.43, 5.67, 4.79, .61, .057, [.97, .97, .94], 31, 3, [98, 498, 217, 510].map(v => v / 512));
-  box(-11, 4.12, -11.72, 22, .28, .35, frame);
-  box(11, 4.12, -8.55, 22, .28, .35, frame);
 }

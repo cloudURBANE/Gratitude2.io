@@ -263,18 +263,26 @@ def desk():
 def office(g):
     paint(*BLACK); [g.b((math.cos(a) * .16, math.sin(a) * .16, .06), (.32, .045, .035), 'metal', rz=a) for a in [i * 2 * pi / 5 for i in range(5)]]; g.lathe((0, 0, .06), [(.03, 0), (.025, .36)], 'steel', 6); paint(.26, .3, .34); g.b((0, 0, .46), (.48, .46, .08), 'cloth', .03); g.b((0, .25, .78), (.44, .06, .5), 'cloth', .025, rx=-.12); paint(*BLACK); [g.b((s * .27, .02, .62), (.05, .26, .03), 'leather') for s in (-1, 1)]; [g.b((s * .27, .06, .53), (.03, .05, .18), 'metal') for s in (-1, 1)]; paint()
 def mail():
-    """The mail lounge: one small steel door for each of the 150 apartments."""
-    x, z0 = -6.868, 1.55; cw, ch, nx, ny = .19, .135, 15, 10; g = G(x, -(z0 + nx * cw / 2), .5, E); W, H = nx * cw, ny * ch; paint(.34, .36, .39); g.b((0, -.03, H / 2), (W + .12, .06, H + .12), 'metal', .012)
-    for i in range(nx):
-        for j in range(ny):
-            q = R.random(); X, Y = (i + .5 - nx / 2) * cw, (j + .5) * ch; v = R.uniform(.8, .98)
-            if q > .08: paint(v, v * .98, v * .93); g.b((X, -.068, Y), (cw - .014, .016, ch - .014), 'steel', skip='kd'); paint(*BLACK); g.b((X + .06, -.078, Y), (.018, .006, .018), 'metal', skip='kdulr')
-            else:
-                paint(.1, .1, .11); g.b((X, -.062, Y), (cw - .02, .004, ch - .02), 'metal', skip='kdulr'); paint(v, v, v * .95); g.sub((X - cw / 2 + .01, -.065, Y), R.uniform(-2.3, -1.2), 0, R.uniform(-.15, .15)).b((cw / 2 - .01, 0, 0), (cw - .014, .014, ch - .014), 'steel')
-                if q < .05: paint(.9, .88, .8); g.b((X, -.09, Y - .03), (.12, .09, .012), 'drywall', rx=.25, rz=R.uniform(-.3, .3))
-    paint(.36, .38, .41); g.b((0, -.05, H + .22), (W + .12, .1, .3), 'metal', .01); pic(x + .102, .5 + H + .22, z0 + nx * cw / 2, E, .66, .22, (60, 0, 36, 12))
-    paint(*COOL); g.b((0, -.13, H + .09), (W - .2, .05, .025), 'glow'); paint(.6, .6, .6); g.b((0, -.13, H + .115), (W - .1, .08, .03), 'metal'); light((x + .35, -(z0 + .9), 1.95), COOL, .8, r=.2); light((x + .35, -(z0 + 2.1), 1.95), COOL, .8, r=.2)
-    paint(.36, .38, .41); g.b((0, -.04, -.27), (W + .12, .08, .34), 'metal', .01)
+    """The mail lounge: brushed aluminium units, each in a frame of its own, a small door for every apartment and larger lockers for parcels."""
+    x, z0 = -6.868, 1.55; W, H, B = 2.85, 1.42, .52; g = G(x, -(z0 + W / 2), B, E); AL = (.86, .87, .88)
+    paint(.40, .30, .23); g.b((0, -.05, -.2), (W + .3, .10, .64), 'wood', .01); paint(.30, .23, .18); g.b((0, -.065, .135), (W + .34, .14, .035), 'wood', .008)      # the units sit on a brown base with a ledge
+    U = [(-1.065, 4, 11, 0), (-.355, 4, 11, 0), (.355, 4, 11, 0), (1.065, 2, 5, 1)]; uw = .706
+    for ux, nx, ny, parcel in U:
+        y0 = .17; paint(*[v * .72 for v in AL]); g.b((ux, -.02, y0 + H / 2), (uw, .04, H), 'metal', 0)
+        paint(*AL)      # the frame stands proud of the doors
+        for s in (-1, 1): g.b((ux + s * (uw / 2 - .016), -.05, y0 + H / 2), (.032, .10, H), 'steel', .006); g.b((ux, -.05, y0 + H / 2 + s * (H / 2 - .016)), (uw, .10, .032), 'steel', .006)
+        iw, ih = uw - .07, H - .07; cw, ch = iw / nx, ih / ny
+        for i in range(nx):
+            for j in range(ny):
+                q = R.random(); X, Y = ux + (i + .5 - nx / 2) * cw, y0 + .035 + (j + .5) * ch; v = R.uniform(.78, .94)
+                if q > (.06 if not parcel else .15):
+                    paint(v, v * 1.0, v * 1.0); g.b((X, -.062, Y), (cw - .007, .018, ch - .007), 'steel', .002, skip='kd'); paint(.16, .16, .17); g.b((X + cw * .5 - .026, -.073, Y), (.015, .006, .015), 'metal', skip='kdulr')
+                    if not parcel: paint(.93, .93, .9); g.b((X - cw * .16, -.0725, Y + ch * .2), (.05, .003, .017), 'drywall', skip='kdulr')
+                else:
+                    paint(.07, .07, .08); g.b((X, -.044, Y), (cw - .01, .004, ch - .01), 'metal', skip='kdulr'); paint(v, v, v); g.sub((X - cw / 2 + .006, -.062, Y), R.uniform(-2.3, -1.2), 0, 0).b((cw / 2 - .006, 0, 0), (cw - .01, .012, ch - .01), 'steel')
+                    if q < .04: paint(.9, .88, .8); g.b((X, -.075, Y - .02), (.12, .09, .012), 'drywall', rx=.25, rz=R.uniform(-.3, .3))
+    paint(.36, .38, .41); g.b((0, -.05, H + .33), (W + .12, .1, .26), 'metal', .01); pic(x + .102, B + H + .33, z0 + W / 2, E, .66, .22, (60, 0, 36, 12))
+    paint(*COOL); g.b((0, -.14, H + .185), (W - .2, .05, .02), 'glow'); paint(.6, .6, .6); g.b((0, -.14, H + .205), (W - .1, .08, .025), 'metal'); light((x + .4, -(z0 + .8), 1.98), COOL, .8, r=.2); light((x + .4, -(z0 + 2.05), 1.98), COOL, .8, r=.2)
     for i in range(26): a, d = R.uniform(0, 6.3), R.random(); paint(*R.choice(((.92, .9, .82), (.9, .84, .66), (.8, .86, .9)))); at(x + .2 + d * 1.5, z0 + R.uniform(0, 3), a, .014 + i * .0004).b((0, 0, 0), (.22, .11, .002), 'drywall', skip='d')
     # sorting shelf across from the boxes, parcels nobody fetched
     s = at(-3.13, 3.1, Wt); paint(*WALNUT); s.b((0, -.22, .86), (1.9, .44, .04), 'wood', .01); [s.b((k * .92, -.21, .43), (.04, .4, .85), 'wood') for k in (-1, 1)]; s.b((0, -.2, .3), (1.82, .38, .03), 'wood'); s.solid((0, -.22, .45), (1.9, .44, .9)); pic(-3.137, 1.5, 3.1, Wt, .42, .3, (192, 80, 28, 20)); paint()

@@ -6,7 +6,7 @@ _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/kit.py'
 from stonekit import *
 # material: metres one scan covers. What each one looks like is tools/zenith/tex.py, how it takes light is MAT in tools/zenith.mjs
 SCALES = dict(concrete=3.2, block=2.4, siding=2.4, asphalt=5., snow=4., brick=2.2, metal=2., brownstone=3., carpet=.9, tile=2., ceiling=2.4, sidewalk=3.6, gravel=2.6, drywall=3., terrazzo=1.1, floor=4., lino=2.4,
-  plaster=3.2, wood=1.6, rust=2., cloth=.6, leather=.6, bone=.8, steel=.6, earth=2.6, iron=1.5, ice=2., lamp=1., glassdark=1.2, gloss=1., water=12., pane=1., sign=1., glow=1.)
+  plaster=3.2, wood=1.6, rust=2., cloth=.6, leather=.6, bone=.8, steel=.6, earth=2.6, iron=1.5, ice=2., lamp=1., glassdark=1.2, gloss=1., water=12., pane=1., sign=1., glow=1., win=1., flood=1.)
 base.MATERIALS = MATERIALS = tuple(SCALES); base.SCALE.clear(); base.SCALE.update(SCALES)
 LOW, DEEP, HIGH, TOP = -4., -8.4, 36.2, 39.2                                   # the same heights as shared/zenith.js
 
@@ -17,7 +17,7 @@ def light(p, rgb=(1., .8, .55), power=1., d=None, cone=0., r=0.):
     """A lamp the baker lights the place with. 1 is a bare 60 W bulb at arm's length, a fluorescent tube about 2, a street light 10. d and cone: a direction and the cosine of the half angle, for a spot."""
     LAMPS.append(dict(k='fire', p=[round(v, 3) for v in p], c=list(rgb), w=power, **(dict(d=list(d), cone=cone) if d else {}), **(dict(r=r) if r else {})))
 def halo(p, rgb=(1., .72, .4), size=1.): LAMPS.append(dict(k='halo', p=[round(v, 3) for v in p], c=list(rgb), w=size))      # the soft glow round a lamp in the cold air, drawn by the game
-WARM, WHITE, COOL, SODIUM = (1., .74, .46), (1., .93, .82), (.8, .93, 1.), (1., .58, .22)
+WARM, WHITE, COOL, SODIUM, STREETLED = (1., .74, .46), (1., .93, .82), (.8, .93, 1.), (1., .58, .22), (1., .87, .70)      # the city changed its street lights to white ones
 def quad(M, w, h, m, uv=(0, 0, 1, 1), snow=0):
     """A flat picture, w by h, facing +z of M, lower left of the picture first. uv: x0, y0, x1, y1 in the cell of its material, y down like in the picture file."""
     me = bpy.data.meshes.new('q'); me.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [], [(0, 1, 2, 3)]); u = me.uv_layers.new(name='uv'); a, b, c, d = uv
