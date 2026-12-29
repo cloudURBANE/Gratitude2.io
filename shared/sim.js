@@ -195,7 +195,7 @@ export class Game {
   power(p, k) {
     const id = POWER[k].id; this.ev('G', p.id, k);
     if (id === 'insta') this.insta = 30; else if (id === 'double') this.double = 30; else if (id === 'death') p.death = 30;
-    else if (id === 'nuke') { for (const e of [...this.enemies]) if (!isDragon(e.k)) { this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), 0, 0, e.x, e.y, e.z, 0, 0); } else { e.hp = Math.max(1, e.hp - e.max * 0.3); } for (const q of this.players.values()) this.earn(q, 400); if (this.bots && !this.queue.length && !this.enemies.length) this.drop(p.x, p.z, 'ammo', true, p.y + 0.6); }
+    else if (id === 'nuke') { let last = null; for (const e of [...this.enemies]) if (!isDragon(e.k)) { last = e; this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), 0, 0, e.x, e.y, e.z, 0, 0); } else { e.hp = Math.max(1, e.hp - e.max * 0.3); } for (const q of this.players.values()) this.earn(q, 400); if (last && this.bots && !this.queue.length && !this.enemies.length) this.drop(last.x, last.z, 'ammo', true, last.y + 0.6); }
   }
 
   /* ----- spending points ----- */
@@ -456,7 +456,8 @@ export class Game {
     });
     this.zones = this.zones.filter(o => { if ((o.t -= dt) > 0) return true; for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < o.r && Math.abs(p.y - o.y) < 3.5) this.hurt(p, o.dmg, o.x, o.z, o.k || 'storm'); this.ev(o.k === 'ice' ? 'FS' : 'B', o.x, o.y, o.z); return false; });
     this.rings = this.rings.filter(o => { o.r += 11 * dt; for (const p of this.live()) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (!o.hit.includes(p.id) && Math.abs(d - o.r) < 0.75) { if (p.y < (o.y || 0) + 0.45 && zoneOf(p.x, p.z, p.y) === zoneOf(o.x, o.z, o.y || 0)) this.hurt(p, o.dmg, o.x, o.z, 'slam'); o.hit.push(p.id); } } return o.r < o.max; });
-    this.drops = this.drops.filter(o => { for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7 && Math.abs(p.y - o.y) < 2.5) { this.power(p, o.k); return false; } return (o.t -= dt) > 0; });
+    const got = []; this.drops = this.drops.filter(o => { for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7 && Math.abs(p.y - o.y) < 2.5) { got.push([p, o.k]); return false; } return (o.t -= dt) > 0; });
+    for (const [p, k] of got) this.power(p, k);          // after the list is made: a nuke may leave a drop of its own
   }
 
   roster() { return { t: 'who', p: [...this.players.values()].map(p => [p.id, p.name, p.color]) }; }
