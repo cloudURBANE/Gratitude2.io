@@ -4,12 +4,11 @@ import os, sys, struct, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import kit, shell
-T0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); shell.build(); SHELL = len(PARTS)
-D = os.path.dirname(os.path.abspath(__file__)); ONLY = os.environ.get('ONLY')
+T0 = time.time(); D = os.path.dirname(os.path.abspath(__file__)); ONLY = os.environ.get('ONLY')
 MODS = [m for m in ('tower', 'lobby', 'basement', 'bowery', 'street', 'floor14', 'city') if os.path.exists(os.path.join(D, m + '.py'))]
-for m in MODS:
-    if ONLY and m not in ONLY.split(','): continue
-    t = time.time(); R.seed(m); __import__(m).build(); print(m, f'{time.time() - t:.1f}s', len(PARTS), 'parts')
+MODS = [__import__(m) for m in MODS if not ONLY or m in ONLY.split(',')]
+bpy.ops.wm.read_factory_settings(use_empty=True); shell.build({z for m in MODS for z in getattr(m, 'LIT', ())})        # LIT: the chunks a file brings its own lamps for
+for m in MODS: t = time.time(); R.seed(m.__name__); m.build(); print(m.__name__, f'{time.time() - t:.1f}s', len(PARTS), 'parts')
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 # drawable chunks. panes: glass one sees through. far: what is too far off to walk to. The rest are rooms (z0 to z6, z9, z10) and the open parts
 CH = ['tower', 'street', 'ave', 'lot', 'city', 'far', 'panes', 'z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6', 'z9', 'z10', 'car', 'stage'] + [f'door{i}' for i in range(16)]; MI = {m: i for i, m in enumerate(MATERIALS)}; POS, NOR, UV, SN, TI, MA, CK = [[] for _ in range(7)]; RV = [(CH.index(r[0]), np.array(r[1:4]), np.array(r[4:7])) for r in shell.ROOMS]; OPEN = {'z10', 'street', 'ave', 'lot', 'tower', 'city', 'far'}; LOOSE = ('door', 'car', 'stage', 'panes')
@@ -28,12 +27,15 @@ for o in PARTS:
         q = p.mean(1) + fn * .12
         for i, lo, hi in RV[::-1]: k = ((q > lo) & (q < hi)).all(1); ck[k] = i
         room = np.isin(ck, [i for i, c in enumerate(CH) if c[0] == 'z' and c != 'z10']); s = np.where(room[:, None], 0, s)          # it only snows in the open
+        mt[room & np.isin(mt, [MI['siding'], MI['block']]) & ~np.isin(ck, [CH.index('z3'), CH.index('z4')])] = MI['drywall']      # the inner face of an outside wall is plastered
     else: s = s * 0
     tt = np.array(np.broadcast_to(np.array(o['tint'][:], np.float32), (n, 3)))
     uv = uv / np.array([SCALE[MATERIALS[k]] for k in mt])[:, None, None]
     if me.uv_layers: uv = a(me.uv_layers[0].data, 'uv', 2)[lp]                                     # signs and pictures say themselves where they lie
     for L_, v in ((POS, p), (NOR, no), (UV, uv), (SN, s), (TI, tt), (MA, mt), (CK, ck)): L_.append(v)
 P, N_, U, S, TT, M_, C_ = [np.concatenate(v) for v in (POS, NOR, UV, SN, TI, MA, CK)]
+if os.environ.get('AREA'):                                                                 # AREA=x0,z0,x1,z1,y0,y1 in the game's metres: only what lies in there, for a quick look at one place
+    x0, z0, x1, z1, y0, y1 = map(float, os.environ['AREA'].split(',')); c = P.mean(1); k = (c[:, 0] > x0) & (c[:, 0] < x1) & (-c[:, 1] > z0) & (-c[:, 1] < z1) & (c[:, 2] > y0) & (c[:, 2] < y1); P, N_, U, S, TT, M_, C_ = [v[k] for v in (P, N_, U, S, TT, M_, C_)]; LAMPS[:] = [l for l in LAMPS if x0 - 12 < l['p'][0] < x1 + 12 and z0 - 12 < -l['p'][1] < z1 + 12 and y0 - 1 < l['p'][2] < y1 + 9]
 g = lambda v: np.stack([v[..., 0], v[..., 2], -v[..., 1]], -1)                          # to the game's axes
 hd = json.dumps(dict(n=len(P), chunks=CH, mats=MATERIALS, lamps=LAMPS)).encode(); hd += b' ' * (-len(hd) % 4)
 with open(out + '/zenith.tris', 'wb') as f:

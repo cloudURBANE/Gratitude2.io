@@ -12,18 +12,22 @@ def blur(a, r):
     f = np.fft.rfft2(a, axes=(0, 1)); y = np.fft.fftfreq(a.shape[0])[:, None]; x = np.fft.rfftfreq(a.shape[1])[None]; g = np.exp(-2 * (np.pi * r) ** 2 * (x * x + y * y)); return np.fft.irfft2(f * (g[..., None] if a.ndim == 3 else g), s=a.shape[:2], axes=(0, 1))
 def normal(h, k): return np.clip(.5 - np.stack([(np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k, -(np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k], -1), 0, 1)
 def main():
+    if 'signs' in sys.argv[1:]:                                                     # only the sign sheet, the rest as it is
+        import signs as s; p = OUT + 'albedo.webp'; a = Image.open(p).convert('RGB'); a.paste(s.sheet(S), (3 * S, 7 * S)); a.save(p, quality=84, method=4); return
     sheets = {}
     for k in ('albedo', 'nx', 'ny', 'rough', 'metal'):
         a = np.asarray(Image.open(A + k + '.webp').convert('RGB')).astype(np.float32) / 255; b = np.zeros((S * 8, S * 4, 3), np.float32); b[:a.shape[0]] = a; sheets[k] = b
     def put(l, d, n, r, m=0.): c = cell(l); sheets['albedo'][c] = np.clip(d, 0, 1); sheets['nx'][c] = n[..., :1]; sheets['ny'][c] = n[..., 1:2]; sheets['rough'][c] = np.asarray(r)[..., None] if np.ndim(r) == 2 else r; sheets['metal'][c] = m
     for l, (n, want, keep, con, tint) in LAY.items():
         d = load(n + '_d'); r = load(n + '_r'); g = d.mean(-1, keepdims=True); d = g + (d - g) * keep
-        if n in ('siding', 'metal', 'drywall', 'concrete'): d = d - blur(d, 60) + d.mean((0, 1))                    # big stains would show the repeat
-        mu = d.mean((0, 1)); d = (d / mu.mean() - 1) * con + 1; d = d * want * np.array(tint) * (.55 + .45 * r[..., :1]) / np.mean(.55 + .45 * r[..., 0]); put(l, d, load(n + '_n'), r[..., 1:2], .75 if n == 'steelplate' else 0.)
+        if n in ('siding', 'metal', 'drywall', 'concrete', 'snow'): d = d - blur(d, 60) + d.mean((0, 1))                    # big stains would show the repeat
+        if n == 'snow': d = np.maximum(d, np.percentile(d, 12))                                # no black twigs in the drifts
+        if n == 'drywall': d = d.mean((0, 1)) + (d - d.mean((0, 1))) * .3
+        mu = d.mean((0, 1)); d = (d / mu.mean() - 1) * con + 1; d = d * want * np.array(tint) * (.55 + .45 * r[..., :1]) / np.mean(.55 + .45 * r[..., 0]); nn = load(n + '_n'); nn = .5 + (nn - .5) * dict(drywall=.35, concrete=.7, metal=.6, snow=.8).get(n, 1); put(l, d, nn, r[..., 1:2], .75 if n == 'steelplate' else 0.)
     rng = np.random.default_rng(5)
     # a hung ceiling: mineral fibre tiles 60 cm wide in a white metal grid, four to a cell each way
     y, x = np.mgrid[0:S, 0:S]; q = S // 4; e = np.minimum(np.minimum(x % q, q - 1 - x % q), np.minimum(y % q, q - 1 - y % q)); pit = blur(rng.random((S, S)), .8); pit = np.clip((pit - np.percentile(pit, 88)) / .06, 0, 1); worm = blur(rng.random((S, S)), 2.2); worm = np.clip((worm - np.percentile(worm, 90)) / .02, 0, 1); hole = np.maximum(pit * .8, worm * .5) * (e > 4)
-    age = np.repeat(np.repeat(rng.random((4, 4)), q, 0), q, 1); old = blur(rng.random((S, S)), 26); old = (old - old.min()) / np.ptp(old); a = (.80 - .30 * hole - .05 * age) * np.where(e < 4, 1.04, 1) * np.where(e == 4, .5, 1); d = a[..., None] * (1 - np.clip(old - .72, 0, 1)[..., None] * np.array([.5, .8, 1.4])); h = np.where(e < 4, 1., .55) - hole * .35; put(26, d, normal(blur(h, .6), 1.6), np.where(e < 4, .4, .92))
+    age = np.repeat(np.repeat(rng.random((4, 4)), q, 0), q, 1); old = blur(rng.random((S, S)), 26); old = (old - old.min()) / np.ptp(old); a = (.80 - .30 * hole - .05 * age) * np.where(e < 4, 1.04, 1) * np.where(e == 4, .5, 1); d = a[..., None] * (1 - np.clip(old - .84, 0, 1)[..., None] * np.array([.5, .8, 1.4])); h = np.where(e < 4, 1., .55) - hole * .35; put(26, d, normal(blur(h, .6), 1.6), np.where(e < 4, .4, .92))
     # terrazzo: marble chips in grey cement, ground flat, with thin brass strips
     P = rng.random((2600, 2)) * S; C = np.array([[.80, .77, .70], [.62, .58, .52], [.42, .38, .35], [.86, .84, .80], [.55, .42, .34], [.24, .23, .24]])[rng.choice(6, 2600, p=[.3, .22, .15, .16, .1, .07])]; from_ = np.stack([y, x], -1).reshape(-1, 2).astype(np.float32)
     try:
@@ -61,5 +65,5 @@ def sky():
     below = np.clip(-d[..., 1] * 12, 0, 1)[..., None]; c = c * (1 - below) + np.array([.03, .045, .075]) * below; c = np.sqrt(np.clip(c * 1.05, 0, 1)); Image.fromarray((c * 255 + rng.random(c.shape)).clip(0, 255).astype(np.uint8)).save(OUT + 'sky.webp', quality=88, method=6)
 if __name__ == '__main__':
     if 'sky' not in sys.argv[1:]: main()
-    if 'sheet' not in sys.argv[1:]: sky()
+    if not {'sheet', 'signs'} & set(sys.argv[1:]): sky()
     print({k: os.path.getsize(OUT + k) >> 10 for k in sorted(os.listdir(OUT))})

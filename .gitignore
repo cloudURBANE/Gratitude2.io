@@ -13,3 +13,4 @@ public/*.bin
 __pycache__/
 public/*.png
 public/*.jpg
+.zen/

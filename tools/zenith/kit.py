@@ -5,7 +5,7 @@ import os, sys, importlib.util
 _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/kit.py'); _s = importlib.util.spec_from_file_location('stonekit', _p); base = importlib.util.module_from_spec(_s); sys.modules['stonekit'] = base; _s.loader.exec_module(base)
 from stonekit import *
 # material: metres one scan covers. What each one looks like is tools/zenith/tex.py, how it takes light is MAT in tools/zenith.mjs
-SCALES = dict(concrete=3.2, block=2.4, siding=2.4, asphalt=5., snow=4., brick=2.2, metal=2., brownstone=3., carpet=2., tile=2., ceiling=2.4, sidewalk=3.6, gravel=2.6, drywall=3., terrazzo=2.2, floor=4., lino=2.4,
+SCALES = dict(concrete=3.2, block=2.4, siding=2.4, asphalt=5., snow=4., brick=2.2, metal=2., brownstone=3., carpet=2., tile=2., ceiling=2.4, sidewalk=3.6, gravel=2.6, drywall=3., terrazzo=1.1, floor=4., lino=2.4,
   plaster=3.2, wood=1.6, rust=2., cloth=.6, leather=.6, bone=.8, steel=.6, earth=2.6, iron=1.5, ice=2., lamp=1., glassdark=1.2, gloss=1., water=12., pane=1., sign=1., glow=1.)
 base.MATERIALS = MATERIALS = tuple(SCALES); base.SCALE.clear(); base.SCALE.update(SCALES)
 LOW, DEEP, HIGH, TOP = -4., -8.4, 36.2, 39.2                                   # the same heights as shared/zenith.js
@@ -23,6 +23,11 @@ def quad(M, w, h, m, uv=(0, 0, 1, 1), snow=0):
     me = bpy.data.meshes.new('q'); me.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [], [(0, 1, 2, 3)]); u = me.uv_layers.new(name='uv'); a, b, c, d = uv
     for i, q in enumerate(((a, d), (c, d), (c, b), (a, b))): u.data[i].uv = q
     me.update(); return add(me, m, M, snow)
+# The sign sheet is one 512 by 512 picture. Each file of the map has its own part of it and draws it in <file>_signs.py: draw(d, k, font), in pixels of the part times k
+PARTS_OF = dict(lobby=(0, 0, 256, 192), street=(256, 0, 256, 192), floor14=(0, 192, 192, 160), basement=(192, 192, 160, 160), bowery=(352, 192, 160, 160), tower=(0, 352, 256, 160), city=(256, 352, 256, 160))
+def sign(who, M, w, h, px, shine=0, snow=0):
+    """A picture from the sign sheet: px = x, y, width, height in pixels of who's own part. shine: how brightly it is lit from behind, 0 for paint and print, 1.4 to 2 for a light box."""
+    X, Y, _, _ = PARTS_OF[who]; x, y, a, b = px; was = NOW[1]; q = .4; paint(*((shine,) * 3 if shine else was)); o = quad(M, w, h, 'sign', ((X + x + q) / 512, (Y + y + q) / 512, (X + x + a - q) / 512, (Y + y + b - q) / 512), snow); paint(*was); return o
 def facing(p, ang=0, tilt=0):
     """A frame at p whose +z looks along the compass: ang 0 south, pi/2 east, pi north, -pi/2 west. tilt leans it back."""
     return Matrix.Translation(p) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(pi / 2 - tilt, 4, 'X')

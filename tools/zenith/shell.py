@@ -128,19 +128,17 @@ def edge():
     """What only stops bodies: the ends of the streets, and the sky over them."""
     b = lambda x0, y0, x1, y1, z0=-9., z1=30.: col(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), k='body')
     b(-31, 8, -30.4, 30, -1); b(-31, 29.3, 43, 29.9, -1); b(42.4, -33, 43, 30, -5); b(-29, -32.9, 43, -32.3, -4.4); b(-28.9, -33, -28.3, -8, -4.4); b(-30.4, 8.0, -22, 8.5, -1); b(-28.9, -8.6, -22, -8.1, -4.4)
-def build():
-    ground_floor(); low(); tunnels(); bowery(); streets(); top(); roof_(); edge(); lamps(); import doors; doors.build()
-def lamps():
-    """Enough light to work by. The files that furnish a room put their own lamps in and take the room off this list."""
-    zone('z0'); [tube((x, y, 3.32), 1.2, 0, WHITE, 2.2) for x in (-4.5, 1, 6.5) for y in (6, 1)]; [tube((x, -7, 3.32), 1.2, 0, WHITE, 2) for x in (-5, 1, 6.5)]
-    zone('z1'); [tube((x, y, 3.32), 1.2, 0, WHITE, 2) for x in (-18, -14, -10) for y in (5, 0, -5)]
-    zone('z2'); [tube((x, y, 3.32), 1.2, 0, WHITE, 2) for x in (12, 16.5) for y in (5, 0, -5)]
-    zone('z3'); [tube((x, y, LOW + 3.5), 1.2, 0, COOL, 2) for x in (7, 12, 17) for y in (4.5, -4.5)]
-    zone('z4'); [tube((x, y, LOW + 3.5), 1.2, 0, SODIUM, 1.6) for x in (-17, -10, -4) for y in (2.5, -4.5)]
-    zone('z5'); [light((x, y, DEEP + 2.6), WARM, 1.2) for x, y in ((-18.5, 5.5), (-18.5, -5.5), (-5.5, 0), (-10, 5.5), (-12, -5.5), (0, -5.5), (4.5, 0), (4.5, 5.4), (12, 5.5), (17.5, 0), (11, -5.5))]
-    zone('z6'); [light((x, y, DEEP + 2.8), WARM, 1.6) for x, y in ((-14, -14), (-14, -26), (-8, -20), (8, -14), (8, -27), (17, -28), (17, -14))]
-    zone('z9'); [light((x, y, HIGH + 2.3), WARM, 1.4) for x, y in ((-16, 5), (-5.5, 5), (5.5, 5), (16, 5), (-16, -5), (-7, -5), (7, -5), (15, -5), (-14, 0), (-2, 0), (10, 0))]
-    zone('z10'); [light((x, y, TOP + 3), COOL, 4) for x, y in ((-14, -4), (14, 4), (0, 4))]
-    for x in (-24, -8, 8, 24, 38):
-        for y in (12, 26): zone('street'); light((x, y + (1.5 if y < 20 else -1.5), 7.6), SODIUM, 12); halo((x, y + (1.5 if y < 20 else -1.5), 7.6), SODIUM, 2)
-    for x, y in ((-20, -12), (-4, -12), (12, -13), (-18, -28), (4, -29), (20, -28), (34, -20), (36, -6)): zone('lot'); light((x, y, LOW + 7), SODIUM, 11); halo((x, y, LOW + 7), SODIUM, 2)
+def build(lit=()):
+    ground_floor(); low(); tunnels(); bowery(); streets(); top(); roof_(); edge(); lamps(lit); import doors; doors.build()
+def lamps(lit=()):
+    """Enough light to work by. A file that furnishes a room names it in LIT and brings its own lamps instead."""
+    T = lambda xs, ys, z, c, w: [tube((x, y, z), 1.2, 0, c, w) for x in xs for y in ys]; B = lambda ps, z, c, w: [light((x, y, z), c, w) for x, y in ps]
+    for c, go in dict(
+        z0=lambda: (T((-4.5, 1, 6.5), (6, 1), 3.32, WHITE, 2.2), T((-5, 1, 6.5), (-7,), 3.32, WHITE, 2)), z1=lambda: T((-18, -14, -10), (5, 0, -5), 3.32, WHITE, 2), z2=lambda: T((12, 16.5), (5, 0, -5), 3.32, WHITE, 2),
+        z3=lambda: T((7, 12, 17), (4.5, -4.5), LOW + 3.5, COOL, 2), z4=lambda: T((-17, -10, -4), (2.5, -4.5), LOW + 3.5, SODIUM, 1.6),
+        z5=lambda: B(((-18.5, 5.5), (-18.5, -5.5), (-5.5, 0), (-10, 5.5), (-12, -5.5), (0, -5.5), (4.5, 0), (4.5, 5.4), (12, 5.5), (17.5, 0), (11, -5.5)), DEEP + 2.6, WARM, 1.2),
+        z6=lambda: B(((-14, -14), (-14, -26), (-8, -20), (8, -14), (8, -27), (17, -28), (17, -14)), DEEP + 2.8, WARM, 1.6),
+        z9=lambda: B(((-16, 5), (-5.5, 5), (5.5, 5), (16, 5), (-16, -5), (-7, -5), (7, -5), (15, -5), (-14, 0), (-2, 0), (10, 0)), HIGH + 2.3, WARM, 1.4), z10=lambda: B(((-14, -4), (14, 4), (0, 4)), TOP + 3, COOL, 4),
+        street=lambda: [(light((x, y, 7.6), SODIUM, 12), halo((x, y, 7.6), SODIUM, 2)) for x in (-24, -8, 8, 24, 38) for y in (13.5, 24.5)],
+        lot=lambda: [(light((x, y, LOW + 7), SODIUM, 11), halo((x, y, LOW + 7), SODIUM, 2)) for x, y in ((-20, -12), (-4, -12), (12, -13), (-18, -28), (4, -29), (20, -28), (34, -20), (36, -6))]).items():
+        if c not in lit: zone(c); go()
