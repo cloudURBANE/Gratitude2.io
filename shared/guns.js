@@ -13,6 +13,13 @@ export const GUNS = [
   G('magnum', 'Ronin 50', { dmg: 210, head: 2.4, gap: 0.36, mag: 6, reserve: 60, reload: 2.2, box: 3, auto: false, hip: 0.014, kick: [0.03, 0.006], range: 80, pierce: 2, adsT: 0.16 }),
   G('crossbow', 'Dragonfly', { dmg: 420, head: 1.5, gap: 0.9, mag: 3, reserve: 36, reload: 2.5, box: 2, auto: false, hip: 0.012, ads: 0, zoom: 0.6, kick: [0.016, 0.002], blast: 3.4, blastDmg: 520, range: 120 }),
   G('storm', 'Storm Caller', { dmg: 950, head: 1, gap: 0.75, mag: 12, reserve: 60, reload: 3, box: 1, auto: false, hip: 0.01, ads: 0, kick: [0.024, 0.004], chain: 5, range: 60, wonder: true }),
+  // New kinds go at the end: a gun is sent as its place in this list
+  G('ppsh', 'PPSh-41', { dmg: 30, gap: 0.06, mag: 71, reserve: 284, reload: 2.5, price: 1400, box: 3, hip: 0.024, ads: 0.0065, zoom: 0.78, kick: [0.0052, 0.0036], range: 30, move: 1.03, adsT: 0.17, pay: 0.7, cues: [0.22, 0.62, 0.86] }),
+  G('double', 'Voyageur', { dmg: 78, head: 1.4, gap: 0.26, mag: 2, reserve: 60, reload: 1.9, price: 900, box: 2, auto: false, pellets: 10, hip: 0.07, ads: 0.05, zoom: 0.85, kick: [0.052, 0.01], range: 14, cues: [0.14, 0.48, 0.84] }),
+  G('garand', 'M1 Garand', { dmg: 185, head: 2.3, gap: 0.17, mag: 8, reserve: 96, reload: 1.8, price: 1100, box: 3, auto: false, hip: 0.024, ads: 0.0008, zoom: 0.66, kick: [0.021, 0.0045], range: 110, pierce: 2, adsT: 0.2, cues: [0.2, 0.55, 0.82] }),
+  G('ak', 'AKM', { dmg: 64, gap: 0.1, mag: 30, reserve: 210, reload: 2.1, price: 1600, box: 3, hip: 0.024, ads: 0.0028, kick: [0.0092, 0.0044], range: 65, adsT: 0.2, cues: [0.2, 0.52, 0.84] }),
+  G('gale', 'November Gale', { dmg: 2600, head: 1, gap: 1.1, mag: 2, reserve: 16, reload: 2.8, box: 1, auto: false, hip: 0.01, ads: 0, zoom: 0.85, kick: [0.05, 0.006], range: 15, cone: 0.52, wonder: true }),
+  G('lodestone', 'Lodestone', { dmg: 700, head: 1, gap: 1.3, mag: 3, reserve: 18, reload: 3.1, box: 1, auto: false, hip: 0.008, ads: 0, zoom: 0.7, kick: [0.03, 0.004], range: 90, pull: 6.5, hold: 2.4, wonder: true }),
 ];
 export const GUN = Object.fromEntries(GUNS.map((g, i) => [g.id, i]));
 export const FORGE = { dmg: 2.3, mag: 1.5, reserve: 1.4, cost: 5000 };      // the Dragon Forge upgrade
