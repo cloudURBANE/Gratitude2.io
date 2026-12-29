@@ -6,7 +6,8 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 
 ## What is in it
 
-- **Ten guns:** G19 Switch (full auto), Talon AR, Longfang (sniper), Dustmaker (shotgun), Hailstorm (minigun), Mamba (SMG), Sandstorm (LMG), Ronin 50 (magnum), Dragonfly (exploding crossbow), Storm Caller (chain lightning).
+- **Sixteen guns:** G19 Switch (full auto), Talon AR, Longfang (sniper), Dustmaker (shotgun), Hailstorm (minigun), Mamba (SMG), Sandstorm (LMG), Ronin 50 (magnum), Dragonfly (exploding crossbow), PPSh-41, M1 Garand, AKM, Voyageur (double-barreled shotgun).
+- **Three wonder weapons**, only from the mystery box: Storm Caller (chain lightning), November Gale (a front of air that throws everything in front of you) and Lodestone (a lump of hot ore that drags them in and crushes them). Every gun has its own name once it is forged.
 - **Round 10:** everyone gets a Death Machine and the minigun turret on the tower switches on.
 - **Spend points on:** wall guns, the mystery box, three gates, four perk altars and the forge (double damage).
 - **Power-ups:** Max Ammo, Insta Kill, Double Points, Nuke, Death Machine.
@@ -18,6 +19,8 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 - **The bunker**, the original: `/`
 - **Frostbell**, an abandoned school in the mountains in deep winter: `/frostbell/`. The same game on another map: classrooms, library, dormitory, great hall, refectory, infirmary and bell tower on two floors, with a vault underneath. You fight indoors for nine rounds with the yard locked and only seen through the windows. In round 10 the great doors, the gate and the breach give way and the Elder Ice Dragon waits outside. After that dragons keep the yard, and every tenth round has a boss, the Elder and the Mega Dragon in turn. It needs internet and about 7 MB the first time.
 - **What each Frostbell room is remembered by:** the old wyrm's skeleton hung over the great hall, a young one over the classroom's lesson, two stone keepers in the chapel, the library's orrery, the frozen breath through the refectory wall, the great bow on the overlook, and a covered bridge over the yard from the library's upper floor to the ward, which can be bought open at either end. They are built in `tools/school/wonders.py`.
+- **Zenith City**, downtown Duluth, Minnesota, on the night after a snowstorm: `/zenith/`. The biggest map, on three levels round the Gateway Tower at Superior Street and Sixth Avenue West. High: the fourteenth floor and the roof. Main: the lobby, the community room, the beauty parlor, Superior Street and the avenue down the hill. Below: the garage and boiler room, the steam tunnels, and the buried saloon street of the old Bowery that the parking lot has sunk into. Turn on the power in the boiler room and the elevator runs to the fourteenth floor (250 points); from the roof the painters' stage goes down the outside wall. Dragons come from round 7, a boss every ten rounds, and the turret stands on an army truck across Superior Street. It needs internet the first time.
+- **What is real in Zenith City:** the tower, its two offset slabs, colors and lettering, the streets and what stands round them, the sinking lot over the old Bowery and the steam tunnels follow photographs and newspaper reports. The rooms inside, the tunnels' course and the cavern are made up.
 - **The wire** (Frostbell only): aim at a wall, beam or ceiling and hold the button to be pulled there; let go to keep your speed. It cannot pass through a wall or a shut door.
 
 ## Controls
@@ -42,8 +45,10 @@ Pause has three ways to shoot (Easy, Standard, Pro), a left-handed layout and "M
 - `shared/` is the game itself (rules, map, guns). The same code runs on the server and, for solo, in the browser.
 - `worker/` is one Cloudflare Worker. Each room is a Durable Object running the match 20 times a second. It fits the free plan.
 - `client/` is the renderer and controls: three.js with its own shaders. Materials are photo scans in texture arrays, bounce light is path traced ahead of time into a small 3D grid, and bodies are posed by code, not canned clips. It lowers sharpness and then lighting by itself when a phone struggles.
-- Frostbell is the same client and the same rules built a second time with `shared/school.js` (its rooms, doors, stairs, rounds) in place of `shared/world.js`, and `client/school.js` in place of `client/scenery.js`. Its files come from the KV store, and its rooms run in the `FrostRoom` object.
+- Frostbell is the same client and the same rules built a second time with `shared/school.js` (its rooms, doors, stairs, rounds) in place of `shared/world.js`, and `client/school.js` in place of `client/scenery.js`. Its files come from the KV store, and its rooms run in the `FrostRoom` object (Zenith City's in `ZenithRoom`).
 - `tools/school/` models that map in Blender's Python and `node tools/school.mjs` bakes it into `maps/frostbell/` (add `quick` to keep the last light, `solid` for the walls only). `node tools/tour.mjs out.png "x,y,z,yaw,pitch"` takes pictures of it in the real game.
+- Zenith City works the same way: `shared/zenith.js` (rooms, doors, the elevator and the stage), `client/zenith.js`, and one file for each part of the city in `tools/zenith/`. `node tools/zenith.mjs` bakes it into `maps/zenith/` (`draft` for a rough one in a minute), `tools/zenith/look.sh` bakes one place and takes pictures of it, `python3 tools/zenith/tex.py` makes its surfaces, signs and sky.
+- `node tools/guns.mjs` builds the guns again and puts them into every map.
 - `tools/bake.mjs` builds everything in `assets/` from the scans. You only need it to change the art.
 
 ```
