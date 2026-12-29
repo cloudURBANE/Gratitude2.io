@@ -19,9 +19,9 @@ export function clearance(x, z, r) {
 export const FOOT = 2.7, PADS = [];
 {
   const gap = (c, x, z) => { const dx = x - c.x, dz = z - c.z; return c.cyl ? Math.hypot(dx, dz) - c.r : Math.hypot(Math.max(0, Math.abs(dx * c.c - dz * c.s) - c.hx), Math.max(0, Math.abs(dx * c.s + dz * c.c) - c.hz)); }, all = [];
-  for (let x = -19; x < 35; x += 0.75) for (let z = -25; z < 25; z += 0.75) {
-    if (!walkable(x, z, 0) || !padAt(x, z)) continue; let room = 9; for (const c of colliders) if (c.y1 > 0.5) room = Math.min(room, gap(c, x, z) - (c.y1 > 2.2 ? 1.5 : 0)); if (room < FOOT) continue;
-    let high = false; for (let j = at(z - 2.5); j <= at(z + 2.5); j++) for (let i = at(x - 2.5); i <= at(x + 2.5); i++) if (top[j * N + i] > 3) high = true; if (!high) all.push({ x, z, y: 0, r: room, zone: zoneOf(x, z, 0) });
+  for (let x = -28; x < 38; x += 0.75) for (let z = -25; z < 29; z += 0.75) {
+    const pad = padAt(x, z), y = pad === true ? 0 : pad; if (y === false || !walkable(x, z, y)) continue; let room = 9; for (const c of colliders) if (c.y1 > y + 0.5) room = Math.min(room, gap(c, x, z) - (c.y1 > y + 2.2 ? 1.5 : 0)); if (room < FOOT) continue;      // a map may say how high the ground is there
+    let high = false; for (let j = at(z - 2.5); j <= at(z + 2.5); j++) for (let i = at(x - 2.5); i <= at(x + 2.5); i++) if (top[j * N + i] > 3) high = true; if (!high) all.push({ x, z, y, r: room, zone: zoneOf(x, z, y) });
   }
   all.sort((a, b) => b.r - a.r); for (const p of all) if (PADS.every(q => Math.hypot(q.x - p.x, q.z - p.z) > 3.5)) PADS.push(p);
 }

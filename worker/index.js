@@ -1,11 +1,12 @@
-// One Worker serves the page, one Durable Object per room runs the match. The second map, the school at /frostbell/, comes from storage like the film,
-// and its rooms (/frost) run the same game on the school's walls (dist/school-sim.js).
+// One Worker serves the page, one Durable Object per room runs the match. The other maps, /frostbell/ and /zenith/, come from storage like the film,
+// and their rooms (/frost, /zen) run the same game on their own walls (dist/frostbell-sim.js, dist/zenith-sim.js).
 import { DurableObject } from 'cloudflare:workers';
 import { brotliDecompressSync } from 'node:zlib';
 import site, { BUILD, MEDIA } from '../dist/site.js';
 import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
 import { iceRoom } from '../shared/frost.js';
-import * as school from '../dist/school-sim.js';
+import * as school from '../dist/frostbell-sim.js';
+import * as city from '../dist/zenith-sim.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
@@ -30,7 +31,7 @@ function page(req, url, env) {
 
 // The film, the large icon, the link card and the files of the other maps: streamed straight from storage. Keys are hashes, so a new file can never be mixed up with an old one.
 async function media(req, url, env) {
-  if (url.pathname === '/frostbell') return Response.redirect(url.origin + '/frostbell/' + url.search, 307);
+  if (url.pathname === '/frostbell' || url.pathname === '/zenith') return Response.redirect(url.origin + url.pathname + '/' + url.search, 307);
   const f = MEDIA[url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname]; if (!f) return new Response('Not found', { status: 404 });
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
   const want = url.searchParams.get('v'); if (want && want !== f.tag) return new Response('Different version', { status: 409, headers: { 'Cache-Control': 'no-store' } });
@@ -57,7 +58,7 @@ async function who(url, env, rooms, at) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    const frost = url.pathname.startsWith('/frost/'), rooms = frost ? env.FROST : env.ROOM, path = frost ? url.pathname.slice(6) : url.pathname;
+    const at = /^\/(frost|zen)(?=\/)/.exec(url.pathname), rooms = !at ? env.ROOM : at[1] === 'zen' ? env.ZENITH : env.FROST, path = at ? url.pathname.slice(at[0].length) : url.pathname;
     if (path === '/who') return req.method === 'GET' ? who(url, env, rooms, url.pathname) : new Response('Method not allowed', { status: 405 });
     if (path !== '/ws') return page(req, url, env);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
@@ -93,7 +94,7 @@ export class GameRoom extends DurableObject {
   async fetch(req) {
     const q = new URL(req.url).searchParams, key = (q.get('key') || '').slice(0, 40);
     if (!this.loop && this.emptyAt && Date.now() - this.emptyAt > HOLD) { this.fresh(); this.forget(); }
-    this.game.ice = !(this instanceof FrostRoom) && iceRoom(q.get('room') || '');
+    this.game.ice = !(this instanceof FrostRoom || this instanceof ZenithRoom) && iceRoom(q.get('room') || '');
     // A phone coming back from the lock screen replaces its own old connection.
     if (key) for (const [id, s] of this.socks) if (s.key === key) this.drop(id, 'Reconnected elsewhere');
     const [client, ws] = Object.values(new WebSocketPair());
@@ -165,3 +166,4 @@ export class GameRoom extends DurableObject {
   }
 }
 export class FrostRoom extends GameRoom { get sim() { return school; } }
+export class ZenithRoom extends GameRoom { get sim() { return city; } }

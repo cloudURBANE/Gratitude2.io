@@ -1,0 +1,36 @@
+// Zenith City: every room on every level can be reached when its doors are open and not before, the rides carry people and nothing else, and rounds can be played out.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { bundle } from '../tools/maps.mjs';
+const dir = mkdtempSync(tmpdir() + '/zenith-'); await bundle('shared/all.js', dir + '/sim.mjs', 'zenith'); const G = await import(dir + '/sim.mjs');
+const W = G.world, { Game, TICK, KINDS } = G.sim, { PADS, PERCHES, clearance } = G.sky, ALL = (1 << W.DOORS.length) - 1, UP = [W.FLOOR14, W.ROOF];
+const near = (o, f = o.f || 0) => { for (let r = 0; r < 3; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const n = W.cellOf(o.x + i, o.z + j, f + 0.3); if (n >= 0 && Math.abs(W.paths().walk[n] - f) < 0.5 && (o.zone === undefined || W.zoneOf(...W.cellPos(n), f) === o.zone)) return { x: W.cellPos(n)[0], z: W.cellPos(n)[1], y: W.paths().walk[n] }; } return null; };
+const reach = (from, to, open) => { const f = W.flow(W.newField(), [to], W.solids(open, -1)); return f[W.cellOf(from.x, from.z, from.y)] < 1e8; };
+const PLACES = [...W.WALLBUYS, ...W.SHRINES, ...W.BOXES, { ...W.FORGE_AT, zone: W.BOWERY }, { x: W.TURRET_AT.x, z: W.TURRET_AT.z + 3, f: 0, zone: W.STREET }, ...W.BURROWS.map(b => ({ zone: b[0], x: b[1], z: b[2], f: b[3] })), ...W.WINDOWS.map(w => ({ zone: w.zone, x: w.inn[0], z: w.inn[1], f: w.f }))];
+// Below the tower one walks; the top is only reached by the lift, so there everything is measured from the lift's door
+const HUB = { x: -1.5, y: W.HIGH, z: 0.5 }, home = z => UP.includes(z) ? HUB : W.SPAWN;
+
+test('everything you can use or meet is in the room it says, and can be walked to and back once the doors are open', () => {
+  for (const p of PLACES) { const q = near(p); assert.ok(q, `no floor at ${JSON.stringify(p)}`); assert.equal(W.zoneOf(q.x, q.z, q.y), p.zone, JSON.stringify(p)); assert.ok(reach(home(p.zone), q, ALL), `cannot get to ${JSON.stringify(p)}`); assert.ok(reach(q, home(p.zone), ALL), `cannot get back from ${JSON.stringify(p)}`); }
+});
+test('shut doors really shut: a room opens only by way of open doors, for feet as well as on paper', () => {
+  for (let open = 0; open < 4096; open += 29) for (const p of PLACES) if (!UP.includes(p.zone)) { const q = near(p); assert.ok(q, JSON.stringify(p)); assert.equal(reach(W.SPAWN, q, open), W.zoneOpen(p.zone, open), `${open.toString(2)} zone ${p.zone} ${JSON.stringify(p)}`); }
+  assert.ok(!W.zoneOpen(W.FLOOR14, 0xfff) && W.zoneOpen(W.FLOOR14, 1 << W.SWITCH) && !reach(W.SPAWN, HUB, ALL), 'only the lift goes up');
+});
+test('every door joins the two rooms it names', () => { for (const d of W.DOORS) if (d.gate === undefined && !d.sw) { const s = [-1, 1].map(k => near({ x: d.x + (d.axis === 'z' ? k * 1.6 : 0), z: d.z + (d.axis === 'x' ? k * 1.6 : 0) }, d.f)); assert.ok(s[0] && s[1], d.name); const z = s.map(q => W.zoneOf(q.x, q.z, q.y)); assert.ok(z.some(q => d.zones.includes(q)), `${d.name} ${z}`); } });
+test('dragons have room: pads and perches are clear and under open sky', () => {
+  for (const z of [W.STREET, W.LOT]) assert.ok(PADS.filter(p => p.zone === z).length >= 3, `${PADS.filter(p => p.zone === z).length} pads in ${z}`); for (const p of [...PADS, ...PERCHES]) assert.ok(W.outside(p.x, p.z, p.y) && W.zoneOf(p.x, p.z, p.y) === p.zone); for (const p of PERCHES) assert.ok(W.walkable(p.x, p.z, p.y)); assert.ok(clearance(0, 0, 5) > 38 && clearance(-10, -20, 4) < 20);
+});
+test('nobody can stand in a wall or leave the city', () => {
+  const r = W.rng(9), mask = W.solids(ALL & ~W.GATES, 0), P = W.paths(); for (let i = 0; i < 5000; i++) { const n = r() * P.count | 0, b = { y: P.walk[n] }; [b.x, b.z] = W.cellPos(n); const y0 = b.y, a = r() * 6.28; for (let k = 0; k < 160; k++) { b.x += Math.cos(a) * 0.19; b.z += Math.sin(a) * 0.19; W.pushOut(b, mask); b.y = Math.max(W.ground(b.x, b.z, b.y, mask), b.y - 0.4); } assert.ok(b.x > -31 && b.x < 43 && b.z > -30 && b.z < 33 && b.y > -8.7, `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}`); if (y0 > 30) assert.ok(b.y > 30, `fell from the tower at ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); }
+});
+function play(seed, wave, open, spot, secs) {
+  const g = new Game(W.rng(seed)), p = g.addPlayer(1, 'A', 0); g.wave = wave - 1; g.open = open; g.timer = 0.1; const trace = { dragons: 0, near: 0, g };
+  for (let t = 0; t < secs; t += TICK) { Object.assign(p, { x: spot.x, y: spot.y, z: spot.z, hp: 100, down: 0, seen: g.time }); g.step(TICK); for (const e of g.enemies) { assert.ok(Number.isFinite(e.x + e.y + e.z)); if (KINDS.indexOf(e.k) >= 4) { trace.dragons++; assert.ok(e.y > -4, 'dragon under the ground'); continue; } assert.ok(e.y > -8.7 && e.y < 40.5, `${e.k} at height ${e.y}`); if (Math.hypot(e.x - p.x, e.z - p.z) < 2 && Math.abs(e.y - p.y) < 2) trace.near++; } if (g.time % 3 < TICK) for (const e of [...g.enemies]) if (Math.hypot(e.x - p.x, e.z - p.z) < 3 && Math.abs(e.y - p.y) < 2) g.kill(e, p, 0, 0); }
+  return trace;
+}
+const HERE = { lobby: [1, -4, 0], community: [-14, 2, 0], salon: [15, 2, 0], garage: [12, 2, W.LOW], boiler: [-14, 0, W.LOW], tunnel: [4.5, 0, W.DEEP], bowery: [-5, 24, W.DEEP], street: [0, -18, 0], avenue: [30, -4, 0], lot: [-8, 20, W.LOW], 'the fourteenth floor': [-6, 0, W.HIGH], roof: [-14, -3, W.TOP] };
+for (const [name, [x, z, y]] of Object.entries(HERE)) test(`the dead reach you in the ${name}`, () => { const q = near({ x, z, f: y }); assert.ok(q, 'a place to stand'); const t = play(3, 6, ALL & ~W.GATES, q, 75); assert.ok(t.near > 20, `only ${t.near} close`); });
+test('dragons come over the street and the lot, and a boss lands', () => { for (const s of [{ x: 0, y: 0, z: -18 }, { x: -8, y: W.LOW, z: 20 }]) { const t = play(5, 10, ALL & ~W.GATES, s, 60); assert.ok(t.dragons > 200); } });

@@ -9,7 +9,7 @@ export class Online {
     this.beat = setInterval(() => { this.check(); this.send(['ping', performance.now() | 0]); }, 2000);
   }
   connect() {
-    clearTimeout(this.timer); const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${__SCHOOL__ ? '/frost' : ''}/ws?${this.q}`);
+    clearTimeout(this.timer); const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${__AT__}/ws?${this.q}`);
     const slow = setTimeout(() => { if (ws.readyState === 0) this.lost(ws); }, 7000);
     ws.onopen = () => { clearTimeout(slow); if (ws !== this.ws) { ws.close(); return; } this.open = true; this.heard = performance.now(); };
     ws.onmessage = e => { if (this.done || ws !== this.ws) return; this.heard = performance.now(); let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'pong') this.ping = performance.now() - m.c; else { if (m.t === 'full') this.done = true; else if (m.t === 'hi') this.tries = 0; this.on(m); } };

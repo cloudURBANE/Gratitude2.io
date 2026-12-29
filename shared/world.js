@@ -185,3 +185,5 @@ export const PERCHES = [{ x: 0, z: -9, y: 11, zone: 1 }, { x: 25.5, z: -9, y: 4.
 export const HOLE = { x: 4, z: 16.1, y: 0, zone: 0 };
 export const PLAY = { x: 0, z: 0 };                                                           // where dragons circle while nobody stands
 export const orbitIn = (x, z) => [clamp(x, -48, 48), clamp(z, -48, 48)];
+
+export const RIDES = [], GATES = 0, LOWEST = -8;      // nothing carries people here

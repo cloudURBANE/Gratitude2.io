@@ -4,7 +4,7 @@ import { me, opt } from './state.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), PALM = 62;
 const RUN = 1.45, HOLD = 0.5;                                // a run starts at the arrows, well past a full-speed walk; held at the very top for half a second it keeps going without the thumb
 const PAD = { 0: 'jump', 1: 'blade', 2: 'use', 3: 'swap', 5: 'blade', 6: 'aim', 7: 'fire', 11: 'blade', 12: 'use' };      // Xbox names: A jump, B katana, X use or reload, Y swap, right bumper katana, triggers aim and fire, press the left stick to run
-if (__SCHOOL__) PAD[4] = 'wire';                             // the school has the wire on the left bumper and on E
+if (__WIRE__) PAD[4] = 'wire';                             // the school has the wire on the left bumper and on E
 export class Input {
   constructor(layer, onFirstTouch) {
     this.move = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.held = {}; this.pressed = {}; this.keys = {}; this.touch = matchMedia('(pointer: coarse)').matches; this.enabled = false; this.sprint = this.lock = this.pad = false; this.stuck = 0; this.was = {};
@@ -32,7 +32,7 @@ export class Input {
   key(c, v) {
     this.keys[c] = v; const k = this.keys;
     this.move.x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0); this.move.y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); this.keySprint = !!(k.ShiftLeft || k.ShiftRight);
-    const map = { Space: 'jump', KeyR: 'reload', KeyQ: 'swap', ...(__SCHOOL__ ? { KeyE: 'wire' } : {}), KeyF: 'use', KeyV: 'blade', Escape: 'menu' }; if (map[c]) this.set(map[c], v); if (v && (c === 'Digit1' || c === 'Digit2')) this.pressed['gun' + c[5]] = true;
+    const map = { Space: 'jump', KeyR: 'reload', KeyQ: 'swap', ...(__WIRE__ ? { KeyE: 'wire' } : {}), KeyF: 'use', KeyV: 'blade', Escape: 'menu' }; if (map[c]) this.set(map[c], v); if (v && (c === 'Digit1' || c === 'Digit2')) this.pressed['gun' + c[5]] = true;
   }
   // Safari sometimes forgets to say that a finger left (screen edge, system gestures, calls). Every event lists who is really there.
   sweep(e) { for (const id of this.fingers.keys()) { let on = false; for (const t of e.touches) if (t.identifier === id) on = true; if (!on) this.up(id); } }

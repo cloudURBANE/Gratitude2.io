@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from '../node_modules/meshoptimizer/meshopt_decoder_reference.js';   // plain JavaScript: works where WebAssembly is blocked
 
 THREE.ColorManagement.enabled = false;
-const LAYERS = 24, COLS = 4, CELL = 512;
+const LAYERS = __ZENITH__ ? 32 : 24, COLS = 4, CELL = 512;
 export const A = { mesh: {}, meta: null };
 const inline = () => window.ASSETS;                          // the single-file build carries its assets with it
 // One download. Gives up when nothing has arrived for a while, not when it is merely slow.
@@ -28,12 +28,13 @@ const pixels = (im, x, y, w, h, W = w, H = h) => { const c = pixels.c ||= docume
 const rest = () => new Promise(r => setTimeout(r));
 
 export async function load(progress, size, upload) {
-  let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (9 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky', ...(__SCHOOL__ ? [] : ['ground'])].map(s => s + '.webp');
+  let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (9 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky', ...(__ZENITH__ ? ['lightmap'] : __SCHOOL__ ? [] : ['ground'])].map(s => s + '.webp');
   const [bin, ...files] = await Promise.all(['world.bin', ...names].map(q => bytes(q, step)));
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {
     const g = new THREE.BufferGeometry(), get = (k, st) => { const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, new Uint8Array(bin, body + h[k][0], h[k][1])); return o.buffer; };
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(get('U', 4)), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
+    if (h.L) g.setAttribute('aLm', new THREE.BufferAttribute(new Uint16Array(get('L', 4)), 2, true));
     if (h.B) { g.setAttribute('aB', new THREE.BufferAttribute(new Uint8Array(get('B', 4)), 4, false)); g.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(get('W', 4)), 4, true)); }
     const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...h.c), h.r || h.s * 1.74); g.fit = new THREE.Vector4(...h.c, h.s); g.us = h.us; if (h.b) g.boundingBox = new THREE.Box3(new THREE.Vector3(...h.b), new THREE.Vector3(...h.b.slice(3))); A.mesh[name] = g;
@@ -61,21 +62,22 @@ export async function load(progress, size, upload) {
   const vol = d => { const t = new THREE.Data3DTexture(d, V.nx, V.nz, V.ny); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uVol.value = vol(a); U.uDir.value = vol(b); A.vol = a;
   U.uVo.value.set(V.x0 - V.step / 2, V.z0 - V.step / 2, V.y0 - V.stepY / 2); U.uVs.value.set(1 / (V.nx * V.step), 1 / (V.nz * V.step), 1 / (V.ny * V.stepY)); U.uSun.value.set(...M.sun); U.uSunC.value.set(...M.sunc);
   lm.close(); pixels.c.width = pixels.c.height = 0; pixels.c = null; const im = await image(files[6]), sc = document.createElement('canvas'); sc.width = im.width; sc.height = im.height; sc.getContext('2d').drawImage(im, 0, 0); im.close(); const sky = new THREE.CanvasTexture(sc); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.needsUpdate = true; sky.onUpdate = () => { sc.width = sc.height = 0; }; U.uSky.value = sky; A.light = V;
+  if (__ZENITH__) { const lm = await image(files[7]), k = size < 384 ? 0.5 : 1, c = document.createElement('canvas'); c.width = lm.width * k; c.height = lm.height * k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(lm, 0, 0, c.width, c.height); lm.close(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.onUpdate = () => { c.width = c.height = 0; }; U.uLm.value = t; }
   if (__SCHOOL__) return; const gm = await image(files[7]), gr = document.createElement('canvas'); gr.width = gm.width; gr.height = gm.height; gr.getContext('2d').drawImage(gm, 0, 0); gm.close(); const mk = new THREE.CanvasTexture(gr); mk.flipY = false; mk.premultiplyAlpha = false; mk.onUpdate = () => { gr.width = gr.height = 0; }; U.uMask.value = mk;
 }
 // Average light at a spot, used for eye adaptation and dust colour
-export function lightAt(x, y, z) { const V = A.light, i = Math.round((x - V.x0) / V.step), j = Math.round((z - V.z0) / V.step), k = Math.min(V.ny - 1, Math.max(0, Math.round((y - V.y0) / V.stepY))); if (i < 0 || j < 0 || i >= V.nx || j >= V.nz) return [0.4, 0.35, 0.3]; const q = (i + V.nx * (j + V.nz * k)) * 4; return [0, 1, 2].map(m => (A.vol[q + m] / 255) ** 2 * V.max); }
+export function lightAt(x, y, z) { const V = A.light; if (V.fold) y = y > V.fold[0] ? y - V.fold[1] : Math.min(y, V.fold[2]); const i = Math.round((x - V.x0) / V.step), j = Math.round((z - V.z0) / V.step), k = Math.min(V.ny - 1, Math.max(0, Math.round((y - V.y0) / V.stepY))); if (i < 0 || j < 0 || i >= V.nx || j >= V.nz) return [0.4, 0.35, 0.3]; const q = (i + V.nx * (j + V.nz * k)) * 4; return [0, 1, 2].map(m => (A.vol[q + m] / 255) ** 2 * V.max); }
 
 const v3 = () => ({ value: new THREE.Vector3() });
 export const U = {
   uAlb: { value: null }, uNrm: { value: null }, uVol: { value: null }, uDir: { value: null }, uSky: { value: null }, uVo: v3(), uVs: v3(), uSun: v3(), uSunC: v3(), uEye: v3(), uT: { value: 0 }, uExp: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShD: { value: null }, uShDM: { value: new THREE.Matrix4() }, uFlash: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkyRot: { value: 0 },
-  uMask: { value: null }, uFine: { value: 1 }, uLamp: { value: new THREE.Vector4(-1.5, 2.5, 14.6, 0) },      // ground mask; fine detail on or off; the schoolroom lamp and how far it has flickered
+  uMask: { value: null }, uLm: { value: null }, uFine: { value: 1 }, uLamp: { value: new THREE.Vector4(-1.5, 2.5, 14.6, 0) },      // ground mask; fine detail on or off; the schoolroom lamp and how far it has flickered
 };
 const FOG = __SCHOOL__ ? `
 vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; return c*c*vec3(.98,1.,1.06); }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.058,.076,.112)+vec3(.05,.062,.08)*s*s+vec3(.12,.14,.17)*pow(s,9.); }
-vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-9.,0.)*.0085*exp(-max(uEye.y+r.y*d*.5,0.)*.03)); return mix(c,haze(r),f); }
+vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-9.,0.)*${__ZENITH__ ? '.0032' : '.0085'}*exp(-max(uEye.y+r.y*d*.5,0.)*.03)); return mix(c,haze(r),f); }
 ` : `
 vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; c*=c; float l=dot(c,vec3(.3,.59,.11)); return max(mix(vec3(l),c,1.12),0.)*vec3(1.04,.98,.93)*.92; }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.45,.43,.44)+vec3(.24,.12,.02)*s*s+vec3(.85,.52,.26)*pow(s,9.); }
@@ -86,6 +88,9 @@ vec3 film(vec3 c){ c=c*uExp*1.12; float p=max(c.r,max(c.g,c.b)); c=mix(c,vec3(p)
 vec2 skyUV(vec3 d){ return vec2(atan(d.z,d.x)*.1591549+uSkyRot, 1.-min(.998,acos(clamp(d.y,-1.,1.))/1.8151424)); }${FOG}`;
 const VERT = `
 attribute vec4 aCol; attribute float aAO;
+#ifdef LM
+attribute vec2 aLm; varying vec2 vLm;
+#endif
 #ifdef SCHOOL
 attribute float aSnow; varying float vS;
 #endif
@@ -101,6 +106,9 @@ void main(){
   vec3 p=position*uFit.w+uFit.xyz; vec3 n=normal;
 #ifdef SCHOOL
   vS=aSnow;
+#endif
+#ifdef LM
+  vLm=aLm;
 #endif
 #ifdef SKIN
   ivec3 b=ivec3(aB.xyz+.5); vec3 k=aW.xyz/(aW.x+aW.y+aW.z);
@@ -130,6 +138,9 @@ uniform sampler2DArray uAlb,uNrm; uniform sampler3D uVol,uDir; uniform sampler2D
 uniform vec3 uVo,uVs,uSun,uSunC,uEye; uniform vec4 uFlash; uniform vec2 uRes; uniform float uExp,uT,uSkyRot,uFine; uniform sampler2D uMask; uniform vec4 uLamp;
 #ifdef SCHOOL
 varying float vS;
+#endif
+#ifdef LM
+varying vec2 vLm; uniform sampler2D uLm;
 #endif
 varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,vFlag;
 #ifdef SKIN
@@ -242,7 +253,7 @@ void main(){
 #else
   vec3 wp=vW,nw=n,Vw=V,Nw=N;
 #endif
-  vec3 vq=(wp+Nw*.22-uVo.xzy)*uVs.xzy; vec3 L0=texture(uVol,vq.xzy).rgb; L0*=L0*5.;
+  vec3 vq=wp+Nw*.22; ${__ZENITH__ ? 'if(vq.y>FOLD.x) vq.y-=FOLD.y; else vq.y=min(vq.y,FOLD.z);' : ''} vq=(vq-uVo.xzy)*uVs.xzy; vec3 L0=texture(uVol,vq.xzy).rgb; L0*=L0*5.;
 #ifdef SCHOOL
   L0*=1.+.07*sin(uT*8.3+wp.x*.4)*sin(uT*5.1+wp.z*.5)*clamp((L0.r-L0.b)*3.,0.,1.); L0+=vec3(.016,.02,.027);      // flames are never quite still
 #else
@@ -268,6 +279,15 @@ void main(){
     sh*=ndl*smoothstep(-.1,.12,gn);
   }
   vec3 sun=uSunC*sh; amb*=ao*1.25;
+#ifdef LM
+  if(vLm.x>0.){ vec3 lm=texture(uLm,vLm).rgb; lm*=lm*5.;      // the sheet of baked light: what truly falls on this spot. Bumps are turned toward where it comes from
+#ifdef LOW
+    amb=lm;
+#else
+    amb=lm*clamp(max(.25,1.+1.6*dot(D,nw))/max(.25,1.+1.6*dot(D,Nw)),.45,1.9)*mix(1.,ao,.3); L0=mix(L0,lm,.35);
+#endif
+  }
+#endif
 #if defined(GUN)&&!defined(LOW)
   vec3 Lg=max(L0,(L0+.004)/(lum+.004)*.2/uExp);      // what is held catches the room's main light on its edges, however dark the corner
   vec3 kd=normalize(D+gr*vec3(-.35,.75,.35)); vec3 gh=normalize(Vw+kd); float gs=max(dot(nw,gh),0.), gd=gs*gs*(rough*rough*rough*rough-1.)+1.; vec3 glint=Lg*(min(rough*rough*rough*rough/(gd*gd),7.)*mix(vec3(.04),clamp(alb*2.6+.05,0.,.6),metal)*mix(.45,1.3,worn)*mirror*(.25+t.g*2.2)+pow(1.-max(dot(nw,Vw),0.),5.)*.16)*ao;
@@ -291,7 +311,9 @@ void main(){
   vec3 Hb=normalize(Vw+normalize(D+vec3(0.,.001,0.))); float hb=max(dot(nw,Hb),0.), db=hb*hb*(a2q-1.)+1.; c+=F0*L0*length(D)*min(a2q/(db*db),9.)*1.1*ao;      // glints from lamps and windows, out of the baked light's direction
 #endif
 #ifdef SCHOOL
-#if !defined(SKIN)&&!defined(GUN)
+#if !defined(SKIN)&&!defined(GUN)&&defined(ZENITH)
+  if(flag==3.) c=(vL<.5?vec3(2.4):t.rgb*t.rgb*2.6)*vTint.rgb*vTint.rgb;      // electric light: tubes, bulbs, lit signs and windows. It does not flicker
+#elif !defined(SKIN)&&!defined(GUN)
   if(flag==3.){ if(vL<.5){ c=vTint.rgb*vTint.rgb*(2.2+.5*sin(uT*9.+wp.x*3.)*sin(uT*6.+wp.z*2.)); float tm=max(vTint.r,max(vTint.g,vTint.b)), coal=smoothstep(.62,.72,1.-min(vTint.r,min(vTint.g,vTint.b))/tm); if(coal>0.){ vec3 h=vTint.rgb*vTint.rgb; h=pow(h/max(h.r,max(h.g,h.b)),vec3(1.5)); float cr=texture(uAlb,vec3(wp.xz*2.3+wp.y*1.9,2.)).g*.6+texture(uAlb,vec3(wp.zy*3.1+wp.x,0.)).g*.4, br=.6+.4*sin(uT*1.7+wp.x*9.+wp.z*7.), e=smoothstep(.44,.2,cr+N.y*.08); c=mix(c,vec3(.012)+h*(e*1.1*br/max(uExp,1.)+.05),coal); } } else {      // coals: ash crust, glowing in the cracks
       // flames; leaded panes with a lamp or the moon behind
     vec2 q=vec2(vUv.x+vUv.y*.62,vUv.x-vUv.y*.62)*6.5, e=abs(fract(q)-.5); float w=fwidth(q.x)+fwidth(q.y), lead=smoothstep(.45-w*.5,.47+w*.2,max(e.x,e.y))*smoothstep(1.2,.3,w), pn=hash(floor(q)), rim=t.g; c=(vL<1.5?mix(vec3(.8,.33,.08),vec3(1.35,.68,.22),pn):mix(vec3(.07,.115,.21),vec3(.17,.25,.41),pn))*(.75+rim*.8)*(1.-lead*.93); } }
@@ -328,7 +350,7 @@ export let LOW = false; const lib = []; export function setLow(v) { if (LOW === 
 // three declares `normal` as vec3, so occlusion travels as its own view of the same bytes
 export function geo(name) { const g = A.mesh[name]; if (!g.attributes.aAO) { const src = g.attributes.normal, ib = new THREE.InterleavedBuffer(src.array, 4), pb = new THREE.InterleavedBuffer(g.attributes.position.array, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aAO', new THREE.InterleavedBufferAttribute(ib, 1, 3, true)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(pb, 3, 0, true)); if (__SCHOOL__) g.setAttribute('aSnow', new THREE.InterleavedBufferAttribute(pb, 1, 3, true)); } return g; }
 export function material(name, defines = {}, extra = {}, depth = false) {
-  const g = A.mesh[name], m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: depth ? DEPTH : FRAG, defines: { ...defines, ...(__SCHOOL__ ? { SCHOOL: '' } : {}), ...(LOW ? { LOW: '' } : {}) }, uniforms: { ...U, uFit: { value: g.fit }, uUS: { value: g.us }, ...extra } }); if (!depth) lib.push(m); return m;
+  const g = A.mesh[name], m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: depth ? DEPTH : FRAG, defines: { ...defines, ...(__SCHOOL__ ? { SCHOOL: '' } : {}), ...(__ZENITH__ ? { ZENITH: '', FOLD: `vec3(${(A.light.fold || [999, 0, 999]).map(v => v.toFixed(2))})` } : {}), ...(g.attributes.aLm ? { LM: '' } : {}), ...(LOW ? { LOW: '' } : {}) }, uniforms: { ...U, uFit: { value: g.fit }, uUS: { value: g.us }, ...extra } }); if (!depth) lib.push(m); return m;
 }
 export const mesh = (name, defines, extra) => { const m = new THREE.Mesh(geo(name), material(name, defines, extra)); return m; };
 export const fixed = m => { m.updateMatrix(); m.matrixAutoUpdate = false; return m; };

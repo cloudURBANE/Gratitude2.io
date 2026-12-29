@@ -1,7 +1,8 @@
 // The referee. Runs inside the Cloudflare Durable Object for multiplayer and
 // inside the browser for solo. Owns rounds, enemies, points, purchases and damage.
 // Phones own their own movement and aim, which is what makes shooting feel instant.
-import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf, solids, roundOf, START, dropTop, outside, orbitIn, PLAY, LEVELS } from './world.js';
+import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf, solids, roundOf, START, dropTop, outside, orbitIn, PLAY, LEVELS, RIDES, GATES } from './world.js';
+import { rideY, aboard, gateOf } from './rides.js';
 import { clearance, lane, PADS, PERCHES, HOLE } from './sky.js';
 import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 import * as frost from './frost.js';
@@ -49,16 +50,16 @@ export class Game {
   reset(wait) {
     Object.assign(this, {
       enemies: [], shots: [], zones: [], rings: [], drops: [], queue: [], wave: 0, phase: 'wait', timer: wait, spawnT: 0, flowT: 0, dropsLeft: 0, bots: false,
-      open: 0, boards: WINDOWS.map(() => BOARDS), box: { at: this.rand() < 0.5 ? 0 : 1, st: 0, t: 0, gun: 0, pid: 0, uses: 0 }, turret: { on: false, pid: 0, ammo: 10 }, insta: 0, double: 0, boards$: new Map(),
+      open: 0, boards: WINDOWS.map(() => BOARDS), box: { at: this.rand() < 0.5 ? 0 : 1, st: 0, t: 0, gun: 0, pid: 0, uses: 0 }, turret: { on: false, pid: 0, ammo: 10 }, insta: 0, double: 0, boards$: new Map(), rides: RIDES.map(() => ({ end: 0, t: 0 })),
     });
     for (const p of this.players.values()) this.fresh(p);
   }
   fresh(p) { Object.assign(p, { hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
   // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
-  save() { return { v: SAVE, wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
+  save() { return { v: SAVE, wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open & ~GATES, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
   restore(s) {
     if (s?.v !== SAVE || !(s.wave > 0)) return false;
-    this.reset(8); if (s.ice) this.ice = true; this.wave = Math.min(999, s.wave | 0); this.open = s.open & ALL | roundOf(this.wave, 1, this.ice).open; this.box.at = clamp(s.box | 0, 0, BOXES.length - 1); this.turret.on = this.wave >= 10; return true;
+    this.reset(8); if (s.ice) this.ice = true; this.wave = Math.min(999, s.wave | 0); this.open = s.open & ALL & ~GATES | roundOf(this.wave, 1, this.ice).open; this.box.at = clamp(s.box | 0, 0, BOXES.length - 1); this.turret.on = this.wave >= 10; return true;
   }
   addPlayer(id, name, color, saved, easy) {
     const p = { id, name: cleanName(name), color: num(color | 0, 0, 7), x: SPAWN.x, y: SPAWN.y || 0, z: SPAWN.z, yaw: SPAWN.yaw || 0, pitch: 0, fl: 0, shots: 0, seen: this.time, easy: !!easy };
@@ -164,7 +165,20 @@ export class Game {
     } else if (kind === 'board') {
       const w = WINDOWS[i]; if (!w || !near(p, { x: w.inn[0], z: w.inn[1], f: w.f }, 2.4) || this.boards[i] >= BOARDS || (p.boardT || 0) > this.time) return; if (this.enemies.some(e => e.win === i && e.mode === 'climb')) return;
       p.boardT = this.time + 0.45; this.boards[i]++; const n = this.boards$.get(p.id) || 0; if (n < 8) { this.boards$.set(p.id, n + 1); this.earn(p, PTS.board); } this.ev('W+', i, this.boards[i], p.id);
+    } else if (kind === 'ride') {
+      const q = RIDES[i], r = this.rides[i]; if (!q || r.t > 0) return; if (!(this.open >> q.on & 1)) return no('power');
+      if (aboard(i, p, q.from[r.end])) { if (pay(q.cost, 'ride')) this.depart(i, p.id); } else if (q.call.some(([x, z], k) => k !== r.end && near(p, { x, z, f: q.from[k] }, 2.6))) this.depart(i, 0);      // sending for it is free
     } else if (kind === 'turret') { const T = this.turret; if (T.pid === p.id) T.pid = 0; else if (T.on && !T.pid && Math.hypot(p.x - TURRET_AT.x, p.z - TURRET_AT.z) < 2.6 && Math.abs(p.y - TURRET_AT.y) < 1.5) T.pid = p.id; }
+  }
+  // Rides: its doors stand open only where it stands still. Whatever is in a closed car goes along, friend or not.
+  depart(i, pid) { const r = this.rides[i]; r.t = 1e-3; this.gates(); this.ev('r', i, r.end, pid); }
+  gates() { let o = this.open & ~GATES; this.rides.forEach((r, i) => { const g = gateOf(DOORS, i, r.end); if (g >= 0 && !r.t && o >> RIDES[i].on & 1) o |= 1 << g; }); if (o !== this.open) { this.open = o; this.flowT = 0; } }
+  stepRides(dt) {
+    this.rides.forEach((r, i) => {
+      if (!r.t) return; const q = RIDES[i], was = r.t; r.t += dt;
+      if (q.closed && was <= q.time / 2 && r.t > q.time / 2) for (const e of this.enemies) if (!isDragon(e.k) && aboard(i, e, q.from[r.end])) e.y += q.from[1 - r.end] - q.from[r.end];
+      if (r.t >= q.time) { r.t = 0; r.end = 1 - r.end; this.ev('r', i, r.end, -1); }
+    }); this.gates();
   }
   give(p, g, slot) { if (p.guns.some(q => q.g === g)) return this.ev('M', p.id, g); const fresh = { g, up: 0 }, k = p.guns.findIndex(q => q.g === slot); if (p.guns.length < 2) p.guns.push(fresh); else p.guns[k < 0 ? 0 : k] = fresh; this.ev('Y', p.id, g); }
 
@@ -249,6 +263,7 @@ export class Game {
       }
       if (!this.queue.length && !this.enemies.length) { this.phase = 'wait'; this.timer = 9; this.ev('C', this.wave); for (const p of this.players.values()) { p.pts += PTS.round; if (p.down) this.raise(p, 1); } }
     }
+    if (RIDES.length) this.stepRides(dt);
     if ((this.flowT -= dt) <= 0) { this.flowT = 0.25; flow(this.field, this.live(), this.mask); }
     for (const e of [...this.enemies]) { const p = this.target(e); if (isDragon(e.k)) this.stepDragon(e, p, dt); else this.stepWalker(e, p, dt); }
     this.stepHazards(dt);
@@ -291,6 +306,7 @@ export class Game {
     // Wedged somewhere it cannot get out of? Dig down and come up nearer, so a round can always be finished.
     if (d < 3.2 || Math.hypot(e.x - e.px, e.z - e.pz) > 1.2) { e.px = e.x; e.pz = e.z; e.still = 0; } else if ((e.still += dt) > 9) { this.place(e); return; }
     let dir = d < 9 && up < 1.2 && (!LEVELS || ground(e.x + dx / d * 0.9, e.z + dz / d * 0.9, e.y, this.mask) > e.y - 1.2) && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.mask) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
+    if (RIDES.length) { if (dir) e.lost = 0; else if ((e.lost = (e.lost || 0) + dt) > 2.5) { e.lost = 0; this.place(e); return; } }      // they took the lift: come up where they are now
     if (!dir) dir = [dx / d, dz / d]; e.leap = !!dir[2];
     this.advance(e, dir[0], dir[1], d < 1.1 && up < 2.6 ? 0 : e.top, dt);
   }
@@ -333,7 +349,7 @@ export class Game {
     } else {
       pad = e.pad; const floor = pad.y + 0.75 * z, away = Math.hypot(pad.x - e.x, pad.z - e.z); tx = pad.x; tz = pad.z;
       if (e.n === 0) { ty = Math.max(high, pad.y + 8 * z); pad = null; if (away < 9) { hover = true; speed = 6; } if (away < 0.7) { e.n = 1; this.ev('Z', tx, e.pad.y, tz, 2.4 * z, Math.min(3, (e.y - floor) / 6.5)); } else if (e.t <= 0) this.rest(e, 0.4); }      // over the pad first, and everyone under it is warned
-      else if (e.n < 4) { hover = true; ty = floor; e.st = e.n > 1 ? ST.stand : ST.land; if (e.n === 1 && e.y - floor < 0.12) { e.n = 2; e.t = 0.95; } else if (e.n === 2 && e.t <= 0) { e.n = 3; e.t = big ? 1.8 : 3; const r = big ? 24 : 15; this.rings.push({ x: e.x, z: e.z, r: 1, max: r, hit: [], dmg: s.dmg }); this.ev('R', e.x, pad.y > 1 ? 0 : 0.05, e.z, r); } else if (e.n === 3 && e.t <= 0) e.n = 4; }
+      else if (e.n < 4) { hover = true; ty = floor; e.st = e.n > 1 ? ST.stand : ST.land; if (e.n === 1 && e.y - floor < 0.12) { e.n = 2; e.t = 0.95; } else if (e.n === 2 && e.t <= 0) { e.n = 3; e.t = big ? 1.8 : 3; const r = big ? 24 : 15; this.rings.push({ x: e.x, y: e.pad?.y || 0, z: e.z, r: 1, max: r, hit: [], dmg: s.dmg }); this.ev('R', e.x, pad.y > 1 ? 0 : 0.05, e.z, r); } else if (e.n === 3 && e.t <= 0) e.n = 4; }
       else { hover = true; e.st = ST.land; ty = pad.y + 14; if (e.y > high) this.rest(e); }
     }
     // How it moves: along its nose with wings spread, or beating on the spot
@@ -387,7 +403,7 @@ export class Game {
       this.ev('X', o.id, SHOT_KEYS.indexOf(o.k), o.x, o.y, o.z); return false;
     });
     this.zones = this.zones.filter(o => { if ((o.t -= dt) > 0) return true; for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < o.r && Math.abs(p.y - o.y) < 3.5) this.hurt(p, o.dmg, o.x, o.z, o.k || 'storm'); this.ev(o.k === 'ice' ? 'FS' : 'B', o.x, o.y, o.z); return false; });
-    this.rings = this.rings.filter(o => { o.r += 11 * dt; for (const p of this.live()) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (!o.hit.includes(p.id) && Math.abs(d - o.r) < 0.75) { if (p.y < 0.45 && zoneOf(p.x, p.z, p.y) === zoneOf(o.x, o.z, 0)) this.hurt(p, o.dmg, o.x, o.z, 'slam'); o.hit.push(p.id); } } return o.r < o.max; });
+    this.rings = this.rings.filter(o => { o.r += 11 * dt; for (const p of this.live()) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (!o.hit.includes(p.id) && Math.abs(d - o.r) < 0.75) { if (p.y < (o.y || 0) + 0.45 && zoneOf(p.x, p.z, p.y) === zoneOf(o.x, o.z, o.y || 0)) this.hurt(p, o.dmg, o.x, o.z, 'slam'); o.hit.push(p.id); } } return o.r < o.max; });
     this.drops = this.drops.filter(o => { for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7 && Math.abs(p.y - o.y) < 2.5) { this.power(p, o.k); return false; } return (o.t -= dt) > 0; });
   }
 
@@ -395,7 +411,7 @@ export class Game {
   snapshot(now) {
     const b = this.box, msg = {
       t: 's', T: Math.round(now), w: this.wave, ph: this.phase, tm: r2(Math.max(0, this.timer)), q: this.queue.length,
-      m: [this.open, this.boards.join(''), b.at, b.st, b.pid, b.gun, this.turret.on ? 1 : 0, this.turret.pid, Math.ceil(this.insta), Math.ceil(this.double)],
+      m: [this.open, this.boards.join(''), b.at, b.st, b.pid, b.gun, this.turret.on ? 1 : 0, this.turret.pid, Math.ceil(this.insta), Math.ceil(this.double), ...(RIDES.length ? [this.rides.map(r => [r.end, r2(r.t)])] : [])],
       p: [...this.players.values()].map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), p.fl, Math.ceil(p.hp), p.pts, p.kills, p.shots, r2(p.down), r2(p.rev), r2(p.death), p.away ? 1 : 0, p.lives, p.held, p.perks, p.guns.map(g => g.g * 2 + g.up), p.heads, ...(p.wire ? [p.wire] : [])]),
       e: this.enemies.map(e => [e.id, KINDS.indexOf(e.k), r2(e.x), r2(e.y), r2(e.z), r2(e.yaw), Math.ceil(e.hp / e.max * 100), e.st, ELEMENTS.indexOf(e.el)]),
       o: this.drops.map(o => [o.id, r2(o.x), r2(o.y), r2(o.z), o.k, Math.ceil(o.t)]), ev: this.events,

@@ -16,5 +16,5 @@ export function keep(changed) {
 let missed = 0;      // one lost request (a phone just unlocked, a lift) is not the end of the internet
 export async function peek(room) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 6000);
-  try { const q = await fetch((__SCHOOL__ ? '/frost/' : '') + 'who?room=' + room, { cache: 'no-store', signal: stop.signal }); const w = q.ok ? await q.json() : null; missed = 0; heard(w ? true : [400, 429, 503].includes(q.status)); return w; } catch { if (!document.hidden && (missed++ || !navigator.onLine)) heard(false); return null; } finally { clearTimeout(t); }
+  try { const q = await fetch((__AT__ && __AT__ + '/') + 'who?room=' + room, { cache: 'no-store', signal: stop.signal }); const w = q.ok ? await q.json() : null; missed = 0; heard(w ? true : [400, 429, 503].includes(q.status)); return w; } catch { if (!document.hidden && (missed++ || !navigator.onLine)) heard(false); return null; } finally { clearTimeout(t); }
 }

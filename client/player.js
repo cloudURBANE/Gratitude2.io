@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { me, gun, rec, look, fx, opt, held, has, fill, armed, KNIFE } from './state.js';
 import { GUNS, GUN, BLADE, magOf } from '../shared/guns.js';
 import { STAT, isHuge } from '../shared/sim.js';
-import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, outside, clamp, lerp, angDiff } from '../shared/world.js';
+import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, outside, clamp, lerp, angDiff, LOWEST, RIDES } from '../shared/world.js';
 import * as snd from './audio.js';
 import { pull } from './wire.js';
+import { stepRides } from './rides.js';
 
 export const aim = { id: 0, hot: false, clear: false, t: 0, slow: 1, auto: false, by: null, d: 0 };
 const fwd = new THREE.Vector3();
@@ -20,7 +21,7 @@ export function movePlayer(dt, inp, view) {
   me.run = clamp(me.run + (me.sprint ? dt / (wind ? 0.2 : 0.4) : -dt / 0.2), 0, 1);      // a run is built up and eased out of, never switched on
   let top = lerp(4.7, 7, me.run * me.run * (3 - 2 * me.run)) * (wind ? 1.13 : 1) * h.def.move; if (iy < -0.2) top *= 0.85; if (ads) top *= h.def.scope ? 0.45 : 0.62; if (me.slow) top *= 0.55;
   const s = Math.sin(me.yaw), c = Math.cos(me.yaw), wx = (ix * c - iy * s) * top, wz = (-ix * s - iy * c) * top;
-  const line = __SCHOOL__ && pull(dt, inp, dirFrom(me.pitch + rec.p, me.yaw + rec.y), gun.blade > 0.3);
+  const line = __WIRE__ && pull(dt, inp, dirFrom(me.pitch + rec.p, me.yaw + rec.y), gun.blade > 0.3);
   {                                                            // weight: quick to start, a beat to stop
     const moving = Math.hypot(wx, wz) > 0.1, rate = line ? 3 : me.air && Math.hypot(me.vx, me.vz) > 8 ? 5 : me.air ? 16 : moving ? 38 : 30, dvx = wx - me.vx, dvz = wz - me.vz, d = Math.hypot(dvx, dvz), k = d > 0 ? Math.min(1, rate * dt / d) : 0; me.vx += dvx * k; me.vz += dvz * k;
   }
@@ -39,11 +40,12 @@ export function movePlayer(dt, inp, view) {
   me.vy -= (line ? 9 : 20.5) * dt; const head = me.y + BODY_H; me.y += me.vy * dt; if (me.vy > 0) { const lid = ceiling(me.x, me.z, head - 0.05); if (me.y + BODY_H > lid) { me.y = lid - BODY_H; me.vy = 0; } }
   const g = ground(me.x, me.z, me.y - Math.min(0, me.vy * dt), me.mask);
   if (me.y <= g || (!me.air && me.vy <= 0 && me.y - g < 0.55)) { if (me.air && me.vy < -4) { me.land = Math.min(1, -me.vy / 12); snd.play('land'); } me.eyeOff += me.air ? Math.min(0, me.y - g - Math.min(0, me.vy * dt)) : me.y - g; me.y = g; me.vy = 0; me.air = false; me.jumps = 0; } else me.air = true;
+  if (RIDES.length) stepRides(dt, view);
   // Rooftops, wall tops and cactuses are slippery, and there is no way round a shut gate: you end up back where you last stood fairly.
   const fair = allowed(me.x, me.z, me.open, me.y); if (!me.air && !perched(me) && fair) { me.good = [me.x, me.y, me.z]; me.lostT = 0; }
   else if (me.good && (!fair || perched(me))) {
     const G = me.good, dx = G[0] - me.x, dz = G[2] - me.z, l = Math.hypot(dx, dz) || 1; me.lostT = (me.lostT || 0) + dt;
-    if (me.lostT > 2.2 || me.y < -8) { [me.x, me.y, me.z] = G; me.vx = me.vy = me.vz = 0; me.lostT = 0; } else if (!me.air) { me.x += dx / l * 5 * dt; me.z += dz / l * 5 * dt; pushOut(me, me.mask); }
+    if (me.lostT > 2.2 || me.y < LOWEST) { [me.x, me.y, me.z] = G; me.vx = me.vy = me.vz = 0; me.lostT = 0; } else if (!me.air) { me.x += dx / l * 5 * dt; me.z += dz / l * 5 * dt; pushOut(me, me.mask); }
   }
   const side = (me.vx * c - me.vz * s) / 7; me.lean = lerp(me.lean, clamp(side, -1, 1), 1 - Math.exp(-8 * dt));
   me.sway += (Math.min(1, sp / 4.5) * (me.air ? 0.2 : 1) - me.sway) * (1 - Math.exp(-14 * dt)); me.pace += ((me.sprint ? 1.7 : 1) - me.pace) * (1 - Math.exp(-9 * dt)); me.speed = sp;

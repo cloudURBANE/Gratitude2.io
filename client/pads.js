@@ -9,8 +9,8 @@ const SETS = {
   tall: { fire: [98, 142, 88], aim: [60, 234, 62], jump: [44, 60, 58], blade: [144, 226, 58], use: [12, 292, 48], card: [8, 36, 52], fire2: [46, 262, 56], rest: [84, 152] },
   tab: { fire: [132, 0, 92], aim: [112, 100, 70], jump: [46, -34, 66], blade: [200, 84, 66], use: [192, 14, 58], card: [20, -146, 60], fire2: [60, 130, 64], rest: [132, 0] },
 };
-if (__SCHOOL__) { SETS.wide.wire = [198, 54, 60]; SETS.tall.wire = [176, 118, 56]; SETS.tab.wire = [214, -54, 66]; }
-const EL = { fire: 'fireB', aim: 'aimB', jump: 'jumpB', blade: 'bladeB', use: 'use', card: 'ammoBox', fire2: 'fire2B', ...(__SCHOOL__ ? { wire: 'wireB' } : {}) }, IDS = Object.keys(EL), PILL = { use: 1, card: 1 };
+if (__WIRE__) { SETS.wide.wire = [198, 54, 60]; SETS.tall.wire = [176, 118, 56]; SETS.tab.wire = [214, -54, 66]; }
+const EL = { fire: 'fireB', aim: 'aimB', jump: 'jumpB', blade: 'bladeB', use: 'use', card: 'ammoBox', fire2: 'fire2B', ...(__WIRE__ ? { wire: 'wireB' } : {}) }, IDS = Object.keys(EL), PILL = { use: 1, card: 1 };
 export const G = { w: 1, h: 1, tab: false, tall: false, R: 52, gain: 1, rest: [0, 0], key: '', at: {}, editing: false };
 export const SPLIT = 0.42;                                   // this much of the screen belongs to the walking thumb
 export const onStickSide = x => (opt.lefty ? G.w - x : x) < G.w * SPLIT;

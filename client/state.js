@@ -9,7 +9,7 @@ export const gun = { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, nex
 export const rec = { p: 0, y: 0, gp: 0, gy: 0 };       // camera recoil and the point it chases
 export const look = { dx: 0, dy: 0 };
 export const fx = { shake: 0 };
-export const SAVE = __SCHOOL__ ? 'solo2' : 'solo';      // each map keeps its own unfinished match
+export const SAVE = __ZENITH__ ? 'solo3' : __SCHOOL__ ? 'solo2' : 'solo';      // each map keeps its own unfinished match
 export const has = i => (me.perks >> i & 1) === 1;
 export const fill = g => { gun.ammo[g] = { mag: magOf(g, gun.up[g]), res: reserveOf(g, gun.up[g]) }; };
 fill(GUN.pistol);

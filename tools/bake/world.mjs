@@ -4,7 +4,7 @@ import { brotliCompressSync } from 'node:zlib';
 import { MeshoptEncoder as ME, MeshoptDecoder as MD, MeshoptSimplifier as MS } from 'meshoptimizer';
 import { pack, Mesh, V } from './lib.mjs';
 await ME.ready; await MD.ready; await MS.ready;
-const STREAMS = ['P', 'N', 'U', 'C', 'B', 'W'];
+const STREAMS = ['P', 'N', 'U', 'C', 'B', 'W', 'L'];      // L: where a corner lies on the sheet of baked light
 export function readWorld(path) { const b = readFileSync(path), n = b.readUInt32LE(0); return { meta: JSON.parse(b.subarray(4, 4 + n)), body: b.subarray(4 + n) }; }
 // fresh: name -> Mesh, built now. old: a world to keep every other mesh from, byte for byte.
 export function writeWorld(path, meta, fresh, old, drop = []) {

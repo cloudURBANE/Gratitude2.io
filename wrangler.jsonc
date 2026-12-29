@@ -9,7 +9,7 @@
   "build": { "command": "npm run build", "watch_dir": ["client", "shared"] },
   "rules": [{ "type": "Data", "globs": ["**/*.bin"], "fallthrough": true }],
   "kv_namespaces": [{ "binding": "MEDIA", "id": "1a1ac6dc2f214ab79d1435f5d704c0b0" }],      // the intro film, the large icon, the link card and the files in maps/
-  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "GameRoom" }, { "name": "FROST", "class_name": "FrostRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }, { "tag": "v2", "new_sqlite_classes": ["FrostRoom"] }],
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "GameRoom" }, { "name": "FROST", "class_name": "FrostRoom" }, { "name": "ZENITH", "class_name": "ZenithRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }, { "tag": "v2", "new_sqlite_classes": ["FrostRoom"] }, { "tag": "v3", "new_sqlite_classes": ["ZenithRoom"] }],
   "observability": { "enabled": true }
 }

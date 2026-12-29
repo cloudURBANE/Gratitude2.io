@@ -1,0 +1,75 @@
+"""The building kit for Zenith City. Everything of the stone kit (tools/school/kit.py: box, cyl, plate, Wall, slab, stairs, light, col, paint, zone ...),
+with the city's materials, and what a modern building needs on top: straight doorways, glazed walls, signs, pipes.
+Blender axes in metres: x east, y NORTH, z up. In the game that is x, -y, z: game z = -y here. Everything added goes to the chunk named by zone()."""
+import os, sys, importlib.util
+_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/kit.py'); _s = importlib.util.spec_from_file_location('stonekit', _p); base = importlib.util.module_from_spec(_s); sys.modules['stonekit'] = base; _s.loader.exec_module(base)
+from stonekit import *
+# material: metres one scan covers. What each one looks like is tools/zenith/tex.py, how it takes light is MAT in tools/zenith.mjs
+SCALES = dict(concrete=3.2, block=2.4, siding=2.4, asphalt=5., snow=4., brick=2.2, metal=2., brownstone=3., carpet=2., tile=2., ceiling=2.4, sidewalk=3.6, gravel=2.6, drywall=3., terrazzo=2.2, floor=4., lino=2.4,
+  plaster=3.2, wood=1.6, rust=2., cloth=.6, leather=.6, bone=.8, steel=.6, earth=2.6, iron=1.5, ice=2., lamp=1., glassdark=1.2, gloss=1., water=12., pane=1., sign=1., glow=1.)
+base.MATERIALS = MATERIALS = tuple(SCALES); base.SCALE.clear(); base.SCALE.update(SCALES)
+LOW, DEEP, HIGH, TOP = -4., -8.4, 36.2, 39.2                                   # the same heights as shared/zenith.js
+
+def hill(y):
+    """Height of Sixth Avenue at y (north is up the hill)."""
+    z = -y; return 0. if z < -7 else -4. if z > 15 else -4. * (z + 7) / 22
+def light(p, rgb=(1., .8, .55), power=1., d=None, cone=0., r=0.):
+    """A lamp the baker lights the place with. 1 is a bare 60 W bulb at arm's length, a fluorescent tube about 2, a street light 10. d and cone: a direction and the cosine of the half angle, for a spot."""
+    LAMPS.append(dict(k='fire', p=[round(v, 3) for v in p], c=list(rgb), w=power, **(dict(d=list(d), cone=cone) if d else {}), **(dict(r=r) if r else {})))
+def halo(p, rgb=(1., .72, .4), size=1.): LAMPS.append(dict(k='halo', p=[round(v, 3) for v in p], c=list(rgb), w=size))      # the soft glow round a lamp in the cold air, drawn by the game
+WARM, WHITE, COOL, SODIUM = (1., .74, .46), (1., .93, .82), (.8, .93, 1.), (1., .58, .22)
+def quad(M, w, h, m, uv=(0, 0, 1, 1), snow=0):
+    """A flat picture, w by h, facing +z of M, lower left of the picture first. uv: x0, y0, x1, y1 in the cell of its material, y down like in the picture file."""
+    me = bpy.data.meshes.new('q'); me.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [], [(0, 1, 2, 3)]); u = me.uv_layers.new(name='uv'); a, b, c, d = uv
+    for i, q in enumerate(((a, d), (c, d), (c, b), (a, b))): u.data[i].uv = q
+    me.update(); return add(me, m, M, snow)
+def facing(p, ang=0, tilt=0):
+    """A frame at p whose +z looks along the compass: ang 0 south, pi/2 east, pi north, -pi/2 west. tilt leans it back."""
+    return Matrix.Translation(p) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(pi / 2 - tilt, 4, 'X')
+def inner(a, b, z, h, t=.24):
+    """A wall centred on the line a to b (x, y), standing on z. Returns the Wall: cut doors and windows, then build(). Its face (+z of its frame) looks to the right of a to b."""
+    a, b = Vector((*a, z)), Vector((*b, z)); d = b - a; rz = math.atan2(d.y, d.x); n = Vector((d.y, -d.x, 0)).normalized(); return Wall(a + n * t / 2, rz, d.length, h, t)
+def door(W, x, w, h=2.3, y=0, frame='metal', depth=.05):
+    """A straight doorway people walk through, w clear, with a steel frame on both sides."""
+    W.cuts.append((x - w / 2, x + w / 2, y, y + h)); W.holes.append(rect(x - w / 2, y - (.3 if y < .05 else 0), x + w / 2, y + h))
+    if frame:
+        for k in (-1, 1): W.bx(x + k * (w / 2 + .02), y + h / 2, -W.t / 2, .1, h, W.t + depth * 2, frame, snow=0, bev=.008)
+        W.bx(x, y + h + .03, -W.t / 2, w + .14, .1, W.t + depth * 2, frame, snow=0, bev=.008)
+def glaze(W, x, y, w, h, cols=1, rows=1, frame='metal', open=True, bar=.06, pane=True, solid=True):
+    """A window with thin metal bars: a hole, the frame, and glass you see through (chunk panes). open: bullets and sight pass, bodies do not."""
+    W.holes.append(rect(x - w / 2, y, x + w / 2, y + h)); d = -W.t / 2
+    if open and solid: W.cuts.append((x - w / 2, x + w / 2, y, y + h)); col(W.at(x, y + h / 2, d), (w, W.t * .6, h), W.rz, k='bars')
+    for k in (-1, 1): W.bx(x + k * (w / 2 - bar / 2), y + h / 2, d, bar, h, W.t * .7, frame, snow=0, bev=0); W.bx(x, y + h / 2 + k * (h / 2 - bar / 2), d, w, bar, W.t * .7, frame, snow=0, bev=0)
+    for i in range(1, cols): W.bx(x - w / 2 + w * i / cols, y + h / 2, d, bar * .8, h, .09, frame, snow=0, bev=0)
+    for i in range(1, rows): W.bx(x, y + h * i / rows, d, w, bar * .8, .09, frame, snow=0, bev=0)
+    if pane: was = NOW[0]; zone('panes'); quad(W.F @ Matrix.Translation((x, y + h / 2, d)), w, h, 'pane'); zone(was)
+def boards(W, x, y=0, w=1.9, top=3.0, frame='metal'):
+    """A shop window the dead climb through: sill .95 above the floor. The planks and the game's own blocker are added by the game."""
+    W.cuts.append((x - w / 2, x + w / 2, y + .95, y + 2.45)); W.holes.append(rect(x - w / 2, y + .95, x + w / 2, y + 2.45)); d = -W.t / 2
+    for k in (-1, 1): W.bx(x + k * (w / 2), y + 1.7, d, .08, 1.5, W.t * .9, frame, snow=0, bev=0)
+    W.bx(x, y + .93, d, w + .1, .07, W.t + .12, frame, snow=0, bev=.01); W.bx(x, y + 2.47, d, w + .1, .07, W.t * .9, frame, snow=0, bev=0)
+def pipe(pts, r=.05, m='metal', n=8):
+    """A pipe through the points, with a round joint at each bend."""
+    pts = [Vector(p) for p in pts]
+    for a, b in zip(pts, pts[1:]):
+        d = b - a; q = d.to_track_quat('Z', 'Y').to_matrix().to_4x4(); cyl((0, 0, 0), r, r, d.length, m, n, True, 0, Matrix.Translation(a) @ q)
+    for p in pts[1:-1]:
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=n, v_segments=max(4, n // 2), radius=r * 1.25); add(frombm(bm), m, Matrix.Translation(p), 0, True)
+def tube(p, L=1.2, rz=0, rgb=COOL, power=2., on=True, body=True):
+    """A fluorescent fitting under a ceiling at p, L long."""
+    p = Vector(p)
+    if body: box(p + Vector((0, 0, -.04)), (L, .16, .08), 'metal', rz, bev=.01, snow=0)
+    was = NOW[1]; paint(*(rgb if on else (.25, .25, .25))); box(p + Vector((0, 0, -.095)), (L * .96, .1, .03), 'glow' if on else 'glassdark', rz, bev=0, snow=0); paint(*was)
+    if on: light(p + Vector((0, 0, -.22)), rgb, power, r=.25)
+def burrow(x, y, z, kind='slab'):
+    """Where the dead come up. slab: concrete broken upward round a hole of dark earth. grate: a manhole with its lid thrown aside. Flat enough to walk over."""
+    if kind == 'grate':
+        paint(.25, .25, .26); cyl((x, y, z + .004), .52, .52, .012, 'earth', 20, False, 0); paint(.6, .6, .6)
+        for i in range(20): a = i * pi / 10; box((x + math.cos(a) * .58, y + math.sin(a) * .58, z + .02), (.13, .2, .05), 'rust', a, bev=0, snow=0)
+        cyl((0, 0, 0), .5, .5, .05, 'rust', 20, False, .3, Matrix.Translation((x + .95, y + .35, z + .05)) @ Matrix.Rotation(.12, 4, 'Y')); paint(); return
+    bm = bmesh.new(); c = bm.verts.new((x, y, z + .05)); n = 14; o = []
+    for ring, h in ((.5, .1), (.95, .012)): o.append([bm.verts.new((x + math.cos(i * 2 * pi / n) * ring * R.uniform(.85, 1.1), y + math.sin(i * 2 * pi / n) * ring * R.uniform(.85, 1.1), z + h * R.uniform(.6, 1.2))) for i in range(n)])
+    for i in range(n): bm.faces.new((c, o[0][i], o[0][(i + 1) % n])); bm.faces.new((o[0][i], o[1][i], o[1][(i + 1) % n], o[0][(i + 1) % n]))
+    add(frombm(bm), 'earth', Matrix(), 0, True)
+    for i in range(11): a = i * 2 * pi / 11 + R.uniform(-.2, .2); d = R.uniform(.85, 1.1); s = R.uniform(.25, .5); box((x + math.cos(a) * d, y + math.sin(a) * d, z + .06), (s, s * R.uniform(.7, 1.3), .09), 'concrete', a + R.uniform(-.4, .4), ry=-R.uniform(.08, .32), snow=0, bev=0)
+    for i in range(10): a = R.random() * 6.28; d = 1.1 * math.sqrt(R.random()); s = R.uniform(.05, .14); box((x + math.cos(a) * d, y + math.sin(a) * d, z + .08), (s, s, s * .7), 'concrete', a, snow=0, bev=0)
