@@ -222,10 +222,16 @@ void main(){
 #if defined(GUN)&&defined(TINTED)
   if(flag<.5){ vec2 q=vUv*26.; float fw=fwidth(q.x)+fwidth(q.y), weave=sin(q.x*6.2832)*sin(q.y*6.2832)*smoothstep(.6,.15,fw), g1=texture(uAlb,vec3(vUv*.8+.4,7.)).g;
     tint*=(vL==10.?vec3(.4,.42,.47):vec3(.47,.48,.56))*(1.+weave*.1)*(.72+g1*.75); metal=0.; rough=vL==10.?.5:.86; m.xy+=vec2(cos(q.x*6.2832),cos(q.y*6.2832))*.035*smoothstep(.6,.15,fw); }
+  else if(flag<2.5){ float g1=texture(uAlb,vec3(vUv*1.9+.2,7.)).g; tint=mix(vec3(dot(tint,vec3(.3,.59,.11))),tint,.78)*(.34+g1*.52); metal=0.; rough=.9; }      // the player's colour, dyed into cloth that has been worn hard
 #endif
-  vec3 alb=t.rgb*tint; alb*=alb; float worn=0.;
+  vec3 alb=t.rgb*tint; alb*=alb; float worn=0., mirror=vL==14.||vL==17.?1.:.3;      // only the pistol's slide and the blade are polished enough to flash
 #if defined(GUN)&&!defined(TINTED)
-  worn=smoothstep(90.,520.,length(fwidth(N))/(length(fwidth(vW))+1e-6))*smoothstep(.12,.42,texture(uAlb,vec3(vUv*2.7+.2,7.)).g); alb=mix(alb,vec3(.3,.31,.33),worn*.55); metal=mix(metal,.9,worn*.8); rough=mix(rough,.26,worn*.7);      // handling has polished the finish off the edges
+  float g0=texture(uAlb,vec3(vUv*2.7+.2,7.)).g, hard=1.;      // each part has its own finish: the scans alone leave every gun the same pale stuff
+  if(vL==11.){ float tl=vTint.r; if(tl<.66){ alb*=vec3(.34,.36,.42); metal*=.7; rough=.34+rough*.55; } else if(tl<1.2){ alb*=vec3(.42,.44,.49); rough=.24+rough*.65; } }      // blacked steel, then gunmetal; bright parts and brass stay as they are
+  else if(vL==9.){ alb*=vec3(.3,.29,.29); metal=0.; rough=.62+rough*.2; hard=0.; }      // moulded polymer: dead matt
+  else if(vL==5.){ alb=dot(alb,vec3(.3,.59,.11))*vec3(.5,.29,.17); rough=.3+g0*.2; hard=0.; }      // oiled walnut, dark in the grain
+  alb*=.72+g0*.75; rough=clamp(rough+(.4-g0)*.35,.08,1.);      // thumb marks and old oil
+  worn=hard*smoothstep(90.,520.,length(fwidth(N))/(length(fwidth(vW))+1e-6))*smoothstep(.12,.42,g0); alb=mix(alb,vec3(.3,.31,.33),worn*.55); metal=mix(metal,.9,worn*.8); rough=mix(rough,.26,worn*.7);      // handling has polished the finish off the edges
 #endif
   vec3 s=vec3(m.xy*2.-1.,0.); s.z=sqrt(max(0.05,1.-dot(s.xy,s.xy)));
   vec3 dp1=dFdx(vW),dp2=dFdy(vW); vec2 d1=dFdx(vUv),d2=dFdy(vUv); d1.y=-d1.y; d2.y=-d2.y; vec3 a2=cross(dp2,N),a1=cross(N,dp1); vec3 T=a2*d1.x+a1*d2.x,B=a2*d1.y+a1*d2.y; float iv=inversesqrt(max(1e-20,max(dot(T,T),dot(B,B))));
@@ -263,7 +269,7 @@ void main(){
   vec3 sun=uSunC*sh; amb*=ao*1.25;
 #if defined(GUN)&&!defined(LOW)
   vec3 Lg=max(L0,(L0+.004)/(lum+.004)*.2/uExp);      // what is held catches the room's main light on its edges, however dark the corner
-  vec3 kd=normalize(D+gr*vec3(-.35,.75,.35)); vec3 gh=normalize(Vw+kd); float gs=max(dot(nw,gh),0.), gd=gs*gs*(rough*rough*rough*rough-1.)+1.; vec3 glint=Lg*(min(rough*rough*rough*rough/(gd*gd),7.)*mix(vec3(.04),vec3(.5),metal)*mix(.45,1.3,worn)*(.25+t.g*2.2)+pow(1.-max(dot(nw,Vw),0.),5.)*.16)*ao;
+  vec3 kd=normalize(D+gr*vec3(-.35,.75,.35)); vec3 gh=normalize(Vw+kd); float gs=max(dot(nw,gh),0.), gd=gs*gs*(rough*rough*rough*rough-1.)+1.; vec3 glint=Lg*(min(rough*rough*rough*rough/(gd*gd),7.)*mix(vec3(.04),clamp(alb*2.6+.05,0.,.6),metal)*mix(.45,1.3,worn)*mirror*(.25+t.g*2.2)+pow(1.-max(dot(nw,Vw),0.),5.)*.16)*ao;
 #endif
   vec3 fl=uFlash.xyz-wp; float fd=dot(fl,fl); vec3 pt=uFlash.w>0.?vec3(1.,.62,.28)*uFlash.w*max(0.,dot(nw,normalize(fl)))/(fd+.6):vec3(0.);
   vec3 F0=mix(vec3(.04),alb,metal), dif=alb*(1.-metal); vec3 H=normalize(Vw+uSun); float nv=max(dot(nw,Vw),.02), nh=max(dot(nw,H),0.), al=rough*rough, a2q=al*al, dn=nh*nh*(a2q-1.)+1.;
@@ -272,7 +278,7 @@ void main(){
 #if defined(GUN)&&!defined(LOW)
   room*=max(.1,1.+1.2*dot(D,R))*(.2+.7*smoothstep(-.4,.7,R.y));      // held guns mirror the room: bright where its light comes from, dark toward the floor
   if(metal>.4){ vec3 Q=normalize(R+gr*(vW*vec3(3.,5.,3.4)+vec3(0.,.25,1.1))); float ew=.04+rough*.4, az=atan(Q.z,Q.x);      // polished steel shows shapes that slide along it as it moves: lit wall, dark gaps, a dim ceiling
-    float band=smoothstep(ew,-ew*.4,abs(Q.y-.30)-.10)*(.35+.65*smoothstep(-ew*3.,ew*3.,sin(az*3.+.9))), low=smoothstep(ew,-ew,abs(Q.y+.16)-.03)*.35; room*=.42+4.2*band+low; }
+    float band=smoothstep(ew,-ew*.4,abs(Q.y-.30)-.10)*(.35+.65*smoothstep(-ew*3.,ew*3.,sin(az*3.+.9))), low=smoothstep(ew,-ew,abs(Q.y+.16)-.03)*.35; room*=.42+4.2*band*mirror+low; }
 #endif
   float ins=.35+.4*rough;
 #ifdef GUN
