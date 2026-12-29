@@ -11,7 +11,7 @@ const bin = readFileSync(new URL('../assets/world.bin', import.meta.url)); A.met
 const { poseNinja } = await import('../client/creatures.js');
 const view = { enemies: new Map(), puff() {} }, LANE = { x: 21, z: -14, yaw: Math.PI, open: 7 }, WALL = { x: -0.5, z: 18.6, yaw: Math.PI, open: 0 };
 const thumbs = () => ({ move: { x: 0, y: 0 }, held: {}, pressed: {}, soft: false, keySprint: false, take(b) { const v = this.pressed[b]; this.pressed[b] = false; return v; } });
-const place = o => { Object.assign(me, { x: 0, y: 0, z: 14, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, air: false, jumps: 0, coyote: 0, buffer: 0, dash: 0, dashCd: 0, slow: 0, down: 0, bob: 0, sway: 0, pace: 1, land: 0, lean: 0, eyeOff: 0, perks: 0, turret: false, open: 0, good: null, lostT: 0, speed: 0 }, o); Object.assign(gun, { next: -1, reload: 0, ads: 0, blade: 0, swap: 0 }); return thumbs(); };
+const place = o => { Object.assign(me, { x: 0, y: 0, z: 14, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, air: false, jumps: 0, coyote: 0, buffer: 0, run: 0, slow: 0, down: 0, bob: 0, sway: 0, pace: 1, land: 0, lean: 0, eyeOff: 0, perks: 0, turret: false, open: 0, good: null, lostT: 0, speed: 0 }, o); Object.assign(gun, { next: -1, reload: 0, ads: 0, blade: 0, swap: 0 }); return thumbs(); };
 const go = (inp, secs, fps = 60, each) => { for (let k = 0; k < Math.round(secs * fps); k++) { each?.(k); movePlayer(1 / fps, inp, view); } };
 
 test('the same thumb travels as far at 60 and 120 pictures a second, and sideways is no faster', () => {
@@ -24,16 +24,17 @@ test('a wall stops the footsteps and does not hold on to you', () => {
     const i = place(WALL); i.move.y = 1; i.keySprint = true; go(i, 1); const at = me.z, bob = me.bob; assert.ok(me.speed < 0.1); go(i, 0.5); assert.equal(me.bob, bob);
     if (jump) { i.pressed.jump = true; go(i, 1 / 60); } i.move.y = -1; i.keySprint = false; go(i, 0.12); assert.ok(at - me.z > 0.02, 'still stuck, airborne: ' + jump);
   }
-  const i = place(WALL); i.pressed.dash = true; go(i, 0.25); const at = me.z; i.move.y = -1; go(i, 0.1); assert.ok(at - me.z > 0.02, 'pinned after a dash');
 });
 
-test('a jump right after a dash leaves the second jump, and stepping onto a crate does not jerk the view', () => {
-  for (let j = 1; j < 6; j++) { let top = 0; const i = place(LANE); go(i, 1.2, 60, k => { if (!k) i.pressed.dash = true; if (k === j || k === j + 20) i.pressed.jump = true; top = Math.max(top, me.y); }); assert.ok(top > 1.9, `${j}: ${top}`); }
+test('a run builds up and eases off without a jolt, and stepping onto a crate does not jerk the view', () => {
+  { const i = place(LANE); i.move.y = 1; go(i, 0.5); const walk = me.speed; let was = walk, most = 0; assert.ok(Math.abs(walk - 4.7 * 1.05) < 0.01, String(walk)); const step = () => { most = Math.max(most, Math.abs(me.speed - was)); was = me.speed; };
+    i.keySprint = true; for (let k = 0; k < 40; k++) { go(i, 1 / 60); step(); } assert.ok(Math.abs(me.speed - 7 * 1.05) < 0.01, String(me.speed)); i.keySprint = false; for (let k = 0; k < 30; k++) { go(i, 1 / 60); step(); } assert.ok(Math.abs(me.speed - walk) < 0.01); assert.ok(most < 0.4, `a jolt of ${most}`); }
+  { let top = 0; const i = place(LANE); i.move.y = 1; i.keySprint = true; go(i, 1.6, 60, k => { if (k === 30 || k === 50) i.pressed.jump = true; top = Math.max(top, me.y); }); assert.ok(top > 1.9, `double jump from a run: ${top}`); }
   for (let x = -5.9; x < -3; x += 0.1) { const i = place({ x, yaw: Math.PI / 2 }); i.move.y = 1; i.pressed.jump = true; let eye = 0; go(i, 1, 60, () => { const y = me.y + me.eyeOff; assert.ok(Math.abs(y - eye) < 0.16, `from ${x}`); eye = y; }); }
 });
 
 test('nothing freezes while you man the turret', () => {
-  const i = place({ turret: true, dashCd: 1, slow: 1, land: 0.5, lean: 1, eyeOff: 0.3 }); go(i, 1.5); assert.equal(me.dashCd, 0); assert.equal(me.slow, 0); for (const k of ['land', 'lean', 'eyeOff']) assert.ok(Math.abs(me[k]) < 0.01, k); me.turret = false;
+  const i = place({ turret: true, run: 1, slow: 1, land: 0.5, lean: 1, eyeOff: 0.3 }); go(i, 1.5); assert.equal(me.run, 0); assert.equal(me.slow, 0); for (const k of ['land', 'lean', 'eyeOff']) assert.ok(Math.abs(me[k]) < 0.01, k); me.turret = false;
 });
 
 test('the feet of other ninjas stay where they are put down', () => {

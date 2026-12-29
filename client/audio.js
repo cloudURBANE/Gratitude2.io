@@ -41,7 +41,7 @@ export function reel(v) {
 const AS = { gong: 'round', up: 'breath' }, OWN = {
   click(v) { foley(0, 0.3 * v); }, clack(v) { foley(2, 0.5 * v); }, magout(v) { foley(0, 0.55 * v); }, magin(v) { foley(1, 0.8 * v); },
   wire(v, t) { foley(2, 0.7 * v); tone(t, 0.09, 0.5 * v, 'triangle', 210, 60); hiss(t + 0.01, 0.26, 0.34 * v, 'bandpass', 5200, 1500, 2.2, 0.01); }, latch(v, t) { foley(2, 0.9 * v); tone(t, 0.3, 0.16 * v, 'triangle', 1480, 1390); tone(t, 0.2, 0.09 * v, 'sine', 2730, 2600); hiss(t, 0.09, 0.5 * v, 'bandpass', 1500, 500, 0.9); },
-  swish(v, t) { hiss(t, 0.18, 0.3, 'bandpass', 700, 2600, 1.1, 0.05); }, jump(v, t) { hiss(t, 0.14, 0.12, 'bandpass', 420, 900, 0.8, 0.03); }, dash(v, t) { hiss(t, 0.24, 0.3, 'bandpass', 380, 1500, 0.9, 0.05); },
+  swish(v, t) { hiss(t, 0.18, 0.3, 'bandpass', 700, 2600, 1.1, 0.05); }, jump(v, t) { hiss(t, 0.14, 0.12, 'bandpass', 420, 900, 0.8, 0.03); },
 };
 /* Guns. Each has a few takes rendered to buffers (shots.js), so a shot is one or two voices instead of a dozen oscillators. */
 const BUF = {}, near = [], away = [], mob = []; let jobs = null, rig = null, tick = 0, hall = false, count = 0, tinkT = 0;

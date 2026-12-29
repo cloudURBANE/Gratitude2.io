@@ -24,7 +24,7 @@ export const TURRET = { dmg: 75, gap: 0.045 };
 export const PERKS = [
   { id: 'stone', name: 'Stone Skin', note: 'Take more than twice the damage', cost: 2500, color: 0xe0482e },
   { id: 'hands', name: 'Quick Hands', note: 'Reload in half the time', cost: 3000, color: 0x46c46a },
-  { id: 'wind', name: 'Wind Step', note: 'Run faster, dash more often', cost: 2000, color: 0xf0b83a },
+  { id: 'wind', name: 'Wind Step', note: 'Move faster, quicker into a run', cost: 2000, color: 0xf0b83a },
   { id: 'phoenix', name: 'Phoenix', note: 'Revive faster, extra self revive when solo', cost: 1500, solo: 500, color: 0x4aa8f0 },
 ];
 export const POWER = [

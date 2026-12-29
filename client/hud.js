@@ -51,11 +51,11 @@ export function frame(dt, view, aim, inp, latest, roster) {
   text('pts', String(me.pts)); sty('hurt', 'opacity', me.down ? '0.9' : clamp((0.72 - me.hp / me.maxHp) * 1.35, 0, 0.92).toFixed(2));
   const spread = 4 + (g.hip * 260 | 0) + gun.bloom * 14 + (me.air ? 8 : 0) + Math.min(6, me.speed), hide = gun.ads > 0.5 || me.sprint || me.down || gun.reload > 0 || gun.blade > 0.1; sty('cross', '--g', spread.toFixed(0) + 'px'); sty('cross', 'opacity', hide ? '0' : '0.9'); tog('cross', 'hot', !!aim.hot); if (__SCHOOL__) tog('cross', 'wire', line.can && !hide);
   const scoped = !!g.scope && gun.ads > 0.82 && !me.down; tog('scope', 'on', scoped);
-  const cd = me.dashCd > 0 ? me.dashCd / (me.dashMax || 2.4) : 0; sty('dashRing', 'stroke-dashoffset', Math.ceil(cd * 25) * 4); tog('dashB', 'cool', cd > 0); tog('aimB', 'lock', !!inp.held.aim); tog('pads', 'dim', me.down > 0);
+  tog('aimB', 'idle', steel); tog('aimB', 'lock', !!inp.held.aim); tog('pads', 'dim', me.down > 0);
   PERKS.forEach((p, i) => tog('perk' + i, 'on', has(i)));
   if ((mapT -= dt) < 0) { mapT = 0.1; drawMap(view); blade(view); if (latest) board(view, latest, roster); }
 }
-// The katana button is there when something is close enough to cut, or the gun has nothing left.
+// The katana button never moves or vanishes. It lights up when something is close enough to cut, or the gun has nothing left.
 let bladeT = 0;
 function blade(view) {
   let on = false; const A = held().ammo; if (!me.down && !me.turret) { if (A.mag + A.res <= 0) on = true; else for (const e of view.enemies.values()) if (Math.hypot(e.x - me.x, e.z - me.z) < (e.dragon ? 3 + 1.4 * e.size : 3.6) && Math.abs(e.y - me.y) < 3) { on = true; break; } }

@@ -2,8 +2,9 @@
 import { G, hit, elOf, onStickSide } from './pads.js';
 import { me, opt } from './state.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), PALM = 62;
-const PAD = { 0: 'jump', 1: 'dash', 2: 'use', 3: 'swap', 4: 'dash', 5: 'blade', 6: 'aim', 7: 'fire', 11: 'blade', 12: 'use' };      // Xbox names: A jump, B dash, X use or reload, Y swap, bumpers dash and katana, triggers aim and fire
-if (__SCHOOL__) PAD[4] = 'wire';                             // the school has the wire on the left bumper and on E; B and C still dash
+const RUN = 1.45, HOLD = 0.5;                                // a run starts at the arrows, well past a full-speed walk; held at the very top for half a second it keeps going without the thumb
+const PAD = { 0: 'jump', 1: 'blade', 2: 'use', 3: 'swap', 5: 'blade', 6: 'aim', 7: 'fire', 11: 'blade', 12: 'use' };      // Xbox names: A jump, B katana, X use or reload, Y swap, right bumper katana, triggers aim and fire, press the left stick to run
+if (__SCHOOL__) PAD[4] = 'wire';                             // the school has the wire on the left bumper and on E
 export class Input {
   constructor(layer, onFirstTouch) {
     this.move = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.held = {}; this.pressed = {}; this.keys = {}; this.touch = matchMedia('(pointer: coarse)').matches; this.enabled = false; this.sprint = this.lock = this.pad = false; this.stuck = 0; this.was = {};
@@ -31,7 +32,7 @@ export class Input {
   key(c, v) {
     this.keys[c] = v; const k = this.keys;
     this.move.x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0); this.move.y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); this.keySprint = !!(k.ShiftLeft || k.ShiftRight);
-    const map = { Space: 'jump', KeyR: 'reload', KeyQ: 'swap', KeyE: __SCHOOL__ ? 'wire' : 'dash', KeyC: 'dash', KeyF: 'use', KeyV: 'blade', Escape: 'menu' }; if (map[c]) this.set(map[c], v); if (v && (c === 'Digit1' || c === 'Digit2')) this.pressed['gun' + c[5]] = true;
+    const map = { Space: 'jump', KeyR: 'reload', KeyQ: 'swap', ...(__SCHOOL__ ? { KeyE: 'wire' } : {}), KeyF: 'use', KeyV: 'blade', Escape: 'menu' }; if (map[c]) this.set(map[c], v); if (v && (c === 'Digit1' || c === 'Digit2')) this.pressed['gun' + c[5]] = true;
   }
   // Safari sometimes forgets to say that a finger left (screen edge, system gestures, calls). Every event lists who is really there.
   sweep(e) { for (const id of this.fingers.keys()) { let on = false; for (const t of e.touches) if (t.identifier === id) on = true; if (!on) this.up(id); } }
@@ -56,7 +57,8 @@ export class Input {
       if (d > reach) { f.ox += dx * (1 - reach / d); f.oy += dy * (1 - reach / d); this.base(f); }                               // the base trails a thumb that wanders, and leaves room to push up into a run
       const k = Math.min(1, d / R) / (d || 1); dx *= k; dy *= k; const m = Math.hypot(dx, dy), z = m < 0.13 ? 0 : (m - 0.13) / 0.87 / m; if (m > 0.13) f.live = true;
       this.move.x = dx * z; this.move.y = -dy * z; if (this.sprint) this.move.x *= 0.8;
-      this.sprint = up && d > R * (this.sprint ? 0.8 : 1.18); this.lock = this.sprint && opt.lock && y < f.oy - R * 2.05;
+      const ran = this.sprint; this.sprint = up && d > R * (ran ? RUN - 0.35 : RUN); f.top = this.sprint && opt.lock && y < f.oy - R * 2.05; if (!f.top) { this.lock = false; f.topT = 0; }
+      if (this.sprint && !ran && !this.held.fire) this.held.aim = false;                                                       // starting a run lowers the gun; aiming during a run ends the run
       const run = Math.min(d, reach) / (d || 1), out = this.sprint; this.nub.style.transform = `translate(${out ? (x - f.ox) * run * 0.5 : dx * R}px,${out ? Math.max(y - f.oy, -2.1 * R) : dy * R}px)`; const c = 'on' + (out ? ' run' : '') + (this.lock ? ' lock' : ''); if (this.stick.className !== c) this.stick.className = c;
     } else if (f.look) {
       if (f.slack) { const l = Math.hypot(x - f.sx, y - f.sy); if (l < f.slack) return; f.slack = 0; f.x = x; f.y = y; f.at = at; return; }      // a tap, or a thumb rolling onto FIRE, does not nudge the aim
@@ -74,6 +76,7 @@ export class Input {
   // Once a frame, before anything reads the controls.
   poll(dt) {
     if (this.fingers.size) this.gather();
+    const s = this.stickFinger(); if (s?.top && !this.lock && (s.topT = (s.topT || 0) + dt) > HOLD) { this.lock = true; this.stick.className = 'on run lock'; navigator.vibrate?.(8); }
     if (this.lock && !this.stickFinger() && ((this.stuck = me.speed < 1.2 ? this.stuck + dt : 0) > 0.7 || me.down)) this.halt();      // running into a wall lets go
     if (this.hasPad) this.gamepad(dt);
   }
