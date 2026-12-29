@@ -8,6 +8,8 @@ import * as snd from './audio.js';
 import { pull } from './wire.js';
 import { stepRides } from './rides.js';
 
+// A sound that may not have been written yet: says whether it was there
+export const cue = (name, dist = 0) => { try { snd.play(name, dist); return true; } catch { return false; } };
 export const aim = { id: 0, hot: false, clear: false, t: 0, slow: 1, auto: false, by: null, d: 0 };
 const fwd = new THREE.Vector3();
 export function dirFrom(p, y) { const c = Math.cos(p); return fwd.set(-Math.sin(y) * c, Math.sin(p), -Math.cos(y) * c); }
@@ -98,7 +100,8 @@ export function weapons(dt, inp, view, net, on) {
   const pull = g.auto ? inp.held.fire || tap || aim.auto : tap || aim.auto || gun.queued || (inp.held.fire && inp.soft && gun.next < -0.03);      // on glass, holding FIRE keeps a single-shot gun going
   if (can && gun.reload <= 0 && A.mag <= 0 && gun.next < g.gap - 0.2 && !me.turret) { if (A.res > 0) start(); else if ((tap || inp.held.fire || (opt.auto && aim.hot)) && !h.special && gun.slots.length > 1) { const o = gun.slots[1 - gun.at], q = gun.ammo[o]; if (!q || q.mag + q.res > 0) swapTo(1 - gun.at); } else if ((tap || inp.held.fire) && !h.special) swapTo(KNIFE); }      // empty: reload, or reach for the other gun
   gun.spin = clamp(gun.spin + (g.spin && (inp.held.fire || aim.auto) && can && gun.reload <= 0 ? dt / g.spin : -dt / 0.7), 0, 1); if (g.spin && gun.spin > 0.05) snd.spin(gun.spin); else snd.spin(0);
-  if (pull && can && gun.reload <= 0) { if (A.mag <= 0) { if (tap) snd.play('dry'); start(); gun.queued = false; } else if (g.spin && gun.spin < 0.95) { /* spooling */ } else if (gun.next <= 0) { gun.queued = false; shoot(h, inp, view, net, on); } else if (!g.auto && tap && gun.next < 0.25) gun.queued = true; }
+  const held1 = g.pull && [...view.irons.values()].some((o, _, all) => o.pid === me.id || all.length > 2); if (held1) { if (tap) snd.play('dry'); gun.queued = false; }      // one lump of ore at a time
+  if (pull && can && !held1 && gun.reload <= 0) { if (A.mag <= 0) { if (tap) snd.play('dry'); start(); gun.queued = false; } else if (g.spin && gun.spin < 0.95) { /* spooling */ } else if (gun.next <= 0) { gun.queued = false; shoot(h, inp, view, net, on); } else if (!g.auto && tap && gun.next < 0.25) gun.queued = true; }
   if (g.gap < 0.12 && gun.bolt > g.gap * 1.8 && gun.bolt - dt <= g.gap * 1.8) snd.ring(gun.run);
   if (!inp.held.fire && !aim.auto && gun.next < -0.08) gun.run = 0;
   if (g.bolt && gun.bolt > 0.34 && gun.bolt - dt <= 0.34) snd.play('clack');
@@ -106,7 +109,7 @@ export function weapons(dt, inp, view, net, on) {
   ease(dt, pull, g);
 }
 function ease(dt, pull, g) {      // recoil and kick settling
-  const settle = pull && g.auto ? 5 : g.auto ? 9 : 6; rec.gp *= Math.exp(-settle * dt); rec.gy *= Math.exp(-6 * dt); const k = 1 - Math.exp(-(g.auto ? 34 : 24) * dt); rec.p += (rec.gp - rec.p) * k; rec.y += (rec.gy - rec.y) * k;
+  const settle = pull && g.auto ? 5 : g.auto ? 9 : 6; rec.gp *= Math.exp(-settle * dt); rec.gy *= Math.exp(-6 * dt); const k = 1 - Math.exp(-(g.heave || (g.auto ? 34 : 24)) * dt); rec.p += (rec.gp - rec.p) * k; rec.y += (rec.gy - rec.y) * k;
   gun.kickV += (-gun.kick * 420 - gun.kickV * 26) * dt; gun.kick += gun.kickV * dt; gun.twist *= Math.exp(-12 * dt); gun.flash -= dt * (g.gap < 0.07 ? 36 : 20);
 }
 const muzzleAt = (d, ads) => { const s = ads ? 0 : 0.15, q = ads ? 0.05 : 0.13; return [me.x + Math.cos(me.yaw) * s + d.x * 0.95, me.y + EYE - q + d.y * 0.95, me.z - Math.sin(me.yaw) * s + d.z * 0.95]; };
@@ -121,9 +124,10 @@ function cast(ox, oy, oz, d, view, range, fat, pierce) {
 }
 function shoot(h, inp, view, net, on) {
   const g = h.def, ads = gun.ads > 0.8, A = h.ammo; A.mag--; const gap = me.turret ? 0.045 : g.gap; gun.next = gun.run && gun.next > -gap ? gun.next + gap : gap;      // the part of a frame a shot came late is taken off the next wait, so the real rate is the same at 30 and 120 pictures a second
-   gun.shots++; gun.run++; gun.flash = 1; gun.bolt = 0;
+   gun.shots++; gun.run++; gun.flash = g.cone ? 0 : 1; gun.bolt = 0;
+  if (g.cone || g.pull) wonder(g, view, net, on);
   const ox = me.x, oy = me.y + EYE, oz = me.z, fat = clamp(helpOf(inp), 0.25, 1.4), tally = new Map();
-  for (let i = 0; i < g.pellets; i++) {
+  for (let i = 0; i < (g.cone || g.pull ? 0 : g.pellets); i++) {
     const cone = lerp(g.hip * (1 + gun.bloom * 1.4) * (me.air ? 1.5 : 1), g.ads, gun.ads > 0.6 ? 1 : 0), a = Math.random() * 6.283, r = Math.sqrt((i + Math.random()) / g.pellets) * cone;
     const d = dirFrom(me.pitch + rec.p + Math.sin(a) * r, me.yaw + rec.y + Math.cos(a) * r).clone(), c = cast(ox, oy, oz, d, view, 160, fat, g.pierce || 1), last = c.hits.length >= (g.pierce || 1) ? c.hits.at(-1).t : c.wall, m = muzzleAt(d, ads), end = [ox + d.x * last, oy + d.y * last, oz + d.z * last];
     if (g.chain) view.arc(...m, ...end, 1.2); else if (g.blast) view.dart(...m, ...end); else if (g.pellets === 1 || i % 2 === 0) view.tracer(...m, ...end, h.up ? 2 : g.scope ? 1 : 0);
@@ -134,7 +138,13 @@ function shoot(h, inp, view, net, on) {
   let top = 0; for (const [e, v] of tally) { net.send(['h', e.id, v.crit, h.code, v.n]); e.hit = 1; e.head = v.crit; e.shown = 3; top = Math.max(top, v.crit ? 2 : 1); } if (top) on.mark(top === 2 ? 'head' : 'body');
   // Recoil: a small climb with a repeatable wander, and it settles back by itself.
   const [ku, ks] = g.kick, calm = ads ? 0.8 : 1, first = g.auto && gun.run < 4 ? 0.75 : 1; rec.gp += ku * calm * first; rec.gy += (Math.sin(gun.run * 0.62) * ks * 0.7 + (Math.random() - 0.5) * ks) * calm;
-  gun.kickV += clamp(ku * 90, 0.45, 2.4); gun.twist += (Math.random() - 0.5) * clamp(ku * 6, 0.04, 0.16); gun.bloom = Math.min(1, gun.bloom + (g.auto ? 0.13 : 0.5)); if (ku > 0.02) fx.shake = Math.max(fx.shake, 0.2); snd.shot(g.id, 0, h.up);
+  gun.kickV += clamp(ku * 90, 0.45, 2.4); gun.twist += (Math.random() - 0.5) * clamp(ku * 6, 0.04, 0.16); gun.bloom = Math.min(1, gun.bloom + (g.auto ? 0.13 : 0.5)); if (ku > 0.02 || g.rattle) fx.shake = Math.max(fx.shake, g.rattle || 0.2); if (g.id === 'garand' && A.mag === 0) cue('ping'); snd.shot(g.id, 0, h.up);
+}
+// The two weapons whose work is done by the referee: the phone only says where they pointed, and shows what it can at once
+function wonder(g, view, net, on) {
+  const yaw = me.yaw + rec.y, pitch = clamp(me.pitch + rec.p, -1.6, 1.6), r = v => Math.round(v * 1000) / 1000; net.send([g.cone ? 'g' : 'i', r(yaw), r(pitch)]); if (!g.cone) return;
+  view.gust?.(me.x, me.y + EYE, me.z, yaw, pitch); const d = dirFrom(pitch, yaw), back = me.air ? 5 : 3.4; me.vx -= d.x * back; me.vz -= d.z * back; fx.shake = Math.max(fx.shake, 0.85);
+  for (const e of view.enemies.values()) { const x = e.x - me.x, y = e.y + 0.9 * e.size - me.y - EYE, z = e.z - me.z, l = Math.hypot(x, y, z) || 1; if (l < g.range && (x * d.x + y * d.y + z * d.z) / l > Math.cos(g.cone) && sees(me.x, me.y + EYE, me.z, e.x, e.y + 0.9, e.z, me.mask)) { e.hit = 1; e.shown = 3; on.mark('body'); } }
 }
 function slash(view, net, on) {
   dirFrom(me.pitch, me.yaw); let b = null, bd = 99;

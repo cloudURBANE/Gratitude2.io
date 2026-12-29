@@ -2,6 +2,7 @@
 // the room where they are wet, a sharpening of fine grain in wood and stone, a little blur when the view swings, fine grain, and a jolt in the lens when you are hit. The gun is drawn afterwards and stays sharp.
 import * as THREE from 'three';
 import { U } from './gfx.js';
+import { FRONT } from './fx.js';
 const HEAD = `precision highp float; precision highp sampler2DShadow; uniform sampler2D tC,tD,tA,tB,tE,tF; uniform sampler2DShadow uSh; uniform vec2 px,tan2; uniform float uT,hit,blur; uniform mat4 toPrev,view,camW,uShM; uniform vec3 uEye,uSun,uSunC; varying vec2 u;
 float far(vec2 q){ return 34./(340.-textureLod(tD,q,0.).r*339.9); }
 vec3 at(vec2 q,float z){ return vec3((q*2.-1.)*tan2*z,-z); }
@@ -27,13 +28,17 @@ void main(){ float z=far(u); vec3 d=mat3(camW)*vec3((u*2.-1.)*tan2,-1.); float l
 // Glow comes only from what is truly bright: flames, lamps, the moon on ice
 const PICK = `void main(){ vec3 c=vec3(0.); float w=0.; for(int i=0;i<4;i++){ vec3 q=raw(textureLod(tC,u+px*vec2(i<2?-1.:1.,i%2==0?-1.:1.),0.).rgb); float l=max(q.r,max(q.g,q.b)), k=1./(1.+l*.25); c+=q*smoothstep(1.3,3.2,l)*k; w+=k; } gl_FragColor=vec4(c/w,1.); }`;
 const SOFT = `uniform vec2 dir; void main(){ gl_FragColor=vec4(textureLod(tB,u,0.).rgb*.227+(textureLod(tB,u+dir*1.385,0.).rgb+textureLod(tB,u-dir*1.385,0.).rgb)*.316+(textureLod(tB,u+dir*3.231,0.).rgb+textureLod(tB,u-dir*3.231,0.).rgb)*.07,1.); }`;
-const MIX = `
+const MIX = `uniform vec4 gA,gB; uniform float gC;
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); float a=fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453), b=fract(sin(dot(i+vec2(1.,0.),vec2(12.9898,78.233)))*43758.5453), c=fract(sin(dot(i+vec2(0.,1.),vec2(12.9898,78.233)))*43758.5453), d=fract(sin(dot(i+1.,vec2(12.9898,78.233)))*43758.5453); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y)-.5; }
 // What a wet floor mirrors: walk along the reflected ray until it goes behind something on the screen
 vec4 mirror(vec2 q,float z){ vec3 p=at(q,z); vec2 w0=(camW*vec4(p,1.)).xz; vec3 n=normalize(mat3(view)*vec3(vn(w0*2.1)*.05+vn(w0*9.)*.022,1.,vn(w0*2.1+17.)*.05+vn(w0*9.+31.)*.022)), V=normalize(p), r=reflect(V,n); float fr=pow(1.-max(0.,dot(-V,n)),3.), st=.09+z*.012; vec3 a=p+n*.02; float len=st;
   for(int i=0;i<26;i++){ vec3 s=a+r*len; if(s.z>-.12) break; vec2 w=s.xy/(-s.z*tan2)*.5+.5; if(w.x<0.||w.x>1.||w.y>1.||w.y<0.) break; float d=-s.z-far(w); if(d>0.&&d<st*1.6+.12){ float lo=len-st,hi=len; for(int j=0;j<6;j++){ float m=(lo+hi)*.5; s=a+r*m; w=s.xy/(-s.z*tan2)*.5+.5; if(-s.z>far(w)) hi=m; else lo=m; }
       vec2 e=min(w,1.-w), sp=vec2(px.x*1.5,min(.012,len*.0022)); vec3 got=vec3(0.); for(int k=-2;k<=2;k++) got+=min(raw(textureLod(tC,w+sp*vec2(mod(float(k),2.),float(k)),0.).rgb),vec3(6.)); return vec4(got*.2,(.07+.82*fr)*smoothstep(0.,.09,min(e.x,e.y))*smoothstep(26.,15.,float(i))); } len+=st; st*=1.13; } return vec4(0.); }
-void main(){ vec4 c=textureLod(tC,u,0.); vec3 c0=c.rgb; float z=far(u), l; vec2 m=u-.5;
+// A front of thick air running away from where a horn was blown: things just behind it swim, things just ahead of it are still
+vec2 swim(vec2 q){ float z=far(q); vec3 p=(camW*vec4(at(q,min(z,40.)),1.)).xyz, e=uEye, d=normalize(p-e); float off=length(e-gA.xyz), k=0.; vec3 s=p-gA.xyz; float D=length(s), a=gC<-.5?1.:smoothstep(gC,mix(gC,1.,.35),dot(s/max(D,.01),gB.xyz)); k=a*exp(-pow((D-gA.w)/(D<gA.w?2.2:.7),2.));
+  if(gC>-.5&&off<1.5){ float b=smoothstep(gC,mix(gC,1.,.5),dot(d,gB.xyz)); k=max(k,b*step(gA.w,z*1.05)*.45); }
+  vec2 w=q*vec2(tan2.x/tan2.y,1.)*(gC<-.5?14.:9.); float t=uT*5.; return vec2(vn(w+vec2(t,gA.w))+vn(w*2.7-vec2(gA.w,t))*.5,vn(w*1.1+vec2(-t,7.+gA.w))+vn(w*2.9+vec2(3.,t))*.5)*k*gB.w*.024/max(.6,sqrt(gA.w)*.45); }
+void main(){ vec2 bent=gB.w>.01?clamp(u+swim(u),.002,.998):u; vec2 u=bent; vec4 c=textureLod(tC,u,0.); vec3 c0=c.rgb; float z=far(u), l; vec2 m=u-.5;
   { vec3 a=textureLod(tC,u+vec2(px.x,0.),0.).rgb, b=textureLod(tC,u-vec2(px.x,0.),0.).rgb, d=textureLod(tC,u+vec2(0.,px.y),0.).rgb, e=textureLod(tC,u-vec2(0.,px.y),0.).rgb, lo=min(c0,min(min(a,b),min(d,e))), hi=max(c0,max(max(a,b),max(d,e)));      // sharpened more where the picture is soft than where an edge is already hard
     vec3 k=-sqrt(clamp(min(lo,1.-hi)/max(hi,vec3(.001)),0.,1.))*.16; c.rgb=clamp((c0+k*(a+b+d+e))/(1.+4.*k),lo*.9,hi*1.1); }
   float zz=log2(z+1.)*.18, w=1e-4, o=1e-4; for(int i=0;i<4;i++){ vec2 q=textureLod(tA,u+px*vec2(i<2?-1.5:1.5,i%2==0?-1.5:1.5),0.).rg; float k=exp(-abs(q.g-zz)*90.); w+=k; o+=q.r*k; } o/=w;
@@ -49,7 +54,7 @@ export class Post {
   constructor(r) {
     // Every see-through thing leaves the alpha of the picture alone: solid surfaces keep in it how wet they are
     const gl = r.getContext(), own = gl.blendFuncSeparate.bind(gl); gl.blendFuncSeparate = (a, b) => own(a, b, gl.ZERO, gl.ONE);
-    const u = this.u = { tF: { value: null }, camW: { value: new THREE.Matrix4() }, uSh: U.uSh, uShM: U.uShM, uEye: U.uEye, uSun: U.uSun, uSunC: U.uSunC, tC: { value: null }, tD: { value: null }, tA: { value: null }, tB: { value: null }, tE: { value: null }, dir: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() }, tan2: { value: new THREE.Vector2() }, uT: U.uT, hit: { value: 0 }, blur: { value: 0 }, toPrev: { value: new THREE.Matrix4() }, view: { value: new THREE.Matrix4() }, proj: { value: null } };
+    const u = this.u = { gA: FRONT.a, gB: FRONT.b, gC: FRONT.c, tF: { value: null }, camW: { value: new THREE.Matrix4() }, uSh: U.uSh, uShM: U.uShM, uEye: U.uEye, uSun: U.uSun, uSunC: U.uSunC, tC: { value: null }, tD: { value: null }, tA: { value: null }, tB: { value: null }, tE: { value: null }, dir: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() }, tan2: { value: new THREE.Vector2() }, uT: U.uT, hit: { value: 0 }, blur: { value: 0 }, toPrev: { value: new THREE.Matrix4() }, view: { value: new THREE.Matrix4() }, proj: { value: null } };
     const m = f => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: HEAD + f }); this.shade = m(SHADE); this.air = m(AIR); this.pick = m(PICK); this.soft = m(SOFT); this.mix = m(MIX);
     this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix); this.q.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.was = new THREE.Matrix4(); this.last = -1; this.still = matchMedia('(prefers-reduced-motion: reduce)');
   }

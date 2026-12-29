@@ -85,9 +85,9 @@ export class Zoo {
   // Which look a teacher has comes from its number, so everyone in the room sees the same one
   spawn(id, ti, x, y, z, yaw) { const k = KINDS[ti], dragon = ti >= FIRST_DRAGON, n = Math.abs(id), rig = k === 'frost' ? k : dragon ? 'dragon' : k === 'teacher' && n % 2 ? 'teacher2' : k; return { id, k, rig, x, y, z, yaw, hp: 100, st: 0, hit: 0, sph: [], seed: (n * 1.7) % 6.28, shown: 0, el: 0, dragon, size: STAT[k].size, skin: dragon ? DSKIN[k] : LOOK[rig].skin[(n >> 1) % LOOK[rig].skin.length], d: 0 }; }
   clear() { this.dead.length = 0; this.bones.clear(); this.gears.clear(); }
-  kill(e, from, big, crit) {                                 // hand the pose over to physics, shoved away from the shooter
-    const P = e.P; if (!P) return; const dx = e.x - from.x, dz = e.z - from.z, l = hypot(dx, dz) || 1, v = big ? 6 : 3.4, R = Math.random; e.dead = 0.001; this.dead.push(e); while (this.dead.length > (LOW ? 6 : 10)) this.dead.shift(); if (e.dragon) { e.fy = 1; return; }
-    e.rag = new Collapse(e, dx / l * v, dz / l * v, big || crit); const bot = e.rig === 'bot', c = P[bot ? 0 : 1], bag = bot ? this.gears : this.bones; for (let i = (bot ? 7 : 5) * (LOW ? 0.5 : 1); i > 0; i--) bag.toss(c[0], c[1] + (bot ? 0.05 : (R() - 0.3) * 0.5), c[2], dx / l * v * 0.5 + (R() - 0.5) * 4.5, 2 + R() * 3.2, dz / l * v * 0.5 + (R() - 0.5) * 4.5, e.y, e.k === 'principal' ? 1.5 : 1);
+  kill(e, from, big, crit, hurl) {                                 // hand the pose over to physics, shoved away from the shooter
+    const P = e.P; if (!P) return; const dx = e.x - from.x, dz = e.z - from.z, l = hypot(dx, dz) || 1, v = hurl ? hurl.v : big ? 6 : 3.4, R = Math.random; e.dead = 0.001; this.dead.push(e); while (this.dead.length > (LOW ? 6 : 10)) this.dead.shift(); if (e.dragon) { e.fy = 1; return; }
+    e.rag = new Collapse(e, dx / l * v, dz / l * v, !hurl && (big || crit), hurl?.up); const bot = e.rig === 'bot', c = P[bot ? 0 : 1], bag = bot ? this.gears : this.bones; for (let i = (bot ? 7 : hurl ? 9 : 5) * (LOW ? 0.5 : 1); i > 0; i--) bag.toss(c[0], c[1] + (bot ? 0.05 : (R() - 0.3) * 0.5), c[2], dx / l * v * 0.5 + (R() - 0.5) * 4.5, 2 + R() * 3.2, dz / l * v * 0.5 + (R() - 0.5) * 4.5, e.y, e.k === 'principal' ? 1.5 : 1);
   }
   put(e, P, spots) {
     const col = e.skin, dead = e.dead || 0;
