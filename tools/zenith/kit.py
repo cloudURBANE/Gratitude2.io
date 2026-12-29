@@ -40,6 +40,21 @@ def door(W, x, w, h=2.3, y=0, frame='metal', depth=.05):
     if frame:
         for k in (-1, 1): W.bx(x + k * (w / 2 + .02), y + h / 2, -W.t / 2, .1, h, W.t + depth * 2, frame, snow=0, bev=.008)
         W.bx(x, y + h + .03, -W.t / 2, w + .14, .1, W.t + depth * 2, frame, snow=0, bev=.008)
+def _build(W, m='ashlar', outer=None, coll=True, snow=1.):
+    """As the stone kit builds a wall, but a doorway down to the floor is a notch in the outline. As a hole reaching below the wall it left stray faces under the floor,
+    lying in the wall of the storey below, and the two flickered."""
+    notch, holes = [], []
+    for h in W.holes:
+        xs, ys = sorted({q[0] for q in h}), sorted({q[1] for q in h})
+        (notch if len(h) == 4 and len(xs) == 2 and len(ys) == 2 and ys[0] < .01 and ys[1] < W.H - .01 else holes).append(h)
+    if outer is None:
+        o = [(0, 0)]
+        for x0, x1, y1 in sorted((max(.002, min(q[0] for q in h)), min(W.L - .002, max(q[0] for q in h)), max(q[1] for q in h)) for h in notch): o += [(x0, 0), (x0, y1), (x1, y1), (x1, 0)]
+        outer = o + [(W.L, 0), (W.L, W.H), (0, W.H)]
+    else: holes = W.holes
+    plate([outer] + holes, W.t, m, W.T(-W.t / 2), 0, snow)
+    if coll: W.solid()
+Wall.build = _build
 def glaze(W, x, y, w, h, cols=1, rows=1, frame='metal', open=True, bar=.06, pane=True, solid=True):
     """A window with thin metal bars: a hole, the frame, and glass you see through (chunk panes). open: bullets and sight pass, bodies do not."""
     W.holes.append(rect(x - w / 2, y, x + w / 2, y + h)); d = -W.t / 2
