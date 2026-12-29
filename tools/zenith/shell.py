@@ -67,7 +67,7 @@ def tunnels():
 def bowery():
     """Under the lot: the cavern where the old Bowery was filled in and built over. The lot has fallen through at one place."""
     zone('z6'); z = DEEP; slab(-21.1, -31.1, 22, -9.2, z, 'earth', .5)
-    for a, b in (((-21, -31), (-21, -9.6)), ((22, -9.6), (22, -31)), ((22, -31), (-21, -31)), ((-21, -9.6), (-15.3, -9.6)), ((-12.7, -9.6), (22, -9.6))): inner(a, b, z, 4.0, .3).build('brownstone')
+    for a, b in (((-21.15, -31), (-21.15, -9.6)), ((22, -9.6), (22, -31)), ((22, -31), (-21, -31)), ((-21, -9.6), (-15.3, -9.6)), ((-12.7, -9.6), (22, -9.6))): inner(a, b, z, 4.0, .3).build('brownstone')
     # the cellar stairs, from the bowery up to a hut on the lot
     stairs((18.9, -21.6), (13.8, -21.6), 2.0, LOW, z, 'brownstone', solid=True)
     zone('lot')
