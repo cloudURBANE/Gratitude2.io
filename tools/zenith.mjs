@@ -115,7 +115,16 @@ const w = Object.fromEntries(chunks.map(c => [c, new Mesh()])); let kept = 0; fo
 }
 for (const m of Object.values(w)) if (m.v.some(v => v.l)) for (const v of m.v) v.l ||= [0, 0];
 { const q = new Mesh(); SHRINES.forEach((s, i) => { altar(q, { x: s.x, z: s.z, rot: s.rot || 0, perk: s.perk ?? i }); const z = zoneOf(s.x, s.z, s.f), m = w[z === 7 ? 'street' : 'z' + z]; for (let a = 0; a < q.t.length; a++) m.t.push(m.v.push({ ...q.v[q.t[a]], l: [0, 0], p: q.v[q.t[a]].p.map((v, e) => e === 1 ? v + s.f : v) }) - 1); q.v.length = q.t.length = 0; }); }      // the four altars
-log('kept', kept, 'of', n, 'triangles'); for (const [k, m] of Object.entries(w)) { if (!m.t.length) delete w[k]; else if (!/door|pane|car|stage/.test(k)) { m.lod = Math.round(m.tris * 0.4); m.slip = 0.004; } else m.slip = 0.0001; }
+log('kept', kept, 'of', n, 'triangles');
+for (const [k, m] of Object.entries(w)) {
+  if (!m.t.length) delete w[k];
+  else if (!/door|pane|car|stage/.test(k)) {
+    // Bound the mobile target for furnished rooms. The Bowery has the densest trim.
+    const room = /^z[0-9]$/.test(k);
+    m.lod = Math.min(room ? 8500 : Infinity, Math.round(m.tris * 0.4));
+    m.slip = k === 'z6' ? 0.022 : room ? 0.012 : 0.004;
+  } else m.slip = 0.0001;
+}
 // Double doors are two leaves, each about its own hinge; what rolls up is one piece about its middle
 DOORS.forEach((d, i) => { const m = w['door' + i]; if (!m) return; delete w['door' + i]; const ax = d.axis === 'x' ? 0 : 2; for (const [k, s] of [['a', -1], ['b', 1]]) { const q = new Mesh(), h = [d.x + (ax ? 0 : s * d.w), d.f, d.z + (ax ? s * d.w : 0)]; for (let t = 0; t < m.t.length; t += 3) { const v = [0, 1, 2].map(e => m.v[m.t[t + e]]), c = (v[0].p[ax] + v[1].p[ax] + v[2].p[ax]) / 3 - (ax ? d.z : d.x); if (Math.sign(c || 1) !== s) continue; q.t.push(...v.map(o => { q.v.push({ ...o, l: undefined, p: o.p.map((e, j) => e - h[j]) }); return q.v.length - 1; })); } if (!q.t.length) continue; q.slip = 0.0001; w['door' + i + k] = q; } });
 for (const [k, q] of [['car', RIDES[0]], ['stage', RIDES[1]]]) if (w[k]) for (const v of w[k].v) v.p = [v.p[0] - q.x, v.p[1] - q.from[0], v.p[2] - q.z];      // about the middle of their floor

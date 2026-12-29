@@ -45,3 +45,21 @@ test('the swing stage: goes from the roof to the street once the roof is open, a
   const q = W.RIDES[1], { g, p, run } = rider(1 << W.SWITCH | 1 << q.on, { x: q.x, y: W.TOP, z: q.z }); run(0.2); g.message(1, ['u', 'ride', 1]); run(q.time + 1); assert.equal(g.rides[1].end, 1); assert.equal(p.pts, 750);
   Object.assign(p, { x: q.call[1][0], z: q.call[1][1], y: 0 }); g.rides[1].end = 0; run(0.2); g.message(1, ['u', 'ride', 1]); run(q.time + 1); assert.equal(g.rides[1].end, 1); assert.equal(p.pts, 750);
 });
+
+test('a continuous two-player run clears both boss waves and starts round 21', () => {
+  const g = new Game(W.rng(42)), a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 0);
+  g.open = ALL & ~W.GATES;
+  const bosses = new Set();
+  // Script the kills so this exercises spawning, movement and round transitions independently of aim.
+  for (let t = 0; t < 1800 && g.wave < 21; t += TICK) {
+    for (const [p, x] of [[a, -3], [b, 3]]) Object.assign(p, { x, y: 0, z: -17, hp: 100, down: 0, seen: g.time });
+    g.step(TICK);
+    for (const e of [...g.enemies]) {
+      assert.ok(Number.isFinite(e.x + e.y + e.z));
+      if (e.k === 'mega' || e.k === 'frost') bosses.add(e.k);
+      if (t % 7 < TICK) g.kill(e, e.id % 2 ? a : b, 0, 0);
+    }
+  }
+  assert.deepEqual(bosses, new Set(['frost', 'mega']));
+  assert.equal(g.wave, 21);
+});

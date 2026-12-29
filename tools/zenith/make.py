@@ -25,6 +25,11 @@ for o in PARTS:
     c0 = CH.index(o['zone']) if o['zone'] in CH else 0; ck = np.full(n, c0); mt = np.full(n, MI[m])
     if not o['zone'].startswith(LOOSE):
         q = p.mean(1) + fn * .12
+        # A garage wall triangle can extend below the slab even when its
+        # centroid sits inside it. Classify the visible part from below.
+        if m == 'block' and o['zone'] == 'tower':
+            below = (p[:, :, 2].min(1) < -.4) & (p[:, :, 2].max(1) <= .001)
+            q[below, 2] = np.minimum(q[below, 2], -.5)
         for i, lo, hi in RV[::-1]: k = ((q > lo) & (q < hi)).all(1); ck[k] = i
         room = np.isin(ck, [i for i, c in enumerate(CH) if c[0] == 'z' and c != 'z10']); s = np.where(room[:, None], 0, s)          # it only snows in the open
         mt[room & np.isin(mt, [MI['siding'], MI['block']]) & ~np.isin(ck, [CH.index('z3'), CH.index('z4')])] = MI['drywall']      # the inner face of an outside wall is plastered
