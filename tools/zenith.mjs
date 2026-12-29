@@ -127,8 +127,8 @@ for (const [k, m] of Object.entries(w)) {
   else if (!/door|pane|car|stage|win/.test(k)) {
     // Bound the mobile target for furnished rooms. The Bowery has the densest trim.
     const room = /^z[0-9]$/.test(k);
-    m.lod = Math.min(room ? 8500 : Infinity, Math.round(m.tris * 0.4));
-    m.slip = k === 'z6' ? 0.022 : room ? 0.012 : 0.004;
+    m.lod = Math.min(room ? 8500 : Infinity, Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
+    m.slip = k === 'z6' ? 0.022 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
   } else m.slip = 0.0001;
 }
 // Double doors are two leaves, each about its own hinge; what rolls up is one piece about its middle
