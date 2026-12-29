@@ -210,7 +210,10 @@ void main(){
     else { float nose=clamp(vTint.r-1.,0.,1.); if(nose>0.){ nose*=.8; tint=mix(tint,mix(vC0.rgb,vC1.rgb,.12)*vTint.g,nose); t.rgb=mix(t.rgb,vec3(.5),nose); m.xy=mix(m.xy,vec2(.5),nose); m.z=mix(m.z,1.,nose); k0.g=mix(k0.g,.38,nose); } rime=smoothstep(.3,1.,N.y*.75+(k0.g-.38)*1.3+(t.g-.4)*1.1)*.55; rime*=1.-nose*.6; tint=mix(tint,vec3(.56,.66,.76)*(.6+t.g),rime); rough=mix(mix(rough*.72,.75,rime),.82,nose); t.rgb*=1.-nose*.35*k1; } }
   if(vC2.a>0.){ float d=texture(uAlb,vec3(vec2(vPh,vPh*.63)*.35,0.)).g*1.6+hash(floor(vUv*60.))*.15; if(d<vC2.a) discard; glow+=(1.-smoothstep(0.,.1,d-vC2.a))*2.; }
 #endif
-  vec3 alb=t.rgb*tint; alb*=alb;
+  vec3 alb=t.rgb*tint; alb*=alb; float worn=0.;
+#if defined(GUN)&&!defined(TINTED)
+  worn=smoothstep(90.,520.,length(fwidth(N))/(length(fwidth(vW))+1e-6))*smoothstep(.12,.42,texture(uAlb,vec3(vUv*2.7+.2,7.)).g); alb=mix(alb,vec3(.3,.31,.33),worn*.55); metal=mix(metal,.9,worn*.8); rough=mix(rough,.26,worn*.7);      // handling has polished the finish off the edges
+#endif
   vec3 s=vec3(m.xy*2.-1.,0.); s.z=sqrt(max(0.05,1.-dot(s.xy,s.xy)));
   vec3 dp1=dFdx(vW),dp2=dFdy(vW); vec2 d1=dFdx(vUv),d2=dFdy(vUv); d1.y=-d1.y; d2.y=-d2.y; vec3 a2=cross(dp2,N),a1=cross(N,dp1); vec3 T=a2*d1.x+a1*d2.x,B=a2*d1.y+a1*d2.y; float iv=inversesqrt(max(1e-20,max(dot(T,T),dot(B,B))));
   vec3 n=normalize(T*iv*s.x+B*iv*s.y+N*s.z);
@@ -245,6 +248,10 @@ void main(){
     sh*=ndl*smoothstep(-.1,.12,gn);
   }
   vec3 sun=uSunC*sh; amb*=ao*1.25;
+#if defined(GUN)&&!defined(LOW)
+  vec3 Lg=max(L0,(L0+.004)/(lum+.004)*.2/uExp);      // what is held catches the room's main light on its edges, however dark the corner
+  vec3 kd=normalize(D+gr*vec3(-.35,.75,.35)); vec3 gh=normalize(Vw+kd); float gs=max(dot(nw,gh),0.), gd=gs*gs*(rough*rough*rough*rough-1.)+1.; vec3 glint=Lg*(min(rough*rough*rough*rough/(gd*gd),7.)*mix(vec3(.04),vec3(.5),metal)*mix(.45,1.3,worn)*(.25+t.g*2.2)+pow(1.-max(dot(nw,Vw),0.),5.)*.16)*ao;
+#endif
   vec3 fl=uFlash.xyz-wp; float fd=dot(fl,fl); vec3 pt=uFlash.w>0.?vec3(1.,.62,.28)*uFlash.w*max(0.,dot(nw,normalize(fl)))/(fd+.6):vec3(0.);
   vec3 F0=mix(vec3(.04),alb,metal), dif=alb*(1.-metal); vec3 H=normalize(Vw+uSun); float nv=max(dot(nw,Vw),.02), nh=max(dot(nw,H),0.), al=rough*rough, a2q=al*al, dn=nh*nh*(a2q-1.)+1.;
   vec3 F=F0+(1.-F0)*pow(1.-max(dot(H,Vw),0.),5.); float spec=a2q/(dn*dn)*.25/max(.1,mix(nv,1.,al)*mix(max(ndl,.05),1.,al)); 
@@ -265,8 +272,12 @@ void main(){
 #endif
 #ifdef SCHOOL
 #if !defined(SKIN)&&!defined(GUN)
-  if(flag==3.){ if(vL<.5) c=vTint.rgb*vTint.rgb*(2.2+.5*sin(uT*9.+wp.x*3.)*sin(uT*6.+wp.z*2.)); else {      // flames; leaded panes with a lamp or the moon behind
+  if(flag==3.){ if(vL<.5){ c=vTint.rgb*vTint.rgb*(2.2+.5*sin(uT*9.+wp.x*3.)*sin(uT*6.+wp.z*2.)); float tm=max(vTint.r,max(vTint.g,vTint.b)), coal=smoothstep(.62,.72,1.-min(vTint.r,min(vTint.g,vTint.b))/tm); if(coal>0.){ vec3 h=vTint.rgb*vTint.rgb; h=pow(h/max(h.r,max(h.g,h.b)),vec3(1.5)); float cr=texture(uAlb,vec3(wp.xz*2.3+wp.y*1.9,2.)).g*.6+texture(uAlb,vec3(wp.zy*3.1+wp.x,0.)).g*.4, br=.6+.4*sin(uT*1.7+wp.x*9.+wp.z*7.), e=smoothstep(.44,.2,cr+N.y*.08); c=mix(c,vec3(.012)+h*(e*1.1*br/max(uExp,1.)+.05),coal); } } else {      // coals: ash crust, glowing in the cracks
+      // flames; leaded panes with a lamp or the moon behind
     vec2 q=vec2(vUv.x+vUv.y*.62,vUv.x-vUv.y*.62)*6.5, e=abs(fract(q)-.5); float w=fwidth(q.x)+fwidth(q.y), lead=smoothstep(.45-w*.5,.47+w*.2,max(e.x,e.y))*smoothstep(1.2,.3,w), pn=hash(floor(q)), rim=t.g; c=(vL<1.5?mix(vec3(.8,.33,.08),vec3(1.35,.68,.22),pn):mix(vec3(.07,.115,.21),vec3(.17,.25,.41),pn))*(.75+rim*.8)*(1.-lead*.93); } }
+#endif
+#ifdef GUN
+  if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;      // the lit dots of the sights
 #endif
 #else
   if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;
@@ -279,6 +290,9 @@ void main(){
 #endif
 #ifdef GUN
   c+=uForge*(pow(1.-nv,2.5)*.8+.05)*(.6+.4*sin(uT*3.+vUv.y*20.+vUv.x*9.));
+#endif
+#if defined(GUN)&&!defined(LOW)
+  c+=glint;
 #endif
 #ifndef GUN
   c=fogged(c,wp);
