@@ -1,11 +1,12 @@
 // Lays the controls out on every screen we care about, with the longest texts, both hands, and fails if anything overlaps, leaves the screen, is too small, hides under a thumb or leaves a crack between buttons.
-// npm run build, then: node tools/layout-check.mjs [folder for screenshots]   (needs Playwright)
+// npm run build, then: node tools/layout-check.mjs [folder for screenshots]   (needs Playwright). MAP=frostbell checks the school map, which has the wire button too
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
+import { brotliDecompressSync } from 'node:zlib';
 const { chromium } = createRequire(import.meta.url)('playwright'), root = new URL('../', import.meta.url).pathname, out = process.argv[2];
 const TYPE = { html: 'text/html', js: 'text/javascript', webp: 'image/webp', bin: 'application/octet-stream' };
-const srv = createServer((q, r) => { const f = q.url.split('?')[0].slice(1) || 'index.html', p = [root + 'public/' + f, root + 'static/' + f].find(existsSync); if (!p) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || '' }); r.end(readFileSync(p)); }).listen(0, '127.0.0.1');
+const srv = createServer((q, r) => { const f = q.url.split('?')[0].slice(1).replace(/^$|\/$/, '$&index.html'), p = [root + 'dist/school/' + f, root + 'maps/' + f, root + 'public/' + f, root + 'static/' + f].find(existsSync); if (!p) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || '' }); const b = readFileSync(p); r.end(p.includes('dist/school') && /\.(js|bin)$/.test(p) ? brotliDecompressSync(b) : b); }).listen(0, '127.0.0.1');
 await new Promise(r => srv.on('listening', r));
 // width, height, safe area [top, right, bottom, left]
 const LAND = [0, 47, 21, 47], PORT = [47, 0, 34, 0], PAD = [24, 0, 20, 0];
@@ -16,7 +17,7 @@ let bad = 0;
 try {
   const p = await (await b.newContext({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true })).newPage(); p.on('pageerror', e => { bad++; console.log('page error', e.message); });
   await p.addInitScript(() => { Element.prototype.requestFullscreen = undefined; localStorage.setItem('nvd.opt', JSON.stringify({ preset: 'standard', gfx: 'low', sound: false })); });
-  await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForFunction(() => window.__game, null, { timeout: 60000, polling: 200 });
+  await p.goto(`http://127.0.0.1:${srv.address().port}/${process.env.MAP ? process.env.MAP + '/' : ''}`); await p.waitForFunction(() => window.__game, null, { timeout: 60000, polling: 200 });
   await p.evaluate(() => { __game.start(true); }); await p.waitForFunction(() => __game.latest && __game.arms, null, { polling: 200 }); await p.waitForTimeout(1200);
   await p.evaluate(() => {
     window.requestAnimationFrame = () => 0; const $ = id => document.getElementById(id), T = (id, t) => { $(id).textContent = t; };

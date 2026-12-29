@@ -191,6 +191,10 @@ void main(){
 #endif
   float metal=t.a, rough=clamp(m.z,.05,1.); if(vL==9.) rough=.5+rough*.5;
 #ifdef SKIN
+  
+#ifdef SCHOOL
+  if(flag==4.) tint=mix(vec3(dot(tint,vec3(.3,.59,.11))),tint,.45)*.8;      // hats, ties and brass have faded with the rest
+#endif
   float glow=0.; vec3 c0=mix(vC0.rgb,vC1.rgb,smoothstep(.2,.8,tint.r)); c0=mix(c0,vC2.rgb,smoothstep(.25,.75,tint.b)*(1.-tint.r)); tint=flag==4.?tint:vL==13.?vec3(tint.g)*mix(vec3(.55,.5,.45),vec3(1.05),tint.r):vL==17.?vec3(1.):c0*tint.g;
   if(flag==1.){ float e=min(abs(fract(vUv.x)-.875),abs(fract(vUv.x)-.625))+max(0.,abs(abs(vUv.y)-.5)-.12)*.25; glow=vC1.a*mix(.03,.55+.45*smoothstep(.12,.05,e),smoothstep(.016,.034,e)); } if(flag==2.) tint=vC3.rgb*1.25;
 #ifdef SCHOOL
@@ -259,7 +263,7 @@ void main(){
 #ifdef SCHOOL
 #if !defined(SKIN)&&!defined(GUN)
   if(flag==3.){ if(vL<.5) c=vTint.rgb*vTint.rgb*(2.2+.5*sin(uT*9.+wp.x*3.)*sin(uT*6.+wp.z*2.)); else {      // flames; leaded panes with a lamp or the moon behind
-    vec2 q=vec2(vUv.x+vUv.y*.62,vUv.x-vUv.y*.62)*6.5, e=abs(fract(q)-.5); float w=fwidth(q.x)+fwidth(q.y), lead=smoothstep(.45-w*.5,.47+w*.2,max(e.x,e.y))*smoothstep(1.2,.3,w), pn=hash(floor(q)), rim=t.g; c=(vL<1.5?mix(vec3(.62,.27,.075),vec3(1.05,.55,.2),pn):mix(vec3(.07,.115,.21),vec3(.17,.25,.41),pn))*(.75+rim*.8)*(1.-lead*.93); } }
+    vec2 q=vec2(vUv.x+vUv.y*.62,vUv.x-vUv.y*.62)*6.5, e=abs(fract(q)-.5); float w=fwidth(q.x)+fwidth(q.y), lead=smoothstep(.45-w*.5,.47+w*.2,max(e.x,e.y))*smoothstep(1.2,.3,w), pn=hash(floor(q)), rim=t.g; c=(vL<1.5?mix(vec3(.8,.33,.08),vec3(1.35,.68,.22),pn):mix(vec3(.07,.115,.21),vec3(.17,.25,.41),pn))*(.75+rim*.8)*(1.-lead*.93); } }
 #endif
 #else
   if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;

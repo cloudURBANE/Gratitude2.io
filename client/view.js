@@ -10,7 +10,7 @@ import { store } from './state.js';
 import { NINJA, ELEMENT } from './palette.js';
 import { GUNS } from '../shared/guns.js';
 import { SHOTS } from '../shared/sim.js';
-import { DOORS, WINDOWS, WALLBUYS, BOXES, TURRET_AT, FORGE_AT, terrain, ground, raycast, solids, clamp, lerp } from '../shared/world.js';
+import { DOORS, WINDOWS, WALLBUYS, BOXES, TURRET_AT, FORGE_AT, terrain, ground, raycast, solids, clamp, lerp, outside, EYE } from '../shared/world.js';
 const SHOT_KEYS = Object.keys(SHOTS), SHOT_COL = { fire: [1, 0.45, 0.1], ice: [0.45, 0.85, 1], rock: [0.62, 0.46, 0.3], chalk: [0.95, 0.93, 0.85] }, R = Math.random, rgb = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255], O = new THREE.Object3D(), M4 = new THREE.Matrix4(), DUST = __SCHOOL__ ? [0.5, 0.52, 0.56] : [0.62, 0.45, 0.3], STONE = __SCHOOL__ ? [0.4, 0.4, 0.41] : [0.5, 0.43, 0.36], CHALK = [0.86, 0.83, 0.74];
 const STATIC = ['bunker2', 'bunker', 'court', 'court2', 'canyon', 'canyon2', 'cliff', 'cliff2', 'cliff3', 'cliff4', 'edge', 'ground'], BY = i => 1.12 + i * 0.275, MID = __SCHOOL__ ? [0, 0, -6] : [8, 2, 0], IN = __SCHOOL__ ? 0.46 : 0.29;      // the middle of the map; how far boards sit from the middle of the wall
 export class View {
@@ -124,7 +124,7 @@ export class View {
   frame(dt, t, arms) {
     const cam = this.cam, eye = cam.position; U.uT.value = t % 1000; U.uEye.value.copy(eye); if (!arms) U.uFlash.value.w *= Math.exp(-30 * dt);
     // eyes adjust between the dark bunker and the desert
-    const l = lightAt(eye.x, eye.y, eye.z), lum = (l[0] + l[1] + l[2]) / 3, want = __SCHOOL__ ? clamp(0.5 / (0.1 + lum), 0.4, 2.7) : clamp(0.74 / (0.14 + lum), 0.85, Math.abs(eye.x) < 8 && eye.z > 8 && eye.z < 20 && eye.y < 3.3 ? 2.9 : 1.45); U.uExp.value += (want - U.uExp.value) * (this.snap ? 1 : 1 - Math.exp(-2.6 * dt));
+    const l = lightAt(eye.x, eye.y, eye.z), lum = (l[0] + l[1] + l[2]) / 3, want = __SCHOOL__ ? clamp(0.5 / (0.1 + lum), 0.4, 2.7) * (outside(eye.x, eye.z, eye.y - EYE) ? 0.66 : 1) : clamp(0.74 / (0.14 + lum), 0.85, Math.abs(eye.x) < 8 && eye.z > 8 && eye.z < 20 && eye.y < 3.3 ? 2.9 : 1.45); U.uExp.value += (want - U.uExp.value) * (this.snap ? 1 : 1 - Math.exp(-2.6 * dt));
     const team = this.team ||= NINJA.map(rgb); for (const n of this.ninjas.values()) { n.on = n.g.visible; n.gunName = GUNS[n.turret ? 4 : n.gunId].id; n.sprint = !!(n.fl & 2); }
     const live = eye, burn = this.zoo.frame(dt, t, this.enemies, this.ninjas, live, team, A.meta.guns, e => { this.cloud(e.x, e.y - 0.4, e.z, 1.1 * e.size); this.onThud?.(e); }); for (const [p, s, c] of burn) if (R() < 0.7) this.fx.add(p[0] + (R() - 0.5) * s, p[1] + R() * 0.4, p[2] + (R() - 0.5) * s, 0, 0.8 + R(), 0, c, 0.07 * s + 0.04, 0.8, { grav: -1, kind: SPECK });
     for (const n of this.ninjas.values()) { if (!n.on || !n.P) continue; const id = n.gunName; for (const k in n.guns) n.guns[k].visible = false; const g = n.guns[id] ||= (() => { const q = this.gunModel(id, 0, true); q.matrixAutoUpdate = false; n.g.add(q); return q; })(); g.visible = !n.turret && !(n.down && 0); g.matrix.copy(n.gunM); g.matrixWorldNeedsUpdate = true; const d = Math.hypot(eye.x - n.x, eye.y - n.y - 2, eye.z - n.z), k = Math.max(0.4, d * 0.055); n.tag.position.set(n.x, n.y + (n.down ? 1.1 : 2.02) + k * 0.1, n.z); n.tag.scale.set(k * 2.4, k * 1.2, 1); }

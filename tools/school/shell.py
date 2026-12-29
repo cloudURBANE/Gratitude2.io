@@ -222,8 +222,19 @@ def yard():
     fx, fy = -7, -3
     for z, r1, r2, h in ((0, 3.3, 3.3, .22), (.2, 3., 3., .55)): cyl((fx, fy, z), r1, r2, h, 'trim', 8, False)
     cyl((fx, fy, .7), 2.75, 2.75, .02, 'ice', 32, snow=0); cyl((fx, fy, .3), .55, .38, 1.9, 'trim', 12); cyl((fx, fy, 2.1), .5, 1.5, .4, 'trim', 24); cyl((fx, fy, 2.4), .3, .2, 1.2, 'trim', 12); cyl((fx, fy, 3.5), .25, .8, .28, 'trim', 20); col((fx, fy, .4), (5.6, 5.6, .8)); col((fx, fy, 1.8), (1.4, 1.4, 3.6)); cap((fx, fy, 3.76), 1.4, 1.4, .35)
-    for zz, rr, n, mx in ((2.45, 1.48, 60, 1.75), (3.72, .8, 34, 1.3)):
-        for q in range(n // 2): a = q / n * 4 * pi + R.uniform(-.05, .05); l = R.uniform(.3, 1) * mx; cyl(None, .004, R.uniform(.045, .1), l, 'ice', 5, M=Matrix.Translation((fx + rr * math.cos(a), fy + rr * math.sin(a), zz - l)))
+    for zz, rr, n, mx in ((2.47, 1.5, 84, 1.95), (3.74, .8, 54, 1.25)):      # the overflow froze as it fell: one uneven curtain with a ragged hem, thick where most water ran
+        bm = bmesh.new(); rows = []
+        for v in range(6):
+            f = v / 5; row = []
+            for q in range(n):
+                a = q / n * 2 * pi; e = Vector((math.cos(a), math.sin(a), 0)); run = noise.noise(e * 1.5 + Vector((7, 0, rr))) * .5 + .5; fine = noise.noise(e * 7.5 + Vector((0, 3, rr))) * .5 + .5; tooth = noise.noise(e * 19 * rr + Vector((5, 1, 0))) * .5 + .5
+                l = mx * min(1, max(.06, (run - .28) * 1.9)) * (.55 + .45 * fine) * (1 - .55 * tooth * f); r = rr + .03 + (fine - .4) * .16 * (1 - f * .4) + (tooth - .5) * .1 - f * f * .22 * l / mx
+                row.append(bm.verts.new((fx + r * e.x, fy + r * e.y, zz - l * f)))
+            rows.append(row)
+        for u, w in zip(rows, rows[1:]):
+            for q in range(n): bm.faces.new((u[q], w[q], w[(q + 1) % n], u[(q + 1) % n]))
+        for fc in bm.faces: fc.smooth = True
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); add(frombm(bm), 'ice', Matrix(), 0, True)
     # ---- floodlight masts, field gear, containment crates
     for x, y, aim in ((17.5, -14.5, (-4, 6)), (-18.5, -13.5, (2, 8))):
         for a in range(3): cyl((x + .28 * math.cos(a * 2.1), y + .28 * math.sin(a * 2.1), 0), .035, .035, 9, 'iron', 6)

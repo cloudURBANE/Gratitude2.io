@@ -10,13 +10,14 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 - **Round 10:** everyone gets a Death Machine and the minigun turret on the tower switches on.
 - **Spend points on:** wall guns, the mystery box, three gates, four perk altars and the forge (double damage).
 - **Power-ups:** Max Ammo, Insta Kill, Double Points, Nuke, Death Machine.
-- **Elder Ice Dragon:** a boss made for the coming ice map. Until that map exists it visits rooms named `ICE` (also `ICE2`, `ICE3`...) in round 1 and every fifth round after. Anyone with the link `?room=ICE` joins the same fight.
+- **Elder Ice Dragon:** the boss of Frostbell. On the bunker map it visits rooms named `ICE` (also `ICE2`, `ICE3`...) in round 1 and every fifth round after. Anyone with the link `?room=ICE` joins the same fight.
 - **Enemies:** Mr. Tweed and Ms. Chalk (teachers), Coach Rattle (fast), Headmaster Marrow (big, throws chalk globes), Sharpeners (little robots), fire, ice, storm and earth dragons, and the Mega Dragon.
 
 ## Maps
 
 - **The bunker**, the original: `/`
-- **Frostbell**, a snowed-in school at night with two giant dragons: `/frostbell/`. Same title, same names, colors and room codes, up to four players. You start with the Glock 19 switch; the katana is your second weapon. It needs internet and about 60 to 95 MB the first time.
+- **Frostbell**, an abandoned school in the mountains in deep winter: `/frostbell/`. The same game on another map: classrooms, library, dormitory, great hall, refectory, infirmary and bell tower on two floors, with a vault underneath. You fight indoors for nine rounds with the yard locked and only seen through the windows. In round 10 the great doors, the gate and the breach give way and the Elder Ice Dragon waits outside. After that dragons keep the yard, and every tenth round has a boss, the Elder and the Mega Dragon in turn. It needs internet and about 6 MB the first time.
+- **The wire** (Frostbell only): aim at a wall, beam or ceiling and hold the button to be pulled there; let go to keep your speed. It cannot pass through a wall or a shut door.
 
 ## Controls
 
@@ -25,7 +26,8 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 | Move, sprint | left thumb, push past the ring to run | WASD, Shift |
 | Look | drag on the right, also while holding FIRE | mouse |
 | Fire, aim | red button, crosshair button | click, right click |
-| Jump, dash | arrow up, double chevron | Space, C or E |
+| Jump, dash | arrow up, double chevron | Space, C or E (C on Frostbell) |
+| Wire (Frostbell) | the hook button | E |
 | Use, buy, rebuild | the pill that appears next to FIRE | F |
 | Reload, swap | tap the magazine, tap the gun name | R, Q |
 | Katana | tap the gun name to draw it, or the blade button when something is close | 2, or V |
@@ -39,7 +41,8 @@ Pause has three ways to shoot (Easy, Standard, Pro), a left-handed layout and "M
 - `shared/` is the game itself (rules, map, guns). The same code runs on the server and, for solo, in the browser.
 - `worker/` is one Cloudflare Worker. Each room is a Durable Object running the match 20 times a second. It fits the free plan.
 - `client/` is the renderer and controls: three.js with its own shaders. Materials are photo scans in texture arrays, bounce light is path traced ahead of time into a small 3D grid, and bodies are posed by code, not canned clips. It lowers sharpness and then lighting by itself when a phone struggles.
-- `maps/frostbell/` is the Frostbell map: its own renderer (Babylon.js), served as plain files from the KV store. Its rooms (`shared/relay.js`, `FrostRoom` in the Worker) only pass messages; the first player's device runs the infected and dragons, and another takes over if it drops out. Its art comes from `tools/frostbell/`. `node tools/frostbell/coop-check.mjs` plays it with two browsers.
+- Frostbell is the same client and the same rules built a second time with `shared/school.js` (its rooms, doors, stairs, rounds) in place of `shared/world.js`, and `client/school.js` in place of `client/scenery.js`. Its files come from the KV store, and its rooms run in the `FrostRoom` object.
+- `tools/school/` models that map in Blender's Python and `node tools/school.mjs` bakes it into `maps/frostbell/` (add `quick` to keep the last light, `solid` for the walls only). `node tools/tour.mjs out.png "x,y,z,yaw,pitch"` takes pictures of it in the real game.
 - `tools/bake.mjs` builds everything in `assets/` from the scans. You only need it to change the art.
 
 ```

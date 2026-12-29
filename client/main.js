@@ -101,7 +101,7 @@ function event(v) {
   else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z)); if (a === 3) { feed([['The box hopped away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) view.power.reward(view.boxAt, 0.5, [0.45, 0.75, 1]), snd.play('perk', far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z)); }
   else if (t === '?') { if (mine) { snd.play('dry'); hud.pop('use', 'on poor shake'); } }
 }
-function spawnMe() { me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: SPAWN.y || 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 }); gun.reload = 0; }
+function spawnMe() { if (__SCHOOL__) cutLine(); me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: SPAWN.y || 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 }); gun.reload = 0; }
 
 /* ================= interpolation ================= */
 function lerpWorld(dt) {
