@@ -5,6 +5,7 @@ from kit import *
 import importlib.util as _u
 _s = _u.spec_from_file_location('school_east', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/rooms_east.py')); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m)
 from kit import *                                                                # the city's light() again, after the school's file
+from doors import handprint, trail, wallm, gouges
 bk, hit, rod, lathe, grid_, emit, vary, sheet, beam, M0, FL, RZ = [getattr(_m, n) for n in 'bk hit rod lathe grid_ emit vary sheet beam M0 FL RZ'.split()]
 class at(_m.at):
     def __init__(s, x, y, z=0, rz=0, rx=0, ry=0): s.a = (x, y, z, rz, rx, ry)      # M0 starts at this floor, so z is always counted from it
@@ -42,10 +43,10 @@ def lamp(x, y, z, on=1., shade=(1., .80, .52), base=(.5, .4, .3), h=.42, rgb=WAR
     with at(x, y, z, rx=1.45 if fallen else 0):
         lathe(0, 0, 0, ((0, .075), (.02, .07), (.05, .03), (h * .3, .055), (h * .55, .018), (h * .7, .012)), 'gloss', base, 7); q = (.78, .60, .37)
         lathe(0, 0, h * .55, ((0, .15), (h * .5, .095)), 'glow' if on else 'cloth', q if on else (.7, .66, .56), 10, top=False); lathe(0, 0, h * .555, ((h * .5, .092), (0, .147)), 'cloth', (.9, .8, .6), 10, top=False)
-        if on: p = M0[-1] @ Vector((0, 0, h * 1.22)); light(p, rgb, on, r=.12)
+        if on: p = M0[-1] @ Vector((0, 0, h * 1.22)); light(p, rgb, on * .7, r=.12)
 def floorlamp(x, y, on=1., rgb=WARM):
     lathe(x, y, 0, ((0, .15), (.025, .14), (.04, .015), (1.32, .012)), 'metal', (.5, .42, .3), 8); lathe(x, y, 1.3, ((0, .2), (.26, .12)), 'glow' if on else 'cloth', (.78, .60, .37) if on else (.7, .66, .56), 10, top=False); lathe(x, y, 1.3, ((.259, .118), (0, .197)), 'cloth', (.9, .8, .6), 10, top=False)
-    if on: light(M0[-1] @ Vector((x, y, 1.68)), rgb, on, r=.12)
+    if on: light(M0[-1] @ Vector((x, y, 1.68)), rgb, on * .7, r=.12)
 def leaf(x, z=0, w=.92, h=2.05, c=OAK, n=None, frame=True, knob=1):
     """A closed door on a wall: frame, leaf, two sunk panels, knob."""
     with at(x, 0, z):
@@ -265,18 +266,18 @@ def corridor():
             for x, q, n in shut:
                 if q == s: leaf(x * s, n=n)
     # lamps on the wall: a glass bowl on a brass arm. Some still burn
-    for x, s, on in ((-16.6, 1, .7), (-10.4, -1, 0), (-3.6, 1, 0), (4.2, -1, .8), (6.6, 1, 0), (15.6, -1, .75), (18.6, 1, 0)):
+    for x, s, on in ((-16.6, 1, .45), (-10.4, -1, 0), (-3.6, 1, 0), (4.2, -1, 0), (6.6, 1, 0), (15.6, -1, .5), (18.6, 1, 0)):
         with at(x, s * 1.02, 1.78, N_ if s > 0 else S_, ry=0 if on else R.choice((0, .5))):
             bk(0, -.012, -.08, .09, .024, .17, 'metal', (1., .8, .48), ch=.005, bot=True); rod((0, -.02, 0), (0, -.1, .0), .012, 'metal', (1., .8, .48), 5); lathe(0, -.11, -.02, ((0, .03), (.03, .075), (.14, .095)), 'glow' if on else 'gloss', (.84, .64, .40) if on else (.55, .53, .5), 9)
             on and light(M0[-1] @ Vector((0, -.17, .24)), WARM, on, r=.1)
-    for x, on in ((-19.2, 0), (-13.2, .9), (-7.2, 0), (0, 1.), (6.0, 0), (15.6, 0)):
+    for x, on in ((-19.2, 0), (-13.2, 0), (-7.2, 0), (0, .45), (6.0, 0), (15.6, 0)):
         c = (1.02, .99, .90) if on else (.75, .75, .72); bk(x, 0, H - .018, .62, .62, .02, 'metal', (1.2, 1.2, 1.15), bot=True); emit([(x - .28, -.28, H - .03), (x + .28, -.28, H - .03), (x + .28, .28, H - .03), (x - .28, .28, H - .03)], [(3, 2, 1, 0)], 'glow' if on else 'gloss', c); on and light((x, 0, HIGH + H - .16), WHITE, on, r=.25)
     # emergency lamps: a box with two heads
     for x, s, on in ((-8.9, 1, 1), (11.9, -1, 1)):
         with at(x, s * 1.02, 2.22, N_ if s > 0 else S_):
             bk(0, -.05, 0, .3, .1, .16, 'metal', (1.3, 1.28, 1.2), bot=True)
             for k in (-1, 1): lathe(k * .09, -.1, .06, ((0, .03), (.06, .05)), 'glow' if on else 'glassdark', (.95, .95, .9), 8, M=Matrix.Rotation(pi / 2 + .5, 4, 'X'))
-            on and light(M0[-1] @ Vector((0, -.35, -.02)), (.92, .97, 1.), .8, (0, -s * .55, -.8), .25)
+            on and light(M0[-1] @ Vector((0, -.35, -.02)), (.92, .97, 1.), .4, (0, -s * .55, -.8), .25)
     with at(19.0, 0): bk(0, 0, H - .06, .04, .3, .06, 'metal', bot=True); bk(0, 0, H - .28, .045, .5, .22, 'metal', (.4, .42, .42), bot=True); pic('exit', -.026, 0, H - .17, .45, .2, E_, shine=1.35); pic('exit', .026, 0, H - .17, .45, .2, W_, shine=1.35); light(M0[-1] @ Vector((-.4, 0, H - .35)), (.25, 1., .5), .16)
     with at(20.6, -1.07, H - .33, S_): bk(0, -.025, 0, .5, .05, .22, 'metal', (.4, .42, .42), bot=True); pic('exit', 0, -.058, .11, .45, .2, shine=1.35); light(M0[-1] @ Vector((0, -.5, -.05)), (.25, 1., .5), .2)
     # the lift, and the shaft beside it whose car fell: an old gate drawn across, a warning tied on
@@ -584,11 +585,23 @@ def family():
     with at(15.95, -1.18): leaf(0, w=1.5, c=WHT, frame=True); bk(0, -.04, .02, .01, .01, 2., 'wood', BLK)
     with at(17.9, -2.4, rz=2.2): chair(OAK, (.5, .55, .6), True)
     with at(12., -1.19): framed('lake', .1, 1.55, .5, .36, OAK); switch(.72)
+def dusk():
+    """The last cold light of the day through the windows: the other half of every room's one warm lamp."""
+    for x, y, s in ((-19.3, 11.2, -1), (-14.0, 11.2, -1), (-7.3, 11.2, -1), (5.4, 8.0, -1), (17.5, 8.0, -1), (-17.5, -8.0, 1), (-7.3, -8.0, 1), (7.3, -11.2, 1), (17.5, -11.2, 1)):
+        light((x, y, HIGH + 1.75), (.38, .55, 1.), 1.3, (0, s, -.42), .35, .15)
+def traces():
+    """Along the hall: a flat forced from inside, outward, and hands along the wall on the way to the stairs."""
+    zone('z9')
+    for x, h, q, a in ((-3.9, 1.35, .5, .4), (-3.55, 1.1, .25, -.2), (17.6, 1.3, .4, .15), (18.1, 1.0, .1, -.5)): handprint(wallm(x, HIGH + h, -1.002, 0, a), 1.1, q, left=x < -3.7)
+    for i in range(11):      # the leaf of 1403 burst outward: its splinters lie fanned across the carpet, its chain torn from the frame
+        a = R.uniform(-1.1, 1.1); d = R.uniform(.12, .85); paint(.85, .62, .44); box((-14.5 + math.sin(a) * d * 1.2, 1.0 - math.cos(a) * d, HIGH + .02 + R.random() * .02), (R.uniform(.12, .5), R.uniform(.012, .04), .014), 'wood', a + R.uniform(-.5, .5), bev=0, snow=0)
+    paint(); gouges(wallm(-13.85, HIGH + 1.5, -1.002, 0, -.2), .6); trail([(-14.5, -.7), (-13.6, .1), (-11.6, .35)], .26, y=HIGH + .0075)
 def build():
     zone('z9'); FL[0] = HIGH; M0[:] = [Matrix.Translation((0, 0, HIGH))]; repaint(); surfaces()
     # M0 carries the floor, so inside at() z counts from it
     corridor(); engineer(); widow(); piano(); watch(); burnt(); fresh(); family()
     for x, y0, y1 in ((-11, 4.75, 6.65), (11, 4.75, 6.65), (-11, -6.95, -5.05), (11, -6.95, -5.05), (3.4, -7.6, -6.1)): breach(x, y0, y1)
     for x, y in ((-17, 5), (7, 5), (-15, -5), (12, -5)): zone('z9'); burrow(x, y, HIGH + .004)
+    dusk(); traces()
     pane = [o for o in PARTS if o['zone'] == 'panes' and (lambda c: abs(c.x + 19) < .5 and c.y < -8 and c.z > 30)(sum((v.co for v in o.data.vertices), Vector()) / len(o.data.vertices))]; PARTS[:] = [o for o in PARTS if o not in pane]
     M0[:] = [Matrix()]; FL[0] = 0.; paint()

@@ -39,8 +39,55 @@ def build():
         paint(.95, .95, .95); bx(F, (c, 1.35, .035), (1.1, .5, .01), 'metal', 0); paint(.85, .1, .08); bx(F, (c, 1.35, .042), (1.02, .09, .006), 'metal', 0)
     pair(frame(10, 20, 21.6, 'z', LOW), 1.1, 2.18, 'wood', (.8, .8, .8), bar=False); pair(frame(11, 20.6, 1.2, 'x', HIGH), 1., 2.18, tint=B)
     for i, z in ((13, 0), (14, HIGH)):                                          # elevator doors: brushed steel, they slide aside
-        F = frame(i, -1.5, 1.2, 'x', z); paint(.95, .95, .97)
-        for s in (-1, 1): bx(F, (s * .452, 1.12, 0), (.9, 2.23, .04), 'steel', .004)
+        F = frame(i, -1.5, 1.2, 'x', z)
+        for s in (-1, 1):
+            paint(1.45, 1.45, 1.5); bx(F, (s * .452, 1.12, 0), (.9, 2.23, .04), 'steel', .004)
+            for k in (-1, 1):      # a kick plate and the rubber where the leaves meet
+                paint(.8, .8, .82); bx(F, (s * .452, .13, k * .022), (.88, .22, .004), 'metal', 0); paint(.16, .16, .17); bx(F, (s * .007, 1.12, k * .022), (.01, 2.2, .006), 'metal', 0)
     F = frame(15, 22.15, -4.5, 'z', TOP); paint(.95, .55, .12)                    # the gate in the parapet: a chain across
     for s in (-1, 1): bx(F, (s * .6, .95, 0), (1.18, .05, .05), 'metal', .012); bx(F, (s * .6, .5, 0), (1.18, .05, .05), 'metal', .012); bx(F, (s * 1.14, .5, 0), (.06, 1., .06), 'metal', .012)
     paint()
+
+# ---------- marks people left on walls, doors and floors. Used by the files that furnish the rooms ----------
+def _mesh(Vs, Fs, m, tint, M):
+    was = NOW[1]; paint(*tint); me = bpy.data.meshes.new('k'); me.from_pydata(Vs, [], Fs); me.update(); add(me, m, M, 0); paint(*was)
+def handprint(M, s=1., drag=0., tint=(.25, .065, .05), left=False):
+    """A hand pressed flat on the x, z plane of M (seen from -y), fingers up. drag: how far it slid down before it let go, in metres."""
+    k = -1 if left else 1; V = []; F = []
+    def poly(p): n = len(V); V.extend((k * x * s, 0, z * s) for x, z in p); F.append(tuple(range(n, n + len(p)))[::k])
+    poly([(-.038, -.045), (.030, -.048), (.045, -.005), (.040, .040), (-.040, .042), (-.048, .0)])
+    for x, L, a, w in ((-.030, .072, -.16, .0085), (-.008, .086, -.04, .0092), (.015, .082, .07, .009), (.036, .064, .22, .008)):
+        c, q = math.cos(a), math.sin(a); z = .048; poly([(x - w, z), (x + w, z), (x + q * L + w * .8, z + c * L), (x + q * L - w * .8, z + c * L)])
+    poly([(.040, -.03), (.075, .0), (.092, .034), (.078, .042), (.058, .016), (.042, .008)])
+    if drag:
+        for i, x in enumerate((-.030, -.008, .015, .036)): n = drag / s * (1 - .16 * abs(i - 1.5)); poly([(x - .0016, -.052 - n), (x + .0016, -.052 - n), (x + .007, -.052), (x - .007, -.052)])
+    _mesh(V, F, 'drywall', tint, M)
+def trail(pts, w=.34, y=.0185, tint=(.27, .062, .05)):
+    """Someone dragged along the floor through the points (game x, z): a smear that thins out, with two lines where the fingers caught."""
+    P = []
+    for a, b in zip(pts, pts[1:]): n = max(2, int(math.dist(a, b) / .25)); P += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+    P.append(pts[-1]); N = len(P)
+    # one broad smear, soft and broken at its edges, thinning as it goes, and the drops thrown beside it
+    V = []; F = []; across = (-1, -.45, .15, .6, 1)
+    for i, (x, z) in enumerate(P):
+        a, b = P[max(0, i - 1)], P[min(N - 1, i + 1)]; dx, dz = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dz) or 1; nx, nz = -dz / L, dx / L
+        u = i / (N - 1); h = w / 2 * (1 - .6 * u); o = .07 * math.sin(i * .55) + R.uniform(-.015, .015)
+        for k in across: q = o + h * k * (R.uniform(.55, 1.2) if abs(k) == 1 else 1); V.append((x + nx * q + R.uniform(-.02, .02), -(z + nz * q + R.uniform(-.02, .02)), y))
+        for j in range(4):
+            if i and R.random() > (.12 + .4 * u if j in (0, 3) else .05 + .2 * u): k = i * 5 + j; F.append((k - 5, k - 4, k + 1, k))
+        if R.random() < .35:
+            q = o + R.choice((-1, 1)) * h * R.uniform(1.2, 1.9); r = R.uniform(.012, .035); m = len(V); cx, cz = x + nx * q, z + nz * q
+            V += [(cx + math.cos(t) * r, -(cz + math.sin(t) * r), y) for t in (0, 1.3, 2.5, 3.8, 5.1)]; F.append(tuple(range(m, m + 5)))
+    for j, f in enumerate(F):      # face up whichever way the path runs
+        a, b, c = (Vector(V[f[i]]) for i in (0, 1, 2))
+        if (b - a).cross(c - a).z < 0: F[j] = f[::-1]
+    _mesh(V, F, 'drywall', tint, Matrix())
+def wallm(x, y, z, face, roll=0.):
+    """A frame for a mark on a wall: (x, y, z) game metres, y up. face: which way the wall looks, 0 south, pi/2 east, pi north, -pi/2 west."""
+    return Matrix.Translation((x, -z, y)) @ Matrix.Rotation(face, 4, 'Z') @ Matrix.Rotation(roll, 4, 'Y')
+def gouges(M, L=.5, n=4, a=-.25, tint=(.16, .12, .1)):
+    """Torn by nails: n cuts, each thin at both ends."""
+    V = []; F = []
+    for i in range(n):
+        x = i * .055; l = L * R.uniform(.7, 1.1); dx = math.sin(a) * l; k = len(V); V += [(x, 0, 0), (x + dx * .5 - .008, 0, -l * .5), (x + dx, 0, -l), (x + dx * .5 + .008, 0, -l * .5)]; F.append((k, k + 1, k + 2, k + 3))
+    _mesh(V, F, 'drywall', tint, M)
