@@ -29,6 +29,7 @@ const SOLO_ONLY = !!window.SOLO_ONLY;
 let view, arms, inp;
 let net = null, playing = false, paused = false, now = 0, snaps = [], clockOff = null, latest = null, roster = new Map(), sendT = 0, use = null, useT = 0;
 
+
 /* ================= network in ================= */
 function onNet(m) {
   if (m.t === 'hi') {
@@ -104,7 +105,7 @@ function event(v) {
   else if (t === 'O!') { snd.play('door'); view.puffDoor(a); feed([[nm(b), col(b)], [' opened ' + DOORS[a].name]]); }
   else if (t === 'W-') { const w = WINDOWS[a]; snd.play('crack', far(w.x, 1, w.z)); view.board(a, b, false); }
   else if (t === 'W+') { if (c === me.id) tips.did$('board'); const w = WINDOWS[a]; snd.play('hammer', far(w.x, 1, w.z)); view.board(a, b, true); }
-  else if (t === 'T') { snd.chest(a, far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z), !!GUNS[c]?.wonder, b > 0); if (a === 3) feed([['The box hopped away. Points refunded.', '#f1c27a']]); if (a === 2) view.power.reward(view.boxAt, 0.5, [0.45, 0.75, 1]); }
+  else if (t === 'T') { snd.chest(a, far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z), !!GUNS[c]?.wonder, b > 0); if (a === 3) feed([['The box is taken away. Points refunded.', '#f1c27a']]); if (a === 2) view.power.reward(view.boxAt, 0.5, [0.45, 0.75, 1]); }
   else if (t === '?' && b === 'iron') { if (mine) { const q = gun.ammo[GUN.lodestone]; if (q) q.mag++; snd.play('dry'); } }      // no room for another lump: the round goes back in
   else if (t === '?') { if (mine) { snd.play('dry'); hud.pop('use', 'on poor shake'); } }
 }
