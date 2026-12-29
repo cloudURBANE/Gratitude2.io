@@ -324,7 +324,7 @@ def corridor():
     for s, x in ((1, 10.55), (-1, 9.9)):                                                                      # scorched: soot licking up the wall, thinner toward its edge
         with at(x, s * 1.02, .92, N_ if s > 0 else S_):
             for k, (w, h, c) in enumerate(((1.5, 1.69, (.80, .76, .69)), (1.15, 1.45, (.62, .58, .53)), (.75, 1.1, (.45, .42, .38)))):
-                n = 13; e = [(-w + 2 * w * i / n, max(.02, h * (1 - abs(2 * i / n - 1) ** 1.6) * R.uniform(.62, 1.) + .02)) for i in range(n + 1)]; top = 1.69; y = -.002 - k * .0015
+                n = 13; e = [(-w + 2 * w * i / n, max(.02, h * (1 - abs(2 * i / n - 1) ** 1.6) * R.uniform(.62, 1.) + .02)) for i in range(n + 1)]; top = 1.69; y = -.01 - k * .009
                 for (a, u), (b, v) in zip(e, e[1:]): emit([(a, y, top - u), (b, y, top - v), (b, y, top), (a, y, top)], [(0, 1, 2, 3)], 'drywall', c)
 
 # ---------- the homes ----------
@@ -420,7 +420,7 @@ def piano():
     for i in range(7): a = i * .9; L = R.uniform(.5, .95); p = Vector((10.35, 7.55, .24)); t = Vector((math.cos(a) * .3, math.sin(a) * .25, L)); q = p + t; e = q + Vector((math.cos(a) * .22, math.sin(a) * .2, -.16)); w = Vector((-math.sin(a), math.cos(a), 0)) * .035; emit([p, q - w, e, q + w], [(0, 1, 2, 3), (3, 2, 1, 0)], 'cloth', (.44, .40, .22))
     with at(2.9, 7.3, rz=.4): [rod((0, 0, .5), (math.cos(i * 2.1) * .26, math.sin(i * 2.1) * .26, 0), .009, 'metal', BLK, 3) for i in range(3)]; rod((0, 0, .5), (0, 0, 1.1), .01, 'metal', BLK, 4); bk(0, -.03, 1.05, .46, .012, .32, 'metal', BLK, rx=-.3, bot=True); pic('music', 0, -.05, 1.22, .22, .28, rx=.3)
 def rug(x, y, w, h, c, edge, rz=0):
-    with at(x, y, rz=rz): ground(-w / 2, -h / 2, w / 2, h / 2, 'cloth', edge, .007, 9.); ground(-w / 2 + .12, -h / 2 + .12, w / 2 - .12, h / 2 - .12, 'cloth', c, .010, 9.); ground(-w / 2 + .3, -h / 2 + .3, w / 2 - .3, h / 2 - .3, 'cloth', tuple(v * .8 for v in c), .013, 9.)
+    with at(x, y, rz=rz): ground(-w / 2, -h / 2, w / 2, h / 2, 'cloth', edge, .008, 9.); ground(-w / 2 + .12, -h / 2 + .12, w / 2 - .12, h / 2 - .12, 'cloth', c, .017, 9.); ground(-w / 2 + .3, -h / 2 + .3, w / 2 - .3, h / 2 - .3, 'cloth', tuple(v * .8 for v in c), .026, 9.)
 def dome(x, y, on=0, askew=0):
     """The landlord's ceiling light: a glass bowl in a brass ring. None of them burn any more."""
     with at(x, y, H, rx=pi + askew): lathe(0, 0, 0, ((0, .17), (.03, .17), (.035, .15), (.09, .11), (.11, .03)), 'gloss', (1.15, 1.1, .98), 10)

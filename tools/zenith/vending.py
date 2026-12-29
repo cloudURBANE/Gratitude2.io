@@ -2,7 +2,7 @@
 machine that was pried open and is dead, and a water machine. The brands are made up. Two still hum on the building's battery and are islands of
 light in a dark corridor. Lettering is drawn as strokes, so it needs no picture. The bake's lamps and the collider are here too; build() is called by lobby.py."""
 from kit import *
-X, ZS, W, D, H = -6.45, (2.25, 3.32, 4.39), .98, .8, 1.83          # game metres: middle of each machine, its width, depth and height
+X, ZS, W, D, H = -6.45, (5.06, 6.0, 6.94), .92, .8, 1.83          # game metres: middle of each machine, its width, depth and height
 # strokes on a grid 4 wide, 6 tall
 FONT = dict(A='00 04 26 44 40|02 42', B='00 06 36 45 44 33 03|33 42 41 30 00', C='45 36 16 05 01 10 30 41', D='00 06 26 44 42 20 00', E='46 06 00 40|03 33', G='45 36 16 05 01 10 30 41 43 23',
             I='10 30|20 26|16 36', K='00 06|46 02|13 40', L='06 00 40', N='00 06 40 46', O='10 01 05 16 36 45 41 30 10', P='00 06 36 45 44 33 03', R='00 06 36 45 44 33 03|23 40', S='45 36 16 05 04 13 33 42 41 30 10 01',
@@ -20,9 +20,18 @@ def write(M, s, h, rgb, m='glow', fit=9.):
                 L.append([(ax - dx + dz, 0, az - dz - dx), (bx + dx + dz, 0, bz + dz - dx), (bx + dx - dz, 0, bz + dz + dx), (ax - dx - dz, 0, az - dz + dx)])
     paint(*rgb); quads(M, L, m); paint()
 def bottle(M, rgb, h=.2, r=.038):
-    """Five sides, no caps: thirty triangles."""
+    """Five sides, a neck and a screw cap."""
     prof = ((r, 0), (r, h * .68), (r * .42, h * .84), (r * .42, h)); n = 5; V = [(math.cos(i * 2 * pi / n) * a, math.sin(i * 2 * pi / n) * a, z) for a, z in prof for i in range(n)]
     me = bpy.data.meshes.new('b'); me.from_pydata(V, [], [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(prof) - 1) for i in range(n)]); me.update(); paint(*rgb); add(me, 'gloss', M, 0, True); paint()
+    a = r * .55; V = [(math.cos(i * 2 * pi / n) * a, math.sin(i * 2 * pi / n) * a, z) for z in (h, h + .022) for i in range(n)]
+    me = bpy.data.meshes.new('c'); me.from_pydata(V, [], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n, 2 * n))]); me.update(); paint(1.35, 1.35, 1.4); add(me, 'gloss', M, 0); paint()
+def can(M, rgb, label, h=.125, r=.033):
+    """Six sides: a silver rim and lid over a printed body."""
+    n = 6
+    def ring(a, z0, z1, t, lid=False):
+        V = [(math.cos(i * 2 * pi / n) * a, math.sin(i * 2 * pi / n) * a, z) for z in (z0, z1) for i in range(n)]
+        me = bpy.data.meshes.new('k'); me.from_pydata(V, [], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + ([tuple(range(n, 2 * n))] if lid else [])); me.update(); paint(*t); add(me, 'gloss', M, 0); paint()
+    ring(r, 0, h * .3, rgb); ring(r, h * .3, h * .62, label); ring(r, h * .62, h * .9, rgb); ring(r * .86, h * .9, h, (1.25, 1.27, 1.3), True)
 def machine(z, name, sub, case, trim, lit, drink, label, live):
     F = Matrix.Translation((X, -z, 0)) @ Matrix.Rotation(pi / 2, 4, 'Z')                                 # local -y is the front, which looks east into the corridor
     def b(c, s, m, t, bev=0.): paint(*t); o = box((0, 0, 0), s, m, bev=bev, snow=0); o.data.transform(F @ Matrix.Translation(c)); paint(); return o
@@ -57,6 +66,7 @@ def machine(z, name, sub, case, trim, lit, drink, label, live):
         for i in range(5):
             x = wl + .075 + i * (wr - wl - .15) / 4
             if not live and (k > 1 or R.random() < .55) and not (k == 3 and i == 4): continue
+            if name == 'KESTREL' and k < 2: [can(at(x + q, f + .17 + R.uniform(-.008, .012), h + .008), drink, label) for q in (-.031, .031)]; continue
             bottle(at(x, f + .17 + R.uniform(-.01, .02), h + .008), drink)
             paint(*label); quads(at(x, f + .128, h + .078), [[(-.028, 0, -.028), (.028, 0, -.028), (.028, 0, .028), (-.028, 0, .028)]], 'gloss'); paint()
     def frame(M):

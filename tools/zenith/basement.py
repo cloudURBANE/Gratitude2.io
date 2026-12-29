@@ -57,7 +57,7 @@ def gauge(p, ang, r, px, t=BRASS):
 def blot(x, y, h, rx, ry, m='floor', t=(.6, .6, .6), n=26, rough=.35, rz=0):
     """Something spilt: a flat shape with an uneven edge."""
     sd = R.random() * 90; Vs = [(0, 0, 0)] + [(rx * math.cos(a) * q, ry * math.sin(a) * q, 0) for i in range(n) for a in (i * 2 * pi / n,) for q in (1 + rough * 1.6 * noise.noise((math.cos(a) * 1.3 + sd, math.sin(a) * 1.3, sd)),)]
-    return mesh(Vs, [(0, i + 1, (i + 1) % n + 1) for i in range(n)], m, t, T_((x, y, F[0] + h)) @ RZ(rz), False)
+    return mesh(Vs, [(0, i + 1, (i + 1) % n + 1) for i in range(n)], m, t, T_((x, y, F[0] + max(h, .009))) @ RZ(rz), False)
 def mound(x, y, rx, ry, h, t=(.66, .68, .72), n=18):
     """Slush pushed aside: a low heap with an uneven edge that melts into the floor."""
     sd = R.random() * 90; Vs = [(0, 0, h)]
@@ -451,7 +451,7 @@ def tunnels():
     station(z)
     M = T_((-12.3, -5.15, z + .035)) @ RZ(2.9); mb(M, (0, 0, 0), (.22, .065, .065), 'metal', (.16, .16, .17), .012); mb(M, (.135, 0, 0), (.06, .095, .095), 'metal', (.2, .2, .21), .012); mb(M, (.168, 0, 0), (.006, .075, .075), 'glow', (1.3, 1.25, 1.1))
     light(M @ V((.25, 0, .08)), (1., .93, .8), 1.7, M.to_3x3() @ V((1, 0, .12)), .72, .05); halo(M @ V((.2, 0, .02)), (1., .93, .8), .35)
-    trail([(-10.8, 4.9), (-12.6, 5.6), (-14.0, 6.6), (-14.0, 8.6)], .3, y=DEEP + .006); trail([(-13.3, 5.2), (-14.6, 5.4), (-16.4, 5.3)], .18, y=DEEP + .0065)
+    trail([(-10.8, 4.9), (-12.6, 5.6), (-14.0, 6.6), (-14.0, 8.6)], .3, y=DEEP + .006)
     handprint(wallm(-12.55, DEEP + 1.25, 6.97, 0, -.4), 1.1, .4); handprint(wallm(-7.02, DEEP + 1.2, 1.9, -pi / 2, .2), 1.05, .15, left=True)
     # cables on the inner walls
     for a, c in (((-16.9, 3.84), (-7.1, 3.84)), ((6.1, 3.84), (15.9, 3.84)), ((-7.16, -3.9), (-7.16, 3.9)), ((3.26, -3.9), (3.26, 3.9)), ((-3.9, -4.16), (3.0, -4.16)), ((6.1, -4.16), (15.9, -4.16)), ((15.84 + .32, -3.9), (16.16, 3.9))):
