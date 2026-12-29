@@ -35,7 +35,7 @@ writeFileSync(root + 'dist/site.js', `${imports}export const BUILD = '${BUILD}';
 console.log(`packed site ${(zip / 1024).toFixed(0)} KB of the 3072 KB a free Worker may hold`);
 console.log(`game.js ${(js.length / 1024).toFixed(0)} KB`);
 if (process.argv.includes('--single')) {
-  const one = html.replace('/*PRE*/', () => 'window.SOLO_ONLY=true;window.ASSETS=' + JSON.stringify(Object.fromEntries(readdirSync(root + 'assets').map(f => [f, readFileSync(root + 'assets/' + f).toString('base64')])))).replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>/g, '').replace(/<meta property="og:image"[^>]*>/, '')
+  const one = html.replace('/*PRE*/', () => 'window.SOLO_ONLY=true;' + (process.argv.includes('--ice') ? 'window.ROOM="ICE";' : '') + 'window.ASSETS=' + JSON.stringify(Object.fromEntries(readdirSync(root + 'assets').map(f => [f, readFileSync(root + 'assets/' + f).toString('base64')])))).replace(/<link rel="(manifest|apple-touch-icon|icon)"[^>]*>/g, '').replace(/<meta property="og:image"[^>]*>/, '')
     .replace('</title>', '</title>\n<meta name="claude:search" content="Ninjas vs Mega Dragons, solo version of a first person shooter for phones. Pick a ninja name and color, then fight rounds of skeleton teachers and elemental dragons from a boarded-up desert bunker: earn points, open gates, buy ten guns, spin the mystery box, forge upgrades and man the tower turret. Touch sticks or mouse and keyboard.">')
     .replace('<script type="module" src="game.js" onerror="bootFail()"></script>', () => `<script type="module">${js.replace(/<\/script/g, '<\\/script')}</script>`);
   writeFileSync(root + 'dist/solo.html', one);

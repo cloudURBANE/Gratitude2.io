@@ -16,7 +16,7 @@ test('twelve rounds run, a robot round on 5, a boss on 10, everything stays fini
     if (g.rand() < 0.08) for (const e of [...g.enemies].slice(0, 3)) g.wound(e, g.players.get(1), 5000, 1, 1);
     for (const v of g.snapshot(0).ev) if (v[0] === 'W' && v[2]) bosses.push(v[1], v[2]);
   }
-  assert.equal(g.wave, 13); assert.deepEqual(bosses, [5, 2, 10, 1]); assert.equal(seen.size, KINDS.length);
+  assert.equal(g.wave, 13); assert.deepEqual(bosses, [5, 2, 10, 1]); assert.equal(seen.size, KINDS.length - 1);      // all but the Elder Ice Dragon, which keeps to ice maps
 });
 test('horde breaks boards, climbs in and hurts someone who stands still; game ends', () => {
   const g = new Game(rng(2)); g.addPlayer(1, 'Solo', 0); let over = false, climbed = false, torn = 0;

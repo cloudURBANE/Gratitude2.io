@@ -167,6 +167,11 @@ void main(){
 #ifdef SKIN
   float glow=0.; vec3 c0=mix(vC0.rgb,vC1.rgb,smoothstep(.2,.8,tint.r)); c0=mix(c0,vC2.rgb,smoothstep(.25,.75,tint.b)*(1.-tint.r)); tint=flag==4.?tint:vL==13.?vec3(tint.g)*mix(vec3(.55,.5,.45),vec3(1.05),tint.r):vL==17.?vec3(1.):c0*tint.g;
   if(flag==1.){ float e=min(abs(fract(vUv.x)-.875),abs(fract(vUv.x)-.625))+max(0.,abs(abs(vUv.y)-.5)-.12)*.25; glow=vC1.a*mix(.03,.55+.45*smoothstep(.12,.05,e),smoothstep(.016,.034,e)); } if(flag==2.) tint=vC3.rgb*1.25;
+  // The elder ice dragon. 5: clear ice, dark inside, frosted where it grows out of the hide. 6: wing skin, veined, rimed at the hem. 7: hide, with frost settled on what faces up
+  float rime=0.; if(flag>4.5){ vec3 k0=texture(uAlb,vec3(vUv*.43+.2,1.)).rgb; float k1=texture(uAlb,vec3(vUv*1.7,0.)).g, tip=vTint.g; metal=0.;
+    if(flag==5.){ float k2=texture(uAlb,vec3(vUv*1.15+.4,2.)).g, vein=smoothstep(.3,.12,k0.g); rime=clamp(smoothstep(.5,.0,tip+(k1-.4)*.9)*.5+smoothstep(.55,.8,k2)*.08,0.,.6); t=vec4(vec3(.55+k2*.9),0.); tint=mix(mix(vC2.rgb*.8,vec3(.12,.36,.52),smoothstep(.1,1.,tip)),vec3(.66,.73,.79),max(rime,vein*.4)); rough=mix(.05+k1*.22,.62,rime); m.xy=mix(vec2(.5),m.xy,.55)+(vec2(k2,k0.g)-.4)*.22; }
+    else if(flag==6.){ float h=smoothstep(.62,.86,vTint.r); rime=h*smoothstep(.3,.62,k0.g+h*.2)*.5; t.rgb=vec3(.35+t.g*1.5); tint=mix(mix(vC0.rgb*1.1,vC2.rgb,.35),vec3(.55,.64,.72),rime); rough=mix(.62,.8,rime); t.rgb*=.78; }
+    else { float nose=clamp(vTint.r-1.,0.,1.); if(nose>0.){ nose*=.8; tint=mix(tint,mix(vC0.rgb,vC1.rgb,.12)*vTint.g,nose); t.rgb=mix(t.rgb,vec3(.5),nose); m.xy=mix(m.xy,vec2(.5),nose); m.z=mix(m.z,1.,nose); k0.g=mix(k0.g,.38,nose); } rime=smoothstep(.3,1.,N.y*.75+(k0.g-.38)*1.3+(t.g-.4)*1.1)*.55; rime*=1.-nose*.6; tint=mix(tint,vec3(.56,.66,.76)*(.6+t.g),rime); rough=mix(mix(rough*.72,.75,rime),.82,nose); t.rgb*=1.-nose*.35*k1; } }
   if(vC2.a>0.){ float d=texture(uAlb,vec3(vec2(vPh,vPh*.63)*.35,0.)).g*1.6+hash(floor(vUv*60.))*.15; if(d<vC2.a) discard; glow+=(1.-smoothstep(0.,.1,d-vC2.a))*2.; }
 #endif
   vec3 alb=t.rgb*tint; alb*=alb;
@@ -217,7 +222,10 @@ void main(){
 #endif
   if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;
 #ifdef SKIN
-  float rim=pow(1.-nv,3.); c+=dif*rim*(sun*.0+amb*.8); c+=vC3.rgb*vC3.rgb*glow*(flag==1.?3.2:4.)*(flag==1.?.75+.25*nv:1.); c+=vec3(1.,.42,.25)*vC0.a*(.05+rim*.4);
+  float rim=pow(1.-nv,3.); c+=dif*rim*(sun*.0+amb*.8); c+=vC3.rgb*vC3.rgb*glow*(flag==1.?3.2:4.)*(flag==1.?.75+.25*nv:1.); 
+  if(flag==5.){ float tip=vTint.g, in_=pow(max(0.,dot(-Vw,uSun)),4.); vec3 rf=refract(-Vw,nw,.76), body=vC3.rgb*vC3.rgb; c+=skyC(rf,2.)*min(1.,lum*2.)*mix(body,vec3(1.),.5)*(.08+.5*tip*tip)*(1.-rime)+mix(body,vec3(1.),.3)*(uSunC*in_*.2*tip+lum*rim*.9); }
+  if(flag==6.) c+=mix(vC3.rgb*vC3.rgb,vec3(.5),.25)*uSunC*max(0.,-gn)*(.02+.035*vTint.r)*(.5+t.g);
+  c+=vec3(1.,.42,.25)*vC0.a*(.05+rim*.4);
 #endif
 #ifdef GUN
   c+=uForge*(pow(1.-nv,2.5)*.8+.05)*(.6+.4*sin(uT*3.+vUv.y*20.+vUv.x*9.));

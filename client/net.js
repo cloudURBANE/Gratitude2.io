@@ -25,8 +25,8 @@ export class Online {
   close() { this.done = true; removeEventListener('online', this.up); clearInterval(this.beat); clearTimeout(this.timer); try { this.ws?.close(1000, 'left'); } catch {} }
 }
 export class Solo {
-  constructor({ name, color, easy, save }, on, keep) {
-    this.on = on; this.keep = keep; this.game = new Game(); this.at = 0; const ok = !!save && this.game.restore(save.game); if (ok) this.at = this.game.wave;
+  constructor({ name, color, easy, save, ice }, on, keep) {
+    this.on = on; this.keep = keep; this.game = new Game(undefined, ice); this.at = 0; const ok = !!save && this.game.restore(save.game); if (ok) this.at = this.game.wave;
     this.game.addPlayer(1, name, color, ok ? save.kit : null, easy); this.acc = 0; this.solo = true; this.ping = 0; on({ t: 'hi', id: 1 }); on(this.game.roster());
   }
   send(m) { this.game.message(1, m); }

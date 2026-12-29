@@ -15,12 +15,13 @@ import { wirePads, offer as offerPreset, withdraw, G, hit, layout } from './pads
 import * as menu from './menu.js';
 import * as score from './score.js';
 import { NINJA } from './palette.js';
-import { KINDS, FIRST_DRAGON, ELEMENTS, TICK, cleanName } from '../shared/sim.js';
+import { KINDS, FIRST_DRAGON, isHuge, ELEMENTS, TICK, cleanName } from '../shared/sim.js';
 import { offline, peek } from './offline.js';
+import { iceRoom } from '../shared/frost.js';
 import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, solids, clamp, lerp, angDiff } from '../shared/world.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
-const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON' };
+const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON', frost: 'Elder Ice Dragon' };
 const SOLO_ONLY = !!window.SOLO_ONLY;
 
 let view, arms, inp;
@@ -68,7 +69,7 @@ function onSnap(m) {
 const far = (x, y, z) => { const dx = x - me.x, dz = z - me.z, l = Math.hypot(dx, dz); snd.from(l < 0.5 ? 0 : (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / l * 0.75); return Math.hypot(dx, y - me.y, dz); }, jolt = (d, r, k = 0.8) => { fx.shake = Math.max(fx.shake, clamp(k * (1.1 - d / r), 0, k)); };
 function event(v) {
   const [t, a, b, c, d, e, f, g, h, k] = v, nm = id => roster.get(id)?.[1] || 'Ninja', col = id => css(NINJA[roster.get(id)?.[2] || 0]), mine = a === me.id;
-  if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); if (b >= FIRST_DRAGON) snd.play('roar', far(e, f, g)); else voice(n, 'die', far(e, f, g)); if (n === 'mega') banner('Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
+  if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); if (b >= FIRST_DRAGON) snd.play('roar', far(e, f, g)); else voice(n, 'die', far(e, f, g)); if (isHuge(n)) banner(NICE[n] === NICE.frost ? 'Elder Ice Dragon down' : 'Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
   else if (t === 'P') { view.shot(a, b, c, d, e, f, g, h); if (b === 3) toss(far(c, d, e)); else snd.play('whoosh', far(c, d, e)); }
   else if (t === 'X') { view.shots.delete(a); view.boom(b, c, d, e); const q = far(c, d, e); if (b === 3) shatter(q); if (b === 0 || b === 2) { snd.play('boom', q); jolt(q, 14); } }
   else if (t === 'E') { view.explode(a, b, c); const q = far(a, b, c); snd.play('boom', q); jolt(q, 12, 0.6); }
@@ -80,12 +81,13 @@ function event(v) {
   else if (t === 'N') { if (mine) snd.play('down'); else feed([[nm(a), col(a)], [' is down, go help']]); }
   else if (t === 'U') { if (mine) { snd.play('up'); if (b && me.y < -5) spawnMe(); } }
   else if (t === 'V') { feed([[nm(a), col(a)], [' revived '], [nm(b), col(b)]]); }
-  else if (t === 'W') { snd.play('gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner('Hold the bunker', 'Rebuild windows, earn points, open the gates'); }
+  else if (t === 'W') { snd.play('gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b === 3) banner('Elder Ice Dragon', 'Watch the ground', 'power'); else if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner('Hold the bunker', 'Rebuild windows, earn points, open the gates'); }
   else if (t === 'C') snd.play('clear');
   else if (t === '10') { banner('Round 10', 'Death Machine for everyone. The tower turret is live.', 'red'); sting('death'); }
   else if (t === 'O') { report(a); snd.play('down'); }
   else if (t === 'G') { const p = POWER[b]; view.power.take(b, a, mine, $('cash')); powerPop(b); sting(p.id, mine ? 0 : 9); banner(p.name, p.id === 'death' ? mine ? 'Hold fire, it never runs out' : nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'death' && mine) gun.spin = 0; }
-  else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (KINDS[b] === 'mega' ? 0.4 : 1)); else voice(KINDS[b], 'wind', far(c, d, e)); }
+  else if (t === 'FS') { view.frost.spike(a, b, c); const q = far(a, b, c); snd.play('crack', q, 0.7); jolt(q, 9, 0.5); }
+  else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (isHuge(KINDS[b]) ? 0.4 : 1)); else voice(KINDS[b], 'wind', far(c, d, e)); }
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
   else if (t === 'Y') { if (mine) { const own = latest.pm.get(me.id)[18].map(q => q >> 1); gotGun(b, own, 0); snd.play('buy'); } }
   else if (t === 'M') { if (mine) { fill(b); snd.play('buy'); } }
@@ -162,7 +164,7 @@ function start(solo, cont, quiet) {
   me.color = color; arms.setColor(color); outfit(); gun.shots = arms.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; tips.reset();
   playing = true; paused = false; inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
-  if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, save: cont ? store.get('solo') : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy }, onNet), slowT = setTimeout(() => { if (net && !net.solo && !latest) lost('Connecting', true); }, 3500);
+  if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, ice: iceRoom(room), save: cont ? store.get('solo') : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy }, onNet), slowT = setTimeout(() => { if (net && !net.solo && !latest) lost('Connecting', true); }, 3500);
   savedT = 1; if (!dived && !quiet) menu.ring();
   if (inp.touch && !SOLO_ONLY) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); awake(); hintTurn();
 }

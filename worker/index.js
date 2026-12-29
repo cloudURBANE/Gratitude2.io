@@ -3,6 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { brotliDecompressSync } from 'node:zlib';
 import site, { BUILD, MEDIA } from '../dist/site.js';
 import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
+import { iceRoom } from '../shared/frost.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
@@ -82,6 +83,7 @@ export class GameRoom extends DurableObject {
   async fetch(req) {
     const q = new URL(req.url).searchParams, key = (q.get('key') || '').slice(0, 40);
     if (!this.loop && this.emptyAt && Date.now() - this.emptyAt > HOLD) { this.fresh(); this.forget(); }
+    this.game.ice = iceRoom(q.get('room') || '');
     // A phone coming back from the lock screen replaces its own old connection.
     if (key) for (const [id, s] of this.socks) if (s.key === key) this.drop(id, 'Reconnected elsewhere');
     const [client, ws] = Object.values(new WebSocketPair());
@@ -146,7 +148,7 @@ export class GameRoom extends DurableObject {
       if (this.game.time - (this.game.players.get(id)?.seen ?? 0) > 90) this.drop(id, 'Away too long');
     }
   }
-  rebuild() { const old = this.game; this.game = new Game(); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, kit(p), p.easy); }
+  rebuild() { const old = this.game; this.game = new Game(undefined, old.ice); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, kit(p), p.easy); }
   say(msg) {
     const text = JSON.stringify(msg);
     for (const [id, s] of [...this.socks]) try { s.ws.send(text); } catch { this.drop(id); }

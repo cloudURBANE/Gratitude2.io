@@ -10,6 +10,7 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 - **Round 10:** everyone gets a Death Machine and the minigun turret on the tower switches on.
 - **Spend points on:** wall guns, the mystery box, three gates, four perk altars and the forge (double damage).
 - **Power-ups:** Max Ammo, Insta Kill, Double Points, Nuke, Death Machine.
+- **Elder Ice Dragon:** a boss made for the coming ice map. Until that map exists it visits rooms named `ICE` (also `ICE2`, `ICE3`...) in round 1 and every fifth round after. Anyone with the link `?room=ICE` joins the same fight.
 - **Enemies:** Mr. Tweed and Ms. Chalk (teachers), Coach Rattle (fast), Headmaster Marrow (big, throws chalk globes), Sharpeners (little robots), fire, ice, storm and earth dragons, and the Mega Dragon.
 
 ## Controls
@@ -45,6 +46,10 @@ npm run deploy    # needs a Cloudflare login
 A free Worker holds 3 MB zipped, and the build prints how much is used. The intro film, large icon and link card live in a KV store instead; `npm run deploy` uploads them first.
 
 Where things are solid is decided in `shared/world.js`; the cliff outline and the height of everything dragons must fly over are measured from the drawn models by `node tools/cliffs.mjs` (run it after moving scenery). `shared/sky.js` holds the few places where a dragon may land. Every sound is made in code, mostly in `client/grit.js`.
+
+The Elder Ice Dragon lives in `shared/frost.js` (its attacks) and `client/frost.js` (its body, grown in code from the dragon sculpt, so it costs almost no download). A new map switches it on with `new Game(random, true)`.
+
+Agents working on this game must read `.claude/skills/game-quality/SKILL.md` first.
 
 Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the scans, `node tools/layout-check.mjs` checks the controls on every screen size.
 

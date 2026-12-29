@@ -47,7 +47,7 @@ function fit() { const s = document.documentElement.style, v = visualViewport; i
 export function init(o) {
   ({ view, on } = o);
   NINJA.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', css(c)); b.setAttribute('aria-label', NINJA_NAME[i] + ' scarf'); b.onclick = () => { const same = i === color; color = i; store.set('color', i); paint(); score.ui('cloth'); if (!same) cheer(); }; $('colors').append(b); }); paint();
-  const name = $('name'); name.value = store.get('name', ''); $('room').value = roomOf(params.get('room')); roomLabel(); name.oninput = note; note();
+  const name = $('name'); name.value = store.get('name', ''); $('room').value = roomOf(params.get('room') || window.ROOM); roomLabel(); name.oninput = note; note();
   $('form').onsubmit = e => { e.preventDefault(); if (!SOLO && !navigator.onLine) on.alone(); else on.start(SOLO); }; $('solo').onclick = () => on.start(true); $('cont').onclick = () => on.start(true, true); $('replay').onclick = () => film(0); $('replay').hidden = SOLO || !reel.HAS; $('invite').onclick = $('invite0').onclick = invite;
   if (SOLO) { $('solo').hidden = $('roomRow').hidden = $('invite0').hidden = true; } offer();
   for (const f of [name, $('room')]) { f.addEventListener('focus', () => { if (!matchMedia('(pointer:coarse)').matches) return; body.classList.add('typing'); body.classList.toggle('inroom', f.id === 'room'); }); f.addEventListener('blur', () => setTimeout(() => { if (document.activeElement === f) return; body.classList.remove('typing', 'inroom'); scrollTo(0, 0); fit(); }, 160)); }      // a moment later, or the button under the thumb moves away before the tap lands
