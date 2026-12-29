@@ -79,7 +79,7 @@ export function assist(dt, turn, inp, view) {
 
 /* ---------- shooting ---------- */
 export function weapons(dt, inp, view, net, on) {
-  snd.prep(); snd.inside(__SCHOOL__ ? !outside(me.x, me.z, me.y) : zoneOf(me.x, me.z) === 0); const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
+  snd.prep(); if (__ZENITH__) snd.air('zenith', outside(me.x, me.z, me.y) ? 0 : me.y < -4.6 ? 2 : 1); else snd.inside(__SCHOOL__ ? !outside(me.x, me.z, me.y) : zoneOf(me.x, me.z) === 0); const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
   const quick = has(1) ? 0.5 : 1, reloadT = g.reload * quick;
   if (h.special !== gun.special) { gun.special = h.special; gun.reload = 0; gun.swap = 0.3; gun.want = -1; gun.next = 0.25; inp.held.aim = false; }
   if (gun.slots.length > 1) gun.knife = false; const steel = armed(h); let out = false;
