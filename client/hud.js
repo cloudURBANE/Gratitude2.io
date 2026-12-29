@@ -1,7 +1,7 @@
 // All screen furniture. DOM is only touched when a value changes.
 import { wire as line } from './wire.js';
 import { me, gun, held, has, store, armed } from './state.js';
-import { GUNS, GUN, FORGE, PERKS, POWER, magOf } from '../shared/guns.js';
+import { GUNS, GUN, FORGE, PERKS, POWER, magOf, nameOf, forgeNote } from '../shared/guns.js';
 import { ELEMENTS, isHuge } from '../shared/sim.js';
 import { DOORS, WINDOWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, BOARDS, clamp } from '../shared/world.js';
 import { NINJA, ELEMENT } from './palette.js';
@@ -45,8 +45,8 @@ function drawMap(view) {
 }
 
 export function frame(dt, view, aim, inp, latest, roster) {
-  const h = held(), g = h.def; text('ammo', h.ammo.mag === Infinity ? '\u221e' : String(h.ammo.mag)); text('mag', h.ammo.mag === Infinity ? '' : ' / ' + h.ammo.res); text('gunname', h.special || (h.up ? g.forged || g.name + ' +' : g.name)); tog('ammoBox', 'low', h.ammo.mag <= magOf(h.g, h.up) * 0.25); tog('ammoBox', 'forged', !!h.up);
-  const steel = armed(h), full = magOf(h.g, h.up), other = h.special ? '' : steel ? g.name : gun.slots.length > 1 ? GUNS[gun.slots[1 - gun.at]].name : 'Katana'; if (steel) text('gunname', 'Katana'); tog('ammoBox', 'steel', steel); sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other); tog('ammoBox', 'solo', !other);
+  const h = held(), g = h.def; text('ammo', h.ammo.mag === Infinity ? '\u221e' : String(h.ammo.mag)); text('mag', h.ammo.mag === Infinity ? '' : ' / ' + h.ammo.res); text('gunname', h.special || nameOf(h.g, h.up)); tog('ammoBox', 'low', h.ammo.mag <= magOf(h.g, h.up) * 0.25); tog('ammoBox', 'forged', !!h.up);
+  const steel = armed(h), full = magOf(h.g, h.up), other = h.special ? '' : steel ? nameOf(h.g, h.up) : gun.slots.length > 1 ? nameOf(gun.slots[1 - gun.at], gun.up[gun.slots[1 - gun.at]]) : 'Katana'; if (steel) text('gunname', 'Katana'); tog('ammoBox', 'steel', steel); sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other); tog('ammoBox', 'solo', !other);
   const life = me.down ? 0 : clamp(me.hp / me.maxHp, 0, 1); sty('hpfill', 'transform', `scaleX(${life.toFixed(2)})`); tog('hp', 'low', life < 0.4);
   text('pts', String(me.pts)); sty('hurt', 'opacity', me.down ? '0.9' : clamp((0.72 - me.hp / me.maxHp) * 1.35, 0, 0.92).toFixed(2));
   const spread = 4 + (g.hip * 260 | 0) + gun.bloom * 14 + (me.air ? 8 : 0) + Math.min(6, me.speed), hide = gun.ads > 0.5 || me.sprint || me.down || gun.reload > 0 || gun.blade > 0.1; sty('cross', '--g', spread.toFixed(0) + 'px'); sty('cross', 'opacity', hide ? '0' : '0.9'); tog('cross', 'hot', !!aim.hot); if (__SCHOOL__) tog('cross', 'wire', line.can && !hide);
@@ -81,10 +81,10 @@ export function usable(view, latest, solo) {
   const near = (o, d) => Math.hypot(me.x - o.x, me.z - o.z) < d && (!__SCHOOL__ || Math.abs(me.y - (o.f || 0)) < 2), slot = gun.slots[gun.at], m = latest.m; let r = null;
   WINDOWS.forEach((w, i) => { if (+me.boards[i] < BOARDS && near({ x: w.inn[0], z: w.inn[1], f: w.f }, 1.7)) r = { label: 'Hold to rebuild', msg: ['u', 'board', i], hold: true }; });
   DOORS.forEach((d, i) => { if (!(me.open >> i & 1) && near(d, 2.7)) r = d.late ? { label: 'Barred from outside', note: 'Gives way at round 10' } : { label: 'Open ' + d.name, cost: d.cost, msg: ['u', 'door', i] }; });
-  WALLBUYS.forEach((w, i) => { const g = GUN[w.gun]; if (near(w, 2.3) && (__SCHOOL__ || me.y < 2)) r = gun.slots.includes(g) ? { label: GUNS[g].name + ' ammo', cost: gun.up[g] ? 2500 : Math.round(GUNS[g].price / 2), msg: ['u', 'wall', i] } : { label: GUNS[g].name, cost: GUNS[g].price, msg: ['u', 'wall', i, slot] }; });
+  WALLBUYS.forEach((w, i) => { const g = GUN[w.gun]; if (near(w, 2.3) && (__SCHOOL__ || me.y < 2)) r = gun.slots.includes(g) ? { label: nameOf(g, gun.up[g]) + ' ammo', cost: gun.up[g] ? 2500 : Math.round(GUNS[g].price / 2), msg: ['u', 'wall', i] } : { label: GUNS[g].name, cost: GUNS[g].price, msg: ['u', 'wall', i, slot] }; });
   SHRINES.forEach((s, i) => { const p = PERKS[s.perk]; if (!has(s.perk) && near(s, 2.3)) r = { label: p.name, note: p.note, cost: p.solo && solo ? p.solo : p.cost, msg: ['u', 'perk', i] }; });
   if (near(BOXES[m[2]], 2.5)) r = m[3] === 0 ? { label: 'Mystery box', cost: 950, msg: ['u', 'box', 0, slot] } : m[3] === 2 && m[4] === me.id ? { label: 'Take ' + GUNS[m[5]].name, msg: ['u', 'box', 0, slot] } : r;
-  if (near(FORGE_AT, 3) && !me.death) r = gun.up[slot] ? { label: 'Already forged' } : { label: 'Forge ' + GUNS[slot].name, note: 'Double damage, bigger magazine', cost: FORGE.cost, msg: ['u', 'forge', 0, slot] };
+  if (near(FORGE_AT, 3) && !me.death) r = gun.up[slot] ? { label: 'Already forged' } : { label: 'Forge ' + GUNS[slot].name, note: forgeNote(slot), cost: FORGE.cost, msg: ['u', 'forge', 0, slot] };
   if (m[6] && !m[7] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && me.y > 3 && me.y < 9) r = { label: 'Man the turret', msg: ['u', 'turret'] };
   if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && me.y > 3 && me.y < 9) r = { label: 'Tower turret', note: 'Unlocks at round 10' };
   return r;

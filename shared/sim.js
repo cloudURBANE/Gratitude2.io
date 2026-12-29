@@ -28,7 +28,7 @@ export const SHOTS = {                         // speed, gravity, blast radius, 
 };
 const SHOT_KEYS = Object.keys(SHOTS);
 // What an enemy is doing, sent as one number so phones can pick the animation.
-export const ST = { walk: 0, aim: 1, strike: 2, wind: 3, swoop: 2, land: 3, stand: 4, rise: 5, tear: 6, climb: 7, stun: 8 };
+export const ST = { walk: 0, aim: 1, strike: 2, wind: 3, swoop: 2, land: 3, stand: 4, rise: 5, tear: 6, climb: 7, stun: 8, fell: 9, haul: 10 };      // fell: knocked flat. haul: dragged by a Lodestone
 export const PTS = { hit: 10, body: 60, head: 100, blade: 130, dragon: 500, mega: 2000, board: 10, round: 50 };
 const KIT = ['pts', 'kills', 'heads', 'guns', 'perks', 'lives'], SAVE = 1;
 export const kit = p => Object.fromEntries(KIT.map(k => [k, k === 'guns' ? p.guns.map(g => ({ ...g })) : p[k]]));      // what a player keeps when they drop out and come back
@@ -44,11 +44,12 @@ export function cleanName(s) {
 }
 
 const slim = z => z > 2 ? 1.3 * z : 0.3;      // half the width of a dragon with its wings folded for a dive, beyond the 0.9 m the height map already keeps clear
+const EYE = 1.6, IRONS = 3, away = e => e.mode === 'rise' || e.mode === 'climb', outdoors = e => e.win >= 0 && !e.inside;      // IRONS: Lodestone lumps that may lie in one game at a time
 export class Game {
   constructor(random = Math.random, ice = false) { this.rand = random; this.ice = ice; this.players = new Map(); this.time = 0; this.events = []; this.nextId = 1; this.field = newField(); this.reset(7); }
   reset(wait) {
     Object.assign(this, {
-      enemies: [], shots: [], zones: [], rings: [], drops: [], queue: [], wave: 0, phase: 'wait', timer: wait, spawnT: 0, flowT: 0, dropsLeft: 0, bots: false,
+      enemies: [], shots: [], zones: [], rings: [], irons: [], drops: [], queue: [], wave: 0, phase: 'wait', timer: wait, spawnT: 0, flowT: 0, dropsLeft: 0, bots: false,
       open: 0, boards: WINDOWS.map(() => BOARDS), box: { at: this.rand() < 0.5 ? 0 : 1, st: 0, t: 0, gun: 0, pid: 0, uses: 0 }, turret: { on: false, pid: 0, ammo: 10 }, insta: 0, double: 0, boards$: new Map(),
     });
     for (const p of this.players.values()) this.fresh(p);
@@ -86,6 +87,8 @@ export class Game {
       p.wire = m.length > 11 ? [num(m[9], -ARENA, ARENA), num(m[10], -10, 60), num(m[11], -ARENA, ARENA)] : null;      // where the wire has bitten, for friends to see
     } else if (m[0] === 'h') this.hit(p, m[1] | 0, m[2] ? 1 : 0, m[3] | 0, num(m[4] ?? 1, 1, 12) | 0);
     else if (m[0] === 'x') this.explode(p, num(m[1], -ARENA, ARENA), num(m[2], -5, 50), num(m[3], -ARENA, ARENA));
+    else if (m[0] === 'g') this.gale(p, num(m[1], -1e4, 1e4), num(m[2], -1.6, 1.6));
+    else if (m[0] === 'i') this.cast(p, num(m[1], -1e4, 1e4), num(m[2], -1.6, 1.6));
     else if (m[0] === 'u') this.use(p, String(m[1]), m[2] | 0, m[3] | 0);
     else if (m[0] === 'easy') p.easy = !!m[1];
     else if (m[0] === 'again' && this.phase === 'over' && this.timer < 12) this.reset(5);
@@ -101,7 +104,7 @@ export class Game {
     p.ammoT[gun] -= g.pierce ? 1 / g.pierce : 1; return { ...g, dmg: g.dmg * (own?.up ? FORGE.dmg : 1) };
   }
   hit(p, eid, crit, gun, pellets) {
-    if (p.down) return; const w = this.spend(p, gun); if (!w) return;
+    if (p.down || GUNS[gun]?.cone || GUNS[gun]?.pull) return; const w = this.spend(p, gun); if (!w) return;
     const e = this.enemies.find(q => q.id === eid); if (!e || !near(e, p, gun === 100 ? BLADE.reach + 2.5 * STAT[e.k].size : 190)) return;
     let d = w.dmg * Math.min(pellets, w.pellets || 1);
     const far = Math.hypot(e.x - p.x, e.z - p.z) - (w.range || 200); if (far > 0) d *= Math.max(0.35, 1 - far / (w.range * 1.5));
@@ -115,6 +118,52 @@ export class Game {
     const g = GUNS[GUN.crossbow], own = p.guns.find(q => q.g === GUN.crossbow); if (p.down || !own || (p.boomT || 0) > this.time) return; p.boomT = this.time + 0.6;
     this.ev('E', x, y, z);
     for (const e of [...this.enemies]) { const s = STAT[e.k].size, d = Math.hypot(e.x - x, e.y + (isDragon(e.k) ? 0 : 0.8) - y, e.z - z) - (isDragon(e.k) ? 1.5 * s : 0.3); if (d < g.blast) this.wound(e, p, g.blastDmg * (own.up ? FORGE.dmg : 1) * (d < g.blast * 0.5 ? 1 : 0.6), 0, GUN.crossbow); }
+  }
+  // How far a body is from a point, how thick it is, and whether anything solid stands between: head, chest or shin showing is enough
+  body(e) { const s = STAT[e.k].size, drag = isDragon(e.k); return [e.x, e.y + (drag ? 0 : 0.95 * s), e.z, drag ? 1.5 * s : 0.35 * s]; }
+  bare(x, y, z, e) { const s = STAT[e.k].size; return isDragon(e.k) ? sees(x, y, z, e.x, e.y, e.z, this.mask) || sees(x, y, z, e.x, e.y + 1.2 * s, e.z, this.mask) : sees(x, y, z, e.x, e.y + 1 * s, e.z, this.mask) || sees(x, y, z, e.x, e.y + 1.6 * s, e.z, this.mask) || sees(x, y, z, e.x, e.y + 0.35, e.z, this.mask); }
+  // November Gale: the phone says which way the horn pointed, the referee works out what stood in the wind
+  gale(p, yaw, pitch) {
+    if (p.down) return; const w = this.spend(p, GUN.gale); if (!w) return; const c = Math.cos(pitch), dx = -Math.sin(yaw) * c, dy = Math.sin(pitch), dz = -Math.cos(yaw) * c, x = p.x, y = p.y + EYE, z = p.z; this.ev('GL', p.id, x, y, z, yaw, pitch);
+    for (const e of [...this.enemies]) {
+      const [ex, ey, ez, r] = this.body(e), ax = ex - x, ay = ey - y, az = ez - z, d = Math.hypot(ax, ay, az) || 0.01; if (d - r > w.range) continue;
+      if (Math.acos(clamp((ax * dx + ay * dy + az * dz) / d, -1, 1)) > w.cone + Math.asin(Math.min(1, r / d)) || !this.bare(x, y, z, e)) continue;
+      const u = clamp((d - r) / w.range, 0, 1), l = Math.hypot(ax, az) || 1, k = 1 - 0.55 * u, ux = d < 0.5 ? dx : ax / l, uz = d < 0.5 ? dz : az / l; this.wound(e, p, w.dmg * (u < 0.5 ? 1 : 1.3 - 0.6 * u), 0, GUN.gale); if (e.hp <= 0) continue;
+      if (isDragon(e.k)) { const b = isHuge(e.k); if (b && e.blown > this.time) continue; e.blown = this.time + 6; e.vx += ux * (b ? 7 : 13) * k; e.vz += uz * (b ? 7 : 13) * k; e.vy += b ? 2 : 4; if (e.mode === 'aim' || e.mode === 'line' || e.mode === 'swoop' || (e.mode === 'land' && !b)) { this.rest(e, 2.5); this.ev('Q', e.id); } }
+      else this.floor(e, ux * 9 * k, uz * 9 * k, e.k === 'principal' ? 1.9 : 1.6);
+    }
+  }
+  // Off its feet and sliding. Something still climbing in or digging out keeps doing that
+  floor(e, vx, vz, t) { if (away(e)) return; if (e.mode === 'tear' || e.mode === 'window') { e.mode = 'stun'; e.t = t; return; } Object.assign(e, { mode: 'fell', t, kx: vx, kz: vz, speed: 0 }); if (vx || vz) e.yaw = Math.atan2(vx, vz); }
+  // Moves a body the way something else wants it to go. Never into a wall, off the edge of a floor or where it could not have walked itself
+  slide(e, dx, dz) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2)), ok = () => walkable(e.x, e.z, e.y) && this.zoneOpen(zoneOf(e.x, e.z, e.y));
+    for (let i = 0; i < n; i++) { const x = e.x, z = e.z, was = ok(); e.x += dx / n; e.z += dz / n; pushOut(e, this.mask, 0.38, 1.2); const g = ground(e.x, e.z, e.y, this.mask); if (Math.abs(g - e.y) > 0.9 || Math.hypot(e.x - x, e.z - z) > 0.5 || (was && !ok())) { e.x = x; e.z = z; return; } e.y = g; }
+  }
+  // Lodestone: a lump of iron ore, too hot to look at, that sticks where it lands, or drops to the floor when it was a body that stopped it
+  cast(p, yaw, pitch) {
+    if (p.down || !p.guns.some(q => q.g === GUN.lodestone)) return; if (this.irons.length >= IRONS || this.irons.some(o => o.pid === p.id)) return this.ev('?', p.id, 'iron'); const w = this.spend(p, GUN.lodestone); if (!w) return;
+    const c = Math.cos(pitch), dx = -Math.sin(yaw) * c, dy = Math.sin(pitch), dz = -Math.cos(yaw) * c, x = p.x, y = p.y + EYE, z = p.z; let t = raycast(x, y, z, dx, dy, dz, w.range, this.mask), air = t > w.range - 0.01;
+    for (const e of this.enemies) { const s = STAT[e.k].size; for (const [h, r] of isDragon(e.k) ? [[0, 1.4 * s]] : [[0.4, 0.4], [1, 0.42 * s], [1.6 * s, 0.34 * s]]) { const ax = e.x - x, ay = e.y + h - y, az = e.z - z, a = ax * dx + ay * dy + az * dz; if (a > 0.3 && a < t && ax * ax + ay * ay + az * az - a * a < r * r) { t = a; air = true; } } }
+    const q = Math.max(0.2, t - 0.2), o = { id: this.nextId++, pid: p.id, p, x: x + dx * q, y: y + dy * q, z: z + dz * q, dmg: w.dmg, pull: w.pull, t: w.hold, age: 0 }, h = o.y, g = ground(o.x, o.z, o.y + 0.2, this.mask) + 0.2; if (air && g < o.y) o.y = g;
+    o.fly = q / 55; const fall = Math.sqrt(2 * Math.max(0, h - o.y) / 16); this.ev('IR', o.id, p.id, x, y, z, o.x, h, o.z, o.y, o.fly, fall, w.hold); o.fly += fall; this.irons.push(o);
+  }
+  stepIrons(dt) {
+    for (const e of this.enemies) e.haul = 0; if (!this.irons.length) return;
+    this.irons = this.irons.filter(o => {
+      if ((o.fly -= dt) > 0) return true; o.age += dt; o.t -= dt; const near = [];
+      for (const e of this.enemies) { const [x, y, z, r] = this.body(e), d = Math.hypot(x - o.x, y - o.y, z - o.z) - r; if (d < o.pull && this.bare(o.x, o.y, o.z, e)) near.push([e, Math.max(0, d)]); }
+      if (o.t <= 0) {
+        this.ev('IX', o.id, o.x, o.y, o.z); for (const [e, d] of near) { this.wound(e, o.p, o.dmg * (1 - 0.6 * d / o.pull), 0, GUN.lodestone); if (e.hp > 0 && !isDragon(e.k)) this.floor(e, 0, 0, 1.3); e.haul = 0; } return false;
+      }
+      near.sort((a, b) => a[1] - b[1]); for (let i = 0; i < near.length; i++) {
+        const e = near[i][0]; if (e.haul || away(e)) continue; e.haul = o.id; if (isDragon(e.k) || outdoors(e)) continue; const dx = o.x - e.x, dz = o.z - e.z, l = Math.hypot(dx, dz), big = e.k === 'principal', v = Math.min(4.8, 0.8 + o.age * 5) * (big ? 0.5 : 1) * dt;
+        e.yaw += clamp(angDiff(e.yaw, Math.atan2(dx, dz)), -7 * dt, 7 * dt); if (l < 0.75) continue; let sx = 0, sz = 0;      // turned away from it, dragged backwards
+        for (let k = 0; k < i; k++) { const q = near[k][0]; if (isDragon(q.k)) continue; const ax = e.x - q.x, az = e.z - q.z, m = Math.hypot(ax, az), R = big || q.k === 'principal' ? 1 : 0.62; if (m < R && m > 0.01) { sx += ax / m * (1 - m / R); sz += az / m * (1 - m / R); } }
+        this.slide(e, (dx / l + sx * 1.6) * Math.min(v, l), (dz / l + sz * 1.6) * Math.min(v, l));
+      }
+      return true;
+    });
   }
   wound(e, p, d, crit, gun) {
     if (e.hp <= 0) return;
@@ -250,7 +299,8 @@ export class Game {
       if (!this.queue.length && !this.enemies.length) { this.phase = 'wait'; this.timer = 9; this.ev('C', this.wave); for (const p of this.players.values()) { p.pts += PTS.round; if (p.down) this.raise(p, 1); } }
     }
     if ((this.flowT -= dt) <= 0) { this.flowT = 0.25; flow(this.field, this.live(), this.mask); }
-    for (const e of [...this.enemies]) { const p = this.target(e); if (isDragon(e.k)) this.stepDragon(e, p, dt); else this.stepWalker(e, p, dt); }
+    this.stepIrons(dt);
+    for (const e of [...this.enemies]) { const p = this.target(e); if (isDragon(e.k)) this.stepDragon(e, p, e.haul ? dt * (isHuge(e.k) ? 0.65 : 0.4) : dt); else this.stepWalker(e, p, dt); }
     this.stepHazards(dt);
   }
   stepDown(p, dt) {
@@ -265,6 +315,8 @@ export class Game {
   stepWalker(e, p, dt) {
     const s = STAT[e.k]; e.t -= dt; e.cd -= dt; e.stunCd = (e.stunCd || 0) - dt;
     if (e.mode === 'rise') { e.st = ST.rise; if (e.t <= 0) e.mode = e.next || 'hunt'; return; }
+    if (e.haul && !away(e)) { e.st = outdoors(e) ? ST.stun : ST.haul; e.speed = 0; e.cd = Math.max(e.cd, 0.4); if (!outdoors(e)) e.mode = 'hunt'; return; }
+    if (e.mode === 'fell') { e.st = e.t < 0.5 ? ST.stun : ST.fell; if (e.kx || e.kz) { this.slide(e, e.kx * dt, e.kz * dt); const k = Math.exp(-4.5 * dt); e.kx *= k; e.kz *= k; if (Math.hypot(e.kx, e.kz) < 0.3) e.kx = e.kz = 0; } if (e.t <= 0) e.mode = 'hunt'; return; }
     if (e.mode === 'stun') { e.st = ST.stun; if (e.t <= 0) e.mode = e.after || (e.win >= 0 && !e.inside ? 'window' : 'hunt'); return; }
     if (e.mode === 'window' || e.mode === 'tear') {
       const w = WINDOWS[e.win], dx = w.out[0] - e.x, dz = w.out[1] - e.z, d = Math.hypot(dx, dz), busy = this.enemies.some(q => q !== e && q.win === e.win && (q.mode === 'climb' || (q.mode === 'tear' && q.id < e.id)));

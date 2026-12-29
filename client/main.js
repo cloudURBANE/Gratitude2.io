@@ -7,7 +7,7 @@ import * as snd from './audio.js';
 import { voice, toss, shatter, pile, murmur } from './voices.js';
 import { me, gun, rec, look, fx, opt, saveOpt, store, held, fill, SAVE } from './state.js';
 import { wire as line, drop as cutLine, WireView, anchor } from './wire.js';
-import { movePlayer, assist, weapons, gotGun, aim, dirFrom } from './player.js';
+import { movePlayer, assist, weapons, gotGun, aim, dirFrom, cue } from './player.js';
 import * as hud from './hud.js';
 import * as tips from './tips.js';
 import { powerPop } from './powericons.js';
@@ -19,7 +19,7 @@ import { NINJA } from './palette.js';
 import { KINDS, FIRST_DRAGON, isHuge, ELEMENTS, TICK, cleanName } from '../shared/sim.js';
 import { offline, peek } from './offline.js';
 import { iceRoom } from '../shared/frost.js';
-import { GUNS, GUN, PERKS, POWER } from '../shared/guns.js';
+import { GUNS, GUN, PERKS, POWER, forgeNote } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, solids, clamp, lerp, angDiff } from '../shared/world.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
 const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON', frost: 'Elder Ice Dragon' };
@@ -75,6 +75,9 @@ function event(v) {
   else if (t === 'X') { view.shots.delete(a); view.boom(b, c, d, e); const q = far(c, d, e); if (b === 3) shatter(q); if (b === 0 || b === 2) { snd.play('boom', q); jolt(q, 14); } }
   else if (t === 'E') { view.explode(a, b, c); const q = far(a, b, c); snd.play('boom', q); jolt(q, 12, 0.6); }
   else if (t === 'L') { view.arc(a, b, c, d, e, f, 0.8); snd.play('zap', far(a, b, c)); }
+  else if (t === 'GL') { if (!mine) { view.wonders.gust(b, c, d, e, f); jolt(far(b, c, d), 12, 0.6); } }
+  else if (t === 'IR') view.wonders.iron(a, b, [c, d, e], [f, g, h], v[9], v[10], v[11], v[12]);
+  else if (t === 'IX') { view.wonders.crush(a, b, c, d); const q = far(b, c, d); cue('lodeCrush', q) || snd.play('boom', q, 0.62); jolt(q, 16, 0.7); }
   else if (t === 'Z') { view.zone(a, b, c, d, e); if (far(a, b, c) < 8) snd.play('warn'); }
   else if (t === 'B') { view.bolt(a, b, c); const q = far(a, b, c); snd.play('thunder', q); jolt(q, 18); }
   else if (t === 'R') { view.slam(a, b, c, d); const q = far(a, b, c); snd.play('boom', q * 0.6); jolt(q, 26, 1); }
@@ -92,13 +95,14 @@ function event(v) {
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
   else if (t === 'Y') { if (mine) { const own = latest.pm.get(me.id)[18].map(q => q >> 1); gotGun(b, own, 0); snd.play('buy'); } }
   else if (t === 'M') { if (mine) { fill(b); snd.play('buy'); } }
-  else if (t === 'F') { view.power.reward(FORGE_AT, 0, [0.35, 0.75, 1]); if (mine) { gun.up[b] = 1; fill(b); banner(GUNS[b].forged || GUNS[b].name + ' forged', 'Double damage, bigger magazine', 'power'); } snd.play('power', mine ? 0 : 20); }
+  else if (t === 'F') { view.power.reward(FORGE_AT, 0, [0.35, 0.75, 1]); if (mine) { gun.up[b] = 1; fill(b); banner(GUNS[b].forged, forgeNote(b), 'power'); } snd.play('power', mine ? 0 : 20); }
   else if (t === 'S') { const o = SHRINES.find(q => q.perk === b); if (o) view.power.reward(o, 1, PERKS[b].color); if (mine) banner(PERKS[b].name, PERKS[b].note, 'gold'); snd.play('perk', mine ? 0 : 16); }
   else if (t === 'O!' && a > 90) { snd.play('door'); snd.play('boom', 14); fx.shake = Math.max(fx.shake, 0.8); DOORS.forEach((d, i) => { if (d.late) view.puffDoor(i); }); feed([['The yard is open', '#8fe3ff']]); }
   else if (t === 'O!') { snd.play('door'); view.puffDoor(a); feed([[nm(b), col(b)], [' opened ' + DOORS[a].name]]); }
   else if (t === 'W-') { const w = WINDOWS[a]; snd.play('crack', far(w.x, 1, w.z)); view.board(a, b, false); }
   else if (t === 'W+') { if (c === me.id) tips.did$('board'); const w = WINDOWS[a]; snd.play('hammer', far(w.x, 1, w.z)); view.board(a, b, true); }
   else if (t === 'T') { if (a === 1) snd.play('box', far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z)); if (a === 3) { feed([['The box hopped away. Points refunded.', '#f1c27a']]); snd.play('laugh'); } if (a === 2) view.power.reward(view.boxAt, 0.5, [0.45, 0.75, 1]), snd.play('perk', far(view.boxAt.x, view.boxAt.f || 0, view.boxAt.z)); }
+  else if (t === '?' && b === 'iron') { if (mine) { const q = gun.ammo[GUN.lodestone]; if (q) q.mag++; snd.play('dry'); } }      // no room for another lump: the round goes back in
   else if (t === '?') { if (mine) { snd.play('dry'); hud.pop('use', 'on poor shake'); } }
 }
 function spawnMe() { if (__SCHOOL__) cutLine(); me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: SPAWN.y || 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, run: 0 }); gun.reload = 0; }
@@ -111,7 +115,7 @@ function lerpWorld(dt) {
   const tp = latest.m[7];
   for (const n of view.ninjas.values()) {
     const b = s1.pm.get(n.id) || latest.pm.get(n.id); if (!b) continue; const a = s0.pm.get(n.id) || b; n.x = lerp(a[1], b[1], u); n.y = lerp(a[2], b[2], u); n.z = lerp(a[3], b[3], u); n.yaw = a[4] + angDiff(a[4], b[4]) * u; n.pitch = lerp(a[5], b[5], u); n.fl = b[6]; n.down = b[11] > 0; n.g.visible = !b[14]; n.gunId = b[16]; n.wire = b[20]; n.turret = tp === n.id;
-    if (n.shots === null || b[10] < n.shots) n.shots = b[10]; if (b[10] > n.shots) { n.shots = b[10]; n.fired = 1; dirFrom(n.pitch, n.yaw); const F = dirFrom(n.pitch, n.yaw), x = n.x + F.x, y = n.y + 1.38 + F.y, z = n.z + F.z, q = raycast(x, y, z, F.x, F.y, F.z, 90, me.mask); const D = [x + F.x * q, y + F.y * q, z + F.z * q]; if (GUNS[n.gunId].chain) view.arc(x, y, z, ...D, 1); else view.tracer(x, y, z, ...D, 0); view.glow(x, y, z); snd.shot(GUNS[n.gunId].id, far(x, y, z) + 7); }
+    if (n.shots === null || b[10] < n.shots) n.shots = b[10]; if (b[10] > n.shots) { n.shots = b[10]; n.fired = 1; dirFrom(n.pitch, n.yaw); const F = dirFrom(n.pitch, n.yaw), x = n.x + F.x, y = n.y + 1.38 + F.y, z = n.z + F.z, q = raycast(x, y, z, F.x, F.y, F.z, 90, me.mask); const D = [x + F.x * q, y + F.y * q, z + F.z * q]; const w = GUNS[n.gunId]; if (w.chain) view.arc(x, y, z, ...D, 1); else if (!w.cone && !w.pull) view.tracer(x, y, z, ...D, 0); if (!w.cone) view.glow(x, y, z); snd.shot(GUNS[n.gunId].id, far(x, y, z) + 7); }
   }
 }
 
@@ -192,7 +196,7 @@ async function boot() {
   const back = left(), again = crashed(back); menu.early(again);
   try { view = new View($('c')); } catch (e) { window.bootStop?.('The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'); throw e; }
   try { await view.load(menu.progress, (session.get('back')?.n || 0) > 1 || session.get('lost') > 1); } catch (e) { window.bootFail?.(); throw e; }
-  if (__SCHOOL__) hooks = new WireView(view); arms = new Arms(view); arms.setColor(menu.pickedColor()); inp = new Input($('play'), () => snd.unlock()); view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); view.quality(opt.gfx); wire();
+  if (__SCHOOL__) hooks = new WireView(view); arms = new Arms(view); arms.setColor(menu.pickedColor()); inp = new Input($('play'), () => snd.unlock()); view.wonders.onLand = o => { const q = far(...o.p); snd.play('hammer', q, 0.6); cue('lodePull', far(...o.p)); jolt(q, 7, 0.35); }; view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); view.quality(opt.gfx); wire();
   menu.init({ view, on: { start, alone, landed() { inp.reset(); inp.pressed = {}; inp.enabled = playing && !paused; hintTurn(); }, round: () => latest ? latest.w + (latest.ph === 'wait' ? 1 : 0) : net?.game ? net.game.wave + 1 : 1 } });
   window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, menu, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; await view.warm(); menu.loaded(again); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); });
   if (again) resume(back); else if (back && !back.solo) say('Your match may still be going. Press Play to jump back in.');
