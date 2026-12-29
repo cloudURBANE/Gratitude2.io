@@ -48,13 +48,16 @@ def low():
     S = WALLS['s1'] = Wall((-22, -8.5, LOW), 0, 44, 4, .3); door(S, 34, 3.8, 3.0); S.build('block')
     N = WALLS['n1'] = Wall((22, 8.5, LOW), pi, 44, 4, .3); N.build('concrete')
     for k, x in ((-1, -22), (1, 22)): Wall((x, 8.5 * k * -1, LOW), k * pi / 2, 17, 4, .3).build('block')
-    zone('z4'); slab(-21.7, -8.2, 21.7, 8.2, LOW, 'floor', .4, holes=((-2.05, 4.25, 3.4, 6.55),), under='concrete')
+    zone('z4'); slab(-21.7, -8.2, 21.7, 8.2, LOW, 'floor', .4, holes=((-2.0, 4.25, 3.4, 6.55),), under='concrete')
     W = WALLS['w_boiler'] = inner((2, -8.2), (2, 8.2), LOW, H); door(W, 5.2, 2.6, 2.4); W.build('block')
     # the head of the tunnel stairs
     W = inner((-3, 4.13), (-3, 6.67), LOW, H); door(W, 1.27, 2.2, 2.3); W.build('block')
     for y in (4.13, 6.67): inner((-3, y), (2, y), LOW, H).build('block'); inner((2, y), (3.4, y), LOW, H).build('block')
     inner((3.45, 4.13), (3.45, 6.67), LOW, H).build('block'); stairs((-2, 5.4), (3.1, 5.4), 2.2, LOW, DEEP, 'concrete')
-    slab(-3.1, 4.25, -2.0, 6.55, LOW, 'concrete', .4, coll=False)
+    # the stairwell between the tunnel's ceiling and this floor: without these one looked out past them into nothing
+    zone('z5'); c = DEEP + 3.2; h = LOW - .4 - c
+    for a, b in (((-2.1, 6.67), (3.45, 6.67)), ((-2.1, 4.13), (3.45, 4.13)), ((-2.1, 4.13), (-2.1, 6.67)), ((3.45, 4.13), (3.45, 6.67))): inner(a, b, c, h).build('concrete')
+    slab(-2.1, 6.6, 3.5, 7.05, c + .3, 'concrete', .3, coll=False)
 def tunnels():
     """The steam tunnels: three blocks round which the pipes run, and an alcove in the south wall for the valve station."""
     zone('z5'); H = 3.2; z = DEEP; slab(-21, -9.6, 20, 8, z, 'floor', .5)
@@ -66,13 +69,13 @@ def tunnels():
     W = WALLS['w_bowery'] = inner((-15.3, -9.2), (-12.7, -9.2), z, H); door(W, 1.3, 2.5, 2.4); W.build('brownstone')
 def bowery():
     """Under the lot: the cavern where the old Bowery was filled in and built over. The lot has fallen through at one place."""
-    zone('z6'); z = DEEP; slab(-21.1, -31.1, 22, -9.2, z, 'earth', .5)
+    zone('z6'); z = DEEP; slab(-21.1, -31.1, 22, -9.6, z, 'earth', .5)
     for a, b in (((-21.15, -31), (-21.15, -9.6)), ((22, -9.6), (22, -31)), ((22, -31), (-21, -31)), ((-21, -9.6), (-15.3, -9.6)), ((-12.7, -9.6), (22, -9.6))): inner(a, b, z, 4.0, .3).build('brownstone')
     # the cellar stairs, from the bowery up to a hut on the lot
     stairs((18.9, -21.6), (13.8, -21.6), 2.0, LOW, z, 'brownstone', solid=True)
     zone('lot')
     for y in (-20.4, -22.8): inner((13.4, y), (20, y), LOW, 2.6, .2).build('brick')
-    inner((13.4, -20.4), (13.4, -22.8), LOW, 2.6, .2).build('brick'); W = WALLS['w_cellar'] = inner((20, -22.8), (20, -20.4), LOW, 2.6, .2); door(W, 1.2, 2.2, 2.2); W.build('brick'); slab(13.3, -22.9, 20.1, -20.3, LOW + 2.75, 'gravel', .18, coll=False); col((16.7, -21.6, LOW + 2.68), (6.8, 2.6, .16), k='roof')
+    inner((13.4, -20.4), (13.4, -22.8), LOW, 2.6, .2).build('brick'); W = WALLS['w_cellar'] = inner((20, -22.8), (20, -20.4), LOW, 2.6, .2); door(W, 1.2, 2.2, 2.2); W.build('brick'); slab(13.3, -22.9, 20.1, -20.3, LOW + 2.75, 'gravel', .15, coll=False); col((16.7, -21.6, LOW + 2.68), (6.8, 2.6, .16), k='roof')
 HOLE = ((-2.2, -23, 4.2, -17), (13.8, -22.6, 19., -20.6))
 def streets():
     zone('street'); slab(-30.5, 12.4, 26.8, 25, -.0, 'asphalt', .5); slab(-30.5, 8.5, 26.8, 12.4, 0.02, 'sidewalk', .5); slab(-30.5, 25, 42.5, 29.5, 0.02, 'sidewalk', .5)
@@ -128,7 +131,7 @@ def top():
 def roof_():
     zone('z10'); z = TOP
     for a, b in (((22, 8.5), (-.3, 8.5)), ((0, 8.2), (0, WING)), ((0, WING), (-22, WING)), ((-22, WING), (-22, -8.5)), ((-22, -8.5), (.3, -8.5)), ((0, -8.2), (0, -WING)), ((0, -WING), (22, -WING)), ((22, -WING), (22, 3.3)), ((22, 5.7), (22, 8.5))):
-        a, b = Vector((*a, z - .3)), Vector((*b, z - .3)); d = b - a; W = Wall(a, math.atan2(d.y, d.x), d.length, 1.4, .3); W.build('siding'); c = (a + b) / 2; rz = math.atan2(d.y, d.x); n = Vector((-d.y, d.x, 0)).normalized(); col((*(c + n * .15).xy, z + 3), (d.length, .3, 6), rz, k='body'); W.bx(d.length / 2, 1.42, -.15, d.length, .06, .4, 'metal', snow=1)
+        a, b = Vector((*a, z - .3)), Vector((*b, z - .3)); d = b - a; W = Wall((a.x, a.y, z), math.atan2(d.y, d.x), d.length, 1.1, .3); W.build('siding'); c = (a + b) / 2; rz = math.atan2(d.y, d.x); n = Vector((-d.y, d.x, 0)).normalized(); col((*(c + n * .15).xy, z + 3), (d.length, .3, 6), rz, k='body'); W.bx(d.length / 2, 1.12, -.15, d.length, .06, .4, 'metal', snow=1)
     # the lift house and the stair head
     for a, b in (((-6, -1.5), (-6, -8)), ((-6, -8), (6, -8)), ((6, -8), (6, -1.5)), ((6, -1.5), (-6, -1.5))): inner(a, b, z, 5.7, .2).build('concrete')      # two storeys of machine room stand over the roof
     slab(-6.1, -8.1, 6.1, -1.4, z + 5.8, 'gravel', .2, snow=.8, coll=False); col((0, -4.75, z + 5.7), (12.2, 6.7, .2), k='roof'); paint(.3, .3, .32)
