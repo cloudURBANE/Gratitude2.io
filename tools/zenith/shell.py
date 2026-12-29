@@ -66,7 +66,7 @@ def tunnels():
     W = WALLS['w_bowery'] = inner((-15.3, -9.2), (-12.7, -9.2), z, H); door(W, 1.3, 2.5, 2.4); W.build('brownstone')
 def bowery():
     """Under the lot: the cavern where the old Bowery was filled in and built over. The lot has fallen through at one place."""
-    zone('z6'); z = DEEP; slab(-22, -31.5, 22, -9.2, z, 'earth', .5)
+    zone('z6'); z = DEEP; slab(-21.1, -31.1, 22, -9.2, z, 'earth', .5)
     for a, b in (((-21, -31), (-21, -9.6)), ((22, -9.6), (22, -31)), ((22, -31), (-21, -31)), ((-21, -9.6), (-15.3, -9.6)), ((-12.7, -9.6), (22, -9.6))): inner(a, b, z, 4.0, .3).build('brownstone')
     # the cellar stairs, from the bowery up to a hut on the lot
     stairs((18.9, -21.6), (13.8, -21.6), 2.0, LOW, z, 'brownstone', solid=True)

@@ -27,7 +27,7 @@ def quad(M, w, h, m, uv=(0, 0, 1, 1), snow=0):
 PARTS_OF = dict(lobby=(0, 0, 256, 192), street=(256, 0, 256, 192), floor14=(0, 192, 192, 160), basement=(192, 192, 160, 160), bowery=(352, 192, 160, 160), tower=(0, 352, 256, 160), city=(256, 352, 256, 160))
 def sign(who, M, w, h, px, shine=0, snow=0):
     """A picture from the sign sheet: px = x, y, width, height in pixels of who's own part. shine: how brightly it is lit from behind, 0 for paint and print, 1.4 to 2 for a light box."""
-    X, Y, _, _ = PARTS_OF[who]; x, y, a, b = px; was = NOW[1]; q = .4; paint(*((shine,) * 3 if shine else was)); o = quad(M, w, h, 'sign', ((X + x + q) / 512, (Y + y + q) / 512, (X + x + a - q) / 512, (Y + y + b - q) / 512), snow); paint(*was); return o
+    X, Y, _, _ = PARTS_OF[who]; x, y, a, b = px; was = NOW[1]; q = .4; paint(*((shine,) * 3 if shine else was)); o = quad(M, w, h, 'sign', ((X + x + q) / 512, 1 - (Y + y + q) / 512, (X + x + a - q) / 512, 1 - (Y + y + b - q) / 512), snow); paint(*was); return o
 def facing(p, ang=0, tilt=0):
     """A frame at p whose +z looks along the compass: ang 0 south, pi/2 east, pi north, -pi/2 west. tilt leans it back."""
     return Matrix.Translation(p) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(pi / 2 - tilt, 4, 'X')

@@ -26,6 +26,8 @@ const TONE = __SCHOOL__ ? {} : { 0: [1.12, 1.06, 1, 0.85], 2: [1.14, 1.08, 1.04,
 function tone(l, d) { const q = TONE[l]; if (q) for (let i = 0; i < d.length; i += 4) { const g = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; for (let k = 0; k < 3; k++) d[i + k] = (g + (d[i + k] - g) * q[3]) * q[k]; } }
 const image = b => createImageBitmap(new Blob([b], { type: 'image/webp' }));
 const pixels = (im, x, y, w, h, W = w, H = h) => { const c = pixels.c ||= document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, x, y, w, h, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+// Guns come without texture coordinates: in the hand their finish is laid on by position, anywhere else a slanted projection does
+const slant = (P, h) => { const o = new Int16Array(h.n * 2), r = 3.4 / 8 * h.s * 32767; h.us = 8; for (let i = 0; i < h.n; i++) { const x = P[i * 4] / 32767, y = P[i * 4 + 1] / 32767, z = P[i * 4 + 2] / 32767; o[i * 2] = (z + x * 0.45) * r; o[i * 2 + 1] = (y + x * 0.75) * r; } return o; };
 const rest = () => new Promise(r => setTimeout(r));
 
 export async function load(progress, size, upload) {
@@ -34,7 +36,7 @@ export async function load(progress, size, upload) {
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {
     const g = new THREE.BufferGeometry(), get = (k, st) => { const b = new Uint8Array(bin, body + h[k][0], h[k][1]); if (h.z) return fromPlanes(k, b, h.n, st).buffer; const o = new Uint8Array(h.n * st); MeshoptDecoder.decodeVertexBuffer(o, h.n, st, b); return o.buffer; };
-    g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Int16Array(get('U', 4)), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
+    g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(get('P', 8)), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(get('N', 4)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(h.U ? new Int16Array(get('U', 4)) : slant(g.attributes.position.array, h), 2, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(get('C', 4)), 4, false));
     if (h.L) g.setAttribute('aLm', new THREE.BufferAttribute(new Uint16Array(get('L', 4)), 2, true));
     if (h.B) { g.setAttribute('aB', new THREE.BufferAttribute(new Uint8Array(get('B', 4)), 4, false)); g.setAttribute('aW', new THREE.BufferAttribute(new Uint8Array(get('W', 4)), 4, true)); }
     const list = (q, n) => { const ix = new Uint8Array(n * h.sz); MeshoptDecoder.decodeIndexBuffer(ix, n, h.sz, new Uint8Array(bin, body + q[0], q[1])); return new THREE.BufferAttribute(h.sz === 2 ? new Uint16Array(ix.buffer) : new Uint32Array(ix.buffer), 1); }; g.setIndex(list(h.I, h.i)); if (h.J) g.far = list(h.J, h.f);      // far: fewer triangles over the same corners
@@ -102,8 +104,14 @@ vec4 bt(int i,int r){ return texelFetch(uBones,ivec2(4+i*3+r,gl_InstanceID),0); 
 #ifdef TINTED
 uniform vec3 uTeam;
 #endif
+#ifdef GUN
+varying vec3 vO;
+#endif
 void main(){
   vec3 p=position*uFit.w+uFit.xyz; vec3 n=normal;
+#ifdef GUN
+  vO=p;
+#endif
 #ifdef SCHOOL
   vS=aSnow;
 #endif
@@ -147,9 +155,15 @@ varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,
 flat varying vec4 vC0,vC1,vC2,vC3; varying float vPh;
 #endif
 #ifdef GUN
-uniform mat4 uG2W; uniform vec3 uForge;
+uniform mat4 uG2W; uniform vec3 uForge; varying vec3 vO;
+float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z); }
 #endif
 ${COMMON}
+#if defined(GUN)&&!defined(TINTED)
+// Sight dots are plain light. On the bone layer it is a sealed glass with something alive inside: dark glass, a restless arc, the room on its skin
+vec3 lamp(vec3 k,float nv,vec3 sky){ if(vL!=13.) return k*1.5; vec3 q=vO*vec3(95.,95.,42.); float w=n3(vec3(q.xy*.5,q.z*.6-uT*5.))*1.8, a=abs(n3(q+vec3(w,uT*2.3,-uT*3.))-.5), b=abs(n3(q*1.9+vec3(-uT*3.1,w,uT*4.))-.5), f=.72+.28*sin(uT*31.)*sin(uT*17.3); float arc=smoothstep(.055,.0,a)*f+smoothstep(.04,.0,b)*.4, core=pow(nv,2.5); return k*(.012+.06*core+arc*1.7*(.15+core))+vec3(.75,.9,1.)*pow(arc,3.)*core*1.4+sky*.8+k*pow(1.-nv,3.)*.35; }
+#endif
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
   
@@ -238,16 +252,35 @@ void main(){
 #endif
   vec3 alb=t.rgb*tint; alb*=alb; float worn=0., mirror=vL==14.||vL==17.?1.:.3;      // only the pistol's slide and the blade are polished enough to flash
 #if defined(GUN)&&!defined(TINTED)
-  float g0=texture(uAlb,vec3(vUv*2.7+.2,7.)).g, hard=1.;      // each part has its own finish: the scans alone leave every gun the same pale stuff
-  if(vL==11.){ float tl=vTint.r; if(tl<.66){ alb*=vec3(.34,.36,.42); metal*=.7; rough=.34+rough*.55; } else if(tl<1.2){ alb*=vec3(.42,.44,.49); rough=.24+rough*.65; } }      // blacked steel, then gunmetal; bright parts and brass stay as they are
-  else if(vL==9.){ alb*=vec3(.3,.29,.29); metal=0.; rough=.62+rough*.2; hard=0.; }      // moulded polymer: dead matt
-  else if(vL==5.){ alb=dot(alb,vec3(.3,.59,.11))*vec3(.5,.29,.17); rough=.3+g0*.2; hard=0.; }      // oiled walnut, dark in the grain
-  alb*=.72+g0*.75; rough=clamp(rough+(.4-g0)*.35,.08,1.);      // thumb marks and old oil
-  worn=hard*smoothstep(90.,520.,length(fwidth(N))/(length(fwidth(vW))+1e-6))*smoothstep(.12,.42,g0); alb=mix(alb,vec3(.3,.31,.33),worn*.55); metal=mix(metal,.9,worn*.8); rough=mix(rough,.26,worn*.7);      // handling has polished the finish off the edges
+  float g0=texture(uAlb,vec3(vUv*2.7+.2,7.)).g, hard=1., bump=0., edge=length(fwidth(N))/(length(fwidth(vW))+1e-6); bool own=vL==11.||vL==9.||vL==5.||vL==13.;
+  if(own){      // the finish is worked out from where on the gun a spot lies, so it never stretches, repeats or shows a seam
+    float px=length(fwidth(vO)), big=n3(vO*vec3(46.,46.,30.)), mid=n3(vO*210.+7.), fine=mix(.5,n3(vO*1700.),smoothstep(.0009,.0002,px)), tl=vTint.r, warm=vTint.r-vTint.b, nick=smoothstep(.52,.74,texture(uAlb,vec3(vUv*1.3+.17,11.)).g)*smoothstep(.45,.7,big); vec3 c2=vTint.rgb*vTint.rgb; m.xy=vec2(.5); g0=.1+.32*big+.24*mid;
+    if(vL==11.){
+      if(warm>.9&&vTint.g<.5*tl){ alb=c2*.075; metal=0.; rough=.5; }      // paint
+      else if(warm>.25){ alb=c2*.22; metal=1.; rough=.34; float old=smoothstep(.85,.4,ao+(big-.5)*.4); metal=.86; alb=mix(alb,alb*vec3(.3,.36,.4),old*.45); rough+=old*.3; }      // brass and bronze, gone dark where no hand reaches
+      else if(tl<.25){ alb=vec3(.006); metal=0.; rough=.9; hard=0.; }      // openings and seams
+      else if(tl<.66){ alb=vec3(.068,.069,.072)*(tl*2.); metal=.55; rough=.42; }      // blacked
+      else if(tl<1.2){ alb=vec3(.165,.166,.172)*tl; metal=.8; rough=.36; }      // gunmetal
+      else { alb=c2*.17; metal=1.; rough=.27; }      // bare
+      alb*=.66+.5*big+.28*mid+(fine-.5)*.34; rough+=(mid-.5)*.16+(big-.5)*.14+(fine-.5)*.12; bump=fine*.000022+mid*.00004; if(hard>0.) { alb=mix(alb,vec3(.3),nick*.3*metal); rough=mix(rough,.3,nick*.5); }
+    } else if(vL==9.){ alb=c2*.046*(.72+.4*big+.2*mid); metal=0.; rough=.62+(big-.5)*.2; hard=0.; bump=fine*.00011; alb*=.82+.36*fine; }      // moulded polymer, finely stippled
+    else if(vL==5.){ vec3 q=vO+vec3(.031,.047,0.); q.xy+=(n3(vO*vec3(34.,34.,9.))-.5)*.011; float rg=length(q.xy*vec2(1.,.82))*1000., band=.5+.5*sin(rg*.72+big*4.+mid*1.4), pore=smoothstep(.5,.85,n3(vO*vec3(1500.,1500.,48.)))*smoothstep(.0012,.0003,px), f=clamp(band*.62+n3(vO*vec3(420.,420.,14.))*.6-.12,0.,1.);
+      alb=mix(vec3(.040,.0165,.0075),vec3(.235,.098,.038),f*f*.75+f*.25)*(.7+.55*big)*(1.-.5*pore)*(vTint.r/1.3); metal=0.; rough=.4+pore*.25+(mid-.5)*.16; hard=0.; bump=-pore*.00005; }      // oiled walnut: rings cut along the grain, open pores
+    else { float cr=smoothstep(.5,.3,t.g); alb=c2*vec3(.36,.30,.21)*(.5+.62*big+.2*mid)*mix(.5,1.,ao)*(1.-.75*cr); metal=0.; rough=.46+.2*mid; hard=0.; bump=mid*.00016-cr*.0002; }      // old bone, handled smooth
+    alb*=.55+.45*ao; t=vec4(vec3(.3+.2*big+(fine-.5)*.1),metal);
+    worn=hard*smoothstep(130.,700.,edge)*smoothstep(.40,.72,big*.62+mid*.5+(fine-.5)*.5); vec3 bare=warm>.25?c2*.2+.02:vec3(.36,.355,.345); alb=mix(alb,bare,worn*.72); metal=mix(metal,1.,worn); rough=mix(rough,.27,worn*.7); if(hard<.5) alb*=1.+.5*smoothstep(130.,700.,edge)*smoothstep(.35,.65,mid*.5+big*.5);
+    mirror=vL==11.?.55:.3; rough=clamp(rough,.12,1.);
+  } else {
+    alb*=.72+g0*.75; rough=clamp(rough+(.4-g0)*.35,.08,1.);      // thumb marks and old oil
+    worn=smoothstep(90.,520.,edge)*smoothstep(.12,.42,g0); alb=mix(alb,vec3(.3,.31,.33),worn*.55); metal=mix(metal,.9,worn*.8); rough=mix(rough,.26,worn*.7);      // handling has polished the finish off the edges
+  }
 #endif
   vec3 s=vec3(m.xy*2.-1.,0.); s.z=sqrt(max(0.05,1.-dot(s.xy,s.xy)));
   vec3 dp1=dFdx(vW),dp2=dFdy(vW); vec2 d1=dFdx(vUv),d2=dFdy(vUv); d1.y=-d1.y; d2.y=-d2.y; vec3 a2=cross(dp2,N),a1=cross(N,dp1); vec3 T=a2*d1.x+a1*d2.x,B=a2*d1.y+a1*d2.y; float iv=inversesqrt(max(1e-20,max(dot(T,T),dot(B,B))));
   vec3 n=normalize(T*iv*s.x+B*iv*s.y+N*s.z);
+#if defined(GUN)&&!defined(TINTED)&&!defined(LOW)
+  if(own){ vec3 r1=cross(dp2,N),r2=cross(N,dp1); float dt=dot(dp1,r1); vec3 gb=sign(dt)*(dFdx(bump)*r1+dFdy(bump)*r2); n=normalize(abs(dt)*N-clamp(gb,-abs(dt)*.5,abs(dt)*.5)); }      // the same grain, felt by the light
+#endif
 #ifdef GUN
   vec3 wp=(uG2W*vec4(vW,1.)).xyz; mat3 gr=mat3(uG2W); vec3 nw=gr*n,Vw=gr*V,Nw=gr*N;
 #else
@@ -312,18 +345,22 @@ void main(){
 #endif
 #ifdef SCHOOL
 #if !defined(SKIN)&&!defined(GUN)&&defined(ZENITH)
-  if(flag==3.) c=(vL<.5?vec3(2.4):t.rgb*t.rgb*2.6)*vTint.rgb*vTint.rgb;      // electric light: tubes, bulbs, lit signs and windows. It does not flicker
+  if(flag==3.&&(vL==11.||vL==13.)) c=vTint.rgb*vTint.rgb*1.4;
+  else if(flag==3.) c=(vL<.5?vec3(2.4):t.rgb*t.rgb*2.6)*vTint.rgb*vTint.rgb;      // electric light: tubes, bulbs, lit signs and windows. It does not flicker
 #elif !defined(SKIN)&&!defined(GUN)
-  if(flag==3.){ if(vL<.5){ c=vTint.rgb*vTint.rgb*(2.2+.5*sin(uT*9.+wp.x*3.)*sin(uT*6.+wp.z*2.)); float tm=max(vTint.r,max(vTint.g,vTint.b)), coal=smoothstep(.62,.72,1.-min(vTint.r,min(vTint.g,vTint.b))/tm); if(coal>0.){ vec3 h=vTint.rgb*vTint.rgb; h=pow(h/max(h.r,max(h.g,h.b)),vec3(1.5)); float cr=texture(uAlb,vec3(wp.xz*2.3+wp.y*1.9,2.)).g*.6+texture(uAlb,vec3(wp.zy*3.1+wp.x,0.)).g*.4, br=.6+.4*sin(uT*1.7+wp.x*9.+wp.z*7.), e=smoothstep(.44,.2,cr+N.y*.08); c=mix(c,vec3(.012)+h*(e*1.1*br/max(uExp,1.)+.05),coal); } } else {      // coals: ash crust, glowing in the cracks
+  if(flag==3.&&(vL==11.||vL==13.)) c=vTint.rgb*vTint.rgb*1.4;      // the sights and glass of a gun on a shelf
+  else if(flag==3.){ if(vL<.5){ c=vTint.rgb*vTint.rgb*(2.2+.5*sin(uT*9.+wp.x*3.)*sin(uT*6.+wp.z*2.)); float tm=max(vTint.r,max(vTint.g,vTint.b)), coal=smoothstep(.62,.72,1.-min(vTint.r,min(vTint.g,vTint.b))/tm); if(coal>0.){ vec3 h=vTint.rgb*vTint.rgb; h=pow(h/max(h.r,max(h.g,h.b)),vec3(1.5)); float cr=texture(uAlb,vec3(wp.xz*2.3+wp.y*1.9,2.)).g*.6+texture(uAlb,vec3(wp.zy*3.1+wp.x,0.)).g*.4, br=.6+.4*sin(uT*1.7+wp.x*9.+wp.z*7.), e=smoothstep(.44,.2,cr+N.y*.08); c=mix(c,vec3(.012)+h*(e*1.1*br/max(uExp,1.)+.05),coal); } } else {      // coals: ash crust, glowing in the cracks
       // flames; leaded panes with a lamp or the moon behind
     vec2 q=vec2(vUv.x+vUv.y*.62,vUv.x-vUv.y*.62)*6.5, e=abs(fract(q)-.5); float w=fwidth(q.x)+fwidth(q.y), lead=smoothstep(.45-w*.5,.47+w*.2,max(e.x,e.y))*smoothstep(1.2,.3,w), pn=hash(floor(q)), rim=t.g; c=(vL<1.5?mix(vec3(.8,.33,.08),vec3(1.35,.68,.22),pn):mix(vec3(.07,.115,.21),vec3(.17,.25,.41),pn))*(.75+rim*.8)*(1.-lead*.93); } }
 #endif
 #ifdef GUN
-  if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;      // the lit dots of the sights
+  if(flag==3.) c=lamp(vTint.rgb*vTint.rgb,nv,Fe*env);
 #endif
 #else
 #if !defined(SKIN)&&!defined(GUN)
   if(flag==3.) c=vTint.rgb*vTint.rgb*vec3(1.35,1.02,.66);
+#elif defined(GUN)&&!defined(TINTED)
+  if(flag==3.) c=lamp(vTint.rgb*vTint.rgb,nv,Fe*env);
 #else
   if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;
 #endif
@@ -339,6 +376,7 @@ void main(){
 #endif
 #if defined(GUN)&&!defined(LOW)
   c+=glint;
+  if(flag!=3.) c*=mix(1.12,.5,smoothstep(.22,.7,lum*uExp));      // a bright lamp-lit room must not turn black steel grey
 #endif
 #ifndef GUN
   c=fogged(c,wp);
