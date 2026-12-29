@@ -6,7 +6,8 @@ import { Particles, Beams, GroundRing, Stains, lit, canvas, SOFT, SMOKE, SPARK, 
 import { Scenery } from './scenery.js';
 import { PowerUps } from './powerups.js';
 import { Frost } from './frost.js';
-import { store } from './state.js';
+import { Post } from './post.js';
+import { store, gun } from './state.js';
 import { NINJA, ELEMENT } from './palette.js';
 import { GUNS } from '../shared/guns.js';
 import { SHOTS } from '../shared/sim.js';
@@ -33,7 +34,8 @@ export class View {
     this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.55, 26, 20, 1, true).translate(0, 13, 0), new THREE.ShaderMaterial({ uniforms: { k: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float y,f; void main(){ y=uv.y; vec4 v=modelViewMatrix*vec4(position,1.); vec3 n=normalize(normalMatrix*normal); f=abs(dot(n,normalize(v.xyz))); gl_Position=projectionMatrix*v; }', fragmentShader: 'varying float y,f; uniform float k; void main(){ gl_FragColor=vec4(vec3(.3,.62,1.)*f*f*pow(1.-y,2.)*.42*k,1.); }' })); this.beacon.renderOrder = 4; s.add(this.beacon);
     const tm = mesh('mount'); tm.position.set(TURRET_AT.x, TURRET_AT.y, TURRET_AT.z); tm.rotation.y = TURRET_AT.yaw || 0; s.add(fixed(tm)); const tg = this.tur = new THREE.Group(); tg.rotation.order = 'YXZ'; tg.rotation.y = TURRET_AT.yaw || 0; tg.position.set(TURRET_AT.x, TURRET_AT.y + 1.12, TURRET_AT.z); const mm = this.turM = this.gunModel('minigun'); mm.scale.setScalar(1.5); mm.position.set(0, 0.12, 0.28); tg.add(mm); s.add(tg); this.turYaw = null; this.turSpin = 0;
     this.balls = Array.from({ length: 14 }, () => { const q = this.ball({ value: new THREE.Vector3() }); s.add(q); return q; });
-    this.contact = new Stains(s, 110, 1); this.marks = new Stains(s, 90, 2); this.fx = new Particles(520); s.add(this.fx.obj); this.beams = new Beams(80); s.add(this.beams.obj); this.zones = Array.from({ length: 10 }, () => new GroundRing(s, [0.42, 0.1, 0.95], true)); this.waves = Array.from({ length: 3 }, () => new GroundRing(s, [0.5, 0.1, 0.08])); this.zoo = new Zoo(s, this.dyn.scene); this.zoo.onPile = e => { this.pile(e); this.zoo.onHeap?.(e); }; this.power = new PowerUps(this); this.frost = new Frost(this, Batch); this.dirty = true;
+    this.post = new Post(this.r); this.hit = 0; this.roomy = Math.min(screen.width, screen.height) >= 390;      // older phones have too little memory for a second picture
+    this.contact = new Stains(s, 110, 1); this.marks = new Stains(s, 160, 2); this.fx = new Particles(520); s.add(this.fx.obj); this.beams = new Beams(80); s.add(this.beams.obj); this.zones = Array.from({ length: 10 }, () => new GroundRing(s, [0.42, 0.1, 0.95], true)); this.waves = Array.from({ length: 3 }, () => new GroundRing(s, [0.5, 0.1, 0.08])); this.zoo = new Zoo(s, this.dyn.scene); this.zoo.onPile = e => { this.pile(e); this.zoo.onHeap?.(e); }; this.power = new PowerUps(this); this.frost = new Frost(this, Batch); this.dirty = true;
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.label('', '#fff'), transparent: true, depthTest: false })); tag.visible = false; s.add(tag);      // so warm() meets the shader of the name tags
     this.embers = A.meta.lamps.map(l => l.p); this.layout(); this.air = new Scenery(this);
   }
@@ -60,7 +62,7 @@ export class View {
     const r = this.r, back = [], set = (o, k, v) => { if (o[k] !== v) { const was = o[k]; back.push(() => { o[k] = was; }); o[k] = v; } };
     for (const s of [this.scene, this.gunScene, this.sun.scene, this.dyn.scene]) s.traverse(q => { set(q, 'visible', true); set(q, 'frustumCulled', false); if (q.isInstancedMesh && !q.count) set(q, 'count', 1); if (q.geometry?.isInstancedBufferGeometry && !q.geometry.instanceCount) set(q.geometry, 'instanceCount', 1); });
     const late = new Promise(f => setTimeout(f, 8000)), beat = setInterval(() => window.beat?.(), 1000); if (r.extensions.has('KHR_parallel_shader_compile')) for (const [s, c] of [[this.scene, this.cam], [this.gunScene, this.gunCam]]) await Promise.race([r.compileAsync(s, c).catch(() => {}), late]); clearInterval(beat);
-    this.sun.draw(r, ...MID, U.uShM.value); this.dyn.draw(r, 0, 0.5, 0, U.uShDM.value); r.setViewport(0, 0, 4, 4); r.clear(); r.render(this.scene, this.cam); r.render(this.gunScene, this.gunCam); while (back.length) back.pop()(); this.resize();
+    this.sun.draw(r, ...MID, U.uShM.value); this.dyn.draw(r, 0, 0.5, 0, U.uShDM.value); r.setViewport(0, 0, 4, 4); r.clear(); r.render(this.scene, this.cam); r.render(this.gunScene, this.gunCam); while (back.length) back.pop()(); if (this.roomy && !LOW) { for (const m of [this.post.shade, this.post.mix]) { this.post.q.material = m; r.compile(this.post.scene, this.post.cam); } } this.resize();
   }
   // The plainer shaders, built one by one while the menu is up: dropping to them in the thick of a fight must not freeze the game.
   spare(t) {
@@ -134,7 +136,7 @@ export class View {
     // draw
     const r = this.r; r.info.reset(); this.shade -= dt; if (this.dirty && this.shade <= 0) { this.dirty = false; this.shade = LOW ? 0.8 : 0.25; this.doors.forEach((d, i) => { const shut = d.t === 0 && !(this.open >> i & 1); for (const c of d.cast || [d.c]) c.visible = shut; }); this.sun.draw(r, ...MID, U.uShM.value); }
     if (!LOW) { const f = 7, y = this.yaw ?? cam.rotation.y; this.dyn.draw(r, eye.x - Math.sin(y) * f, __SCHOOL__ ? eye.y - 1.1 : 0.5, eye.z - Math.cos(y) * f, U.uShDM.value); }
-    r.clear(); r.render(this.scene, cam); if (arms) { r.clearDepth(); r.render(this.gunScene, this.gunCam); } this.air.after(r);
+    this.hit *= Math.exp(-5 * dt); r.clear(); if (this.air.fine && this.roomy) this.post.draw(r, this.scene, cam, t, this.hit, arms ? gun.ads : 0); else { this.post.free(); r.render(this.scene, cam); } if (arms) { r.clearDepth(); r.render(this.gunScene, this.gunCam); } this.air.after(r);
   }
   // Heavy leaves burst open, swing past the stop and settle. The rubble in the breach is blown down into the yard.
   swing(dt) { this.doors.forEach((d, i) => { const op = this.open >> i & 1; if (op && !d.t) d.t = 0.001; if (!op) d.t = 0; if (d.t) d.t += dt; const t = d.t, wreck = i === DOORS.length - 1, u = clamp(t / 0.55, 0, 1), a = t ? (1 - (1 - u) ** 2) * 1.72 - Math.exp(-4 * Math.max(0, t - 0.55)) * Math.sin(Math.max(0, t - 0.55) * 11) * 0.09 : 0; d.gone = wreck && t > 1.6; for (const q of d.parts) { if (wreck) { q.position.y = d.d.f - Math.min(1, t / 1.5) ** 2 * 3.6; q.rotation.z = -Math.min(1, t / 1.5) * 0.3; } else q.rotation.y = a * q.side * (d.d.axis === 'x' ? 1 : -1) * (d.d.out || 1); } }); }

@@ -189,7 +189,10 @@ void main(){
 #endif
   }
 #endif
-  float metal=t.a, rough=clamp(m.z,.05,1.); if(vL==9.) rough=.5+rough*.5;
+  float metal=t.a, rough=clamp(m.z,.05,1.), wet=0.; if(vL==9.) rough=.5+rough*.5;
+#if defined(SCHOOL)&&!defined(SKIN)&&!defined(GUN)&&!defined(LOW)
+  if(flag<.5&&(vL==7.||vL==18.)&&N.y>.9){ float g1=texture(uAlb,vec3(vW.xz*.057+vW.y*.13,19.)).g, g2=texture(uAlb,vec3(vW.xz*.021+.4,7.)).g, g3=texture(uAlb,vec3(vW.xz*.31,2.)).g; wet=smoothstep(.67,.8,(g1-.6)*1.3+(g2-.37)*2.4+(g3-.4)*.22+(.4-t.g)*.16+.5)*(1.-smoothstep(.05,.3,vS)); t.rgb*=1.-.42*wet; rough=mix(rough,.09,wet); m.xy=mix(m.xy,vec2(.5),wet*.88); }      // melted snow has run in and frozen black in the low places
+#endif
 #ifdef SKIN
   
 #ifdef SCHOOL
@@ -280,7 +283,7 @@ void main(){
 #ifndef GUN
   c=fogged(c,wp);
 #endif
-  gl_FragColor=vec4(film(c),1.);
+  gl_FragColor=vec4(film(c),1.-wet);
 }`;
 const DEPTH = 'void main(){ gl_FragColor=vec4(1.); }';
 export let LOW = false; const lib = []; export function setLow(v) { if (LOW === v) return; LOW = v; for (const m of lib) { v ? m.defines.LOW = '' : delete m.defines.LOW; m.needsUpdate = true; } }

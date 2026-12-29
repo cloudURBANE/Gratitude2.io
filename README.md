@@ -60,6 +60,8 @@ The Elder Ice Dragon lives in `shared/frost.js` (its attacks) and `client/frost.
 
 Agents working on this game must read `.claude/skills/game-quality/SKILL.md` first.
 
+Phones with room to spare also get `client/post.js`: shade in corners, wet floors that mirror the room, blur when the view swings, grain, and a jolt when hit. Add `?fps` to the address to see speed, sharpness and whether it is on (`full`).
+
 Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the scans, `node tools/layout-check.mjs` checks the controls on every screen size.
 
 ## Credits

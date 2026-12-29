@@ -78,7 +78,7 @@ function event(v) {
   else if (t === 'Z') { view.zone(a, b, c, d, e); if (far(a, b, c) < 8) snd.play('warn'); }
   else if (t === 'B') { view.bolt(a, b, c); const q = far(a, b, c); snd.play('thunder', q); jolt(q, 18); }
   else if (t === 'R') { view.slam(a, b, c, d); const q = far(a, b, c); snd.play('boom', q * 0.6); jolt(q, 26, 1); }
-  else if (t === 'D') { if (mine) { hud.hurtFrom(c, d); snd.play('hurt'); fx.shake = Math.max(fx.shake, 0.45); rec.gy += (Math.random() - 0.5) * 0.05; if (e === 'ice') me.slow = 1.5; } }
+  else if (t === 'D') { if (mine) { hud.hurtFrom(c, d); view.hit = 1; snd.play('hurt'); fx.shake = Math.max(fx.shake, 0.45); rec.gy += (Math.random() - 0.5) * 0.05; if (e === 'ice') me.slow = 1.5; } }
   else if (t === 'N') { if (mine) snd.play('down'); else feed([[nm(a), col(a)], [' is down, go help']]); }
   else if (t === 'U') { if (mine) { snd.play('up'); if (b && me.y < (__SCHOOL__ ? -7 : -5)) spawnMe(); } }
   else if (t === 'V') { feed([[nm(a), col(a)], [' revived '], [nm(b), col(b)]]); }
@@ -121,10 +121,11 @@ const oops = e => { if (bad < 5) console.error(e); };
 // One failed frame is skipped, not fatal. If they keep failing, start the page afresh and rejoin.
 function frame(ts) { requestAnimationFrame(frame); try { draw(ts); bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; comeBack(); } } }
 let idle = 0, hooks = null;
+const meter = /[?&]fps\b/.test(location.search) && document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:99;font:600 12px monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none' }));      // ?fps in the address shows speed, sharpness and how much of the picture's finish is on
 function draw(ts) {
   if (paused && (idle = (idle + 1) % 4)) return;      // behind the pause sheet a quarter of the frames will do, and the phone cools down
   const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const still = paused && !!net?.solo, dt = still ? 0 : Math.min(raw, 0.05);      // a solo pause stops everything, reloads and falls too
-  now += dt; if (!paused) view.adapt(raw); const cam = view.cam;
+  now += dt; if (!paused) view.adapt(raw); if (meter) meter.textContent = `${Math.round(1000 / view.ms)} fps  ${view.res.toFixed(2)}x  ${view.air?.fine && view.roomy ? 'full' : view.air?.fine ? 'high' : 'plain'}`; const cam = view.cam;
   if (menu.busy()) return; if (!playing) { snd.prep(); const d = menu.scene(dt, now); if (d) { view.spare(now); view.frame(d, now, null); } return; }
   if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); if (now > 60) session.set('lost', 0); } const busy = paused || $('over').classList.contains('on'), h = held();
   inp.poll(raw); const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
