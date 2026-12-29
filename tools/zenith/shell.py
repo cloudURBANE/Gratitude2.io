@@ -56,10 +56,10 @@ def low():
     inner((3.45, 4.13), (3.45, 6.67), LOW, H).build('block'); stairs((-2, 5.4), (3.1, 5.4), 2.2, LOW, DEEP, 'concrete')
     slab(-3.1, 4.25, -2.0, 6.55, LOW, 'concrete', .4, coll=False)
 def tunnels():
-    """The steam tunnels: three blocks round which the pipes run."""
-    zone('z5'); H = 3.2; z = DEEP; slab(-21, -9.6, 20, 8, z, 'concrete', .5)
+    """The steam tunnels: three blocks round which the pipes run, and an alcove in the south wall for the valve station."""
+    zone('z5'); H = 3.2; z = DEEP; slab(-21, -9.6, 20, 8, z, 'floor', .5)
     # solid earth between the tunnels: (x0, y0, x1, y1)
-    for x0, y0, x1, y1 in ((-17, -4, -7, 4), (-4, -4, 3.1, 4.0), (6, -4, 16, 4), (-21.6, -9.6, -20, 8), (19, -9.6, 21, 8), (-21, 7, 20, 8.2), (-21, -9.6, -15.3, -7), (-12.7, -9.6, 20, -7), (-4, 4., -2.1, 7.1)):
+    for x0, y0, x1, y1 in ((-17, -4, -7, 4), (-4, -4, 3.1, 4.0), (6, -4, 16, 4), (-21.6, -9.6, -20, 8), (19, -9.6, 21, 8), (-21, 7, 20, 8.2), (-21, -9.6, -15.3, -7), (-12.7, -9.6, 2, -7), (2, -9.6, 7.1, -8.7), (7.1, -9.6, 20, -7), (-4, 4., -2.1, 7.1)):
         box(((x0 + x1) / 2, (y0 + y1) / 2, z + H / 2), (x1 - x0, y1 - y0, H), 'concrete', bev=0, coll=True, snow=0)
     box((.5, 4.06, z + H / 2), (5.2, .12, H), 'concrete', bev=0, snow=0)
     slab(-21, -9.6, -2, 8, z + H + .3, 'concrete', .3); slab(3.4, -9.6, 20, 8, z + H + .3, 'concrete', .3); slab(-2, -9.6, 3.4, 4.2, z + H + .3, 'concrete', .3)
