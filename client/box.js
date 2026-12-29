@@ -1,7 +1,7 @@
 // The mystery box on screen: the crate, its lid and lock, the light inside, the guns that rise out of it, and the shaft that marks it from afar.
 // The rules only say where it is, what it is doing (0 shut, 1 rolling for 3.6 s, 2 offering for 10 s) and which gun won. Everything here follows from that.
 import * as THREE from 'three';
-import { U, material, geo, lightAt, LOW } from './gfx.js';
+import { U, material, geo, lightAt, LOW, bounds } from './gfx.js';
 import { SPECK, SMOKE, SPARK, lit } from './fx.js';
 import { fx as cam } from './state.js';
 import { GUNS } from '../shared/guns.js';
@@ -48,8 +48,8 @@ export class MysteryBox {
   }
   // A gun hung by its middle, along the length of the crate
   model(i) {
-    if (this.models[i]) return this.models[i]; const o = new THREE.Group(), q = this.v.gunModel(GUNS[i].id), skins = this.v.skins, lo = [9, 9, 9], hi = [-9, -9, -9];
-    q.traverse(m => { if (!m.isMesh) return; const n = Object.keys(skins).find(k => skins[k] === m.material); if (n) m.material = lampLit(n, SMEAR); const f = m.geometry.fit; if (!f) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; for (const [k, a] of ['x', 'y', 'z'].entries()) { lo[k] = min(lo[k], b.min[a] * f.w + f.getComponent(k) + m.position[a]); hi[k] = max(hi[k], b.max[a] * f.w + f.getComponent(k) + m.position[a]); } });
+    if (this.models[i]) return this.models[i]; const o = new THREE.Group(), q = this.v.gunModel(GUNS[i].id), skins = this.v.skins, B = bounds(q), lo = B.min.toArray(), hi = B.max.toArray();
+    q.traverse(m => { if (!m.isMesh) return; const n = Object.keys(skins).find(k => skins[k] === m.material); if (n) m.material = lampLit(n, SMEAR); });
     const s = min(1.25, 1.42 / (hi[2] - lo[2])); q.position.set(-(lo[0] + hi[0]) / 2 * s, -(lo[1] + hi[1]) / 2 * s, -(lo[2] + hi[2]) / 2 * s); q.scale.setScalar(s); o.half = (hi[2] - lo[2]) / 2 * s; o.add(q); o.visible = false; this.guns.add(o); return this.models[i] = o;
   }
   cue(n) { this.onCue?.(n, this.p.x, this.p.y + this.y, this.p.z); }
