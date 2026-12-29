@@ -12,6 +12,7 @@ for m in MODS: t = time.time(); R.seed(m.__name__); m.build(); print(m.__name__,
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 # drawable chunks. panes: glass one sees through. far: what is too far off to walk to. The rest are rooms (z0 to z6, z9, z10) and the open parts
 CH = ['tower', 'street', 'ave', 'lot', 'city', 'far', 'panes', 'z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6', 'z9', 'z10', 'car', 'stage'] + [f'door{i}' for i in range(16)]; MI = {m: i for i, m in enumerate(MATERIALS)}; POS, NOR, UV, SN, TI, MA, CK = [[] for _ in range(7)]; RV = [(CH.index(r[0]), np.array(r[1:4]), np.array(r[4:7])) for r in shell.ROOMS]; OPEN = {'z10', 'street', 'ave', 'lot', 'tower', 'city', 'far'}; LOOSE = ('door', 'car', 'stage', 'panes')
+proxy = []
 for o in PARTS:
     me = o.data; me.calc_loop_triangles(); n = len(me.loop_triangles)
     if not n: continue
@@ -37,12 +38,14 @@ for o in PARTS:
     tt = np.array(np.broadcast_to(np.array(o['tint'][:], np.float32), (n, 3)))
     uv = uv / np.array([SCALE[MATERIALS[k]] for k in mt])[:, None, None]
     if me.uv_layers: uv = a(me.uv_layers[0].data, 'uv', 2)[lp]                                     # signs and pictures say themselves where they lie
+    proxy.extend([bool(o.get('proxy'))] * n)
     for L_, v in ((POS, p), (NOR, no), (UV, uv), (SN, s), (TI, tt), (MA, mt), (CK, ck)): L_.append(v)
 P, N_, U, S, TT, M_, C_ = [np.concatenate(v) for v in (POS, NOR, UV, SN, TI, MA, CK)]
 if os.environ.get('AREA'):                                                                 # AREA=x0,z0,x1,z1,y0,y1 in the game's metres: only what lies in there, for a quick look at one place
     x0, z0, x1, z1, y0, y1 = map(float, os.environ['AREA'].split(',')); c = P.mean(1); k = (c[:, 0] > x0) & (c[:, 0] < x1) & (-c[:, 1] > z0) & (-c[:, 1] < z1) & (c[:, 2] > y0) & (c[:, 2] < y1); P, N_, U, S, TT, M_, C_ = [v[k] for v in (P, N_, U, S, TT, M_, C_)]; LAMPS[:] = [l for l in LAMPS if x0 - 12 < l['p'][0] < x1 + 12 and z0 - 12 < -l['p'][1] < z1 + 12 and y0 - 1 < l['p'][2] < y1 + 9]
+    proxy = np.asarray(proxy)[k]
 g = lambda v: np.stack([v[..., 0], v[..., 2], -v[..., 1]], -1)                          # to the game's axes
-hd = json.dumps(dict(n=len(P), chunks=CH, mats=MATERIALS, lamps=LAMPS)).encode(); hd += b' ' * (-len(hd) % 4)
+hd = json.dumps(dict(n=len(P), chunks=CH, mats=MATERIALS, lamps=LAMPS, proxies=np.flatnonzero(proxy).tolist())).encode(); hd += b' ' * (-len(hd) % 4)
 with open(out + '/zenith.tris', 'wb') as f:
     f.write(struct.pack('<I', len(hd))); f.write(hd)
     for v, t in ((g(P), 'f4'), (g(N_), 'f4'), (U, 'f4'), (S, 'f4'), (TT, 'f4'), (M_, 'i4'), (C_, 'i4')): f.write(np.ascontiguousarray(v, '<' + t).tobytes())

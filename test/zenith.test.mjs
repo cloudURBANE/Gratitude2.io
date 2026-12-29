@@ -63,3 +63,21 @@ test('a continuous two-player run clears both boss waves and starts round 21', (
   assert.deepEqual(bosses, new Set(['frost', 'mega']));
   assert.equal(g.wave, 21);
 });
+test('Gateway cladding packs with finite bounds and leaves the swing stage and apartment windows open', async () => {
+  const { Mesh, pack } = await import('../tools/bake/lib.mjs'), { facade } = await import('../tools/zenith/facade.mjs');
+  const m = new Mesh(); facade(m);
+  const h = pack({ tower: m }).head.tower;
+  assert.ok(h.i > 0 && [...h.c, h.r, h.s, h.us].every(Number.isFinite));
+  const { Box3, Vector3, Triangle } = await import('three');
+  const openings = [
+    [22, W.TOP + .5, W.RIDES[1].z, .3, .9, 2.3],
+    ...[-19, -14.2, -8, -3.2, 3.2, 8, 14.2, 19].map(x => [x, W.HIGH + 1.55, x < 0 ? -11.7 : -8.5, 2.55, 1.55, .3]),
+    ...[-19, -14.2, -8.6, 5.2, 8.6, 14.2].map(x => [x, W.HIGH + 1.55, 8.5, x === 5.2 ? 1.55 : 2.55, 1.55, .3]),
+    [-22, W.HIGH + 1.55, 0, .3, 1.55, 1.45],
+  ].map(([x, y, z, w, h, d]) => new Box3().setFromCenterAndSize(new Vector3(x, y, z), new Vector3(w, h, d)));
+  const p = m.v.map(v => new Vector3(...v.p));
+  for (let i = 0; i < m.t.length; i += 3) {
+    const t = new Triangle(p[m.t[i]], p[m.t[i + 1]], p[m.t[i + 2]]);
+    assert.ok(!openings.some(o => o.intersectsTriangle(t)), 'cladding across an opening at ' + t.a.toArray());
+  }
+});

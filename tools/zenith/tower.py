@@ -30,6 +30,9 @@ def build():
     for x in (-12.5,12.5):
         box((x,-3.35,20.05),(19,4.3,31.7),'concrete',bev=0)
     box((-11,10.1,20.05),(22,3.2,31.7),'siding',bev=0)
+    # Coarse window lights and slab edges for indirect lighting and visibility.
+    # facade.mjs replaces these proxies with the finished rainscreen when packing.
+    first = len(PARTS)
     for x,y in [(-11,WING),(11,8.5)]:
         windows(x+9.35,y+.035,4.95,12,11,1.7,(0,1),1.32,2.88)
         for dx in (-10.7,-5.1,0,5.1,10.7):
@@ -40,6 +43,7 @@ def build():
             box((x,y,4.24+j*2.88),(w,.42,.17),'concrete',bev=0)
     for side in (-1,1):
         windows(side*22.04,-6*side,4.95,5,11,3,(side,0),1.55,2.88)
+    for part in PARTS[first:]: part['proxy'] = True
     box((1,10,3.33),(6,3.2,.28),'metal')
     for x in (-1,1,3):
         box((x,10,3.17),(.65,.32,.05),'lamp',bev=0)

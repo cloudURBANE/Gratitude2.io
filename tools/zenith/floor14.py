@@ -218,6 +218,7 @@ def repaint():
             V = [v for f in fs for v in f]; F = []; i = 0
             for f in fs: F.append(tuple(range(i, i + len(f)))); i += len(f)
             nm = bpy.data.meshes.new('w'); nm.from_pydata(V, [], F); r != 'rest' and z == 'z9' and whole(nm); nm.update(); was = NOW[:]; NOW[0] = z; NOW[1] = FLATS[r][4] if r in FLATS else (.45, .44, .43) if r == 'shaft' else tuple(o['tint']); add(nm, 'drywall' if r != 'rest' else m, Matrix(), 0 if r != 'rest' else 1.); keep.append(PARTS.pop()); NOW[:] = was
+            if o.get('proxy'): keep[-1]['proxy'] = True
         bm.free()
     PARTS[:] = keep
 def ground(x0, y0, x1, y1, m, c, z=0, step=4., up=True):

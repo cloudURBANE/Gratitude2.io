@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync } from 'no
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Mesh } from './bake/lib.mjs';
+import { facade } from './zenith/facade.mjs';
 import { altar } from './bake/scene.mjs';
 import { readWorld, writeWorld } from './bake/world.mjs';
 const root = new URL('../', import.meta.url).pathname, t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a), quick = process.argv.includes('quick'), draft = process.argv.includes('draft'), out = root + 'maps/zenith/', tmp = process.env.WORK || tmpdir() + '/zenith'; mkdirSync(tmp, { recursive: true }); mkdirSync(out, { recursive: true });
@@ -109,10 +110,12 @@ const TAB = { x0: -33, z0: -33, step: 3, w: 26, h: 22, y: [-4.6, -0.9, 8, 34, 39
 log('places', Object.keys(table).length, 'mean pieces', (Object.values(table).reduce((s, t) => s + t.filter(q => q.length === 1).length, 0) / Object.keys(table).length).toFixed(1));
 
 /* ---------- pack ---------- */
+for (const i of H.proxies) vis[i] = 0;
 const w = Object.fromEntries(chunks.map(c => [c, new Mesh()])); let kept = 0; for (let i = 0; i < n; i++) {
   if (!vis[i] && chunk[i] < D0) continue; kept++; const mt = nm(i), [layer, , fl = 0] = MAT[mt], flag = lit(i) ? 3 : fl, m = w[chunks[chunk[i]]], TT = [0, 1, 2].map(k => TI[i * 3 + k] * (mt === 'glassdark' ? [0.16, 0.19, 0.24][k] : mt === 'ice' ? [0.34, 0.42, 0.5][k] : mt === 'water' ? .2 : 1));
   m.t.push(...[0, 1, 2].map(k => { const a = i * 9 + k * 3, b = m.vert([P[a], P[a + 1], P[a + 2]], [N[a], N[a + 1], N[a + 2]], [UV[i * 6 + k * 2], UV[i * 6 + k * 2 + 1]], TT, layer, { flag, ao: flag === 3 ? 1 : 0.1 + 0.9 * ao[who[i * 3 + k]] }); m.v[b].s = mt === 'snow' ? 1 : Math.min(1, SN[i * 3 + k]); if (lm[i * 6] >= 0) m.v[b].l = [lm[i * 6 + k * 2], lm[i * 6 + k * 2 + 1]]; return b; }));
 }
+if (H.proxies.length) facade(w.tower);
 for (const m of Object.values(w)) if (m.v.some(v => v.l)) for (const v of m.v) v.l ||= [0, 0];
 { const q = new Mesh(); SHRINES.forEach((s, i) => { altar(q, { x: s.x, z: s.z, rot: s.rot || 0, perk: s.perk ?? i }); const z = zoneOf(s.x, s.z, s.f), m = w[z === 7 ? 'street' : 'z' + z]; for (let a = 0; a < q.t.length; a++) m.t.push(m.v.push({ ...q.v[q.t[a]], l: [0, 0], p: q.v[q.t[a]].p.map((v, e) => e === 1 ? v + s.f : v) }) - 1); q.v.length = q.t.length = 0; }); }      // the four altars
 log('kept', kept, 'of', n, 'triangles');
