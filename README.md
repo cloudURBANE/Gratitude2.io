@@ -16,7 +16,8 @@ You start in a boarded-up bunker with a full-auto pistol. Skeleton school teache
 ## Maps
 
 - **The bunker**, the original: `/`
-- **Frostbell**, an abandoned school in the mountains in deep winter: `/frostbell/`. The same game on another map: classrooms, library, dormitory, great hall, refectory, infirmary and bell tower on two floors, with a vault underneath. You fight indoors for nine rounds with the yard locked and only seen through the windows. In round 10 the great doors, the gate and the breach give way and the Elder Ice Dragon waits outside. After that dragons keep the yard, and every tenth round has a boss, the Elder and the Mega Dragon in turn. It needs internet and about 6 MB the first time.
+- **Frostbell**, an abandoned school in the mountains in deep winter: `/frostbell/`. The same game on another map: classrooms, library, dormitory, great hall, refectory, infirmary and bell tower on two floors, with a vault underneath. You fight indoors for nine rounds with the yard locked and only seen through the windows. In round 10 the great doors, the gate and the breach give way and the Elder Ice Dragon waits outside. After that dragons keep the yard, and every tenth round has a boss, the Elder and the Mega Dragon in turn. It needs internet and about 7 MB the first time.
+- **What each Frostbell room is remembered by:** the old wyrm's skeleton hung over the great hall, a young one over the classroom's lesson, two stone keepers in the chapel, the library's orrery, the frozen breath through the refectory wall, the great bow on the overlook, and a covered bridge over the yard from the library's upper floor to the ward, which can be bought open at either end. They are built in `tools/school/wonders.py`.
 - **The wire** (Frostbell only): aim at a wall, beam or ceiling and hold the button to be pulled there; let go to keep your speed. It cannot pass through a wall or a shut door.
 
 ## Controls

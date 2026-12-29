@@ -5,7 +5,7 @@ import { Bloom } from './bloom.js';
 const HP = 'precision highp sampler3D; precision highp sampler2DShadow;', add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 const still = (o, order) => { o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; return o; };
 // Under open sky: the yard, the refectory, the hole in the hall roof, the broken corner of the dormitory
-const OPEN = [[-22, -15.6, 22, 18], [22.8, 0.6, 33, 13.6], [-7.2, -24.4, -1, -18.8], [-33, 4, -29, 12]];
+const OPEN = [[-22, -15.6, 22, 18], [22.8, 0.6, 33, 13.6], [-7.2, -24.4, -1, -18.8], [-33, 4, -29, 12], [-3.4, -9.4, 4, -6.6]];
 
 function shafts() {
   const P = [], K = [], I = [], s = U.uSun.value; for (const w of A.meta.windows) {
