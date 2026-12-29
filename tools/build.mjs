@@ -21,7 +21,11 @@ const PAGE = readFileSync(root + 'public/index.html'), KEEP = { '/': hash(PAGE),
 writeFileSync(root + 'public/sw.js', readFileSync(root + 'client/sw.js', 'utf8').replace('__BUILD__', hash(JSON.stringify(KEEP))).replace('/*FILES*/{}', () => JSON.stringify(KEEP)));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bin: 'application/octet-stream', mp4: 'video/mp4' };
 // Big things nobody needs at once (the intro film, the large icon, the link card) live in a key-value store, not in the Worker. tools/media.mjs uploads them under their hash.
-const MEDIA = Object.fromEntries(readdirSync(root + 'static', { recursive: true }).filter(f => f !== 'icon-180.png' && TYPES[f.split('.').pop()]).sort().map(f => { const ext = f.split('.').pop(), tag = hash(readFileSync(root + 'static/' + f)); return ['/' + f, { type: TYPES[ext], tag, key: `${tag}.${ext}` }]; }));
+const KV_TYPES = { ...TYPES, html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', fbm: 'application/octet-stream', bin: 'application/octet-stream' };      // maps/ is served from storage too
+const MEDIA = Object.fromEntries([['static/', f => f !== 'icon-180.png'], ['maps/', () => true]].flatMap(([dir, ok]) => readdirSync(root + dir, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => (e.parentPath + '/' + e.name).slice((root + dir).length)).filter(f => ok(f) && KV_TYPES[f.split('.').pop()]).sort().map(f => {
+  const ext = f.split('.').pop(), body = readFileSync(root + dir + f), tag = hash(body); if (body.length > 25 * 1048576) throw new Error(`${dir}${f} is over the 25 MB one stored file may have`);
+  return ['/' + f, { type: KV_TYPES[ext], tag, key: `${tag}.${ext}`, from: dir + f }];
+})));
 mkdirSync(root + 'dist/f', { recursive: true });
 let imports = '', table = '', zip = 0, i = 0;
 for (const f of readdirSync(root + 'public')) {
@@ -31,7 +35,7 @@ for (const f of readdirSync(root + 'public')) {
   imports += `import f${i} from './f/${f}.bin';\n`; table += `  ${JSON.stringify('/' + (f === 'index.html' ? '' : f))}: { type: ${JSON.stringify(TYPES[ext])}, br: ${br}, tag: '${hash(raw)}', body: f${i++} },\n`;
 }
 for (const f of readdirSync(root + 'dist/f')) if (!table.includes(JSON.stringify('/' + (f === 'index.html.bin' ? '' : f.slice(0, -4))) + ':')) rmSync(root + 'dist/f/' + f);
-writeFileSync(root + 'dist/site.js', `${imports}export const BUILD = '${BUILD}';\nexport const MEDIA = ${JSON.stringify(MEDIA)};\nexport default {\n${table}};\n`);
+writeFileSync(root + 'dist/site.js', `${imports}export const BUILD = '${BUILD}';\nexport const MEDIA = ${JSON.stringify(MEDIA, (k, v) => k === 'from' ? undefined : v)};\nexport default {\n${table}};\n`);
 console.log(`packed site ${(zip / 1024).toFixed(0)} KB of the 3072 KB a free Worker may hold`);
 console.log(`game.js ${(js.length / 1024).toFixed(0)} KB`);
 if (process.argv.includes('--single')) {
@@ -40,3 +44,4 @@ if (process.argv.includes('--single')) {
     .replace('<script type="module" src="game.js" onerror="bootFail()"></script>', () => `<script type="module">${js.replace(/<\/script/g, '<\\/script')}</script>`);
   writeFileSync(root + 'dist/solo.html', one);
 }
+writeFileSync(root + 'dist/media.json', JSON.stringify(MEDIA));      // for tools/media.mjs

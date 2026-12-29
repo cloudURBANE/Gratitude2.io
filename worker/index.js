@@ -1,4 +1,4 @@
-// One Worker serves the page, one Durable Object per room runs the match. The Frostbell map is plain files in maps/, served before this runs;
+// One Worker serves the page, one Durable Object per room runs the match. The Frostbell map is plain files from maps/, kept in storage like the film;
 // its rooms (/frost) only pass messages between the players.
 import { DurableObject } from 'cloudflare:workers';
 import { brotliDecompressSync } from 'node:zlib';
@@ -28,11 +28,12 @@ function page(req, url, env) {
   return new Response(f.body, { headers: { ...headers, 'Content-Encoding': 'br' }, encodeBody: 'manual' });
 }
 
-// The film, the large icon and the link card: streamed straight from storage. Keys are hashes, so a new file can never be mixed up with an old one.
+// The film, the large icon, the link card and the files of the other maps: streamed straight from storage. Keys are hashes, so a new file can never be mixed up with an old one.
 async function media(req, url, env) {
-  const f = MEDIA[url.pathname]; if (!f) return new Response('Not found', { status: 404 });
+  if (url.pathname === '/frostbell') return Response.redirect(url.origin + '/frostbell/' + url.search, 307);
+  const f = MEDIA[url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname]; if (!f) return new Response('Not found', { status: 404 });
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-  const headers = { 'Content-Type': f.type, 'Cache-Control': 'public, max-age=86400', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
+  const headers = { 'Content-Type': f.type, 'Cache-Control': /^(text|application\/json)/.test(f.type) ? 'no-cache' : 'public, max-age=86400', ETag: `W/"${f.tag}"`, 'X-Content-Type-Options': 'nosniff' };
   if ((req.headers.get('If-None-Match') || '').includes(f.tag)) return new Response(null, { status: 304, headers });
   try { const body = await env.MEDIA.get(f.key, { type: 'stream', cacheTtl: 86400 }); if (body) return new Response(body, { headers }); } catch (e) { console.error('media', e); }
   return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
