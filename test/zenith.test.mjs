@@ -80,3 +80,17 @@ test('Gateway cladding packs with finite bounds and leaves the swing stage and a
     assert.ok(!openings.some(o => o.intersectsTriangle(t)), 'cladding across an opening at ' + t.a.toArray());
   }
 });
+test('the baker looks from the city\'s own standing places: nothing it loads first brings another map\'s walls along', async () => {
+  // The rules keep one list of solids, so whatever imports shared/world.js adds the bunker to it. tools/zenith.mjs did, through the altar's
+  // maker, lost three places in four and threw away walls and ceilings that players then saw through.
+  const { readFileSync } = await import('node:fs'), { execFileSync } = await import('node:child_process');
+  const url = f => new URL(f, new URL('../tools/', import.meta.url)).href, first = [...readFileSync(new URL(url('zenith.mjs')), 'utf8').matchAll(/^import [^'\n]*'(\.[^']+)'/gm)].map(m => url(m[1]));
+  const count = list => execFileSync(process.execPath, ['--input-type=module', '-e', `for (const m of ${JSON.stringify(list)}) await import(m); console.log((await import(${JSON.stringify(url('../shared/zenith.js'))})).paths().count)`]).toString();
+  assert.ok(first.length > 2); assert.equal(count(first), count([]));
+});
+
+test('nothing is sold through the wall of a room still shut', () => {
+  for (const [kind, list] of [['wall', W.WALLBUYS], ['perk', W.SHRINES]]) list.forEach((o, i) => { for (const open of [0, ALL]) {
+    const g = new Game(W.rng(3)), p = g.addPlayer(1, 'a', 0); g.open = open; p.pts = 1e5; Object.assign(p, { x: o.x, y: o.f, z: o.z }); g.use(p, kind, i, 1);
+    assert.equal(p.pts < 1e5, W.zoneOpen(o.zone, open), kind + i + ' ' + open); if (open) assert.ok(p.pts < 1e5, 'not for sale at all: ' + kind + i); } });
+});

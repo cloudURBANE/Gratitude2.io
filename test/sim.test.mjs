@@ -77,6 +77,11 @@ test('revive, and players cannot leave the map or pass a shut door or window', (
   assert.ok(f.some(v => v < 1e8)); assert.ok(STAT.teacher.wind > 0.3);
 });
 
+test('a nuke that ends a robot round still leaves its Max Ammo', () => {
+  const g = new Game(rng(4)), p = g.addPlayer(1, 'a', 0); g.wave = 4; for (let i = 0; i < 20 * 60 && !(g.wave === 5 && g.enemies.length); i++) { g.step(TICK); p.seen = g.time; p.hp = 100; }
+  assert.ok(g.bots && g.enemies.length); g.queue.length = 0; g.drops.length = 0; g.drop(p.x, p.z, 'nuke', true, p.y); for (let i = 0; i < 40 && g.enemies.length; i++) g.step(TICK);
+  assert.equal(g.enemies.length, 0); assert.ok(g.drops.some(d => d.k === 0));
+});
 test('robot rounds are robots only, come in packs and leave a Max Ammo', () => {
   const g = new Game(rng(4)), p = g.addPlayer(1, 'a', 0); g.wave = 4; let peak = 0, seen = new Set(), ammo = 0;
   for (let i = 0; i < 20 * 200 && !(g.wave === 5 && g.phase !== 'fight'); i++) { g.step(TICK); p.seen = g.time; p.hp = 100; p.down = 0; if (g.wave !== 5) continue; for (const e of g.enemies) seen.add(e.k); peak = Math.max(peak, g.enemies.length); if (i % 10 === 0 && g.enemies.length > 6) g.wound(g.enemies[0], p, 1e4, 0, 0); if (!g.queue.length && g.enemies.length) g.wound(g.enemies[0], p, 1e4, 0, 0); ammo += g.drops.filter(d => d.k === 0).length; }

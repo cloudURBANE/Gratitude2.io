@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Mesh } from './bake/lib.mjs';
 import { facade } from './zenith/facade.mjs';
-import { altar } from './bake/scene.mjs';
+import { rays, fib } from './zenith/rays.mjs';
 import { readWorld, writeWorld } from './bake/world.mjs';
 const root = new URL('../', import.meta.url).pathname, t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a), quick = process.argv.includes('quick'), draft = process.argv.includes('draft'), out = root + 'maps/zenith/', tmp = process.env.WORK || tmpdir() + '/zenith'; mkdirSync(tmp, { recursive: true }); mkdirSync(out, { recursive: true });
 const py = (code, ...a) => execFileSync('python3', ['-I', '-c', code, ...a.map(String)], { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -48,6 +48,26 @@ if (!quick) {
 }
 const B = readFileSync(bin), size = nv * 4 + nb + nw * nc * 16 + cells * 24; if (B.length !== size) throw new Error('The rooms have changed since the last light: run without quick'); let o = 0; const cut = (T, k) => { const w = T.BYTES_PER_ELEMENT, a = new T(B.buffer.slice(B.byteOffset + o, B.byteOffset + o + k * w)); o += k * w; return a; }, ao = cut(Float32Array, nv), vis0 = cut(Uint8Array, nb), see = cut(Int32Array, nw * nc * 4), col = cut(Float32Array, cells * 3), dir = cut(Float32Array, cells * 3);
 const vis = new Uint8Array(n).fill(1); kept0.forEach((t, j) => { vis[t] = vis0[j]; }); for (let i = 0; i < n; i++) if (FAR.includes(chunk[i])) vis[i] = 1;
+// Where the eye can get to, by the cell of the table of what to draw
+const TAB = { x0: -33, z0: -33, step: 3, w: 26, h: 22, y: [-4.6, -0.9, 8, 34, 39.6] }, level = y => TAB.y.filter(v => y >= v).length;
+const cellsNear = (x, y, z, f) => { for (let j = Math.floor((z - 0.8 - TAB.z0) / 3); j <= Math.floor((z + 0.8 - TAB.z0) / 3); j++) for (let i = Math.floor((x - 0.8 - TAB.x0) / 3); i <= Math.floor((x + 0.8 - TAB.x0) / 3); i++) if (i >= 0 && j >= 0 && i < TAB.w && j < TAB.h) f(level(y) * TAB.w * TAB.h + j * TAB.w + i); };
+// The baker looks from a few places and tries a few points of each triangle. What it misses is a hole in a wall or a room that pops into sight, so look again from
+// every place a player can stand: whatever a ray from there meets first is drawn, and listed for that cell with the doors it was seen through (tools/zenith/leaks.mjs checks).
+const extra = new Map(); if (!process.env.AREA) {
+  const use = []; for (let i = 0; i < n; i++) if (chunk[i] !== PANE && chunk[i] !== FAR[0] && (chunk[i] >= D0 || !MOVES(chunk[i]))) use.push(i);
+  // three looks from each cell: standing in the middle of it and off the middle, and from the top of a jump
+  const tree = rays(P, use), R = draft ? 256 : 512, { count, walk } = paths(); let saved = 0, shut = 0; const doors = [], pass = (i, back, t) => { if (chunk[i] < D0) return true; if (!back) doors.push([t, i]); return false; };
+  for (let c = 0, w = 0; c < count; c++) for (const [h, off] of [[1.6, 0], [1.6, 1], [2.9, 0]]) {
+    const [cx, cz] = cellPos(c), x = cx + 0.013 + off * (w * 7 % 5 - 2) * 0.17, z = cz + 0.017 + off * (w * 3 % 5 - 2) * 0.17, y = walk[c] + h, got = new Set(); w++;
+    for (let r = 0; r < R; r++) {
+      const d = fib(r, R, w * 2.4); doors.length = 0; const q = tree.cast(x, y, z, d[0], d[1], d[2], 150, pass); let mask = 0;
+      for (const [t, i] of doors) if (t < q.t) { const a = chunk[i] - D0; if (!vis[i]) vis[i] = 1; got.add((D0 + a) * 65536); mask |= 1 << a; }
+      if (q.i < 0) continue; if (!vis[q.i]) { vis[q.i] = 1; saved++; } got.add(chunk[q.i] * 65536 + mask);
+    }
+    cellsNear(x, y, z, k => { let s = extra.get(k); if (!s) extra.set(k, s = new Set()); for (const g of got) s.add(g); }); shut++;
+  }
+  log('looked again from', shut, 'places:', saved, 'faces the baker would have thrown away');
+}
 
 /* ---------- the sheet of light ---------- */
 // Flat pieces become charts: triangles in one plane that share edges. Bevels and other slivers borrow the light of the flat piece they touch.
@@ -103,9 +123,9 @@ if (!existsSync(out + 'lightmap.webp')) throw new Error('No sheet of light yet: 
 
 /* ---------- what each spot can see ---------- */
 // A cell of the table lists the pieces to draw there. A piece seen only through shut doors names the doors that must be open.
-const TAB = { x0: -33, z0: -33, step: 3, w: 26, h: 22, y: [-4.6, -0.9, 8, 34, 39.6] }, level = y => TAB.y.filter(v => y >= v).length, table = {}, ALWAYS = ['far', 'city', 'car', 'stage', 'panes'].map(c => chunks.indexOf(c));
-{ const by = new Map(); seenAt.forEach(([x, y, z], w) => { for (let j = Math.floor((z - 0.8 - TAB.z0) / 3); j <= Math.floor((z + 0.8 - TAB.z0) / 3); j++) for (let i = Math.floor((x - 0.8 - TAB.x0) / 3); i <= Math.floor((x + 0.8 - TAB.x0) / 3); i++) { if (i < 0 || j < 0 || i >= TAB.w || j >= TAB.h) continue; const k = level(y) * TAB.w * TAB.h + j * TAB.w + i; (by.get(k) || by.set(k, []).get(k)).push(w); } });
-  for (const [k, list] of by) { const need = Array.from({ length: nc }, () => new Set()); for (const w of list) for (let c = 0; c < nc; c++) for (let e = 0; e < 4; e++) { const m = see[(w * nc + c) * 4 + e]; if (m >= 0) need[c].add(m); } for (const c of ALWAYS) if (c >= 0) need[c].add(0);
+const table = {}, ALWAYS = ['far', 'city', 'car', 'stage', 'panes'].map(c => chunks.indexOf(c));
+{ const by = new Map(); seenAt.forEach(([x, y, z], w) => cellsNear(x, y, z, k => (by.get(k) || by.set(k, []).get(k)).push(w))); for (const k of extra.keys()) if (!by.has(k)) by.set(k, []);
+  for (const [k, list] of by) { const need = Array.from({ length: nc }, () => new Set()); for (const w of list) for (let c = 0; c < nc; c++) for (let e = 0; e < 4; e++) { const m = see[(w * nc + c) * 4 + e]; if (m >= 0) need[c].add(m); } for (const g of extra.get(k) || []) need[g >>> 16].add(g & 65535); for (const c of ALWAYS) if (c >= 0) need[c].add(0);
     table[k] = need.flatMap((s, c) => { const a = [...s].filter(m => ![...s].some(q => q !== m && (q & m) === q)); return a.length ? [[c, ...(a.includes(0) ? [] : a.sort((p, q) => p - q).slice(0, 6))]] : []; }); } }
 log('places', Object.keys(table).length, 'mean pieces', (Object.values(table).reduce((s, t) => s + t.filter(q => q.length === 1).length, 0) / Object.keys(table).length).toFixed(1));
 
@@ -120,6 +140,9 @@ const w = Object.fromEntries(chunks.map(c => [c, new Mesh()])); let kept = 0; fo
   const sheet = (p, q) => { let best = null, bd = 1; for (const c of walls) { if (c.F[0] * q[0] + c.F[2] * q[2] < .98) continue; const d = Math.abs(c.F[0] * p[0] + c.F[1] * p[1] + c.F[2] * p[2] - c.D); if (d > .4) continue; const u = (p[0] * c.U[0] + p[1] * c.U[1] + p[2] * c.U[2] - c.a0) * c.r + 1.5, v = (p[0] * c.W[0] + p[1] * c.W[1] + p[2] * c.W[2] - c.b0) * c.r + 1.5, U = Math.min(c.w - 1.5, Math.max(1.5, u)), Q = Math.min(c.h - 1.5, Math.max(1.5, v)), out = d + Math.hypot(u - U, v - Q) / c.r * 2; if (out < bd) { bd = out; best = [(c.x + U) / SIDE, (c.y + Q) / SIDE]; } } return best; };
   w.win ||= new Mesh(); facade(w.tower, w.win, sheet); }
 for (const m of Object.values(w)) if (m.v.some(v => v.l)) for (const v of m.v) v.l ||= [0, 0];
+// The altar's maker is loaded here and not at the top: with it comes shared/world.js, which puts the bunker's walls into the same list of solids as the city's.
+// Loaded first, the places to look from were worked out with both maps standing in one another, and whole walls and ceilings were thrown away as never seen.
+const { altar } = await import('./bake/scene.mjs');
 { const q = new Mesh(); SHRINES.forEach((s, i) => { altar(q, { x: s.x, z: s.z, rot: s.rot || 0, perk: s.perk ?? i }); const z = zoneOf(s.x, s.z, s.f), m = w[z === 7 ? 'street' : 'z' + z]; for (let a = 0; a < q.t.length; a++) m.t.push(m.v.push({ ...q.v[q.t[a]], l: [0, 0], p: q.v[q.t[a]].p.map((v, e) => e === 1 ? v + s.f : v) }) - 1); q.v.length = q.t.length = 0; }); }      // the four altars
 log('kept', kept, 'of', n, 'triangles');
 for (const [k, m] of Object.entries(w)) {
@@ -127,8 +150,8 @@ for (const [k, m] of Object.entries(w)) {
   else if (!/door|pane|car|stage|win/.test(k)) {
     // Bound the mobile target for furnished rooms. The Bowery has the densest trim.
     const room = /^z[0-9]$/.test(k);
-    m.lod = Math.min(room ? 8500 : Infinity, Math.round(m.tris * 0.4));
-    m.slip = k === 'z6' ? 0.022 : room ? 0.012 : 0.004;
+    m.lod = Math.min(room ? 8500 : Infinity, Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
+    m.slip = k === 'z6' ? 0.022 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
   } else m.slip = 0.0001;
 }
 // Double doors are two leaves, each about its own hinge; what rolls up is one piece about its middle
