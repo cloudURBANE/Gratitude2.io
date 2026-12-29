@@ -361,7 +361,7 @@ void main(){
       // flames; leaded panes with a lamp or the moon behind
     vec2 q=vec2(vUv.x+vUv.y*.62,vUv.x-vUv.y*.62)*6.5, e=abs(fract(q)-.5); float w=fwidth(q.x)+fwidth(q.y), lead=smoothstep(.45-w*.5,.47+w*.2,max(e.x,e.y))*smoothstep(1.2,.3,w), pn=hash(floor(q)), rim=t.g; c=(vL<1.5?mix(vec3(.8,.33,.08),vec3(1.35,.68,.22),pn):mix(vec3(.07,.115,.21),vec3(.17,.25,.41),pn))*(.75+rim*.8)*(1.-lead*.93); } }
 #endif
-#ifdef GUN
+#if defined(GUN)&&!defined(TINTED)
   if(flag==3.) c=lamp(vTint.rgb*vTint.rgb,nv,Fe*env);
 #endif
 #else
