@@ -155,7 +155,7 @@ void main(){
 #else
   vec3 m1=texture(uNrm,vec3(vUv*1.13+.3,1.)).xyz;
 #endif
-  float hz=(t.g-t1.g)*1.6; float g=smoothstep(.35,.65,vTint.r+hz*.5); vec4 big=texture(uAlb,vec3(vUv*.13,0.)); t=mix(t,t1,g)*(.74+big.g*.95); m=mix(m,m1,g); tint=vec3(vTint.g);
+  float hz=(t.g-t1.g)*1.6; float g=smoothstep(.35,.65,vTint.r+hz*.5); vec4 big=texture(uAlb,vec3(vUv*.13,0.)); t=mix(t,t1,g)*(.86+big.g*.66); m=mix(m,m1,g); tint=vec3(vTint.g);
   vec3 k=texture(uMask,(vW.xz-vec2(-23.,-28.))/vec2(62.,56.)).rgb; float ds=smoothstep(.36,.68,k.g*.92+(.36-t.g)*1.5+(big.g-.27)*.9);      // blown sand lies in the low places first
   t.rgb*=1.-k.b*.42; m.z=mix(m.z,.96,ds); ao*=k.r;
 #ifdef LOW
@@ -172,7 +172,7 @@ void main(){
 #endif
     float ds=vL==19.?1.:smoothstep(.34,.6,vS*up*1.05+(vS>.02?(t.g-.42)*.35+(s1.g-.37)*1.3:0.)); if(ds>0.){ vec3 q=vec3(vW.xz*.23+vW.y*.11,19.); vec3 sn=texture(uAlb,q).rgb; float big=texture(uAlb,vec3(vW.xz*.043,19.)).g; t.rgb=mix(t.rgb*tint,sn*vec3(.86,.9,.95)*(.7+big*.36),ds); tint=vec3(1.); t.a*=1.-ds; m.z=mix(m.z,.82,ds);
 #ifndef LOW
-      m.xy=mix(m.xy,texture(uNrm,q).xy,ds);
+      m.xy=mix(m.xy,texture(uNrm,q).xy,ds); float dr=texture(uAlb,vec3(vW.xz*.11,19.)).g, ph=dot(vW.xz,vec2(3.4,1.9))+dr*21.+sin(vW.z*.9+vW.x*.35)*3.+sin(vW.x*1.7-vW.z*.6)*1.6, rf=ds*up*smoothstep(1.,.3,fwidth(ph)); rf*=smoothstep(.25,.6,texture(uAlb,vec3(vW.xz*.047+.3,19.)).g); m.xy+=vec2(.86,.48)*cos(ph)*.05*rf; t.rgb*=mix(vec3(1.),vec3(.84,.88,.96)+(dr-.5)*.5,ds)*(1.+sin(ph)*.018*rf);      // wind has combed it
 #endif
     } }      // snow lies on what faces up, in the low places first
   else if(flag<1.5){ t=vec4(vec3(.62+t.g*.3),0.); m.z=.07+t.g*.1; m.xy=mix(vec2(.5),m.xy,.4); }      // ice, and window glass with the dark behind it
@@ -186,12 +186,21 @@ void main(){
     float n1=(s1.g-.3)*1.6+(t.g-.36)*.7, ds=mix((1.-up)*smoothstep(.62,.04,h*(1.5+room*3.)+n1*.55)*.85, mix(smoothstep(.28,.75,.42+n1)*.62*(1.-room*.8), smoothstep(.3,.72,k.g+(.4-t.g)*.8),on), up)*(vL>13.5?.35:1.);      // sand banks up against walls and settles on ledges
     t.rgb=mix(t.rgb*(1.-k.b*on*.45),vec3(.72,.585,.44)*(.8+s1.g*.55),ds); m.xy=mix(m.xy,vec2(.5),ds*.7); m.z=mix(m.z,.96,ds)-k.b*on*.25; t.a*=1.-ds; ao*=mix(1.,k.r,on)*(1.-.42*exp(-h*7.)*(1.-up));
     if(uFine>.5&&(vL<4.5||vL==7.||vL==21.)){ vec3 q=vec3(vUv*(vL==2.?6.3:4.1)+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(vL==2.?48.:17.,3.,dist); t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.5*f*(1.-ds); m.xy+=(texture(uNrm,q).xy-.5)*.75*f; }      // a second, finer grain close up
+    if(vL==2.||vL==21.){ float side=1.-smoothstep(.55,.9,abs(N.y)), warp=textureLod(uAlb,vec3(vW.xz*.019,2.),5.5).g, h=vW.y+warp*2.6+vW.x*.035, a=fwidth(h);
+      float b=sin(h*2.1)*.5+sin(h*5.3+1.7)*.3*smoothstep(.9,.25,a)+sin(h*12.7+.4)*.22*smoothstep(.4,.1,a), cut=smoothstep(.16,.02,abs(fract(h*.47+warp*.6)-.5))*smoothstep(.6,.15,a);
+      float tl=dot(tint,vec3(.3,.59,.11)); tint=mix(tint,vec3(tl)*vec3(1.16,.96,.8),.45*side); vec3 big=mix(texture(uAlb,vec3(vW.xy*.11,21.)).rgb,texture(uAlb,vec3(vW.zy*.11+.5,21.)).rgb,smoothstep(.3,.7,abs(N.x)/(abs(N.x)+abs(N.z)+1e-3))); t.rgb*=mix(vec3(1.),mix(vec3(.66,.55,.52),vec3(1.28,1.17,1.02),smoothstep(-.5,.55,b))*(.62+big.g*.95)*(1.-.4*cut),side*(1.-ds)); m.y+=cos(h*5.3+1.7)*.1*side*smoothstep(.9,.25,a); }      // the rock was laid down in beds, and cut back unevenly
+    else if(vL==13.){ vec2 q=vec2(vW.x+vW.z*.6,vW.y+vW.z*.35); float g1=texture(uAlb,vec3(q*1.9,1.)).g, g2=texture(uAlb,vec3(q*.55,4.)).g, pit=texture(uAlb,vec3(q*2.7,21.)).g, crk=smoothstep(.24,.1,g1)*smoothstep(.42,.62,g2), low=smoothstep(1.1,.0,h);
+      tint=mix(tint,vec3(dot(tint,vec3(.3,.59,.11))),.5); t.rgb*=(.4+g2*1.15)*(.6+pit*1.02)*(1.-.45*crk); m.xy+=(texture(uNrm,vec3(q*2.7,21.)).xy-.5)*1.1+(texture(uNrm,vec3(q*.9,4.)).xy-.5)*.6; tint*=mix(vec3(.9,.89,.86),vec3(.66,.52,.37),clamp((1.-up)*.35+low*.8+(.45-g2)*1.3,0.,1.)); m.z=mix(m.z,.8,up); }      // old bone: bleached on top, pitted, split here and there, stained from the ground up
+    else if(vL==12.){ vec2 q=vec2(vW.x+vW.z,vW.y); float g1=texture(uAlb,vec3(q*2.3,21.)).g, g2=texture(uAlb,vec3(q*.7,4.)).g, scab=smoothstep(.62,.84,(1.-g2)*.75+smoothstep(.7,.0,h)*.6+(g1-.4)*.5);
+      float l=dot(tint,vec3(.3,.59,.11)); tint=mix(tint,vec3(l)*vec3(.92,1.02,.94),.34)*.84; t.rgb*=.66+g1*.85; t.rgb=mix(t.rgb,vec3(.46,.36,.25)*(.55+g1),scab*.75); m.z=mix(m.z,.95,scab); }      // a plant that has lived: dusty skin, brown scars, corked at the foot
+    else if(vL==8.){ vec3 weave=texture(uAlb,vec3(vUv*7.3,8.)).rgb; float g1=texture(uAlb,vec3(vW.xz*1.3+vW.y*vec2(.9,.7),4.)).g, l=dot(tint,vec3(.3,.59,.11));
+      tint=mix(tint,vec3(l)*vec3(1.05,1.,.9),.34)*.86; t.rgb*=(.55+weave.g*.95)*(.6+g1*.8); m.z=.95; }      // cloth that has hung in the sun for years
 #endif
   }
 #endif
   float metal=t.a, rough=clamp(m.z,.05,1.), wet=0.; if(vL==9.) rough=.5+rough*.5;
 #if defined(SCHOOL)&&!defined(SKIN)&&!defined(GUN)&&!defined(LOW)
-  if(flag<.5&&(vL==7.||vL==18.)&&N.y>.9){ float g1=texture(uAlb,vec3(vW.xz*.057+vW.y*.13,19.)).g, g2=texture(uAlb,vec3(vW.xz*.021+.4,7.)).g, g3=texture(uAlb,vec3(vW.xz*.31,2.)).g; wet=smoothstep(.67,.8,(g1-.6)*1.3+(g2-.37)*2.4+(g3-.4)*.22+(.4-t.g)*.16+.5)*(1.-smoothstep(.05,.3,vS)); t.rgb*=1.-.42*wet; rough=mix(rough,.09,wet); m.xy=mix(m.xy,vec2(.5),wet*.88); }      // melted snow has run in and frozen black in the low places
+  if(flag<.5&&(vL==7.||vL==18.)&&N.y>.9){ float g1=texture(uAlb,vec3(vW.xz*.057+vW.y*.13,19.)).g, g2=texture(uAlb,vec3(vW.xz*.021+.4,7.)).g, g3=texture(uAlb,vec3(vW.xz*.31,2.)).g; wet=smoothstep(.7,.85,(g1-.6)*1.3+(g2-.37)*2.4+(g3-.4)*.22+(.4-t.g)*.16+.5)*(1.-smoothstep(.05,.3,vS)); t.rgb*=1.-.42*wet; rough=mix(rough,.09,wet); m.xy=mix(m.xy,vec2(.5),wet*.88); }      // melted snow has run in and frozen black in the low places
 #endif
 #ifdef SKIN
   
@@ -209,6 +218,10 @@ void main(){
     else if(flag==6.){ float h=smoothstep(.62,.86,vTint.r); rime=h*smoothstep(.3,.62,k0.g+h*.2)*.5; t.rgb=vec3(.35+t.g*1.5); tint=mix(mix(vC0.rgb*1.1,vC2.rgb,.35),vec3(.55,.64,.72),rime); rough=mix(.62,.8,rime); t.rgb*=.78; }
     else { float nose=clamp(vTint.r-1.,0.,1.); if(nose>0.){ nose*=.8; tint=mix(tint,mix(vC0.rgb,vC1.rgb,.12)*vTint.g,nose); t.rgb=mix(t.rgb,vec3(.5),nose); m.xy=mix(m.xy,vec2(.5),nose); m.z=mix(m.z,1.,nose); k0.g=mix(k0.g,.38,nose); } rime=smoothstep(.3,1.,N.y*.75+(k0.g-.38)*1.3+(t.g-.4)*1.1)*.55; rime*=1.-nose*.6; tint=mix(tint,vec3(.56,.66,.76)*(.6+t.g),rime); rough=mix(mix(rough*.72,.75,rime),.82,nose); t.rgb*=1.-nose*.35*k1; } }
   if(vC2.a>0.){ float d=texture(uAlb,vec3(vec2(vPh,vPh*.63)*.35,0.)).g*1.6+hash(floor(vUv*60.))*.15; if(d<vC2.a) discard; glow+=(1.-smoothstep(0.,.1,d-vC2.a))*2.; }
+#endif
+#if defined(GUN)&&defined(TINTED)
+  if(flag<.5){ vec2 q=vUv*26.; float fw=fwidth(q.x)+fwidth(q.y), weave=sin(q.x*6.2832)*sin(q.y*6.2832)*smoothstep(.6,.15,fw), g1=texture(uAlb,vec3(vUv*.8+.4,7.)).g;
+    tint*=(vL==10.?vec3(.4,.42,.47):vec3(.47,.48,.56))*(1.+weave*.1)*(.72+g1*.75); metal=0.; rough=vL==10.?.5:.86; m.xy+=vec2(cos(q.x*6.2832),cos(q.y*6.2832))*.035*smoothstep(.6,.15,fw); }
 #endif
   vec3 alb=t.rgb*tint; alb*=alb; float worn=0.;
 #if defined(GUN)&&!defined(TINTED)
@@ -280,7 +293,11 @@ void main(){
   if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;      // the lit dots of the sights
 #endif
 #else
+#if !defined(SKIN)&&!defined(GUN)
+  if(flag==3.) c=vTint.rgb*vTint.rgb*vec3(1.35,1.02,.66);
+#else
   if(flag==3.) c=vTint.rgb*vTint.rgb*1.5;
+#endif
 #endif
 #ifdef SKIN
   float rim=pow(1.-nv,3.); c+=dif*rim*(sun*.0+amb*.8); c+=vC3.rgb*vC3.rgb*glow*(flag==1.?3.2:4.)*(flag==1.?.75+.25*nv:1.); 
