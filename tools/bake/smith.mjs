@@ -10,7 +10,7 @@ const plain = (layer, k = 1) => (p, n) => { const a = n.map(abs), s = k / (TILE[
 // The varnished stock of the scanned rifle (layer 15). butt: the flame figure on both sides; plank: straight grain. t runs along, f from the top round to the bottom
 export const figure = (t, f) => [round(lerp(0.435, 0.965, t) * 200) / 200, 1 - lerp(0.592, 0.45, f)], plank = (t, f) => [round(lerp(0.02, 0.75, t) * 200) / 200, 1 - lerp(0.335, 0.4, f)];
 export class Part extends Mesh {
-  vert(p, n, uv, tint, layer, o = {}) { return super.vert(p, n, uv, tint, layer, { flag: o.flag }); }
+  vert(p, n, uv, tint, layer, o = {}) { return super.vert(p, n, uv, typeof tint === 'function' ? tint(p) : tint, layer, { flag: o.flag }); }
   // a flat or bent face; flips itself to look the way its first normal does
   face(ids, tris) { for (const [a, b, c] of tris) { const p = [a, b, c].map(i => this.v[ids[i]].p), f = V.cross(V.sub(p[1], p[0]), V.sub(p[2], p[0])), n = V.add(V.add(this.v[ids[a]].n, this.v[ids[b]].n), this.v[ids[c]].n); if (V.len(f) < 1e-11) continue; V.dot(f, n) < 0 ? this.tri(ids[a], ids[c], ids[b]) : this.tri(ids[a], ids[b], ids[c]); } }
   quad(a, b, c, d) { this.face([a, b, c, d], [[0, 1, 2], [0, 2, 3]]); }
