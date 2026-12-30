@@ -2,9 +2,9 @@
 downtown to the east, the hill to the north, and toward the lake the rail yard, the freeway, the arena, the aquarium, the harbor and the Aerial Lift Bridge.
 city: what stands close, lit like the streets. far: the rest, drawn and lit by client/zenith.js, which also puts windows into walls of block, brick and tile."""
 from kit import *
-from street import jersey, tree, bank, line
+from street import jersey, tree, bank, line, YELLOW
 from tower import text
-from vehicles import car
+from vehicles import car, tiny
 SEA = -11.
 def star(x, y, z, rgb=(1., .80, .55), p=1.): LAMPS.append(dict(k='star', p=[round(x, 1), round(y, 1), round(z, 1)], c=list(rgb), w=p))      # a lamp too far off to see anything but its light. p below 0: a red beacon that comes and goes
 def wins(x, y, z, count, rows, step, n, w=1.4, h=1.6, rise=3.2, kind=0, frame=True, snow=1):
@@ -19,21 +19,26 @@ def wins(x, y, z, count, rows, step, n, w=1.4, h=1.6, rise=3.2, kind=0, frame=Tr
                 paint(*(frame if isinstance(frame, tuple) else (.2, .2, .21))); c = a + o * .07
                 box(c + Vector((0, 0, -.03)), (w + .24, .2, .08), 'concrete', rz, bev=0, snow=snow)      # the sill; client/horizon.js draws the frame
     paint(*was)
+def pave(x0, y0, x1, y1, z, m, st=4.4):
+    """Ground seen from a distance: a sheet in large panes."""
+    nx, ny = max(1, round((x1 - x0) / st)), max(1, round((y1 - y0) / st)); return mesh([(x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny, z) for j in range(ny + 1) for i in range(nx + 1)], [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(ny) for i in range(nx)], m, 0)
 def near():
     zone('city'); paint()
     # Superior Street and the avenue go on past the barriers
-    slab(42.5, 12.4, 118, 25, 0, 'asphalt', .4, coll=False); slab(42.5, 8.4, 118, 12.4, .02, 'sidewalk', .4, coll=False); slab(42.5, 25, 118, 29.5, .02, 'sidewalk', .4, coll=False); slab(-92, 12.4, -30.5, 25, 0, 'asphalt', .4, coll=False); slab(-92, 25, -30.5, 29.5, .02, 'sidewalk', .4, coll=False); slab(-92, 8.4, -30.5, 12.4, .02, 'sidewalk', .4, coll=False)
+    pave(42.5, 12.4, 118, 25, 0, 'asphalt'); pave(42.5, 8.4, 118, 12.4, .02, 'sidewalk'); pave(42.5, 25, 118, 29.5, .02, 'sidewalk'); pave(-92, 12.4, -30.5, 25, 0, 'asphalt'); pave(-92, 25, -30.5, 29.5, .02, 'sidewalk'); pave(-92, 8.4, -30.5, 12.4, .02, 'sidewalk')
     for x in (58, 76, 94): [(pole_(x, y), light((x, y, 7.6), STREETLED, 11), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
     for x in (-42, -60): [(pole_(x, y), light((x, y, 7.6), STREETLED, 11), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
-    for x in (*range(-88, -30, 5), *range(46, 116, 5)): line(x, 18.6, .008, 3, .11, (1.12, .80, .30)); line(x, 18.86, .008, 3, .11, (1.12, .80, .30))
-    car('sedan', 52, 14.9, 0, 0, (.75, .76, .77), coll=False); car('suv', 66, 23.1, 0, pi, (.20, .24, .30), coll=False); car('sedan', -38, 23., 0, pi + .05, (.24, .25, .27), coll=False); car('suv', 82, 14.9, 0, .02, (.62, .62, .60), coll=False)
+    for x in (*range(-88, -30, 5), *range(46, 116, 5)): line(x, 18.58, .008, 4.6, .11, YELLOW); line(x, 18.86, .008, 4.6, .11, YELLOW)
+    car('sedan', 52, 14.9, 0, 0, (.75, .76, .77), coll=False); car('van', 66, 23.1, 0, pi, (.20, .24, .30), coll=False); car('sedan', -38, 23., 0, pi + .05, (.24, .25, .27), coll=False); car('suv', 82, 14.9, 0, .02, (.62, .62, .60), coll=False)
     M = rise_(30, 122, 26.8, 42.5, 'asphalt', 0); rise_(30, 122, 24.2, 26.8, 'sidewalk', .03); rise_(30, 122, 42.5, 45.2, 'sidewalk', .03)
     for y in (42, 62, 84): z = up(y); pole_(28.3, y, z); light((28.3, y, z + 7.4), STREETLED, 11); halo((28.3, y, z + 7.5), STREETLED, 1.7); pole_(43.6, y + 9, z + 1); light((43.6, y + 9, z + 8.4), STREETLED, 10); halo((43.6, y + 9, z + 8.5), STREETLED, 1.7)
     car('sedan', 30.6, 38, up(38), pi / 2, (.50, .13, .12), rx=-.10, coll=False); car('sedan', 40.4, 52, up(52), -pi / 2, (.34, .38, .42), rx=.10, coll=False)
+    for y in range(45, 118, 5): [line(x, y, up(y) + .014, .11, 4.5, YELLOW, math.atan(.1)) for x in (34.5, 34.78)]
+    pave(-70, 29.5, 23.6, 30.45, .02, 'sidewalk')      # the walk reaches the walls
     mural(); brown(); library(); corner()
 def up(y): return 0 if y < 31 else (y - 31) * .1      # how the avenue climbs beyond Superior Street
 def rise_(y0, y1, x0, x1, m, dz):
-    n = 12; V = [(x, y0 + (y1 - y0) * i / n, up(y0 + (y1 - y0) * i / n) + dz) for i in range(n + 1) for x in (x0, x1)]; me = bpy.data.meshes.new('r'); me.from_pydata(V, [], [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(n)]); me.update(); return add(me, m)
+    n = 12; V = [(x, y0 + (y1 - y0) * i / n, up(y0 + (y1 - y0) * i / n) + dz) for i in range(n + 1) for x in (x0, x1)]; me = bpy.data.meshes.new('r'); me.from_pydata(V, [], [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(n)]); me.update(); return add(me, m, Matrix(), .5 if m == 'asphalt' else .8)
 def pole_(x, y, z=0, h=7.6):
     paint(.20, .205, .215); cyl((x - 1.55, y, z), .105, .065, h + .1, 'metal', 8, snow=0); box((x - .98, y, z + h + .13), (1.2, .075, .07), 'metal', bev=0); box((x - .02, y, z + h + .12), (.78, .27, .075), 'metal', bev=0); paint(1.05, 1., .92); box((x + .03, y, z + h + .076), (.52, .17, .016), 'lamp', bev=0); paint()
 def ringed(cx, cz, r0, r1, n=40, a0=0, a1=2 * pi):
@@ -68,8 +73,13 @@ def brown():
     for i, c in enumerate((-11.6, -8.4, -4.2, -1., 3.2, 6.4, 10.6)): wins(X + c, Y, 5.4, 1, 13, 1, (0, -1), 1.9 if i % 2 == 0 else 1.2, 1.35, 2.76, frame=(1.2, 1.2, 1.18))
     for i in range(5): wins(X + 13.42 + 4.4, Y + 3 + i * 2.6, 5.4, 1, 13, 1, (1, 0), 1., 1.3, 2.76)
     wins(X - 9, Y - .3, 1.3, 4, 1, 6, (0, -1), 4.4, 2., kind=2)
-    for i, (x, k, c) in enumerate(((-54, 'suv', (.7, .71, .72)), (-49.6, 'sedan', (.3, .1, .1)), (-41, 'sedan', (.62, .63, .65)), (-32.6, 'suv', (.16, .2, .3)), (-24, 'pickup', (.35, .36, .38)))): car(k, x, 41.6, up(41.6) + .02, pi / 2 + R.uniform(-.05, .05), c, rx=-.09, coll=False)
-    for i in range(46): s = R.uniform(.3, .8); paint(*(R.uniform(.7, .95),) * 3); box((R.uniform(-66, -15), R.uniform(30.6, 34.4), .15 + R.random() * .3), (s * 1.3, s, s * .8), 'brownstone', R.random() * 3, bev=0, rx=R.random() * .6, jag=.12)
+    for i, (x, k, c) in enumerate(((-54, 'suv', (.7, .71, .72)), (-49.6, 'hatch', (.3, .1, .1)), (-41, 'sedan', (.62, .63, .65)), (-32.6, 'suv', (.16, .2, .3)), (-24, 'pickup', (.35, .36, .38)))): car(k, x, 41.6, up(41.6) + .02, pi / 2 + R.uniform(-.05, .05), c, rx=-.09, coll=False)
+    # the bank of blasted rock along the walk
+    hb = lambda x, y: up(y) + .95 * math.sin(min(1, max(0, (y - 30.2) / 2.9)) * pi / 2) * (1 - max(0, y - 34.4) / 3.4) * (.86 + .3 * noise.noise((x * .3, y * .5, 2))); nx, ny = 44, 7; X = [-68 + 54.6 * i / nx for i in range(nx + 1)]; Y = [30.1, 30.9, 31.8, 32.8, 33.8, 34.8, 36.2, 37.8]; paint(.8, .78, .78); mesh([(x, y, hb(x, y) + .02 - (.1 if y in (30.1, 37.8) else 0)) for x in X for y in Y], [(i * 8 + j, i * 8 + 8 + j, i * 8 + 9 + j, i * 8 + 1 + j) for i in range(nx) for j in range(ny)], 'gravel', .8, True)
+    for i in range(130):
+        s = R.uniform(.24, .66) * (1.35 if i % 9 == 0 else 1); x, y = R.uniform(-67, -14.5), R.uniform(30.3, 34.9); bm = bmesh.new()
+        for k in range(14): v = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1))).normalized() * R.uniform(.86, 1.); bm.verts.new((v.x * s * .62, v.y * s * .5, v.z * s * .42))
+        q = bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=list({g for g in q['geom_interior'] + q['geom_unused'] if isinstance(g, bmesh.types.BMVert)}), context='VERTS'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); g = R.uniform(.50, .78); paint(g * .93, g * .97, g * 1.03); add(frombm(bm), 'concrete', Matrix.Translation((x, y, hb(x, y) + s * .10)) @ Matrix.Rotation(R.random() * 6, 4, 'Z'), .75)
     paint(); [tree(x, 36.5, up(36.5), R.uniform(5, 6.4), 30 + i, False, 3) for i, x in enumerate((-20, -34))]
 def library():
     """Duluth Public Library, built long and low like an ore boat: grey metal over a dark glass ground floor, the roof in three steps, its bow to the avenue."""
@@ -85,10 +95,10 @@ def library():
     for i in range(23): box((L0 + 2 + i * 3, 8.22, 7.2), (.05, .04, 6.3), 'metal', bev=0, snow=0)
     wins(L1 - 3, 8.2, 6.2, 21, 1, 3., (0, 1), 2.8, 1.35, kind=1); wins(L0 - .15, 6.6, 6.5, 6, 1, 2.35, (-1, 0), 2.2, 1.2, kind=1); wins(L1 - 3, 2.6, 10.75, 21, 1, 3., (0, 1), 2.8, .9, kind=1); wins(L1 - 5, 4.55, .8, 13, 1, 4.6, (0, 1), 4.2, 2.6, kind=1); wins(L0 + .55 + 1.95, 3.2, .8, 3, 1, 4.4, (-1, 0), 4., 2.6, kind=1)
     paint(1.3, 1.32, 1.34); text('Duluth Public Library', facing((L0 - .17, -8.6, 9.6), -pi / 2), .92, 'metal', .06, False)
-    paint(.3, .3, .32); slab(45.2, -14.5, L1, 12.4, -.0, 'sidewalk', .3, coll=False)
+    paint(.3, .3, .32); pave(45.2, -14.5, L1, 12.4, -.0, 'sidewalk')
     for x in (49, 57, 65): light((x, 9.6, 3.6), WHITE, 3, r=.2); paint(1., .96, .9); box((x, 7.6, 3.86), (1.2, .3, .04), 'lamp', bev=0)
     paint(); [tree(x, 10.6, .02, 5.2, 50 + i, True, 3) for i, x in enumerate((50, 62, 74))]; [box((44.4, y, hill(y) - 2.), (2.6, 5, 4.), 'concrete', bev=0) for y in (-9, -4)]
-    bank(46, 12.2, 60, 12.1, 0, 1., .4); box((78, -10, -3.4), (71, 16, 6.8), 'concrete', bev=0)
+    bank(46, 12.2, 60, 12.1, 0, 1., .4); box((78, -10, -3.45), (71, 16, 6.8), 'concrete', bev=0)
 def corner():
     """Uphill at the crossing: brick shops with offices over them, left and right of the avenue as it climbs."""
     for x0, x1, y0, d, fl, m, t in ((45.4, 63, 30.2, 17, 3, 'brick', (1., .92, .88)), (63.2, 84, 30.2, 17, 5, 'brownstone', (1.1, 1.02, .92)), (84.3, 98, 30.2, 17, 4, 'brick', (.84, .74, .70)), (45.4, 66, 56, 20, 4, 'brick', (.9, .84, .8)), (5, 23.8, 62, 18, 4, 'brownstone', (1.05, 1., .94))):
@@ -115,8 +125,8 @@ def land():
     q(-1700, 6, -92, 62, -.7, 'gravel'); q(112, -34, 1700, 62, -.7, 'snow'); q(98, 29.5, 112, 62, -.7, 'snow'); q(-92, 47, 24, 62, .4, 'snow'); q(-1700, 12.4, -92, 25, -.3, 'asphalt'); q(112, 12.4, 900, 25, -.2, 'asphalt')
     q(-1700, -60, -28.6, 8.3, -4.8, 'gravel'); q(-28.6, -60, 1700, -33, -8.9, 'snow'); q(-1700, -290, 1700, -60, -9, 'snow')
     # the shore bends; quays of the slips
-    V = [(-1700, -290, -9), (-520, -290, -9), (-360, -318, -9), (-190, -300, -9), (-150, -345, -9), (-96, -345, -9), (-90, -298, -9), (24, -292, -9), (30, -330, -9), (150, -330, -9), (158, -470, -9), (112, -500, -9), (112, -545, -9), (420, -560, -9), (900, -300, -9), (1700, -60, -9), (1700, -290, -9)]
-    mesh(V + [(v[0], v[1], SEA - 1) for v in V], [tuple(range(len(V) - 1, -1, -1))] + [(i, i + 1, i + 1 + len(V), i + len(V)) for i in range(14)], 'snow')
+    V = [(-1700, -290, -9), (-520, -290, -9), (-360, -318, -9), (-190, -300, -9), (-150, -345, -9), (-96, -345, -9), (-90, -298, -9), (24, -292, -9), (30, -330, -9), (150, -330, -9), (158, -470, -9), (112, -500, -9), (112, -545, -9), (420, -560, -9), (900, -300, -9), (1700, -290, -9)]
+    mesh(V + [(v[0], v[1], SEA - 1) for v in V], [tuple(range(len(V)))] + [(i, i + 1, i + 1 + len(V), i + len(V)) for i in range(14)], 'snow')
     # Minnesota Point: seven miles of sand, houses and pines across the mouth of the harbor
     n = 40; a = [(-1700 + (28 + 1700) * i / n, -500 - 70 * math.sin((i / n) * 1.9) * (1 - i / n) - 6 * noise.noise((i * .5, 0, 0))) for i in range(n + 1)]; mesh([(x, y + 26, -9.4) for x, y in a] + [(x, y - 32, -9.4) for x, y in a] + [(x, y + 28, SEA - 1) for x, y in a], [(i + n + 1, i + n + 2, i + 1, i) for i in range(n)] + [(i, i + 1, i + 2 * n + 3, i + 2 * n + 2) for i in range(n)], 'snow')
     for i in range(70):
@@ -126,15 +136,17 @@ def house(x, y, z, a, b, h, rz=0):
     M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, 'Z'); r = h * .55; me = bpy.data.meshes.new('h'); V = [(-a / 2, -b / 2, -2), (a / 2, -b / 2, -2), (a / 2, b / 2, -2), (-a / 2, b / 2, -2), (-a / 2, -b / 2, h), (a / 2, -b / 2, h), (a / 2, b / 2, h), (-a / 2, b / 2, h), (-a / 2, 0, h + r), (a / 2, 0, h + r)]
     me.from_pydata(V, [], [(0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 9, 5), (3, 0, 4, 8, 7), (4, 5, 9, 8), (6, 7, 8, 9)]); me.update(); add(me, 'drywall', M)
 def pine(x, y, z, h, tiers=3):
-    """A spruce: branches droop in uneven skirts, long and short by turns, each hanging over the next. tiers: 1 or 2 far off, 7 and more close by."""
-    V, F = [], []; n = 5 if tiers < 2 else 7 if tiers < 5 else 9; a0 = R.random() * 6; k = R.uniform(.75, 1.15); lean = R.uniform(-.02, .02) * h
-    for t in range(tiers):
-        f = t / tiers; z0 = h * (.07 + .86 * f); z1 = min(h, z0 + h * (1.15 / (tiers + .4) + .07) * (1.25 - .3 * f)); r = h * .205 * (1 - f) ** .85 + h * .018; o = len(V); V.append((x + lean * z1 / h, y, z + z1)); b = a0 + t * 2.4
-        for i in range(2 * n if tiers > 4 else n):
-            m = 2 * n if tiers > 4 else n; q = r * (R.uniform(.88, 1.2) if i % 2 == 0 or tiers < 5 else R.uniform(.48, .66)); a = b + i * 2 * pi / m; V.append((x + math.cos(a) * q, y + math.sin(a) * q, z + z0 + (R.uniform(-.10, .0) if i % 2 == 0 else R.uniform(.05, .14)) * h / tiers))
-        m = len(V) - o - 1; F += [(o, o + 1 + i, o + 1 + (i + 1) % m) for i in range(m)]
-    paint(.44 * k, .60 * k, .50 * k); mesh(V, F, 'leather', .8 if tiers > 4 else .5)
-    if tiers > 4: paint(.4, .33, .3); cyl((x, y, z - .3), h * .014, h * .008, h * .3, 'leather', 5)
+    """A spruce: skirts of drooping boughs, each hanging over the next. client/horizon.js cuts every skirt into boughs and needles and lays the snow on them: u counts the boughs round the tree, v runs from the trunk to the tips, both times eight."""
+    V, F, UV = [], [], []; near = tiers > 6; n, m = (9, tiers + 2) if near else (6, 6) if tiers > 3 else (5, 4) if tiers > 1 else (4, 3); k = R.uniform(.72, 1.12); lean = R.uniform(-.018, .018) * h; full = R.uniform(.19, .26); ax_ = lambda q: (x + lean * q / h, y)
+    for t in range(m):
+        f = t / m; r = h * full * (1 - f) ** .82 * R.uniform(.86, 1.12) + h * .012; z0 = h * (.05 + .87 * f) + R.uniform(-.012, .012) * h; z1 = min(h * 1.01, z0 + r * .62 + h * (.62 / m + .035)); b = max(5, round(r * 6.283 / (.62 if near else .85))); a0 = R.random() * 6.283; rings = ((.03, z1, 0.), (.56, z0 + (z1 - z0) * .30, .56), (1., z0, 1.)) if near else ((.03, z1, 0.), (1., z0, 1.)); o = len(V); j = [(R.uniform(.80, 1.14), R.uniform(-.045, .045) * h / m * 3) for _ in range(n)]; j.append(j[0])
+        for q, zz, v in rings:
+            for i in range(n + 1): a = a0 + i * 2 * pi / n; g, dz = j[i]; e = r * q * (1 + (g - 1) * v); cx, cy = ax_(zz); V.append((cx + math.cos(a) * e, cy + math.sin(a) * e, z + zz + dz * v)); UV.append((i / n * b * 8, v * 8))
+        F += [(o + l * (n + 1) + i, o + l * (n + 1) + n + 1 + i, o + l * (n + 1) + n + 2 + i, o + l * (n + 1) + i + 1) for l in range(len(rings) - 1) for i in range(n)]
+    me = bpy.data.meshes.new('pine'); me.from_pydata(V, [], F); me.update(); u = me.uv_layers.new(name='uv')
+    for l in me.loops: u.data[l.index].uv = UV[l.vertex_index]
+    paint(k, k * R.uniform(.96, 1.06), k * .98); add(me, 'leather', Matrix(), R.uniform(.7, 1.), True)
+    if near: paint(.42, .34, .3); cyl((x, y, z - .3), h * .015, h * .008, h * .4, 'wood', 5)
 def hillside():
     streets = [(90 + 34 * k) for k in range(13)]
     for i in range(330):
@@ -146,7 +158,7 @@ def hillside():
     for x in range(-700, 760, 92):
         for y in range(96, 500, 17): R.random() < .55 and star(x + R.uniform(-1, 1), y, ground_h(x, y) + 7, (1., .74, .44), R.uniform(.35, .8))
     for i in range(420): x, y = R.gauss(0, 560), 80 + 460 * R.random() ** .8; star(x, y, ground_h(x, y) + R.uniform(3, 6), R.choice(((1., .76, .46), (1., .86, .62), (.8, .9, 1.))), R.uniform(.12, .4))
-    for i in range(300): x, y = R.gauss(0, 620), 105 + 470 * R.random() ** .7; pine(x, y, ground_h(x, y) - .5, R.uniform(6, 13), 2 if y < 260 else 1)
+    for i in range(220): x, y = R.gauss(0, 620), 105 + 470 * R.random() ** .7; pine(x, y, ground_h(x, y) - .5, R.uniform(6, 13), 2 if y < 200 else 1)
     # the masts on the ridge, each with its red lamps
     for x, h in ((-330, 190), (-262, 240), (-214, 210), (-120, 260), (-60, 180), (60, 225)):
         y = 520 + (x % 7) * 9; z = ground_h(x, y); paint(.5, .5, .52); cyl((x, y, z), .9, .5, h * .62, 'metal', 4); [star(x, y, z + h * .62 * f, (1., .09, .04), -1.6) for f in (1, .66, .33)]
@@ -176,14 +188,44 @@ def downtown():
     x, y = 268, -46; paint(1.05, 1.02, .96); cyl((x, y, -8), 3.1, 1.9, 74, 'concrete', 14); [star(x, y - 2, h, (1., .09, .04), -1.6) for h in (66.6, 34)]      # the steam plant's chimney
     paint(.7, .5, .42); box((250, -46, 2), (26, 22, 22), 'brick', bev=0)
 def depot():
-    """The Union Depot of 1892: yellow brick, steep slate, two round towers with pointed hats."""
-    X, Y, z, C = 72, -29, -9, (1.16, 1.03, .84); paint(*C); box((X, Y, z + 8), (42, 13, 16), 'concrete', bev=0); roof = (.32, .36, .38); V = [(X - 21.6, Y - 7.1, z + 16), (X + 21.6, Y - 7.1, z + 16), (X + 21.6, Y + 7.1, z + 16), (X - 21.6, Y + 7.1, z + 16), (X - 15, Y, z + 27), (X + 15, Y, z + 27)]; paint(*roof); mesh(V, [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], 'metal')
-    for s in (-1, 1): paint(*C); cyl((X + s * 11, Y - 7, z), 3.7, 3.7, 20, 'concrete', 16); paint(*roof); cyl((X + s * 11, Y - 7, z + 20), 4.3, .1, 12.5, 'metal', 16); paint(*C); cyl((X + s * 11, Y + 7, z), 3.7, 3.7, 20, 'concrete', 16); paint(*roof); cyl((X + s * 11, Y + 7, z + 20), 4.3, .1, 12.5, 'metal', 16)
-    for s in (-1, 0, 1): paint(*C); box((X + s * 6.4, Y - 6.4, z + 18.2), (3, 2.4, 5), 'concrete', bev=0); paint(*roof); cyl(None, 2.6, .05, 3.6, 'metal', 4, False, 1, Matrix.Translation((X + s * 6.4, Y - 6.4, z + 20.7)) @ Matrix.Rotation(pi / 4, 4, 'Z'))
-    for z0, w_, h_ in ((2.2, 1.7, 3.4), (8.6, 1.5, 2.8)): wins(X + 18.6, Y + 6.55, z + z0, 9, 1, 4.65, (0, 1), w_, h_, kind=1); wins(X - 18.6, Y - 6.55, z + z0, 9, 1, 4.65, (0, -1), w_, h_, kind=1); wins(X - 21.06, Y + 4, z + z0, 3, 1, 4., (-1, 0), w_, h_, kind=1)
-    paint(.62, .52, .40); [box((X, Y, z + h), (42.5, 13.5, .45), 'concrete', bev=0) for h in (1.3, 7.3, 15.9)]
-    [star(X + s, Y + 9, z + 5, (1., .8, .52), 1.1) for s in (-18, -6, 6, 18)]
+    """The Union Depot of 1892, after the castles of the Loire: buff brick over a granite foot, a steep slate roof with dormers and tall chimneys, round towers with pointed hats. Before it the blank tan tower and the low halls of the arts center, and the hut at the gate of the lot."""
+    zone('city'); X, Y, z = 84, -29, -9; BUFF, STONE, SLATE, TAN = (1.44, 1.46, 1.36), (1.02, .92, .80), (.42, .45, .50), (1.28, 1.30, 1.16); L, W, H = 42, 14, 16
+    def hat(x, y, z0, r, h, n=14):      # a slate cone that flares at the eaves
+        V = [(x + math.cos(i * 2 * pi / n) * q, y + math.sin(i * 2 * pi / n) * q, z0 + e) for q, e in ((r, 0), (r * .80, h * .12), (.12, h)) for i in range(n)]; paint(*SLATE); mesh(V, [(k * n + i, k * n + (i + 1) % n, k * n + n + (i + 1) % n, k * n + n + i) for k in (0, 1) for i in range(n)], 'metal', .55); paint(.4, .42, .44); cyl((x, y, z0 + h - .2), .09, .02, 1.9, 'metal', 5, snow=0)
+    paint(*BUFF); box((X, Y, z + H / 2 + 1), (L, W, H - 2), 'brick', bev=0); paint(*STONE); box((X, Y, z + 1.2), (L + .5, W + .5, 2.4), 'brownstone', bev=.05)
+    for h, d, t in ((7.4, .24, .34), (12.6, .2, .26), (H, .7, .55)): box((X, Y, z + h), (L + d, W + d, t), 'concrete', bev=0)
+    e = [(X - L / 2 - .5, Y - W / 2 - .5), (X + L / 2 + .5, Y - W / 2 - .5), (X + L / 2 + .5, Y + W / 2 + .5), (X - L / 2 - .5, Y + W / 2 + .5)]; paint(*SLATE); mesh([(*p, z + H + .25) for p in e] + [(X - L / 2 + 5, Y, z + H + 12), (X + L / 2 - 5, Y, z + H + 12)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], 'metal', .62); paint(.36, .38, .40); box((X, Y, z + H + 12.05), (L - 9.6, .3, .35), 'metal', bev=0)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = X + sx * (13 if sy < 0 else 20.4), Y + sy * 6.6; paint(*BUFF); cyl((x, y, z + 2), 3.3, 3.3, H + 2.6, 'brick', 14, False, 0); paint(*STONE); cyl((x, y, z), 3.55, 3.45, 2.4, 'brownstone', 14, False, 0); [cyl((x, y, z + h), 3.45, 3.45, .4, 'concrete', 14, False, .5) for h in (7.3, 12.5)]; cyl((x, y, z + H + 4.4), 3.4, 3.85, .7, 'concrete', 14, False, 0); hat(x, y, z + H + 5.1, 4.1, 11.5)
+            for h, k in ((3.6, 2.6), (9., 2.2), (14.2, 3.)):
+                for a in ((pi, pi * .5, pi * 1.5) if sx < 0 else (0, pi * .5, pi * 1.5)):
+                    if h < 14 and math.sin(a) * sy < -.5: continue
+                    wins(x + math.cos(a) * 3.2, y + math.sin(a) * 3.2, z + h, 1, 1, 1, (round(math.cos(a)), round(math.sin(a))), .95, k, kind=1, frame=(.3, .28, .25), snow=.5)
+    for sy in (-1, 1):
+        for dx in (-7.5, 0, 7.5):      # dormers, each a small gabled house of stone
+            y0 = Y + sy * 7.0; paint(*BUFF); box((X + dx, y0 - sy * 1.6, z + H + 2.1), (3., 3.4, 3.8), 'brick', bev=0, snow=0); g = [(X + dx - 1.75, z + H + 3.9), (X + dx + 1.75, z + H + 3.9), (X + dx, z + H + 7.1)]; V = [(a, y, b) for y in (y0 + sy * .25, y0 - sy * 4.6) for a, b in g]; paint(*STONE); mesh(V, [(0, 1, 2)], 'concrete', 0); paint(*SLATE); mesh(V, [(0, 2, 5, 3), (2, 1, 4, 5)], 'metal', .6); wins(X + dx, y0 + sy * .1, z + H + .9, 1, 1, 1, (0, sy), 1.5, 2.5, kind=1, frame=(.3, .28, .25))
+        for h, w_, k in ((3.3, 1.7, 3.3), (8.5, 1.5, 3.2)): wins(X - sy * -14.4 if sy < 0 else X + 14.4, Y + sy * 7, z + h, 7, 1, 4.8, (0, sy), w_, k, kind=1, frame=(.3, .28, .25))
+    # the west end, which the lot looks at: a broad gable between the towers, round-headed windows under stone arches
+    x = X - L / 2; paint(*BUFF); plate([[(-4.1, 0), (4.1, 0), (4.1, H), (2.7, H + 3.4), (2.7, H + 4.2), (0, H + 8.6), (-2.7, H + 4.2), (-2.7, H + 3.4), (-4.1, H)]], 1.1, 'brick', facing((x - .1, Y, z), -pi / 2), 0, 0); paint(*STONE)
+    M = facing((x - .72, Y, z), -pi / 2); plate([[(-2.95, H + 3.9), (-2.45, H + 3.9), (0, H + 8.1), (2.45, H + 3.9), (2.95, H + 3.9), (2.95, H + 4.5), (0, H + 9.4), (-2.95, H + 4.5)]], .5, 'concrete', M, 0, .7)
+    for yy, z0, w_, k in ((-2.35, 3.2, 1.7, 3.0), (2.35, 3.2, 1.7, 3.0), (-2.35, 8.5, 1.5, 3.0), (0, 8.5, 1.5, 3.0), (2.35, 8.5, 1.5, 3.0), (-1.2, 14., 1.3, 2.4), (1.2, 14., 1.3, 2.4), (0, H + 2.6, 1.1, 2.)):
+        wins(x - .66, Y + yy, z + z0, 1, 1, 1, (-1, 0), w_, k, kind=1, frame=(.3, .28, .25)); o, q = ringed(-yy, z0 + k, w_ / 2, w_ / 2 + .38, 9, 0, pi); paint(*STONE); strip(facing((x - .66, Y, z), -pi / 2), q, o, 'concrete', .09); paint(.05, .055, .06); plate([o_ for o_ in [[*q]]], .03, 'glassdark', facing((x - .66, Y, z), -pi / 2) @ Matrix.Translation((0, 0, .02)), 0, 0)
+    for dx, dy in ((-15.5, 1.5), (9, -1.5), (15.5, 1.5)): paint(*BUFF); box((X + dx, Y + dy, z + H + 9), (1.5, 1.1, 9), 'brick', bev=0, snow=0); paint(*STONE); box((X + dx, Y + dy, z + H + 13.6), (1.9, 1.5, .5), 'concrete', bev=0)
+    for p, w in (((X - 25, Y - 7, z + 6), 9), ((X - 25, Y + 6, z + 6), 9), ((X - 13, Y + 14, z + 6), 9), ((X + 8, Y + 14, z + 6), 9)): light(p, (1., .82, .58), w)
+    # the arts center: a blank tan tower with a sloping head and a row of low halls
+    T = lambda x0, x1, y0, y1, z1, z2: (paint(*[c * R.uniform(.97, 1.03) for c in TAN]), mesh([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), (x0, y0, z1), (x1, y0, z2), (x1, y1, z2), (x0, y1, z1)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], 'brick', .9))
+    T(49, 56, -26, -19.6, 9.2, 6.4); T(46.4, 58, -34, -26, .2, .2); T(56, 61, -25, -18.4, 1.6, 1.6); T(47.2, 49, -25.4, -20.2, 1.4, 1.4); paint(1.05, .92, .74)
+    for h in (.35, -3.4): box((52.5, -22.8, h), (7.1, 6.5, .22), 'concrete', bev=0, snow=0)
+    box((52.2, -30, .35), (11.9, 8.3, .35), 'concrete', bev=0); wins(46.4, -27.6, -4., 3, 1, 2.3, (-1, 0), 1.5, 2.4, kind=1); light((44.6, -30, -.4), WHITE, 5, r=.2); paint(1, .95, .86); box((46.2, -30, .02), (.5, 1.4, .06), 'lamp', bev=0, snow=0)
+    # the attendant's hut at the corner of the deck under its blue awning, and the boom of the old wrecking crane behind
+    paint(.86, .82, .70); box((46.6, -37.6, -2.7), (4.2, 3., 2.7), 'siding', bev=0); paint(.34, .28, .25); box((46.6, -37.6, -1.25), (5., 3.8, .28), 'metal', bev=0); paint(.10, .30, .86); mesh([(44.3, -39.2, -1.5), (44.3, -36., -1.5), (43.2, -36., -2.2), (43.2, -39.2, -2.2)], [(0, 1, 2, 3)], 'cloth', .4); wins(44.5, -38.3, -3.3, 2, 1, 1.4, (-1, 0), 1., 1.2, kind=2, frame=(.8, .8, .8))
+    paint(.13, .12, .12); a, b_ = Vector((50, -41, -6.4)), Vector((59, -38, 2.6)); d = (b_ - a).normalized(); q = d.orthogonal().normalized(); v = d.cross(q)
+    for i in range(4): o = q * (.42 if i % 2 else -.42) + v * (.42 if i > 1 else -.42); beam_(a + o, b_ + o * .35, .11)
+    for i in range(12): t0, t1 = i / 12, (i + 1) / 12; [beam_(a.lerp(b_, t0) + (q * sg * .42 + v * w * .42) * (1 - .65 * t0), a.lerp(b_, t1) + (q * -sg * .42 + v * w * .42) * (1 - .65 * t1), .06) for w in (-1, 1) for sg in ((1,) if i % 2 else (-1,))]
+    zone('far'); [star(X + s, Y + 9, z + 5, (1., .8, .52), 1.1) for s in (-18, -6, 6, 18)]
     paint(.55, .56, .58); box((X + 44, -47, z + 5.4), (120, 17, .5), 'metal', bev=0); [box((X + 44, -47 + s * 4.2, z + 6.1), (120, 1., 1.), 'metal', bev=0) for s in (-1, 0, 1)]
+def beam_(a, b, w, m='iron'): d = b - a; box((0, 0, 0), (w, w, d.length), m, bev=0, snow=0).data.transform(Matrix.Translation((a + b) / 2) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
 def rails():
     for y in (-36.5, -40, -43.5, -52, -55.5):
         paint(.35, .33, .32); box((-60, y, -8.86), (600, 2.5, .1), 'asphalt', bev=0, snow=0); paint(.62, .60, .58); [box((-60, y + s * .72, -8.76), (600, .1, .16), 'steel', bev=0, snow=0) for s in (-1, 1)]
@@ -199,24 +241,28 @@ def freeway():
     for off in (0, 17.5):
         for lo, hi, zt, th, m, t in ((-6.6, 6.6, -1.6, 1.5, 'asphalt', (.80, .80, .82)), (-7., -6.6, -.6, 2.6, 'concrete', (.95, .95, .93)), (6.6, 7., -.6, 2.6, 'concrete', (.95, .95, .93))):
             V = [p for x in X for y in (c(x) - off,) for p in ((x, y + lo, zt), (x, y + hi, zt), (x, y + hi, zt - th), (x, y + lo, zt - th))]; paint(*t); mesh(V, [(i * 4 + a, i * 4 + b, i * 4 + b + 4, i * 4 + a + 4) for i in range(N) for a, b in ((1, 0), (2, 1), (3, 2), (0, 3))], m, .35)
-        for x in range(-545, 610, 26): y = c(x) - off; paint(.85, .85, .83); box((x, y, -3.7), (1.6, 12, 1.4), 'concrete', bev=0); [cyl((x, y + s * 3.6, -10), .75, .75, 5.8, 'concrete', 8) for s in (-1, 1)]
-        for x in range(-520, 600, 9): paint(1.2, 1.2, 1.15); box((x, c(x) - off, -1.58), (3, .16, .03), 'plaster', bev=0, snow=0)
+        for x in range(-545, 610, 26): y = c(x) - off; paint(.85, .85, .83); box((x, y, -3.7), (1.6, 12, 1.4), 'concrete', bev=0); [cyl((x, y + s * 3.6, -10), .75, .75, 5.8, 'concrete', 6) for s in (-1, 1)]
+        D = [(x, c(x) - off) for x in range(-520, 600, 9)]; paint(1.2, 1.2, 1.15); mesh([(x + a, y + b, -1.56) for x, y in D for a, b in ((-1.5, -.09), (1.5, -.09), (1.5, .09), (-1.5, .09))], [tuple(range(i * 4, i * 4 + 4)) for i in range(len(D))], 'drywall', 0)
         # nobody drives any more: a jam that never cleared, some lights still on
         for i in range(34):
-            x = -330 + i * 17 + R.uniform(-5, 5); lane = R.choice((-3.4, 3.4)); y = c(x) - off + lane; paint(*R.choice(((.7, .7, .7), (.2, .22, .25), (.5, .12, .1), (.2, .3, .45), (.85, .85, .84)))); box((x, y, -1.0), (4.6, 1.9, .75), 'metal', bev=.2); paint(.1, .12, .15); box((x - .2, y, -.4), (2.4, 1.6, .6), 'metal', bev=.2)
+            x = -330 + i * 17 + R.uniform(-5, 5); lane = R.choice((-3.4, 3.4)); y = c(x) - off + lane; dy = (c(x + 1) - c(x - 1)) / 2; rz = math.atan(dy) + (0 if off else pi) + R.uniform(-.06, .06)
+            if i % 11 == 5: paint(.9, .9, .9); box((x, y, .55), (8.4, 2.4, 2.7), 'metal', rz, bev=.05); paint(.12, .12, .13); box((x, y, -1.2), (8, 1.9, .8), 'metal', rz, bev=0, snow=0); continue
+            tiny(R.choice(('sedan', 'suv', 'sedan', 'hatch', 'pickup', 'van')), x, y, -1.6, rz, R.choice(((.72, .72, .72), (.2, .22, .25), (.5, .12, .1), (.2, .3, .45), (.85, .85, .84), (.42, .44, .46))), snow=.55)
             if R.random() < .5: s = 1 if off else -1; star(x - 2.4 * s, y, -.9, (1., .07, .03), 1.); star(x + 2.6 * s, y, -.9, (1., .93, .8), 1.7)
     for x in range(-540, 600, 44): y = c(x) - 8.7; paint(.5, .52, .54); cyl((x, y, -2), .16, .1, 12, 'metal', 6); box((x, y, 10), (.14, 5, .14), 'metal', bev=0); [star(x, y + s * 2.5, 9.9, (1., .87, .68), 1.7) for s in (-1, 1)]
     for x, w in ((-64, 0), (118, 0)):      # the green signs over the lanes
         y = c(x); paint(.5, .52, .54); [cyl((x, y + s * 7.4, -2), .16, .16, 8.6, 'metal', 6) for s in (-1, 1)]; box((x, y, 6.2), (.3, 15, .3), 'metal', bev=0); paint(.06, .42, .28); [box((x - .25, y + s * 3.4, 5.4), (.1, 5., 2.9), 'metal', bev=0, snow=0) for s in (-1, 1)]
 def shore():
     # parkland with spruce between the freeway and the water
+    G_ = [(R.uniform(-330, 26), R.uniform(-178, -122), R.uniform(5, 13)) for _ in range(21)]      # planted in clumps, as spruces are
     for i in range(150):
-        x, y = R.uniform(-330, 26), -118 - 70 * R.random(); pine(x, y, -9.2, R.uniform(8, 15), 4 if x > -170 else 2)
+        a, b, s = G_[i % 21]; x, y = min(30, a + R.gauss(0, s * 1.5)), min(-114, max(-190, b + R.gauss(0, s * .8))); pine(x, y, -9.2, R.uniform(8, 15), 4 if x > -130 else 2)
     for i in range(26): pine(R.uniform(-60, 40), R.uniform(-60.5, -58.8) if i % 2 else -110 + R.uniform(-3, 3), -9.2, R.uniform(6, 10), 5)
     for i in range(46): star(R.uniform(-320, 210), R.uniform(-110, -285), -1.5, (1., .84, .62), R.uniform(.7, 1.3))
+    paint(.8, .8, .82); mesh([(-48, -264, -8.93), (26, -264, -8.93), (26, -196, -8.93), (-48, -196, -8.93)], [(0, 1, 2, 3)], 'asphalt', .5); paint()
     for y in (-205, -222, -239, -256):      # cars left at the arena
         for x in range(-40, 26, 3):
-            if R.random() < .55: paint(*R.choice(((.75, .75, .76), (.2, .22, .25), (.5, .14, .12), (.24, .32, .45)))); box((x, y, -8.2), (1.9, 4.5, .8), 'metal', bev=0); box((x, y - .2, -7.6), (1.6, 2.3, .6), 'metal', bev=0)
+            if R.random() < .55: tiny(R.choice(('sedan', 'suv', 'hatch', 'van')), x, y, -9., pi / 2 + R.choice((0, pi)), R.choice(((.75, .75, .76), (.2, .22, .25), (.5, .14, .12), (.24, .32, .45))))
     # the arena: a long low curve of metal over glass, and beside it the tall blank box of the auditorium's stage
     X, Y = 116, -222; paint(.74, .74, .73); box((X, Y, 0), (108, 66, 18), 'concrete', bev=0); n = 20; V = []
     for sx in (-56, 56): V += [(X + sx, Y - 36 + 72 * i / n, 9 + 9.5 * math.sin(pi * i / n) ** .8) for i in range(n + 1)]
@@ -266,8 +312,8 @@ def bridge():
     for i in range(20): x = 150 + i * 23; y = -522 + i * 9 + R.uniform(-14, 8); B(x, x + R.choice((15, 18, 21)), y, y + 18, R.uniform(8, 21), 'brick', R.choice(((.8, .56, .46), (.72, .6, .5), (.9, .86, .78))), -9); star(x + 4, y + 22, -3, (1., .84, .6), 1.2)      # the hotels of Canal Park
 def west():
     """The tower's own parking lot behind its retaining wall, and the ramps beyond."""
-    zone('city'); slab(-62, -8.2, -27, 8, LOW - .02, 'asphalt', .3, coll=False); paint(1.06, 1.07, 1.05); box((-46, 8.3, -1.6), (32, .5, 5.4), 'concrete', bev=.02); paint(.25, .26, .28); [box((-60 + i * 1.6, 8.34, 1.65), (.05, .05, 1.1), 'metal', bev=0, snow=0) for i in range(21)]; box((-46, 8.34, 2.2), (33, .06, .06), 'metal', bev=0); paint()
-    for i, (x, y, k, c) in enumerate(((-58, 5, 'sedan', (.68, .69, .7)), (-54.6, 5, 'suv', (.42, .1, .12)), (-47, 5, 'sedan', (.18, .22, .32)), (-41, 5, 'suv', (.8, .8, .8)), (-37.6, 5, 'sedan', (.84, .84, .83)), (-52, -4.6, 'pickup', (.2, .3, .28)), (-46, -4.6, 'sedan', (.86, .86, .85)), (-36, -4.6, 'sedan', (.5, .12, .1)))): car(k, x, y, LOW, pi / 2 + R.uniform(-.06, .06), c, coll=False)
+    zone('city'); pave(-62, -8.2, -27, 8, LOW - .02, 'asphalt'); paint(1.06, 1.07, 1.05); box((-46, 8.3, -1.6), (32, .5, 5.4), 'concrete', bev=.02); paint(.25, .26, .28); [box((-60 + i * 1.6, 8.34, 1.65), (.05, .05, 1.1), 'metal', bev=0, snow=0) for i in range(21)]; box((-46, 8.34, 2.2), (33, .06, .06), 'metal', bev=0); paint()
+    for i, (x, y, k, c) in enumerate(((-58, 5, 'sedan', (.68, .69, .7)), (-54.6, 5, 'suv', (.42, .1, .12)), (-47, 5, 'hatch', (.18, .22, .32)), (-41, 5, 'suv', (.8, .8, .8)), (-37.6, 5, 'sedan', (.84, .84, .83)), (-52, -4.6, 'pickup', (.2, .3, .28)), (-46, -4.6, 'van', (.70, .71, .72)), (-36, -4.6, 'sedan', (.5, .12, .1)))): car(k, x, y, LOW, pi / 2 + R.uniform(-.06, .06), c, coll=False)
     for x, y in ((-50, .5), (-34, .5)): pole_(x, y, LOW, 7); light((x, y, LOW + 6.9), STREETLED, 10); halo((x, y, LOW + 6.95), STREETLED, 1.7)
     bank(-62, -7.6, -30, -7.8, LOW, 2., .8); zone('far'); [pine(-66 + R.uniform(-4, 4), y, -4.6, R.uniform(9, 14), 9) for y in range(-10, 8, 3)]; [pine(x, -14 + R.uniform(-4, 4), -4.8, R.uniform(7, 12), 9) for x in range(-62, -32, 5)]
 def build():
