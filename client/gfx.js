@@ -200,6 +200,41 @@ void main(){
   if(flag<.5){ float up=smoothstep(.12,.7,N.y); 
 #ifdef ZENITH
     vec3 s1=texture(uAlb,vec3(abs(N.y)>.6?vW.xz*.17:vec2(vW.x+vW.z*.93,vW.y)*.17,7.)).rgb; if(vL<30.5) t.rgb*=.8+s1.g*.55;
+    // The chips are ground flush and sealed under the same wax.
+    if(vL==30.){
+      t.rgb=mix(vec3(.39,.395,.395),t.rgb,.52);
+      m.xy=mix(vec2(.5),m.xy,.45);
+    }
+    // Dried drag marks use dark red plaster decals in the city bake.
+    if(vL==29. && N.y>.9 && tint.r<.32 && tint.r>2.*tint.g){
+      float clot=texture(uAlb,vec3(vW.xz*vec2(6.,2.),7.)).g;
+      if(clot<.26) discard;
+      t.rgb*=vec3(1.54,1.06,.91)*(.55+1.35*clot);
+      m.z=.67-.4*smoothstep(.23,.56,clot);
+    }
+    // Paint above the chair rails weathers at the ceiling and along the kick line.
+    if(vL==29. && abs(N.y)<.25){
+      float h=vW.y-(vW.y>35.?36.2:0.), ceiling=vW.y>35.?2.62:3.28;
+      if(h>=0. && h<ceiling){
+        float wall=vW.x+vW.z;
+        float streak=texture(uAlb,vec3(wall*1.42,h*.23,7.)).g;
+        float edge=min(h,ceiling-h);
+        float stain=(1.-smoothstep(.0,.23+.64*s1.g,edge))*smoothstep(.16,.55,streak);
+        t.rgb*=mix(vec3(1.),vec3(.57,.49,.40),stain);
+        t.rgb*=.78+.22*smoothstep(0.,.18,edge);
+        if(vW.y>35. && abs(vW.z)<1.16){
+          float stripe=abs(h-2.24);
+          t.rgb*=mix(vec3(.38,.52,.53),vec3(1.),smoothstep(.046,.055,stripe));
+          t.rgb*=1.-.39*(1.-smoothstep(.006,.014,abs(stripe-.077)));
+        }
+      }
+    }
+    // Flatten the nap where feet wear a track down the corridor.
+    if(vL==24. && abs(vW.y-36.2)<.035 && N.y>.9 && abs(vW.z)<1.05){
+      float track=1.-smoothstep(.13,.68,abs(vW.z)+.22*(s1.g-.36));
+      m.xy=mix(m.xy,vec2(.5),.32+.45*track);
+      t.rgb*=mix(vec3(.76,.85,.86),vec3(1.16,1.07,.95),track);
+    }
 #else
     vec3 s1=texture(uAlb,vec3(vW.xz*.21+vW.y*vec2(.19,.16),7.)).rgb; t.rgb*=.72+s1.g*.78;
 #endif
@@ -364,6 +399,14 @@ void main(){
 #else
     amb=lm*clamp(max(.25,1.+1.6*dot(D,nw))/max(.25,1.+1.6*dot(D,Nw)),.45,1.9)*mix(1.,ao,.3); L0=mix(L0,lm,.35);
 #endif
+#ifdef ZENITH
+    // Cool spill from the collapsed ceiling, kept inside the hall.
+    if(wp.y>36.18 && wp.y<38.84 && abs(wp.z)<1.11){
+      vec3 offset=wp-vec3(9.9,38.65,0.);
+      float pool=1./(1.+dot(offset,offset)*.36);
+      amb+=vec3(.09,.155,.225)*pool*ao*(.82+.18*nw.y);
+    }
+#endif
     amb+=vec3(.036,.046,.058)*(.8+.2*nw.y)*mix(.6,1.,ao)*(1.-smoothstep(.0,.11,dot(amb,vec3(.34))));      // eyes used to the dark: no corner sinks to black
   }
 #endif
@@ -397,6 +440,18 @@ void main(){
 #endif
 #ifdef SCHOOL
 #if !defined(SKIN)&&!defined(GUN)&&defined(ZENITH)
+  // Broken reflections of the real ceiling fixtures in the waxed entry floor.
+  // Intersect the reflected ray with the light plane, without a second camera.
+  if(vL==30. && abs(wp.y)<.03 && Nw.y>.95 && flag<.5){
+    vec2 hit=wp.xz+R.xz*(3.56/max(.12,R.y));
+    float polish=smoothstep(.17,.54,texture(uAlb,vec3(wp.xz*.47,7.)).g);
+    vec2 panel=max(abs(hit-vec2(-1.5,-4.2))-vec2(.53,.25),vec2(0.));
+    float dx=hit.x-clamp(floor((hit.x-.2)/2.4+.5),-1.,1.)*2.4-.2;
+    vec2 spot=vec2(dx,hit.y+.35);
+    vec3 fixture=vec3(.60,.72,.83)*exp(-dot(panel,panel)*3.8)
+                +vec3(1.,.64,.28)*exp(-dot(spot,spot)*6.);
+    c+=fixture*(.09+.33*polish)*ao*smoothstep(.15,.6,R.y);
+  }
   if(flag==1. && vL==11. && abs(nw.y)<.8){
     vec2 pane=vec2(wp.x+wp.z,wp.y);
     float filmGrain=texture(uAlb,vec3(pane*vec2(2.7,.61),7.)).g;

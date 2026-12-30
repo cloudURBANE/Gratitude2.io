@@ -1,6 +1,7 @@
 // Plays every map in a real browser and fails if something a player would notice is broken. Rules tests never load the client; this does.
 //   npm run build, then: node tools/smoke.mjs [bunker] [frostbell] [zenith]      (needs Playwright; about a minute, the maps run side by side)
 // Checked: every gun and the katana make a sound, leave a hit mark and do damage; every enemy can be drawn, hit and killed; every event the rules can send is handled; no errors.
+import { availableParallelism } from 'node:os';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
@@ -28,6 +29,8 @@ async function play(map) {
     let e = only('teacher'); await keep(e, () => G.view.enemies.get(e.id)?.sph[1]?.[3] > 0, 4000);
     for (let g = 0; g < P.ammoT.length; g++) {
       P.guns = [{ g, up: 0 }]; P.ammoT[g] = 9; await until(() => G.latest.pm.get(1)[18][0] >> 1 === g && G.gun.slots[0] === g, 1500); Object.assign(G.gun, { at: 0, swap: 0, reload: 0, next: 0, spin: 1, knife: false, blade: 0 }); G.gun.ammo[g] = { mag: 60, res: 90 }; await keep(e, () => false, 180);
+      // Each weapon starts aimed at the target, free of the previous weapon's recoil and spread.
+      Object.assign(G.rec, { p: 0, y: 0, gp: 0, gy: 0 }); G.gun.bloom = 0;
       const hp = e.hp, h0 = window.heard, m0 = marks, n0 = G.gun.shots, irons = q.irons.length; G.inp.held.fire = true; G.inp.press?.('fire'); if (!G.inp.held.auto) G.inp.pressed.fire = 1; const wide = g === 15 || g === 14;
       await keep(e, () => G.gun.shots > n0 && window.heard > h0 && (g === 15 ? q.irons.length > irons : e.hp < hp && (wide || marks > m0)), 4000); G.inp.held.fire = false; const lost = [];
       if (G.gun.shots === n0) lost.push('does not fire'); if (window.heard === h0) lost.push('is silent'); if (g === 15 ? q.irons.length <= irons : e.hp >= hp) lost.push('does no harm'); if (!wide && marks === m0) lost.push('leaves no hit mark'); if (lost.length) bad.push(`gun ${g} ${lost.join(', ')}`); q.irons.length = 0; G.view.wonders.clear();
@@ -41,4 +44,17 @@ async function play(map) {
   }));
   await p.close(); return bad;
 }
-let fail = false; try { for (const [m, bad] of await Promise.all(maps.map(async m => [m, await play(m).catch(e => ['did not finish: ' + e.message.split('\n')[0]])]))) { console.log(bad.length ? 'FAIL' : 'ok  ', m); for (const s of bad) console.log('     ', s); fail ||= bad.length > 0; } } finally { await b.close(); srv.close(); } process.exit(fail ? 1 : 0);
+// Three software WebGL clients sharing two cores can stall past the removal deadline.
+const concurrency = availableParallelism() <= 2 ? 1 : 3;
+let fail = false;
+try {
+  for (let i = 0; i < maps.length; i += concurrency) {
+    await Promise.all(maps.slice(i, i + concurrency).map(async m => {
+      const bad = await play(m).catch(e => ['did not finish: ' + e.message.split('\n')[0]]);
+      console.log(bad.length ? 'FAIL' : 'ok  ', m);
+      for (const s of bad) console.log('     ', s);
+      fail ||= bad.length > 0;
+    }));
+  }
+} finally { await b.close(); srv.close(); }
+process.exit(fail ? 1 : 0);
