@@ -4,14 +4,16 @@ import { rideY, aboard } from '../shared/rides.js';
 import { me } from './state.js';
 import * as snd from './audio.js';
 const S = RIDES.map(() => ({ end: 0, t: 0, y: 0, on: false }));
-export const rides = { S, at: -1 };
+export const rides = { S, on: -1 };      // on: the one you are aboard
 // The server's clock, 20 times a second. Between messages it runs on by itself.
 export function heard(list) { list?.forEach(([end, t], i) => { const s = S[i]; if (s.end !== end || !t !== !s.t || Math.abs(s.t - t) > 0.35) { s.end = end; s.t = t; } }); }
+// The floor under someone aboard, on this phone's clock: their own is a blink behind, and they would hang above it or sink in
+export const deckOf = n => { const i = RIDES.findIndex(q => !q.closed && Math.abs(n.x - q.x) < q.hx + 0.3 && Math.abs(n.z - q.z) < q.hz + 0.3); return i < 0 || Math.abs(S[i].y - n.y) > 3 ? undefined : S[i].y; };
 export function stepRides(dt, view) {
-  rides.at = -1; RIDES.forEach((q, i) => {
+  rides.on = -1; RIDES.forEach((q, i) => {
     const s = S[i], was = s.y || q.from[0]; if (s.t) s.t = Math.min(q.time - 1e-3, s.t + dt); s.y = rideY(i, s.end, s.t); const on = me.id && !me.turret && aboard(i, me, was);
     if (on) {
-      rides.at = i; if (q.closed) { if (Math.abs(s.y - was) > 1) { me.y += s.y - was; me.good = [me.x, me.y, me.z]; view.snap = true; } if (s.t) { const a = clamp(Math.min(s.t - 0.95, 6.2 - s.t) * 1.5, 0, 1); me.eyeOff += Math.sin(s.t * 47) * 0.0011 * a; } }
+      rides.on = i; if (q.closed) { if (Math.abs(s.y - was) > 1) { me.y += s.y - was; me.good = [me.x, me.y, me.z]; view.snap = true; } if (s.t) { const a = clamp(Math.min(s.t - 0.95, 6.2 - s.t) * 1.5, 0, 1); me.eyeOff += Math.sin(s.t * 47) * 0.0011 * a; } }
       else {
         // An open platform: it holds you up, its rails hold you in, and you only step off where it has arrived
         if (me.y <= s.y + 0.05 || (s.t && me.vy <= 0 && me.y - s.y < 0.6)) { me.y = s.y; me.vy = 0; me.air = false; me.jumps = 0; }

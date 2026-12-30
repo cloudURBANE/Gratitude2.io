@@ -8,7 +8,9 @@ import { Friends } from './friends.js';
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
 const GRACE = 10000;              // how long only those who were in it may walk back into a match nobody is in
+const SOON = { allowUnconfirmed: true };      // by default Cloudflare holds back everything a room sends until a save is safely on disk, a hitch for all at the end of every round. Losing one costs a round, so nobody waits for it
 const HOLD = 300000;              // how long a match waits for phones that locked, crashed or lost signal
+const LAG = 700, CHOKED = 2500;   // ms a phone may be behind on the news before it is sent less: sending on at full speed would only make the queue in front of it longer
 const BURST = 200;                // messages a phone may send at once after a stall: five seconds of 20 positions and 18 shots; it refills at 12 a tick
 
 // Files are packed into the Worker as ready-compressed bytes. A free Worker gets 10 ms of CPU, so nothing is decoded here.
@@ -108,9 +110,9 @@ export class GameRoom extends DurableObject {
   persist() {
     const game = this.game.save(); if (!(game.wave > 0) || this.game.phase === 'over') return;
     const kits = new Map([...this.kits].filter(([, k]) => k.run === this.game.run)); for (const [id, s] of this.socks) { const p = this.game.players.get(id); if (s.key && p) kits.set(s.key, this.sim.kit(p)); }
-    this.ctx.storage.put('match', { at: Date.now(), match: this.match, game, kits: [...kits] }).catch(e => console.error('save', e));
+    this.ctx.storage.put('match', { at: Date.now(), match: this.match, game, kits: [...kits] }, SOON).catch(e => console.error('save', e));
   }
-  forget() { this.saved = 0; this.ctx.storage.delete('match').catch(() => {}); }
+  forget() { this.saved = 0; this.ctx.storage.delete('match', SOON).catch(() => {}); }
 
   async fetch(req) {
     const q = new URL(req.url).searchParams, key = (q.get('key') || '').slice(0, 40);
@@ -148,7 +150,7 @@ export class GameRoom extends DurableObject {
     s.n--; let m; try { m = JSON.parse(data); } catch { return; }
     if (!Array.isArray(m)) return;
     if (m[0] === 'ping') { try { s.ws.send(JSON.stringify({ t: 'pong', c: Number(m[1]) || 0 })); } catch { this.drop(id); } }
-    else try { this.game.message(id, m); } catch (e) { console.error('message', data, e); }
+    else try { const now = Date.now(); if (m[0] === 's' && m[10] > 0) s.ack = Math.min(now, Number(m[10]) || 0); this.game.message(id, m, now); } catch (e) { console.error('message', data, e); }
   }
 
   drop(id, why, left) {
@@ -178,13 +180,21 @@ export class GameRoom extends DurableObject {
     // One bad frame must not end the evening: skip it, and if it keeps happening go back to the last finished round.
     try { for (let left = dt; left > 0.001; left -= TICK) this.game.step(Math.min(left, TICK)); this.fails = 0; } catch (e) { console.error('step', this.game.wave, e); if (++this.fails > 10) this.rebuild(); }
     if (this.game.phase === 'over') { if (this.saved) this.forget(); } else if (this.game.phase === 'wait' && this.game.wave > 0 && this.game.wave !== this.saved) { this.saved = this.game.wave; this.persist(); }
-    this.say(this.game.snapshot(now));
+    this.news(this.game.snapshot(now), now);
     for (const [id, s] of [...this.socks]) {
       s.n = Math.min(BURST, s.n + 12);
       if (this.game.time - (this.game.players.get(id)?.seen ?? 0) > 90) this.drop(id, 'Away too long');
     }
   }
   rebuild() { const old = this.game; this.game = new this.sim.Game(undefined, old.ice); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, this.sim.kit(p), p.easy); }
+  // The state of the game, 20 times a second. A phone whose line cannot keep up gets every third or tenth one, with all that happened in between, so it falls behind by a moment and not by more and more.
+  news(msg, now) {
+    let text; this.beat = (this.beat || 0) + 1;
+    for (const [id, s] of [...this.socks]) {
+      const late = s.ack ? now - s.ack : 0, skip = late > CHOKED ? this.beat % 10 : late > LAG ? this.beat % 3 : 0; if (skip) { (s.held ||= []).push(...msg.ev); if (s.held.length > 400) s.held.splice(0, s.held.length - 400); continue; }
+      const own = s.held?.length ? JSON.stringify({ ...msg, ev: [...s.held, ...msg.ev] }) : text ??= JSON.stringify(msg); s.held = null; try { s.ws.send(own); } catch { this.drop(id); }
+    }
+  }
   say(msg) {
     const text = JSON.stringify(msg);
     for (const [id, s] of [...this.socks]) try { s.ws.send(text); } catch { this.drop(id); }

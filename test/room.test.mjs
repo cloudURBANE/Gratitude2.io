@@ -54,3 +54,9 @@ test('a deploy in the middle of a match gives it back to those who were in it', 
   const h = await room(t), a = await h.join('ann'); h.rich(); h.wait(.2); const run = a.last('s').g; assert.ok(h.disk.get('match')); t.mock.timers.reset();
   const n = await room(t, h.disk), b = await n.join('ann', true); n.wait(.2); assert.equal(b.last('s').w, 7); assert.equal(b.last('s').g, run); assert.equal(n.mine(b)[8], 9000);
 });
+test('a phone whose line cannot keep up is sent less, hears of everything that happened, and is back to normal when the line is', async t => {
+  const h = await room(t), a = await h.join('ann'), b = await h.join('ben'); h.rich(); h.wait(.2); const pos = (s, late) => s.say('s', 0, 0, 0, 0, 0, 0, 0, 0, Date.now(), Date.now() - late), got = s => s.got.filter(m => m.t === 's').length;
+  const spell = (late, s) => { const n = [got(a), got(b)]; for (let i = 0; i < s * 5; i++) { pos(a, late); pos(b, 60); h.r.game.ev('zz', i, late); h.wait(.2); } return [got(a) - n[0], got(b) - n[1]]; };
+  let [x, y] = spell(60, 4); assert.equal(x, y); [x, y] = spell(1200, 4); assert.ok(x < y * 0.4 && x > y * 0.25, `${x} of ${y}`); [x, y] = spell(6000, 4); assert.ok(x <= y / 8, `${x} of ${y}`); [x, y] = spell(60, 4); assert.ok(x >= y - 1);
+  const seen = s => s.got.flatMap(m => m.t === 's' ? m.ev : []).filter(e => e[0] === 'zz').map(e => e.join()); assert.equal(seen(b).length, 80); assert.deepEqual(seen(a), seen(b));
+});

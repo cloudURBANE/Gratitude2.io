@@ -1,12 +1,13 @@
 // Same messages whether the referee is a Durable Object or a Game running right here.
 import { Game, TICK, kit } from '../shared/sim.js';
 
-const SILENT = 5000;            // the server speaks 20 times a second, so this much silence means the line is dead
+const SILENT = 3500;            // the server speaks 20 times a second, so this much silence means the line is dead
+const CLOCK = 9;                // where a position carries the time it was taken and the last news heard; the rest says whether anything changed
 export class Online {
   constructor({ room, name, color, key, easy, back }, on) {
     Object.assign(this, { on, tries: 0, open: false, done: false, ping: 0, heard: 0 }); this.q = new URLSearchParams({ room, name, color, key, easy: easy ? 1 : 0 }); if (back) this.q.set('back', 1); this.connect();      // back: this phone was in the match a moment ago and did not press Play for a new one
     addEventListener('online', this.up = () => { if (!this.done && !this.ws) this.connect(); });
-    this.beat = setInterval(() => { this.check(); this.send(['ping', performance.now() | 0]); }, 2000);
+    let n = 0; this.beat = setInterval(() => { this.check(); if (!(n++ % 4)) this.send(['ping', performance.now() | 0]); }, 500);
   }
   connect() {
     clearTimeout(this.timer); const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${__AT__}/ws?${this.q}`);
@@ -20,7 +21,7 @@ export class Online {
   check() { if (this.open && !document.hidden && performance.now() - this.heard > SILENT) this.lost(this.ws); }
   wake() { if (this.done) return; if (!this.ws) this.connect(); else if (this.open) { const at = performance.now(), ws = this.ws; setTimeout(() => { if (ws === this.ws && this.heard < at) this.lost(ws); }, 1500); } }
   // On a bad line old positions are worthless and would only delay the shots queued behind them. Standing still needs no more than a sign of life.
-  send(m) { const ws = this.ws; if (!this.open || ws?.readyState !== 1) return; const s = JSON.stringify(m); if (m[0] === 's') { const t = performance.now(); if (ws.bufferedAmount > 1200 || (s === this.said && t - this.saidT < 400)) return; this.said = s; this.saidT = t; } ws.send(s); }
+  send(m) { const ws = this.ws; if (!this.open || ws?.readyState !== 1) return; if (m[0] === 's') { const t = performance.now(), same = m.filter((_, i) => i !== CLOCK && i !== CLOCK + 1).join(); if (ws.bufferedAmount > 1200 || (same === this.said && t - this.saidT < 200)) return; this.said = same; this.saidT = t; } ws.send(JSON.stringify(m)); }
   frame() {}
   close() { this.done = true; removeEventListener('online', this.up); clearInterval(this.beat); clearTimeout(this.timer); try { this.ws?.close(1000, 'left'); } catch {} }
 }

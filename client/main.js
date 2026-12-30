@@ -23,21 +23,23 @@ import { offline, peek } from './offline.js';
 import { iceRoom } from '../shared/frost.js';
 import { GUNS, GUN, PERKS, POWER, forgeNote } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, solids, clamp, lerp, angDiff, LOWEST, RIDES } from '../shared/world.js';
-import { heard } from './rides.js';
+import { rides, heard, deckOf } from './rides.js';
+import { Clock, between, leapt, settle } from './smooth.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
 import { debrief } from './tower-ui.js';
 const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON', frost: 'Elder Ice Dragon' };
 const SOLO_ONLY = !!window.SOLO_ONLY;
 
 let view, arms, inp;
-let net = null, playing = false, paused = false, now = 0, snaps = [], clockOff = null, latest = null, roster = new Map(), sendT = 0, use = null, useT = 0;
+const world = new Clock(60, 250);      // the server's time, as this phone shows it. Never more than a quarter second late: a blow must still look like it lands when it lands
+let net = null, playing = false, paused = false, now = 0, snaps = [], latest = null, roster = new Map(), sendT = 0, use = null, useT = 0;
 
 
 /* ================= network in ================= */
 function onNet(m) {
   if (m.t === 'hi') {
     if (m.build && m.build !== __BUILD__ && !(session.get('built')?.b === m.build && Date.now() - session.get('built').at < 60000)) { session.set('built', { b: m.build, at: Date.now() }); comeBack(true); return; }      // the game was updated while we played: fetch the new one and rejoin
-    const back = m.same && latest; me.id = m.id; same = !!m.same; snaps = []; latest = null; clockOff = null; unlost(); if (!menu.diving()) view.clear(); if (!back) spawnMe();      // a dropped signal does not send you back to the bunker
+    const back = m.same && latest; me.id = m.id; same = !!m.same; snaps = []; latest = null; world.reset(); unlost(); if (!menu.diving()) view.clear(); if (!back) spawnMe();      // a dropped signal does not send you back to the bunker
   }
   else if (m.t === 'who') { roster = new Map(m.p.map(p => [p[0], p])); for (const id of [...view.ninjas.keys()]) if (id > 0 && !roster.has(id)) view.dropNinja(id); for (const p of m.p) if (p[0] !== me.id && !view.ninjas.has(p[0])) { view.ninja(...p); feed([[p[1], css(NINJA[p[2]])], [' joined']]); } hud.clearBoard(); }
   else if (m.t === 's') onSnap(m);
@@ -67,9 +69,10 @@ function report(a) {
   menu.report(a,p?[p[8],p[9],p[19]]:[0,0,0]);
 }
 function onSnap(m) {
-  if (!net) return; const o = net.solo ? 0 : m.T - performance.now(); clockOff = clockOff === null || o > clockOff ? o : clockOff + (o - clockOff) * 0.02;
+  if (!net) return; const t0 = performance.now(); if (!net.solo) world.feed(m.T, t0);
   if (run && m.g !== run) { outfit(); spawnMe(); wave = -1; view.marks.m.count = 0; } run = m.g; if (!latest && !same && m.ph === 'over') { late = told = true; banner('Next match', 'Starts in a moment'); } else if (m.ph !== 'over') late = false;      // a new match: back in the bunker, whose gate has just shut, with a full pistol
-  latest = m; m.pm = new Map(m.p.map(p => [p[0], p])); m.em = new Map(m.e.map(e => [e[0], e])); snaps.push(m); if (snaps.length > 12) snaps.shift();
+  latest = m; m.pm = new Map(m.p.map(p => [p[0], p])); m.em = new Map(m.e.map(e => [e[0], e])); snaps.push(m); if (snaps.length > 16) snaps.shift();
+  if (!net.solo) for (const p of m.p) { const n = p[0] !== me.id && view.ninjas.get(p[0]); if (!n) continue; const t = m.T - p[20], c = n.clock ||= new Clock(); if (c.last !== null && t < c.last - 1500) { c.reset(); n.path = null; } if (c.feed(t, t0)) { (n.path ||= []).push({ t, p }); if (n.path.length > 24) n.path.shift(); } }
   if (__ZENITH__) me.watch = m.watch;
   me.open = m.m[0]; me.mask = solids(m.m[0], m.m[2]); me.boards = m.m[1]; if (RIDES.length) heard(m.m[10]); view.sync(m); me.turret = m.m[7] === me.id;
   const p = m.pm.get(me.id);
@@ -142,13 +145,19 @@ function event(v) {
 function spawnMe() { if (__WIRE__) cutLine(); me.good = null; me.lostT = 0; const i = Math.max(0, [...roster.keys()].indexOf(me.id)); Object.assign(me, { x: SPAWN.x + (i % 4 - 1.5) * 1.6, z: SPAWN.z + 1 + (i >> 2) * 1.5, y: SPAWN.y || 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, run: 0 }); gun.reload = 0; }
 
 /* ================= interpolation ================= */
+const time = q => q.T;
 function lerpWorld(dt) {
-  if (!snaps.length) return; const T = net.solo ? (net.clock || 0) - 50 + net.acc * 1000 : performance.now() + clockOff - 115;
-  let i = snaps.length - 1; while (i > 0 && snaps[i].T > T) i--; const s0 = snaps[i], s1 = snaps[i + 1] || s0, u = s1 === s0 ? 1 : clamp((T - s0.T) / (s1.T - s0.T), 0, 1);
-  for (const e of view.enemies.values()) { const b = s1.em.get(e.id) || latest.em.get(e.id); if (!b) continue; const a = s0.em.get(e.id) || b; e.x = lerp(a[2], b[2], u); e.y = lerp(a[3], b[3], u); e.z = lerp(a[4], b[4], u); e.yaw = a[5] + angDiff(a[5], b[5]) * u; }
+  if (!snaps.length) return; const at = performance.now(), T = net.solo ? (net.clock || 0) - 50 + net.acc * 1000 : world.tick(at, dt * 1000), [s0, s1, u] = between(snaps, T, time), v = Math.min(u, 1), ms = s1.T - s0.T;
+  for (const e of view.enemies.values()) {
+    const b = s1.em.get(e.id) || latest.em.get(e.id); if (!b) continue; let a = s0.em.get(e.id) || b; if (a !== b && leapt(b[2] - a[2], b[3] - a[3], b[4] - a[4], ms)) a = b; e.yaw = a[5] + angDiff(a[5], b[5]) * v;
+    settle(e, lerp(a[2], b[2], u), lerp(a[3], b[3], v), lerp(a[4], b[4], u), u > 1, dt);
+  }
   const tp = latest.m[7];
   for (const n of view.ninjas.values()) {
-    const b = s1.pm.get(n.id) || latest.pm.get(n.id); if (!b) continue; const a = s0.pm.get(n.id) || b; n.x = lerp(a[1], b[1], u); n.y = lerp(a[2], b[2], u); n.z = lerp(a[3], b[3], u); n.yaw = a[4] + angDiff(a[4], b[4]) * u; n.pitch = lerp(a[5], b[5], u); n.fl = b[6]; n.down = b[11] > 0; n.g.visible = !b[14]; n.gunId = b[16]; n.wire = b[20]; n.turret = tp === n.id;
+    // A friend is shown on the clock of their own phone: when they were there, not when the server happened to look
+    const now = latest.pm.get(n.id); if (!now) continue; let a = now, b = now, w = 1; if (n.path?.length) { const [q0, q1, k] = between(n.path, n.clock.tick(at, dt * 1000)); a = q0.p; b = q1.p; w = k; if (a !== b && leapt(b[1] - a[1], b[2] - a[2], b[3] - a[3], q1.t - q0.t)) a = b; }
+    const c = Math.min(w, 1); n.yaw = a[4] + angDiff(a[4], b[4]) * c; n.pitch = lerp(a[5], b[5], c); settle(n, lerp(a[1], b[1], w), lerp(a[2], b[2], c), lerp(a[3], b[3], w), w > 1, dt);
+    n.fl = b[6]; if (RIDES.length && n.fl & 64) n.y = deckOf(n) ?? n.y; n.down = now[11] > 0; n.g.visible = !now[14]; n.gunId = b[16]; n.wire = b[21]; n.turret = tp === n.id;
     if (n.shots === null || b[10] < n.shots) n.shots = b[10]; if (b[10] > n.shots) { n.shots = b[10]; n.fired = 1; dirFrom(n.pitch, n.yaw); const F = dirFrom(n.pitch, n.yaw), x = n.x + F.x, y = n.y + 1.38 + F.y, z = n.z + F.z, q = raycast(x, y, z, F.x, F.y, F.z, 90, me.mask); const D = [x + F.x * q, y + F.y * q, z + F.z * q]; const w = GUNS[n.gunId]; if (w.chain) view.arc(x, y, z, ...D, 1); else if (!w.cone && !w.pull) view.tracer(x, y, z, ...D, 0); if (!w.cone) view.glow(x, y, z); snd.shot(GUNS[n.gunId].id, far(x, y, z) + 7); }
   }
 }
@@ -163,7 +172,7 @@ const meter = /[?&]fps\b/.test(location.search) && document.body.appendChild(Obj
 function draw(ts) {
   if (paused && (idle = (idle + 1) % 4)) return;      // behind the pause sheet a quarter of the frames will do, and the phone cools down
   const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const still = paused && !!net?.solo, dt = still ? 0 : Math.min(raw, 0.05);      // a solo pause stops everything, reloads and falls too
-  now += dt; if (!paused) view.adapt(raw); if (meter) meter.textContent = `${Math.round(1000 / view.ms)} fps  ${view.res.toFixed(2)}x  ${view.air?.fine && view.roomy ? 'full' : view.air?.fine ? 'high' : 'plain'}`; const cam = view.cam;
+  now += dt; if (!paused) view.adapt(raw); if (meter) meter.textContent = `${Math.round(1000 / view.ms)} fps  ${view.res.toFixed(2)}x  ${view.air?.fine && view.roomy ? 'full' : view.air?.fine ? 'high' : 'plain'}${net && !net.solo ? `  ping ${Math.round(net.ping)} ms  shown ${Math.round(world.delay)} ms late` : ''}`; const cam = view.cam;
   if (menu.busy()) return; if (!playing) { snd.prep(); const d = menu.scene(dt, now); if (d) { view.spare(now); view.frame(d, now, null); } return; }
   if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); if (now > 60) session.set('lost', 0); } const busy = paused || $('over').classList.contains('on'), h = held();
   inp.poll(raw); const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
@@ -176,7 +185,7 @@ function draw(ts) {
   cam.position.set(me.x + Math.cos(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run, me.y + EYE + me.eyeOff - me.land * 0.16 - me.fall * 1.15 - Math.abs(Math.cos(me.bob)) * 0.045 * sway * run, me.z - Math.sin(me.yaw) * Math.sin(me.bob) * 0.022 * sway * run);
   cam.rotation.set(me.pitch + rec.p + (Math.random() - 0.5) * q + Math.sin(now * 1.3) * breathe - me.land * 0.05 + Math.cos(me.bob * 2) * 0.0028 * sway * run, me.yaw + rec.y + (Math.random() - 0.5) * q + Math.sin(now * 0.8) * breathe + slash * 0.05, me.fall * 0.5 + (Math.random() - 0.5) * q - me.lean * 0.016 + Math.sin(me.bob) * 0.0045 * sway * run - slash * 0.05); cam.updateMatrixWorld();
   const dive = menu.diveCam(cam, dt); view.turretAim(me.turret ? me.yaw : null, me.pitch, gun.spin); if (dive === 'bare') arms.shown = null; else arms.frame(dt, now, view); if (hooks) { hooks.frame(dt, arms.wrist); if ((line.scan = (line.scan || 0) - dt) < 0) { line.scan = 0.12; line.can = !line.out && !me.down && !!anchor(dirFrom(me.pitch + rec.p, me.yaw + rec.y)); } } view.frame(dt, now, dive === 'bare' ? null : arms); murmur(now, view.enemies, me, far); hud.frame(dt, view, aim, inp, latest, roster); tips.frame(dt, latest, look, inp.touch, busy);
-  if ((sendT -= dt) <= 0) { sendT = Math.max(0, sendT + TICK); const f = (gun.ads > 0.5 ? 1 : 0) | (me.sprint ? 2 : 0) | (gun.reload > 0 ? 8 : 0) | (me.air ? 16 : 0) | (gun.blade > 0.2 ? 32 : 0), r = v => Math.round(v * 100) / 100; net.send(['s', r(me.x), r(me.y), r(me.z), r(me.yaw), r(me.pitch + rec.p), f, gun.shots, h.g, ...(__WIRE__ && line.out && !line.miss ? line.p.map(r) : [])]); }
+  if ((sendT -= dt) <= 0) { sendT = Math.max(0, sendT + TICK); const f = (gun.ads > 0.5 ? 1 : 0) | (me.sprint ? 2 : 0) | (gun.reload > 0 ? 8 : 0) | (me.air ? 16 : 0) | (gun.blade > 0.2 ? 32 : 0) | (rides.on >= 0 ? 64 : 0), r = v => Math.round(v * 100) / 100; net.send(['s', r(me.x), r(me.y), r(me.z), r(me.yaw), r(me.pitch + rec.p), f, gun.shots, h.g, Math.round(performance.now()), latest?.T || 0, ...(__WIRE__ && line.out && !line.miss ? line.p.map(r) : [])]); }
 }
 const on = { mark(kind) { hud.pop('hit', kind); snd.play(kind === 'head' ? 'head' : 'hit'); } };
 let useScan = 0;
@@ -202,7 +211,7 @@ let slowT = 0;
 function alone(quiet) { start(true, store.get(SAVE)?.game?.wave > 0, quiet); feed([['No internet. Playing solo.', '#f1c27a']]); const mine = net, room = menu.room() || 'DOJO', t = setInterval(async () => { if (net !== mine) clearInterval(t); else if (navigator.onLine && await peek(room) && net === mine) { clearInterval(t); banner('Internet is back', 'Leave the match to play with friends', 'gold'); } }, 10000); }
 function start(solo, cont, quiet) {
   if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = myName() || 'Ninja ' + (10 + Math.random() * 89 | 0);
-  me.color = color; arms.setColor(color); outfit(); gun.shots = arms.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; run = 0; late = same = false; tips.reset();
+  me.color = color; arms.setColor(color); outfit(); gun.shots = arms.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; world.reset(); run = 0; late = same = false; tips.reset();
   playing = true; paused = false; inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
   if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, ice: iceRoom(room), save: cont ? store.get(SAVE) : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy, back: quiet }, onNet), slowT = setTimeout(() => { if (net && !net.solo && !latest) lost('Connecting', true); }, 3500);

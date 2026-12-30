@@ -89,7 +89,8 @@ export class Game {
   get mask() { return solids(this.open, this.box.at); }             // what is solid right now
   earn(p, n) { p.pts += n * (this.double > 0 ? 2 : 1); }
 
-  message(id, m) {
+  // at: when it arrived, on the server's clock. The phone says when it was there; how the two clocks compare is learned from the message that was quickest.
+  message(id, m, at = 0) {
     const p = this.players.get(id); if (!p || !Array.isArray(m)) return;
     p.seen = this.time; p.away = false;
     if (this.watch && this.phase === 'over') {
@@ -102,7 +103,8 @@ export class Game {
     if (m[0] === 's') {
       p.x = num(m[1], -ARENA, ARENA); p.y = num(m[2], -10, 60); p.z = num(m[3], -ARENA, ARENA); p.yaw = num(m[4], -1e4, 1e4); p.pitch = num(m[5], -1.6, 1.6);
       p.fl = num(m[6] | 0, 0, 1023); p.shots = num(m[7] | 0, 0, 1e9); p.held = num(m[8] | 0, 0, GUNS.length - 1);
-      p.wire = m.length > 11 ? [num(m[9], -ARENA, ARENA), num(m[10], -10, 60), num(m[11], -ARENA, ARENA)] : null;      // where the wire has bitten, for friends to see
+      p.wire = m.length > 13 ? [num(m[11], -ARENA, ARENA), num(m[12], -10, 60), num(m[13], -ARENA, ARENA)] : null;      // where the wire has bitten, for friends to see
+      if (at && m[9] > 0) { const o = num(m[9], 0, 1e13) - at; p.clock = p.clock === undefined || o > p.clock || o < p.clock - 30000 ? o : p.clock + (o - p.clock) * 0.004; p.was = at - Math.min(1000, p.clock - o); }
     } else if (m[0] === 'h') this.hit(p, m[1] | 0, m[2] ? 1 : 0, m[3] | 0, num(m[4] ?? 1, 1, 12) | 0);
     else if (m[0] === 'x') this.explode(p, num(m[1], -ARENA, ARENA), num(m[2], -5, 50), num(m[3], -ARENA, ARENA));
     else if (m[0] === 'g') this.gale(p, num(m[1], -1e4, 1e4), num(m[2], -1.6, 1.6));
@@ -509,7 +511,7 @@ export class Game {
     const b = this.box, msg = {
       t: 's', T: Math.round(now), g: this.run, w: this.wave, ph: this.phase, tm: r2(Math.max(0, this.timer)), q: this.queue.length,
       m: [this.open, this.boards.join(''), b.at, b.st, b.pid, b.gun, this.turret.on ? 1 : 0, this.turret.pid, Math.ceil(this.insta), Math.ceil(this.double), ...(RIDES.length ? [this.rides.map(r => [r.end, r2(r.t)])] : [])],
-      p: [...this.players.values()].map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), p.fl, Math.ceil(p.hp), p.pts, p.kills, p.shots, r2(p.down), r2(p.rev), r2(p.death), p.away ? 1 : 0, p.lives, p.held, p.perks, p.guns.map(g => g.g * 2 + g.up), p.heads, ...(p.wire ? [p.wire] : [])]),
+      p: [...this.players.values()].map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), p.fl, Math.ceil(p.hp), p.pts, p.kills, p.shots, r2(p.down), r2(p.rev), r2(p.death), p.away ? 1 : 0, p.lives, p.held, p.perks, p.guns.map(g => g.g * 2 + g.up), p.heads, p.was ? Math.max(0, Math.round(now - p.was)) : 0, ...(p.wire ? [p.wire] : [])]),
       e: this.enemies.map(e => [e.id, KINDS.indexOf(e.k), r2(e.x), r2(e.y), r2(e.z), r2(e.yaw), Math.ceil(e.hp / e.max * 100), e.st, ELEMENTS.indexOf(e.el)]),
       o: this.drops.map(o => [o.id, r2(o.x), r2(o.y), r2(o.z), o.k, Math.ceil(o.t)]), ev: this.events,
     };

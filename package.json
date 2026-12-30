@@ -8,8 +8,9 @@
     "build": "node tools/build.mjs",
     "media": "node tools/media.mjs",
     "dev": "node tools/build.mjs && node tools/media.mjs --local && wrangler dev",
-    "deploy": "node tools/build.mjs && node tools/media.mjs && wrangler deploy",
-    "test": "node --import ./test/define.mjs --test test/*.test.mjs"
+    "deploy": "node tools/build.mjs && node tools/deploy-check.mjs && node tools/media.mjs && wrangler deploy",
+    "test": "node --import ./test/define.mjs --test test/*.test.mjs",
+    "check": "npm test && node tools/build.mjs && node tools/smoke.mjs && node tools/layout-check.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
