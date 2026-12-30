@@ -196,3 +196,20 @@ test('nothing is sold through the wall of a room still shut', () => {
     const g = new Game(W.rng(3)), p = g.addPlayer(1, 'a', 0); g.open = open; p.pts = 1e5; Object.assign(p, { x: o.x, y: o.f, z: o.z }); g.use(p, kind, i, 1);
     assert.equal(p.pts < 1e5, W.zoneOpen(o.zone, open), kind + i + ' ' + open); if (open) assert.ok(p.pts < 1e5, 'not for sale at all: ' + kind + i); } });
 });
+
+test('the detailed sedan, pickup and both SUVs survive packing', async () => {
+  const { readWorld, unpack } = await import('../tools/bake/world.mjs');
+  const w = readWorld(new URL('../maps/zenith/world.bin', import.meta.url));
+  // The old placeholders had about 1k vertices per bay. Allow simplification
+  // of the new 17k-vertex cars without silently reverting to those boxes.
+  for (const [name, floor, bays] of [
+    ['s_street', 0, [[16, -23], [-16, -14.9]]],
+    ['s_lot', W.LOW, [[-13, 26], [28.4, 22]]],
+  ]) {
+    const mesh = unpack(w, name);
+    for (const [x, z] of bays) {
+      const corners = mesh.v.filter(({p:[a,b,c]}) => Math.abs(a-x)<3 && Math.abs(c-z)<1.5 && b>floor+.15 && b<floor+2.3);
+      assert.ok(corners.length > 5000, name + ' vehicle at ' + [x,z]);
+    }
+  }
+});
