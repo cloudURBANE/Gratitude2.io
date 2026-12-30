@@ -201,6 +201,25 @@ ${COMMON}
 vec3 lamp(vec3 k,float nv,vec3 sky){ if(vL!=13.) return k*1.5; vec3 q=vO*vec3(95.,95.,42.); float w=n3(vec3(q.xy*.5,q.z*.6-uT*5.))*1.8, a=abs(n3(q+vec3(w,uT*2.3,-uT*3.))-.5), b=abs(n3(q*1.9+vec3(-uT*3.1,w,uT*4.))-.5), f=.72+.28*sin(uT*31.)*sin(uT*17.3); float arc=smoothstep(.055,.0,a)*f+smoothstep(.04,.0,b)*.4, core=pow(nv,2.5); return k*(.012+.06*core+arc*1.7*(.15+core))+vec3(.75,.9,1.)*pow(arc,3.)*core*1.4+sky*.8+k*pow(1.-nv,3.)*.35; }
 #endif
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+#if defined(ZENITH)&&!defined(GUN)&&!defined(SKIN)
+// How much snow lies here. On the avenue's hill it is packed: cars have worn two pairs of tracks down to the asphalt, and at the foot it frays out instead of ending in a line
+float lies(float s){
+  bool walk=vL==27.; if((vL!=18.&&vL!=29.&&!walk)||vW.x<(walk?21.9:26.)||vW.x>43.||vW.z<-8.||vW.z>17.) return s;
+  float n=texture(uAlb,vec3(vW.xz*.061,7.)).g-.36, n2=texture(uAlb,vec3(vW.xz*.23,2.)).g-.4, x=vW.x+n*1.6+sin(vW.z*.16)*.5, d=min(min(abs(x-29.9),abs(x-31.6)),min(abs(x-36.6),abs(x-38.3)));
+  return s*clamp(1.-(walk?0.:1.05)*smoothstep(.62,.18,d+n2*.9)-smoothstep(9.5,14.6,vW.z+n*9.+n2*3.)*1.2-smoothstep(-3.5,-7.,vW.z+n*6.)*1.2,0.,1.); }
+#endif
+#if defined(ZENITH)&&!defined(GUN)&&!defined(SKIN)
+// What stands in the street or the lot, cars above all: road salt from the sills up, spray behind the wheels, a dry film on the glass where no wiper reaches
+void salted(inout vec4 t,inout vec3 m,inout vec3 tint,vec3 N){
+  float h=vW.y-(vW.y<-1.5?-4.:0.); if(h>2.1||(abs(vW.x)<22.6&&abs(vW.z)<9.)) return;
+#ifdef LOW
+  float film=smoothstep(1.05,.2,h)*(vL==9.?.35:.72), s2=.35;      // old phones: the same dirt by height alone
+#else
+  vec3 w=abs(N)/(abs(N.x)+abs(N.y)+abs(N.z)); float s1=texture(uAlb,vec3(vW.zy*.8,7.)).g*w.x+texture(uAlb,vec3(vW.xz*.8,7.)).g*w.y+texture(uAlb,vec3(vW.xy*.8,7.)).g*w.z, s2=texture(uAlb,vec3(vW.zy*2.9,18.)).g*w.x+texture(uAlb,vec3(vW.xz*2.9,18.)).g*w.y+texture(uAlb,vec3(vW.xy*2.9,18.)).g*w.z, run=texture(uAlb,vec3((vW.x+vW.z)*1.1,vW.y*.07,7.)).g;
+  float film=clamp(smoothstep(1.12,.30,h+(s1-.36)*1.5+(run-.36)*.9)*.80+smoothstep(.34,.62,s1*.7+run*.5)*.10+smoothstep(.42,.6,s2)*smoothstep(1.3,.4,h)*.20,0.,.88); if(vL==9.) film*=.45;
+#endif
+  t.rgb=mix(t.rgb*tint,vec3(.45,.435,.41)*(.60+s2*1.05),film); tint=vec3(1.); m.z=mix(m.z,.86,min(1.,film*1.5)); }
+#endif
 void main(){
   
 #ifdef GUN
@@ -256,7 +275,9 @@ void main(){
 #if defined(SCHOOL)&&!defined(SKIN)&&!defined(GUN)
   if(flag<.5){ float up=smoothstep(.12,.7,N.y); 
 #ifdef ZENITH
+    if(vL==29.&&N.y>.9&&vW.x>27.&&vW.x<42.&&vW.z>-7.5&&vW.z<15.&&vW.y<.05&&lies(1.)>.42) discard;      // the avenue's yellow line shows only where its snow is worn away
     vec3 s1=texture(uAlb,vec3(abs(N.y)>.6?vW.xz*.17:vec2(vW.x+vW.z*.93,vW.y)*.17,7.)).rgb; if(vL<30.5) t.rgb*=.8+s1.g*.55;
+    if(vL==22.||vL==9.||vL==11.) salted(t,m,tint,N);
 #ifndef LOW
     bool open=abs(vW.x)>22.6||abs(vW.z)>9.; float g0=vW.y<-2.5?-4.:0.;
     // Road paint: ground away by tyres and plows, first where the stones stand up
@@ -264,8 +285,12 @@ void main(){
       float st=texture(uAlb,vec3(vW.xz*.2,18.)).g, old=texture(uAlb,vec3(vW.xz*.07+.3,7.)).g, old2=texture(uAlb,vec3(vW.xz*.31,4.)).g, w=(old-.37)*2.2+(old2-.5)*1.1+(st-.3)*1.7;
       if(w>.27) discard; t.rgb*=mix(vec3(.80,.79,.77),vec3(.40,.385,.37),smoothstep(-.35,.27,w)); m.z=.62; m.xy=mix(m.xy,texture(uNrm,vec3(vW.xz*.2,18.)).xy,.8); }
     // Siding: what a winter of road salt and rain runs down it. Streaks from the seams, a grey hem near the ground
-    if(vL==12.&&abs(N.y)<.3&&open){ float a=vW.x+vW.z, r1=texture(uAlb,vec3(a*.83,vW.y*.035,7.)).g, r2=texture(uAlb,vec3(a*.19,vW.y*.021+.4,2.)).g, run=smoothstep(.40,.62,r1*.7+r2*.45), hem=smoothstep(1.5,.0,vW.y+(s1.g-.36)*2.4);
+    if(vL==12.&&abs(N.y)<.3&&(abs(vW.x)>21.8||abs(vW.z)>8.3)){ float a=vW.x+vW.z, r1=texture(uAlb,vec3(a*.83,vW.y*.035,7.)).g, r2=texture(uAlb,vec3(a*.19,vW.y*.021+.4,2.)).g, run=smoothstep(.40,.62,r1*.7+r2*.45), hem=smoothstep(1.5,.0,vW.y+(s1.g-.36)*2.4);
       t.rgb*=mix(vec3(1.),vec3(.66,.63,.57),run*.75)*mix(vec3(1.),vec3(.52,.48,.42),hem*.8); m.z=min(1.,m.z+.12*run+.2*hem); }
+    // Concrete and painted walls out of doors: water runs from every ledge, and the plow throws slush at the foot, which dries white
+    if((vL==2.||vL==29.)&&abs(N.y)<.3&&open&&vW.z<-9.){ float a=vW.x+vW.z, h=vW.y-g0, r1=texture(uAlb,vec3(a*.47,vW.y*.027,7.)).g, r2=texture(uAlb,vec3(a*.13+.6,vW.y*.017,2.)).g, r3=texture(uAlb,vec3(a*1.7,vW.y*.06+.2,4.)).g, big=texture(uAlb,vec3(vec2(a,vW.y)*.043,7.)).g;
+      float run=smoothstep(.39,.60,r1*.72+r2*.42)*(.55+.45*smoothstep(.0,5.,h)), n=(big-.36)*2.6+(r3-.5)*.5, foot=smoothstep(1.25,.05,h+n), salt=smoothstep(.16,.02,abs(h+n*.55-.62))*.55+smoothstep(.55,.85,r3+foot*.2)*foot*.35;
+      t.rgb*=(.80+big*.62)*mix(vec3(1.),vec3(.50,.49,.46),run*.62)*mix(vec3(1.),vec3(.50,.47,.43),foot*.75); t.rgb+=vec3(.15,.15,.145)*salt/max(vec3(.5),tint); m.z=clamp(m.z+.1*foot-.16*run,.3,1.); }
 #endif
     // The chips are ground flush and sealed under the same wax.
     if(vL==30.){
@@ -313,7 +338,13 @@ void main(){
 #endif
  t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.45*f; m.xy+=(texture(uNrm,q).xy-.5)*.7*f; }      // a second, finer grain close up
 #endif
-    float ds=vL==19.?1.:smoothstep(.34,.6,vS*up*1.05+(vS>.02?(t.g-.42)*.35+(s1.g-.37)*1.3:0.)); if(ds>0.){ vec3 q=vec3(vW.xz*.23+vW.y*.11,19.); vec3 sn=texture(uAlb,q).rgb; float big=texture(uAlb,vec3(vW.xz*.043,19.)).g; t.rgb=mix(t.rgb*tint,sn*vec3(.86,.9,.95)*(.7+big*.36),ds); tint=vec3(1.);
+    
+#ifdef ZENITH
+    float snow=lies(vS);
+#else
+    float snow=vS;
+#endif
+    float ds=vL==19.?1.:smoothstep(.34,.6,snow*up*1.05+(snow>.02?(t.g-.42)*.35+(s1.g-.37)*1.3:0.)); if(ds>0.){ vec3 q=vec3(vW.xz*.23+vW.y*.11,19.); vec3 sn=texture(uAlb,q).rgb; float big=texture(uAlb,vec3(vW.xz*.043,19.)).g; t.rgb=mix(t.rgb*tint,sn*vec3(.86,.9,.95)*(.7+big*.36),ds); tint=vec3(1.);
 #ifdef ZENITH
       float hh=vW.y+(vW.y<-2.5?4.:0.); bool heap=vL==19.&&hh<1.3&&(vW.z<-10.5&&vW.z>-27.||vW.z>30.&&hh>.028);
 #else
@@ -331,7 +362,11 @@ void main(){
 #endif
 #endif
     } }      // snow lies on what faces up, in the low places first
-  else if(flag<1.5){ t=vec4(vec3(.62+t.g*.3),0.); m.z=.07+t.g*.1; m.xy=mix(vec2(.5),m.xy,.4); }      // ice, and window glass with the dark behind it
+  else if(flag<1.5){ t=vec4(vec3(.62+t.g*.3),0.); m.z=.07+t.g*.1; m.xy=mix(vec2(.5),m.xy,.4);      // ice, and window glass with the dark behind it
+#ifdef ZENITH
+    if(vL==11.) salted(t,m,tint,N);
+#endif
+  }
 #elif !defined(SKIN)&&!defined(GUN)&&!defined(GROUND)
   if(flag<2.5){ float up=smoothstep(.45,.9,N.y), h=max(vW.y,0.);
 #ifdef LOW
@@ -362,6 +397,7 @@ void main(){
 #if defined(SCHOOL)&&!defined(SKIN)&&!defined(GUN)&&!defined(LOW)
   if(flag<.5&&(vL==7.||vL==18.)&&N.y>.9){ float g1=texture(uAlb,vec3(vW.xz*.057+vW.y*.13,19.)).g, g2=texture(uAlb,vec3(vW.xz*.021+.4,7.)).g, g3=texture(uAlb,vec3(vW.xz*.31,2.)).g; float low=(g1-.6)*1.3+(g2-.37)*2.4+(g3-.4)*.22+(.4-t.g)*.16+.5, dry=1.-smoothstep(.05,.3,vS);
 #ifdef ZENITH
+    dry=1.-smoothstep(.05,.3,lies(vS));
     // Water stands along the kerbs, and round every puddle the asphalt is damp: darker, and duller the further out
     if(vL==18.&&vW.y>-.2&&vW.y<.05){ float d=min(abs(vW.z+12.45),abs(vW.z+24.95)); low+=.30*smoothstep(1.3,.05,d+(g1-.6)*1.1); }
     float damp=smoothstep(.36,.80,low)*dry; t.rgb*=1.-.30*damp; rough=mix(rough,.42,damp*.7); wet=smoothstep(.74,.84,low)*dry; t.rgb*=1.-.22*wet;
@@ -524,6 +560,17 @@ void main(){
   ins=mix(ins,.97,smoothstep(1.5,2.3,uExp)); Fe=mix(F0,Fe,.45);      // eyes opened wide means we are indoors: no sky to mirror
 #endif
   vec3 env=mix(skyC(R,rough*8.),room,ins)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
+#if defined(ZENITH)&&!defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+  // A car mirrors the street it stands in: the ray is followed to the housefronts on both sides, dark walls with some windows lit, and only above them the sky
+  if(flag==1.&&vL==11.&&(abs(wp.x)>22.6||abs(wp.z)>9.)&&wp.y<2.4){
+    vec3 Rs=reflect(-Vw,normalize(mix(Nw,nw,.12)));      // lacquer and glass are smooth, whatever dust lies on them
+    float str=step(wp.z,-9.), wall=Rs.z>0.?(str>.5?-8.5:32.6):(str>.5?-30.4:8.5), far=(wall-wp.z)/(abs(Rs.z)<.02?(Rs.z<0.?-.02:.02):Rs.z); vec3 hit=wp+Rs*far; float up=hit.y-(wp.y<-1.5?-4.:0.), tower=step(abs(hit.x),22.)*step(abs(wall),9.), hall=step(-13.,hit.x)*step(hit.x,23.4)*step(wall,-20.);
+    float town=str*(1.-tower)*step(25.,abs(hit.x)), tall=tower*36.+hall*6.9+town*mix(9.,15.,hash(vec2(floor(hit.x/17.),3.))), soft=.3+rough*far*.35, on=smoothstep(soft,-soft,up-tall)*step(0.,up);
+    vec2 cell=vec2(hit.x/3.1,up/2.8), id=floor(cell), f=abs(fract(cell)-.5); float w=.03+rough*.4, win=smoothstep(.30+w,.30-w,f.x)*smoothstep(.27+w,.27-w,f.y)*(1.-hall)*step(1.,id.y)*smoothstep(1.,.35,max(fwidth(cell.x),fwidth(cell.y)))*smoothstep(.2,.55,abs(Rs.z)), lit=step(.72,hash(id+wall)), low=exp(-max(0.,up-1.)*.16);
+    vec3 face=mix(mix(vec3(.045,.032,.026),vec3(.14,.155,.18),tower),vec3(.035,.045,.047),hall)*(.25+1.1*low)+str*tower*vec3(.50,.47,.40)*smoothstep(3.4,1.6,abs(hit.x))*smoothstep(3.6,2.8,up);
+    face=mix(face,mix(vec3(.012,.018,.03),vec3(.72,.50,.25),lit),win); env=mix(env,face,on*.94);
+    if(Rs.y<0.&&up<0.) env=vec3(.05,.047,.043)*(.4+min(1.2,lum*3.)); env*=.55+.45*ao; }
+#endif
   vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.)*(1.-rough*.45)+F0*pt*.6;
 #if !defined(LOW)&&!defined(GUN)&&!defined(SKIN)
   vec3 Hb=normalize(Vw+normalize(D+vec3(0.,.001,0.))); float hb=max(dot(nw,Hb),0.), db=hb*hb*(a2q-1.)+1.; 

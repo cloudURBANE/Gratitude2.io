@@ -72,17 +72,17 @@ def bank(x0,y0,x1,y1,z,w=1.0,h=.42,dirt=.25):
     for i in range(N):
         for k in range(K): o = i*(K+1)+k; F.append((o,o+1,o+K+2,o+K+1) if n.dot(Vector((-d.y,d.x))) < 0 else (o,o+K+1,o+K+2,o+1))
     me = bpy.data.meshes.new('bank'); me.from_pydata(V,[],F); me.update(); paint(.93,.95,.98); add(me,'snow',Matrix(),1,True)
-    for _ in range(int(L*2.2)):      # lumps that rolled off the blade
-        k = r.choice((-1,1)); q = a+d*r.uniform(.2,L-.2)+n*(k*w*r.uniform(.44,.86)); c = r.uniform(.03,.10)*(1.5 if r.random() < .12 else 1); bm = bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1,radius=c); o = Vector((r.random()*50,0,0))
-        for v in bm.verts: v.co *= 1+.55*noise.noise(v.co*14+o); v.co.z *= .72
-        add(frombm(bm),'snow',Matrix.Translation((q.x,q.y,z+c*.35)) @ Matrix.Rotation(r.random()*6.28,4,'Z'),1,False)
+    for _ in range(int(L*1.7)):      # lumps that rolled off the blade
+        k = r.choice((-1,1)); q = a+d*r.uniform(.2,L-.2)+n*(k*w*r.uniform(.44,.86)); c = r.uniform(.03,.10)*(1.5 if r.random() < .12 else 1); bm = bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=2,radius=c); o = Vector((r.random()*50,0,0))
+        for v in bm.verts: v.co *= 1+.6*noise.noise(v.co*(.9/c)+o)+.3*noise.noise(v.co*(2.6/c)+o); v.co.z *= .62
+        add(frombm(bm),'snow',Matrix.Translation((q.x,q.y,z+c*.35)) @ Matrix.Rotation(r.random()*6.28,4,'Z'),1,True)
     paint()
 
 def kerb(x0,x1,y,side,z=0):
     """A granite kerb along the street, in stones, a little uneven, rubbed by plows. side: +1 the walk lies to the north."""
     r = random.Random(int(x0*31+y*17)); x = x0
     while x < x1-.1:
-        L = min(r.uniform(1.5,2.4),x1-x); g = r.uniform(.84,1.02); paint(g*.90,g*.95,g*1.02); box((x+L/2,y+side*.09+r.uniform(-.006,.006),z-.02+r.uniform(-.004,.004)),(L-.014,.18,.13),'concrete',r.uniform(-.0016,.0016),bev=.018,snow=.35); x += L
+        L = min(r.uniform(1.5,2.4),x1-x); g = r.uniform(.84,1.02); paint(g*.90,g*.95,g*1.02); box((x+L/2,y+side*.09+r.uniform(-.006,.006),z-.036+r.uniform(-.003,.003)),(L-.012,.18,.13),'concrete',r.uniform(-.0016,.0016),bev=.018,snow=.35); x += L
     paint()
 
 def jersey(x,y,z,rz=0,L=3.):
