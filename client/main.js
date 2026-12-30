@@ -52,12 +52,15 @@ function outfit() {
 function report(a) { told = true; text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); if (__ZENITH__) {
     const w=latest.watch, won=w?.stage===11;
     $('over').querySelector('.school').textContent=won?'Watch completed':'Zenith City';
+    $('grades').style.display = won ? 'none' : '';
     if(won) {
       text('overWave','Survived');
       text('overBest', 'Round '+a+' · '+Math.floor(w.elapsed/60)+':'+String(w.elapsed%60).padStart(2,'0'));
     }
   }
-  const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]); }
+  const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]);
+  if (__ZENITH__ && latest.watch?.stage===11) $('remark').textContent='The ship made the dock. Your watch is over.';
+}
 function onSnap(m) {
   if (!net) return; const o = net.solo ? 0 : m.T - performance.now(); clockOff = clockOff === null || o > clockOff ? o : clockOff + (o - clockOff) * 0.02;
   if ((latest?.ph === 'over' && m.ph !== 'over') || (m.w < 1 && wave > 0)) { outfit(); spawnMe(); }      // a new match: back in the bunker, whose gate has just shut, with a full pistol

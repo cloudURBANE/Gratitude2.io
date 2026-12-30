@@ -28,10 +28,15 @@ export function watchScene(scene) {
     scene.add(m); batches.push([m,y]); pos=[]; colors=[]; return m;
   }
   const brass=0xb48646, iron=0x535859, wood=0x694934;
-  box(-6.72,1.29,2.98,.012,.11,.157,0xf4deaf,-.37);
-  for(let i=0;i<4;i++) box(-6.70,1.31,2.94+i*.026,.006,.043,.009,0x452918);
-  box(-6.70,1.306,2.954,.006,.006,.028,0x452918);
-  box(-6.70,1.319,2.944,.006,.021,.005,0x452918);
+  const slip=document.createElement('canvas'); slip.width=192; slip.height=118;
+  const pen=slip.getContext('2d');
+  pen.fillStyle='#e9d7b0'; pen.beginPath(); pen.moveTo(0,0); pen.lineTo(192,0);
+  for(let x=192;x>=0;x-=4) pen.lineTo(x,112+Math.sin(x*1.7)*4);
+  pen.fill(); pen.fillStyle='#3a2b20'; pen.textAlign='center';
+  pen.font='bold 19px monospace'; pen.fillText('NIGHT WATCH',96,25);
+  pen.font='bold 72px monospace'; pen.fillText('1411',96,92);
+  const paper=new T.Mesh(new T.PlaneGeometry(.185,.114),new T.MeshBasicMaterial({map:new T.CanvasTexture(slip),alphaTest:.5}));
+  paper.position.set(-6.69,1.29,2.98); paper.rotation.set(-.05,Math.PI/2,.1); scene.add(paper);
   for(const y of [0,36.2]){
     box(3,y+2.12,1.01,.78,.28,.08,0x262f30);
     for(let i=0;i<5;i++) box(2.8+i*.085,y+2.04+i*.034,.96,.09,.033,.02,0xe6e4b4);
@@ -103,8 +108,8 @@ export function watchScene(scene) {
   lights[10].position.y=40.04;
   const shaft=new T.Mesh(new T.CylinderGeometry(.52,.12,8,12,1,true),new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{k:{value:0}},
-    vertexShader:'varying float h; void main(){h=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform float k;varying float h;void main(){gl_FragColor=vec4(1.,.67,.28,k*pow(1.-h,3.));}'
+    vertexShader:'varying float h,v; void main(){h=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);v=abs(dot(normalMatrix*normal,normalize(p.xyz)));gl_Position=projectionMatrix*p;}',
+    fragmentShader:'uniform float k;varying float h,v;void main(){gl_FragColor=vec4(1.,.67,.28,k*v*v*pow(1.-h,3.));}'
   }));
   shaft.position.set(10.6,44.01,4.6); scene.add(shaft);
   const exits=[[-20.6,2.6,.75],[20.6,2.6,.75],[20.6,38.4,1],[1,-1.6,3]].map(p=>glow(...p,0xff1608,3));
@@ -121,10 +126,11 @@ export function watchScene(scene) {
   return (eye,t)=>{
     const dt=Math.max(0,t-last); if(t<last) next=0; last=t;
     const w=me.watch,s=w?.stage??0;
+    paper.visible=Math.abs(eye.y-1.5)<2 && eye.distanceTo(paper.position)<14;
     for(const [m,y] of batches) m.visible=y===null||Math.abs(eye.y-y-1.6)<2.2;
     span.position.y=s>=8?37:s===7?w.hold*37/60:0;
     intensity=s===7?(w.lit?1:Math.max(.26,intensity-dt*.22)):.4;
-    shaft.visible=s===7; shaft.material.uniforms.k.value=intensity*.65;
+    shaft.visible=s===7; shaft.material.uniforms.k.value=intensity*.4;
     for(const m of exits){
       m.visible=s===3 && eye.distanceTo(m.position)<24;
       m.material.opacity=.55+.45*Math.sin(t*8);
