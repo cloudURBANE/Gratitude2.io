@@ -1,3 +1,4 @@
+import { prompt as watchPrompt, status } from './watch.js';
 // All screen furniture. DOM is only touched when a value changes.
 import { wire as line } from './wire.js';
 import { me, gun, held, has, store, armed } from './state.js';
@@ -46,7 +47,7 @@ function drawMap(view) {
 
 export function frame(dt, view, aim, inp, latest, roster) {
   const h = held(), g = h.def; text('ammo', h.ammo.mag === Infinity ? '\u221e' : String(h.ammo.mag)); text('mag', h.ammo.mag === Infinity ? '' : ' / ' + h.ammo.res); text('gunname', h.special || nameOf(h.g, h.up)); tog('ammoBox', 'low', h.ammo.mag <= magOf(h.g, h.up) * 0.25); tog('ammoBox', 'forged', !!h.up);
-  const steel = armed(h), full = magOf(h.g, h.up), other = h.special ? '' : steel ? nameOf(h.g, h.up) : gun.slots.length > 1 ? nameOf(gun.slots[1 - gun.at], gun.up[gun.slots[1 - gun.at]]) : 'Katana'; if (steel) text('gunname', 'Katana'); tog('ammoBox', 'steel', steel); sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other); tog('ammoBox', 'solo', !other);
+  const steel = armed(h), full = magOf(h.g, h.up), other = h.special ? '' : steel ? nameOf(h.g, h.up) : gun.slots.length > 1 ? nameOf(gun.slots[1 - gun.at], gun.up[gun.slots[1 - gun.at]]) : 'Katana'; if (steel) text('gunname', 'Katana'); tog('ammoBox', 'steel', steel); sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (me.watch?.stage===10 ? .8 : 1) * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other); tog('ammoBox', 'solo', !other);
   const life = me.down ? 0 : clamp(me.hp / me.maxHp, 0, 1); sty('hpfill', 'transform', `scaleX(${life.toFixed(2)})`); tog('hp', 'low', life < 0.4);
   text('pts', String(me.pts)); sty('hurt', 'opacity', me.down ? '0.9' : clamp((0.72 - me.hp / me.maxHp) * 1.35, 0, 0.92).toFixed(2));
   const spread = 4 + (g.hip * 260 | 0) + gun.bloom * 14 + (me.air ? 8 : 0) + Math.min(6, me.speed), hide = gun.ads > 0.5 || me.sprint || me.down || gun.reload > 0 || gun.blade > 0.1; sty('cross', '--g', spread.toFixed(0) + 'px'); sty('cross', 'opacity', hide ? '0' : '0.9'); tog('cross', 'hot', !!aim.hot); if (__WIRE__) tog('cross', 'wire', line.can && !hide);
@@ -71,7 +72,7 @@ function board(view, latest, roster) {
     for (const r of [...rows].sort((a, b) => b[4] - a[4])) { const d = document.createElement('div'); for (const v of [r[1], r[4], r[7], r[3]]) { const s = document.createElement('span'); s.textContent = v; d.append(s); } d.firstChild.style.color = css(NINJA[r[2]]); end.append(d); }
   }
   const boss = [...view.enemies.values()].find(e => isHuge(e.k)); tog('boss', 'on', !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', boss.k === 'frost' ? 'Elder Ice Dragon' : `Mega Dragon, ${ELEMENTS[Math.max(0, boss.el)]}`); }
-  text('left', latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
+  text('left', __ZENITH__ && latest.watch && (latest.watch.stage > 0 || latest.w < 2) ? status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
   const m = latest.m, death = Math.ceil(me.death); powerIcons([0, m[8], m[9], 0, death]); crowd = !!boss || m[8] > 0 || m[9] > 0 || death > 0; tog('hud', 'crowd', crowd);
 }
 
@@ -88,6 +89,11 @@ export function usable(view, latest, solo) {
   if (RIDES.length) r = offer(near, me.open) || r;
   if (m[6] && !m[7] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: 'Man the turret', msg: ['u', 'turret'] };
   if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Truck turret' : 'Tower turret', note: 'Unlocks at round 10' };
+  if (__ZENITH__ && me.watch) {
+    if (r?.msg?.[1] === 'ride' && !r.msg[2] && me.watch.stage===3) r={label:'Lockdown',note:'Use the stairs'};
+    if (r?.msg?.[1] === 'door' && r.msg[2]===6 && me.watch.stage===10) r={label:'Sealed'};
+    return watchPrompt(me,me.watch,{end:m[10][0][0],t:m[10][0][1]}) || r;
+  }
   return r;
 }
 export function prompt(u) { tog('use', 'on', !!u); if (!u) return; text('useText', u.label); text('useNote', u.note || ''); text('useCost', u.cost ? String(u.cost) : ''); tog('use', 'poor', !!u.cost && me.pts < u.cost); }

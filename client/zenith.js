@@ -1,3 +1,4 @@
+import { watchScene } from './watch-scene.js';
 // What moves and shines in Zenith City beside the rules: glass, the glow round lamps in the frozen air, a little drifting snow, steam from the grates, the elevator and the swing stage.
 import * as THREE from 'three';
 import { A, U, COMMON, LOW } from './gfx.js';
@@ -23,12 +24,12 @@ function snow(n = 700) {
 }
 export class Scenery extends Rooms {
   constructor(view) {
-    super(view); this.halos = this.on(halos()); this.snow = this.on(snow()); if (A.meta.fires?.length) this.fires = this.on(fires());
+    super(view); this.watch = watchScene(view.scene); this.halos = this.on(halos()); this.snow = this.on(snow()); if (A.meta.fires?.length) this.fires = this.on(fires());
     const p = view.stat.s_panes; if (p) { p.material = glass(); p.renderOrder = 3; this.pieces = this.pieces.filter(q => q.m !== p); }
     this.rides = [view.stat.s_car, view.stat.s_stage].map(m => { if (m) { m.matrixAutoUpdate = true; this.pieces = this.pieces.filter(q => q.m !== m); } return m; });
   }
   frame() {
-    super.frame(); const e = this.v.cam.position, y = e.y - 1.6; this.rides.forEach((m, i) => { if (!m) return; const q = RIDES[i], s = rides.S[i], h = rideY(i, s.end, s.t); m.position.set(q.x, h, q.z); m.visible = Math.abs(h - y) < (q.closed ? 6 : 60) && Math.hypot(e.x - q.x, e.z - q.z) < 60; });
+    super.frame(); this.watch(this.v.cam.position,U.uT.value); const e = this.v.cam.position, y = e.y - 1.6; this.rides.forEach((m, i) => { if (!m) return; const q = RIDES[i], s = rides.S[i], h = rideY(i, s.end, s.t); m.position.set(q.x, h, q.z); m.visible = Math.abs(h - y) < (q.closed ? 6 : 60) && Math.hypot(e.x - q.x, e.z - q.z) < 60; });
     this.snow.geometry.setDrawRange(0, LOW ? 220 : 700); this.zone = zoneOf(e.x, e.z, y); this.snow.visible = this.zone !== 5 && this.zone !== 6;
   }
 }

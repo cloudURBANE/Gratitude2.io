@@ -21,7 +21,7 @@ export function movePlayer(dt, inp, view) {
   const push = inp.soft ? inp.sprint : inp.keySprint, wind = has(2);
   me.sprint = push && iy > 0.4 && !inp.held.aim && !inp.held.fire && gun.reload <= 0 && !me.down && gun.next < 0.02 && !aim.auto && gun.blade <= 0;
   me.run = clamp(me.run + (me.sprint ? dt / (wind ? 0.2 : 0.4) : -dt / 0.2), 0, 1);      // a run is built up and eased out of, never switched on
-  let top = lerp(4.7, 7, me.run * me.run * (3 - 2 * me.run)) * (wind ? 1.13 : 1) * h.def.move; if (iy < -0.2) top *= 0.85; if (ads) top *= h.def.scope ? 0.45 : 0.62; if (me.slow) top *= 0.55;
+  let top = lerp(4.7, 7, me.run * me.run * (3 - 2 * me.run)) * (wind ? 1.13 : 1) * h.def.move * (me.watch?.stage===10 ? 1.12 : 1); if (iy < -0.2) top *= 0.85; if (ads) top *= h.def.scope ? 0.45 : 0.62; if (me.slow) top *= 0.55;
   const s = Math.sin(me.yaw), c = Math.cos(me.yaw), wx = (ix * c - iy * s) * top, wz = (-ix * s - iy * c) * top;
   const line = __WIRE__ && pull(dt, inp, dirFrom(me.pitch + rec.p, me.yaw + rec.y), gun.blade > 0.3);
   {                                                            // weight: quick to start, a beat to stop
@@ -80,7 +80,7 @@ export function assist(dt, turn, inp, view) {
 /* ---------- shooting ---------- */
 export function weapons(dt, inp, view, net, on) {
   snd.prep(); if (__ZENITH__) snd.air('zenith', outside(me.x, me.z, me.y) ? 0 : me.y < -4.6 ? 2 : 1); else snd.inside(__SCHOOL__ ? !outside(me.x, me.z, me.y) : zoneOf(me.x, me.z) === 0); const h = held(), g = h.def, A = h.ammo, can = !me.down && gun.swap <= 0 && gun.blade <= 0.12; gun.next -= dt; gun.bolt += dt; gun.snap -= dt; gun.blade -= dt; gun.bloom = Math.max(0, gun.bloom - dt * 3);
-  const quick = has(1) ? 0.5 : 1, reloadT = g.reload * quick;
+  const quick = has(1) ? 0.5 : 1, reloadT = g.reload * quick * (me.watch?.stage===10 ? .8 : 1);
   if (h.special !== gun.special) { gun.special = h.special; gun.reload = 0; gun.swap = 0.3; gun.want = -1; gun.next = 0.25; inp.held.aim = false; }
   if (gun.slots.length > 1) gun.knife = false; const steel = armed(h); let out = false;
   const swapTo = i => { if (i === KNIFE ? steel || gun.slots.length > 1 : (i === gun.at && !steel) || (!gun.slots[i] && gun.slots[i] !== 0)) return; if (h.special) return; out = true; gun.want = i; gun.swap = 0.42; gun.reload = 0; inp.held.aim = false; snd.play('click'); };

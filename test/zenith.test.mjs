@@ -81,3 +81,108 @@ test('Gateway cladding packs with finite bounds and leaves the swing stage and a
     assert.ok(!openings.some(o => o.intersectsTriangle(t)), 'cladding across an opening at ' + t.a.toArray());
   }
 });
+
+test('the Duluth backdrop has valid surfaces and the bridge sits across the harbor', async () => {
+  const { downtown } = await import('../tools/zenith/duluth.mjs');
+  const w = {};
+  downtown(w);
+  for (const mesh of [w.city, w.far]) {
+    assert.ok(mesh.tris > 0);
+    assert.ok(mesh.v.every(v => [...v.p, ...v.n, ...v.uv].every(Number.isFinite)));
+    assert.ok(mesh.t.every(i => i >= 0 && i < mesh.v.length));
+  }
+  for (const x of [474, 598]) assert.ok(w.far.v.some(v => Math.abs(v.p[0] - x) < 7 && v.p[1] > 59 && Math.abs(v.p[2] - 867) < 2));
+});
+
+test('packed city characters keep their animation rigs and distant meshes', async () => {
+  const { readWorld } = await import('../tools/bake/world.mjs');
+  const { meta } = readWorld(new URL('../maps/zenith/world.bin', import.meta.url));
+  for (const name of ['teacher', 'teacher2', 'principal', 'sub', 'ninja']) {
+    const h = meta.mesh[name];
+    assert.ok(h.B && h.W && h.i > 0);
+    assert.ok([...h.c, h.r, h.s, h.us].every(Number.isFinite));
+    assert.equal(meta.rigs[name].length, name === 'ninja' ? 15 : 24);
+    if (name !== 'ninja') assert.ok(h.f > 0 && h.f < h.i);
+  }
+});
+
+import { stations, stationAt } from '../shared/watch.js';
+function watchParty() {
+  const g=new Game(W.rng(52)), a=g.addPlayer(1,'A',0), b=g.addPlayer(2,'B',1);
+  g.wave=3; g.timer=1000;
+  const at=(p,i)=>{
+    const [x,y,z]=stations[i];
+    Object.assign(p,{x,y,z});
+    W.pushOut(p,g.mask);
+    assert.equal(stationAt(p,g.watch),i);
+    g.message(p.id,['u','watch',i]);
+  };
+  const run=n=>{
+    for(let i=0;i<Math.round(n/TICK);i++){
+      for(const p of [a,b]) Object.assign(p,{safe:5,seen:g.time});
+      g.step(TICK);
+    }
+  };
+  return {g,a,b,at,run};
+}
+test('Last Watch checks proximity, connects split players and awards one ammo drop on a nuke',()=>{
+  const {g,a,b,at,run}=watchParty();
+  g.message(1,['u','watch',0]); assert.equal(g.watch.stage,0);
+  at(a,0); at(a,7); at(a,1);
+  g.open |= 0x13f;
+  at(b,2); at(b,3);
+  assert.equal(g.watch.stage,3);
+  at(a,8); assert.equal(a.y,0);
+  Object.assign(a,{x:-1.5,z:2.75}); g.message(1,['u','ride',0]); assert.equal(g.rides[0].t,0);
+  run(3.9); assert.ok(g.enemies.some(e=>e.k==='bot'));
+  assert.ok(!g.queue.includes('bot'));
+  g.drop(a.x,a.z,'nuke',false,.5); run(TICK);
+  assert.equal(g.watch.stage,4);
+  assert.equal(g.drops.filter(d=>G.guns.POWER[d.k].id==='ammo').length,1);
+});
+test('Last Watch shares a single clock, preserves time off the beacon and requires an outward crossing',()=>{
+  const {g,a,b,at,run}=watchParty();
+  g.open=ALL; g.watch.stage=4;
+  at(a,4); at(b,5); run(6); assert.equal(g.watch.stage,6);
+  run(.4); assert.equal(g.watch.stage,7); assert.ok(g.queue.length>=50);
+  for(const p of [a,b]) Object.assign(p,{x:10.6,y:39.2,z:4.6});
+  run(10); assert.ok(Math.abs(g.watch.hold-10)<.01);
+  a.x=b.x=15; run(4); assert.ok(Math.abs(g.watch.hold-10)<.01);
+  b.x=11; run(50.2); assert.equal(g.watch.stage,8);
+  run(8); at(a,9); assert.ok(g.rides[0].t); run(7); assert.equal(a.y,-4);
+  Object.assign(b,{x:12,y:-4,z:9});
+  run(.5); assert.equal(g.watch.stage,9);
+  a.z=9; run(.15); assert.equal(g.snapshot(0).watch.stage,11); assert.equal(g.phase,'over');
+});
+for(const manual of [false,true]) test('Overwatch via '+(manual?'shutter':'timeout')+' lasts until match reset',()=>{
+  const {g,a,at,run}=watchParty();
+  g.open=ALL; Object.assign(g.watch,{stage:9,timer:1});
+  if(manual) at(a,6); else run(1.2);
+  assert.equal(g.watch.stage,10); assert.equal(g.open>>6&1,0);
+  assert.equal(g.events.filter(v=>v[0]==='G' && v[2]===0).length,1);
+  const h=new Game(); assert.ok(h.restore(g.save())); assert.equal(h.watch.stage,10);
+  h.reset(5); assert.equal(h.watch.stage,0);
+});
+
+test('The tower stays dormant until the valves open and ordinary kills also finish lockdown',()=>{
+  const {g,a}=watchParty();
+  g.wave=4; g.startWave();
+  assert.ok(!g.queue.includes('bot'));
+  g.watch.stage=3;
+  const bot=g.spawn('bot',{x:2,y:0,z:0});
+  g.kill(bot,a,0,0);
+  assert.equal(g.watch.stage,4);
+  assert.equal(g.drops.length,1);
+  assert.equal(g.drops[0].k,0);
+  g.wave=14; g.startWave();
+  assert.ok(g.queue.every(k=>k==='bot'));
+});
+test('A downed or absent teammate cannot keep the light on',()=>{
+  const {g,a,b,run}=watchParty();
+  g.open=ALL; Object.assign(g.watch,{stage:7,hold:38});
+  Object.assign(a,{x:10.6,y:39.2,z:4.6,down:7});
+  run(1); assert.equal(g.watch.hold,38);
+  g.removePlayer(a.id); g.step(TICK); assert.equal(g.watch.hold,38);
+  Object.assign(b,{x:10.6,y:39.2,z:4.6}); g.step(TICK);
+  assert.ok(g.watch.hold>38);
+});

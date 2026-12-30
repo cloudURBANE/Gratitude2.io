@@ -7,6 +7,7 @@ import { clearance, lane, PADS, PERCHES, HOLE } from './sky.js';
 import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 import * as frost from './frost.js';
 
+const quest = RIDES[0]?.watch;
 export const TICK = 1 / 20;
 export const MAX_PLAYERS = 8;
 export const KINDS = ['teacher', 'sub', 'principal', 'bot', 'fire', 'ice', 'storm', 'earth', 'mega', 'frost'];
@@ -53,14 +54,22 @@ export class Game {
       enemies: [], shots: [], zones: [], rings: [], irons: [], drops: [], queue: [], wave: 0, phase: 'wait', timer: wait, spawnT: 0, flowT: 0, dropsLeft: 0, bots: false,
       open: 0, boards: WINDOWS.map(() => BOARDS), box: { at: this.rand() < 0.5 ? 0 : 1, st: 0, t: 0, gun: 0, pid: 0, uses: 0 }, turret: { on: false, pid: 0, ammo: 10 }, insta: 0, double: 0, boards$: new Map(), rides: RIDES.map(() => ({ end: 0, t: 0 })),
     });
+    if (quest) this.watch = quest.initial();
     for (const p of this.players.values()) this.fresh(p);
   }
-  fresh(p) { Object.assign(p, { hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
+  fresh(p) { Object.assign(p, { cross: false, hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
   // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
-  save() { return { v: SAVE, wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open & ~GATES, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
+  save() { return { v: SAVE, ...(this.watch && { watch: { ...this.watch } }), wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open & ~GATES, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
   restore(s) {
     if (s?.v !== SAVE || !(s.wave > 0)) return false;
-    this.reset(8); if (s.ice) this.ice = true; this.wave = Math.min(999, s.wave | 0); this.open = s.open & ALL & ~GATES | roundOf(this.wave, 1, this.ice).open; this.box.at = clamp(s.box | 0, 0, BOXES.length - 1); this.turret.on = this.wave >= 10; return true;
+    this.reset(8);
+    if (this.watch && s.watch) {
+      this.watch = { ...s.watch };
+      // A resumed game starts at the lobby, with the round's enemies rebuilt.
+      if (this.watch.stage === 3) Object.assign(this.watch, { stage: 2, valves: 0 });
+      if (this.watch.stage === 9) this.watch.stage = 8;
+    }
+    if (s.ice) this.ice = true; this.wave = Math.min(999, s.wave | 0); this.open = s.open & ALL & ~GATES | roundOf(this.wave, 1, this.ice).open; this.box.at = clamp(s.box | 0, 0, BOXES.length - 1); this.turret.on = this.wave >= 10; return true;
   }
   addPlayer(id, name, color, saved, easy) {
     const p = { id, name: cleanName(name), color: num(color | 0, 0, 7), x: SPAWN.x, y: SPAWN.y || 0, z: SPAWN.z, yaw: SPAWN.yaw || 0, pitch: 0, fl: 0, shots: 0, seen: this.time, easy: !!easy };
@@ -179,9 +188,15 @@ export class Game {
     if (isHuge(e.k)) for (const q of this.players.values()) this.earn(q, PTS.mega); else this.earn(p, pts);
     p.kills++; if (crit) p.heads++;
     this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), p.id, crit, e.x, e.y, e.z, pts * (this.double > 0 ? 2 : 1), gun);
-    if (this.bots && !this.queue.length && !this.enemies.length) this.drop(e.x, e.z, 'ammo', true, e.y + 0.6);           // the last robot always leaves a Max Ammo
+    if (this.robotReward(e)) return;
     else if (drag) this.drop(e.x, e.z, isHuge(e.k) ? 'ammo' : null, true);
     else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z, e.y)) { this.dropsLeft--; this.drop(e.x, e.z, null, false, e.y + 0.6); }
+  }
+  robotReward(e) {
+    if (this.watch && quest.lastBot(this, e)) return true;
+    if (!this.bots || this.queue.length || this.enemies.length) return false;
+    this.drop(e.x, e.z, 'ammo', true, e.y + 0.6);
+    return true;
   }
   remove(e) { const i = this.enemies.indexOf(e); if (i >= 0) this.enemies.splice(i, 1); }
   // top: the highest floor it may land on, so a drop in the bunker does not end up on the roof
@@ -195,12 +210,17 @@ export class Game {
   power(p, k) {
     const id = POWER[k].id; this.ev('G', p.id, k);
     if (id === 'insta') this.insta = 30; else if (id === 'double') this.double = 30; else if (id === 'death') p.death = 30;
-    else if (id === 'nuke') { for (const e of [...this.enemies]) if (!isDragon(e.k)) { this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), 0, 0, e.x, e.y, e.z, 0, 0); } else { e.hp = Math.max(1, e.hp - e.max * 0.3); } for (const q of this.players.values()) this.earn(q, 400); }
+    else if (id === 'nuke') { for (const e of [...this.enemies]) if (!isDragon(e.k)) { this.remove(e); this.robotReward(e); this.ev('K', e.id, KINDS.indexOf(e.k), 0, 0, e.x, e.y, e.z, 0, 0); } else { e.hp = Math.max(1, e.hp - e.max * 0.3); } for (const q of this.players.values()) this.earn(q, 400); }
   }
 
   /* ----- spending points ----- */
   use(p, kind, i, slot) {
     if (p.down) return; const no = why => this.ev('?', p.id, why), pay = (n, why) => { if (p.pts < n) { no('poor'); return false; } p.pts -= n; this.ev('$', p.id, -n, why); return true; };
+    if (this.watch) {
+      if (kind === 'watch') return quest.useWatch(this, p, i);
+      if (kind === 'ride' && !i && this.watch.stage === 3) return;
+      if (kind === 'door' && i === 6 && this.watch.stage === 10) return;
+    }
     if (kind === 'door') { const d = DOORS[i]; if (d && !d.late && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; if (!this.box.st && !this.zoneOpen(BOXES[this.box.at].zone)) this.moveBox(); this.ev('O!', i, p.id); } }
     else if (kind === 'wall') {
       const w = WALLBUYS[i]; if (!w || !near(p, w, 3)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
@@ -226,7 +246,9 @@ export class Game {
     this.rides.forEach((r, i) => {
       if (!r.t) return; const q = RIDES[i], was = r.t; r.t += dt;
       if (q.closed && was <= q.time / 2 && r.t > q.time / 2) for (const e of this.enemies) if (!isDragon(e.k) && aboard(i, e, q.from[r.end])) e.y += q.from[1 - r.end] - q.from[r.end];
-      if (r.t >= q.time) { r.t = 0; r.end = 1 - r.end; this.ev('r', i, r.end, -1); }
+      if (r.t >= q.time) {
+        if (r.express) { quest.garageLanding(this, aboard); r.express = false; }
+        r.t = 0; r.end = 1 - r.end; this.ev('r', i, r.end, -1); }
     }); this.gates();
   }
   give(p, g, slot) { if (p.guns.some(q => q.g === g)) return this.ev('M', p.id, g); const fresh = { g, up: 0 }, k = p.guns.findIndex(q => q.g === slot); if (p.guns.length < 2) p.guns.push(fresh); else p.guns[k < 0 ? 0 : k] = fresh; this.ev('Y', p.id, g); }
@@ -246,7 +268,8 @@ export class Game {
 
   /* ----- rounds ----- */
   startWave() {
-    const w = ++this.wave, n = this.crowd(), many = 1 + 0.5 * (n - 1), q = this.queue = [], { mega: boss, bots, elder, dragons, open } = roundOf(w, n, this.ice); this.bots = bots;
+    const w = ++this.wave, n = this.crowd(), many = 1 + 0.5 * (n - 1), q = this.queue = [], { mega: boss, bots: scheduled, elder, dragons, open } = roundOf(w, n, this.ice);
+    const bots = this.bots = scheduled && (!this.watch || this.watch.stage >= 4);
     if (bots) for (let i = 6 * Math.round((3 + w * 0.2) * many); i > 0; i--) q.push('bot');                 // rounds 5, 15, 25: nothing but fast little robots, in packs of six
     else {
       const horde = Math.round(Math.min(5 + (w - 1) * 2.5, 34) * many * (boss || elder ? 0.6 : 1)), heads = w >= 4 ? Math.round((w - 2) * 0.35 * many) : 0, subs = w >= 2 ? Math.round(horde * 0.2) : 0;
@@ -302,16 +325,19 @@ export class Game {
     const b = this.box; if (b.st && (b.t -= dt) <= 0) { if (b.st === 1) { if (b.gun < 0) { const p = this.players.get(b.pid); if (p) p.pts += 950; b.st = 0; b.uses = 0; this.moveBox(); this.ev('T', 3, b.pid); } else { b.st = 2; b.t = 10; this.ev('T', 2, b.pid, b.gun); } } else { b.st = 0; this.ev('T', 0, 0); } }
     const here = [...this.players.values()].filter(p => !p.away);
     if (here.length && this.phase !== 'over' && here.every(p => p.down) && (here.length > 1 || here[0].lives < 0)) { this.phase = 'over'; this.timer = 16; this.ev('O', this.wave); }
+    if (this.watch && this.phase !== 'over') quest.tickWatch(this, dt);
     if (this.phase === 'wait') { if (here.length) this.timer -= dt; if (this.timer <= 0) this.startWave(); }
     else if (this.phase === 'over') { this.timer -= dt; if (this.timer <= 0) this.reset(5); }
     else if (here.length) {
       this.spawnT -= dt;
       if (this.queue.length && this.spawnT <= 0) {
         const k = this.queue[0], drag = isDragon(k), room = drag ? this.enemies.filter(e => isDragon(e.k)).length < (this.crowd() > 2 ? 3 : 2) : this.enemies.filter(e => !isDragon(e.k)).length < Math.min(20, 9 + this.crowd() * 3);
-        if (room) { this.spawn(this.queue.shift()); this.spawnT = this.bots ? (this.queue.length % 6 ? 0.14 : 3.4) : Math.max(0.35, 2.1 - this.wave * 0.14) / (1 + 0.25 * (this.crowd() - 1)); } else { this.queue.push(this.queue.shift()); this.spawnT = 0.4; }
+        if (room) { this.spawn(this.queue.shift()); this.spawnT = this.watch?.stage === 3 ? 0.26 : this.watch?.stage === 7 ? 0.35 : this.bots ? (this.queue.length % 6 ? 0.14 : 3.4) : Math.max(0.35, 2.1 - this.wave * 0.14) / (1 + 0.25 * (this.crowd() - 1)); } else { this.queue.push(this.queue.shift()); this.spawnT = 0.4; }
       }
       if (!this.queue.length && !this.enemies.length) { this.phase = 'wait'; this.timer = 9; this.ev('C', this.wave); for (const p of this.players.values()) { p.pts += PTS.round; if (p.down) this.raise(p, 1); } }
     }
+    if (this.watch?.stage === 11) return;
+    if (this.watch?.stage === 10) this.spawnT -= dt * .35;
     if (RIDES.length) this.stepRides(dt);
     if ((this.flowT -= dt) <= 0) { this.flowT = 0.25; flow(this.field, this.live(), this.mask); }
     this.stepIrons(dt);
@@ -456,7 +482,11 @@ export class Game {
     });
     this.zones = this.zones.filter(o => { if ((o.t -= dt) > 0) return true; for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < o.r && Math.abs(p.y - o.y) < 3.5) this.hurt(p, o.dmg, o.x, o.z, o.k || 'storm'); this.ev(o.k === 'ice' ? 'FS' : 'B', o.x, o.y, o.z); return false; });
     this.rings = this.rings.filter(o => { o.r += 11 * dt; for (const p of this.live()) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (!o.hit.includes(p.id) && Math.abs(d - o.r) < 0.75) { if (p.y < (o.y || 0) + 0.45 && zoneOf(p.x, p.z, p.y) === zoneOf(o.x, o.z, o.y || 0)) this.hurt(p, o.dmg, o.x, o.z, 'slam'); o.hit.push(p.id); } } return o.r < o.max; });
-    this.drops = this.drops.filter(o => { for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7 && Math.abs(p.y - o.y) < 2.5) { this.power(p, o.k); return false; } return (o.t -= dt) > 0; });
+    if (!this.drops.length) return;
+    // A nuke picked up here can itself create a drop. Keep it for the next tick.
+    const drops = this.drops; this.drops = [];
+    const left = drops.filter(o => { for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7 && Math.abs(p.y - o.y) < 2.5) { this.power(p, o.k); return false; } return (o.t -= dt) > 0; });
+    this.drops.push(...left);
   }
 
   roster() { return { t: 'who', p: [...this.players.values()].map(p => [p.id, p.name, p.color]) }; }
@@ -468,6 +498,10 @@ export class Game {
       e: this.enemies.map(e => [e.id, KINDS.indexOf(e.k), r2(e.x), r2(e.y), r2(e.z), r2(e.yaw), Math.ceil(e.hp / e.max * 100), e.st, ELEMENTS.indexOf(e.el)]),
       o: this.drops.map(o => [o.id, r2(o.x), r2(o.y), r2(o.z), o.k, Math.ceil(o.t)]), ev: this.events,
     };
+    if (this.watch) {
+      const w = this.watch;
+      msg.watch = { ...w, hold: r2(w.hold), timer: r2(w.timer), elapsed: Math.floor(w.elapsed) };
+    }
     this.events = []; return msg;
   }
 }

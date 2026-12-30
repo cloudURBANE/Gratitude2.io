@@ -1,0 +1,120 @@
+// The Last Watch. Only Zenith installs these rules. Both sides use the same
+// landing coordinates and interaction radii. The match owns every transition.
+export const stations = [
+  [-6.7,0,2.98,'Open box 1411'],
+  [21.23,36.2,-5.55,'Tune the radio'],
+  [3.55,-8.4,7.65,'Open west valve'],
+  [5.55,-8.4,7.65,'Open east valve'],
+  [6.45,39.2,2,'Crank the aerial'],
+  [6.45,39.2,2,'Sound the salute'],
+  [9.8,-4,8.1,'Keep the watch'],
+  [3,0,0,'Stairs to 14'],
+  [3,36.2,0,'Stairs to lobby'],
+  [-1.5,36.2,2.75,'Drop to garage'],
+  [10.6,39.2,4.6,'Beacon']
+];
+export const initial = () => ({ stage:0, valves:0, hold:0, timer:0, elapsed:0, lit:false });
+export const nearStation = (p,i,r=2) => {
+  const [x,y,z]=stations[i];
+  return Math.abs(p.y-y)<1.5 && Math.hypot(p.x-x,p.z-z)<r;
+};
+export function available(w,i) {
+  const s=w.stage;
+  if(i===7 || i===8) return s>=1;
+  if(i===9) return s===8 || s===9;
+  if(i===2 || i===3) return s===2 && !(w.valves & (1 << (i-2)));
+  return (i===6 && s===9) || (i===s && [0,1,4,5].includes(s));
+}
+export function stationAt(p,w) {
+  return stations.findIndex((_,i)=>available(w,i) && nearStation(p,i,i===9?1.17:i===6?1.3:i===2||i===3?1.85:2));
+}
+function stage(g,s,t=0) {
+  g.watch.stage=s; g.watch.timer=t; g.flowT=0;
+  g.ev('watch',s);
+}
+const shutter=1<<6;
+function stay(g,p) {
+  // Open the street bypass before closing, including for players outside.
+  g.open=(g.open | 1<<7 | 1<<2) & ~shutter;
+  g.power(p,0);
+  stage(g,10);
+}
+function surge(g,k,n) {
+  if(g.phase==='wait') g.startWave();
+  g.queue.unshift(...Array(n).fill(k));
+  g.spawnT=0;
+}
+export function useWatch(g,p,i) {
+  const w=g.watch;
+  if(p.away || g.phase==='over' || stationAt(p,w)!==i) return;
+  if(i===7 || i===8 || i===9){
+    if(i===9){
+      const car=g.rides[0];
+      if(car.t || !car.end) return;
+      car.express=true;
+      g.depart(0,p.id);
+      return;
+    }
+    const [x,y,z]=stations[15-i];
+    Object.assign(p,{x,y,z,safe:2});
+    g.ev('landing',p.id,x,y,z);
+    return;
+  }
+  if(i===0){ g.open |= 1<<12; stage(g,1); }
+  if(i===1) stage(g,2);
+  if(i===2 || i===3){
+    w.valves |= 1<<(i-2); g.ev('vent',i);
+    if(w.valves!==3) return;
+    // Release both basement stairs, the roof stairs and lift power.
+    g.open |= 0x3f | 1<<8 | 1<<11 | 1<<12;
+    stage(g,3);
+    surge(g,'bot',6*g.crowd());
+  }
+  if(i===4) stage(g,5);
+  if(i===5) stage(g,6,6.2);
+  if(i===6) stay(g,p);
+}
+// Ride the existing car through its normal closed-door cycle. The garage has
+// no third shaft, so transfer everyone on board at the final landing.
+export function garageLanding(g,aboard) {
+  for(const p of g.players.values()){
+    if(!aboard(0,p,0) && !aboard(0,p,36.2)) continue;
+    const x=12+(p.x+1.5)*.65, y=-4, z=5.8+(p.z-2.75)*.55;
+    Object.assign(p,{x,y,z,safe:2});
+    g.ev('landing',p.id,x,y,z);
+  }
+}
+export function lastBot(g,e) {
+  if(g.watch.stage!==3 || e.k!=='bot' || g.queue.includes('bot') || g.enemies.some(q=>q.k==='bot')) return false;
+  stage(g,4);
+  g.drop(e.x,e.z,'ammo',true,e.y+.6);
+  return true;
+}
+export function tickWatch(g,dt) {
+  const w=g.watch, players=g.live();
+  if(!players.length) return;
+  w.elapsed+=dt;
+  if(w.stage===6 && (w.timer-=dt)<=0){
+    stage(g,7);
+    surge(g,'teacher',40+12*g.crowd());
+  } else if(w.stage===7){
+    w.lit=players.some(p=>nearStation(p,10,3.6));
+    if(w.lit) w.hold=Math.min(60,w.hold+dt);
+    if(w.hold>=60-1e-6){
+      w.hold=60; stage(g,8);
+      if(!g.rides[0].end && !g.rides[0].t) g.depart(0,0);
+    }
+  } else if(w.stage===8 && players.some(p=>p.y< -3 && p.y> -5 && p.x>2 && p.x<22 && Math.abs(p.z)<8.4)){
+    g.open |= shutter;
+    stage(g,9,45);
+  } else if(w.stage===9){
+    // Require an outward crossing. A teammate already in the lot can't end the game.
+    for(const p of players){
+      if(p.cross && p.z>8.65 && nearStation(p,6,4.8) && Math.abs(p.x-12)<2){
+        stage(g,11); g.phase='over'; g.timer=16; return;
+      }
+      p.cross=p.z<=8.65 && p.z>5 && Math.abs(p.x-12)<2 && Math.abs(p.y+4)<1.5;
+    }
+    if((w.timer-=dt)<=0) stay(g,players[0]);
+  }
+}

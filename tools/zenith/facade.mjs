@@ -109,4 +109,18 @@ export function facade(mesh) {
   core(.43, 5.67, 4.79, .61, .057, [.97, .97, .94], 31, 3, [98, 498, 217, 510].map(v => v / 512));
   box(-11, 4.12, -11.72, 22, .28, .35, frame);
   box(11, 4.12, -8.55, 22, .28, .35, frame);
+
+  // The ground floor sits behind the overhang. Leave all six board slots clear.
+  for (const x of [-18,-11,-4.6,6.4,12.4,17.6]) {
+    for(const s of [-1,1]) box(x+s*1.04,1.58,-8.57,.12,3.14,.17,frame);
+    box(x,3.15,-8.59,2.2,.12,.22,frame);
+    box(x,2.48,-8.6,2.16,.08,.17,frame);
+    box(x,2.8,-8.61,.06,.57,.13,frame);
+  }
+  for(const x of [-.43,2.43]) box(x,1.54,-8.62,.22,3.09,.27,frame);
+  box(1,2.98,-8.65,3.15,.4,.31,frame);
+  // Expansion joints divide the exposed podium into precast sections.
+  for(const x of [-21,-15,-8,-2,4,9,15,20])
+    box(x,1.94,-8.54,.086,3.88,.12,grey);
+  for(const x of [-11.3,12.3]) box(x,.23,-8.56,20,.45,.15,grey);
 }

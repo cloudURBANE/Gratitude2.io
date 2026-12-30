@@ -2,6 +2,7 @@
 // lobby and Superior Street, and below them the garage, the steam tunnels and the old Bowery the lot has sunk into. It has the same
 // exports as world.js; the build puts it in its place for the game at /zenith/ (tools/maps.mjs). Walls, floors and stairs come from
 // tools/zenith by way of zenith-solid.js. x runs along Superior Street toward downtown, z toward the lake, y is up.
+import * as watch from './watch.js';
 import { SOLID } from './zenith-solid.js';
 import { floorsOf } from './floors.js';
 import { clamp } from './space.js';
@@ -35,7 +36,7 @@ export const SWITCH = DOORS.findIndex(d => d.sw), GATES = DOORS.reduce((m, d, i)
 // What carries people. from: the floor at each end. The lift is a closed car: it shuts, travels and opens on another floor. The swing stage
 // is a painters' platform on two ropes at the blank east wall, so its height is real all the way down. on: the switch or door it needs.
 export const RIDES = [
-  { x: -1.5, z: 2.75, hx: 1.25, hz: 1.35, from: [0, HIGH], time: 7, cost: 250, closed: true, on: SWITCH, call: [[0.35, 0.6], [0.35, 0.6]], name: 'the elevator' },
+  { x: -1.5, z: 2.75, hx: 1.25, hz: 1.35, from: [0, HIGH], time: 7, cost: 250, closed: true, watch, on: SWITCH, call: [[0.35, 0.6], [0.35, 0.6]], name: 'the elevator' },
   { x: 23.2, z: -4.5, hx: 0.62, hz: 3.1, from: [TOP, 0.1], time: 13, cost: 250, closed: false, on: DOORS.findIndex(d => d.zones[1] === ROOF), call: [[20.9, -4.5], [24.9, -4.5]], name: 'the swing stage' },
 ];
 

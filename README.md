@@ -73,3 +73,15 @@ Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the 
 ## Credits
 
 Photo-scanned textures, sky and several models are from [Poly Haven](https://polyhaven.com) (CC0). Rendering uses [three.js](https://threejs.org) and [meshoptimizer](https://meshoptimizer.org) (MIT).
+
+Zenith City building footprints and street alignments © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [Duluth location references](tools/zenith/duluth.md).
+
+### The Last Watch
+
+In Zenith City, open box 1411 in the lobby and tune the radio in the east apartment on floor 14. The stair signs next to the elevator connect the two landings. The upper and lower sections of the tower have separate navigation meshes, so this middle stretch uses an interaction. Walk down the basement stairs and open both valves at the south tunnel gauges. Defeat the utility units to release the elevator.
+
+Crank the rooftop aerial and sound the salute. Once the ship answers, keep at least one standing player within 3.6 metres of the beacon for 60 seconds in total. Extra players don't speed it up. Take the car from 14 for the emergency descent. The car uses its normal travel cycle and transfers the occupants to the garage at the end.
+
+The first player in the garage starts a shared 45-second decision. Running through the shutter from inside wins for the party. Closing it manually or letting the window expire grants Max Ammo, 12% more movement speed and 20% shorter reloads for the rest of the match. Later enemies spawn more frequently. The street bypass stays open.
+
+Run `node --test test/zenith.test.mjs` for the navigation, encounter, and quest checks.

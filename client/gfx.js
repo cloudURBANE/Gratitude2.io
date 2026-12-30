@@ -81,7 +81,7 @@ export const U = {
 const FOG = __SCHOOL__ ? `
 vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; return c*c*vec3(.98,1.,1.06); }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.058,.076,.112)+vec3(.05,.062,.08)*s*s+vec3(.12,.14,.17)*pow(s,9.); }
-vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-9.,0.)*${__ZENITH__ ? '.0032' : '.0085'}*exp(-max(uEye.y+r.y*d*.5,0.)*.03)); return mix(c,haze(r),f); }
+vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-9.,0.)*${__ZENITH__ ? '.00175' : '.0085'}*exp(-max(uEye.y+r.y*d*.5,0.)*.03)); return mix(c,haze(r),f); }
 ` : `
 vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; c*=c; float l=dot(c,vec3(.3,.59,.11)); return max(mix(vec3(l),c,1.12),0.)*vec3(1.04,.98,.93)*.92; }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.45,.43,.44)+vec3(.24,.12,.02)*s*s+vec3(.85,.52,.26)*pow(s,9.); }
@@ -243,7 +243,28 @@ void main(){
 #endif
   float glow=0.; vec3 c0=mix(vC0.rgb,vC1.rgb,smoothstep(.2,.8,tint.r)); c0=mix(c0,vC2.rgb,smoothstep(.25,.75,tint.b)*(1.-tint.r)); tint=flag==4.?tint:vL==13.?vec3(tint.g)*mix(vec3(.55,.5,.45),vec3(1.05),tint.r):vL==17.?vec3(1.):c0*tint.g;
   if(flag==1.){ float e=min(abs(fract(vUv.x)-.875),abs(fract(vUv.x)-.625))+max(0.,abs(abs(vUv.y)-.5)-.12)*.25; glow=vC1.a*mix(.03,.55+.45*smoothstep(.12,.05,e),smoothstep(.016,.034,e)); } if(flag==2.) tint=vC3.rgb*1.25;
-#ifdef SCHOOL
+#ifdef ZENITH
+  // Keep pigment in the recesses. Frost settles on upward seams, not every fold.
+  if(flag<.5 || flag==4. || flag==2.){
+    float grain=texture(uAlb,vec3(vUv*1.7+.12,7.)).g;
+    float dust=smoothstep(.52,1.,N.y)*smoothstep(.23,.6,grain);
+    if(vL==13.){
+      tint*=mix(vec3(.56,.47,.42),vec3(.94,.95,.94),smoothstep(.1,.91,vTint.g));
+      t.rgb*=.81+grain*.51; rough=.64+.2*grain; metal=0.;
+    } else if(vL==8. || vL==9.){
+      float leather=step(8.5,vL);
+      rough=mix(.89,.48,leather)+.1*grain;
+      metal=0.; tint*=.91+.29*grain;
+      if(flag==2.) tint=mix(vec3(.28),tint,.62);
+#ifndef LOW
+      vec2 thread=vUv*112.;
+      float nearThread=1.-smoothstep(.15,.65,max(fwidth(thread.x),fwidth(thread.y)));
+      t.rgb*=1.+.13*nearThread*sin(thread.x*6.283)*sin(thread.y*6.283);
+#endif
+    }
+    t.rgb=mix(t.rgb*tint,vec3(.48,.54,.6),dust*.23); tint=vec3(1.);
+  }
+#elif defined(SCHOOL)
   if(flag<.5){ float g0=texture(uAlb,vec3(vUv*2.3+.3,19.)).g, g1=texture(uAlb,vec3(vUv*.9+.1,7.)).g, fr=smoothstep(.25,.95,N.y*.62+(g0-.6)*1.5+(g1-.37)*1.6+.1); if(vL==13.){ tint*=vec3(.8,.9,1.)*(.62+g1*.55); fr=max(fr*.8,smoothstep(.42,.2,t.g)*.35); } else tint*=.8+g1*.5; t.rgb=mix(t.rgb*tint,vec3(.5,.58,.66)*(.55+g0*.6),fr*.72); tint=vec3(1.); rough=mix(rough,.78,fr); }      // weeks in the snow: bone gone grey, hoarfrost on shoulders and skulls and in every hollow
 #endif
   // The elder ice dragon. 5: clear ice, dark inside, frosted where it grows out of the hide. 6: wing skin, veined, rimed at the hem. 7: hide, with frost settled on what faces up
@@ -375,6 +396,18 @@ void main(){
 #endif
 #ifdef SKIN
   float rim=pow(1.-nv,3.); c+=dif*rim*(sun*.0+amb*.8); c+=vC3.rgb*vC3.rgb*glow*(flag==1.?3.2:4.)*(flag==1.?.75+.25*nv:1.); 
+#ifdef ZENITH
+  // Broad highlights from the room lights on bone and oiled armor.
+  if(flag!=1. && flag<4.5){
+    float fuzz=vL==8.?.24:.055;
+    c+=sqrt(max(dif,vec3(0.)))*amb*rim*fuzz;
+#ifndef LOW
+    vec3 key=normalize(D+vec3(.001,.04,0.));
+    float sheen=pow(max(0.,dot(nw,normalize(key+Vw))),mix(50.,8.,rough));
+    c+=L0*max(0.,dot(nw,key))*sheen*min(1.,length(D)*3.)*(vL==11.?.38:.095)*ao;
+#endif
+  }
+#endif
   if(flag==5.){ float tip=vTint.g, in_=pow(max(0.,dot(-Vw,uSun)),4.); vec3 rf=refract(-Vw,nw,.76), body=vC3.rgb*vC3.rgb; c+=skyC(rf,2.)*min(1.,lum*2.)*mix(body,vec3(1.),.5)*(.08+.5*tip*tip)*(1.-rime)+mix(body,vec3(1.),.3)*(uSunC*in_*.2*tip+lum*rim*.9); }
   if(flag==6.) c+=mix(vC3.rgb*vC3.rgb,vec3(.5),.25)*uSunC*max(0.,-gn)*(.02+.035*vTint.r)*(.5+t.g);
   c+=vec3(1.,.42,.25)*vC0.a*(.05+rim*.4);

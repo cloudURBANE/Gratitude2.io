@@ -18,7 +18,7 @@ const STATIC = ['bunker2', 'bunker', 'court', 'court2', 'canyon', 'canyon2', 'cl
 export class View {
   constructor(el) {
     const r = this.r = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance', stencil: false }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.info.autoReset = false; r.setClearColor(0x6b5138);
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 2, 0.1, __ZENITH__ ? 900 : 340); this.cam.rotation.order = 'YXZ'; this.gunScene = new THREE.Scene(); this.gunCam = new THREE.PerspectiveCamera(50, 2, 0.01, 4); this.scene.matrixWorldAutoUpdate = true;
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 2, 0.1, __ZENITH__ ? 1450 : 340); this.cam.rotation.order = 'YXZ'; this.gunScene = new THREE.Scene(); this.gunCam = new THREE.PerspectiveCamera(50, 2, 0.01, 4); this.scene.matrixWorldAutoUpdate = true;
     const area = screen.width * screen.height; this.maxDpr = Math.min(window.devicePixelRatio || 1, 2, matchMedia('(pointer: coarse)').matches ? Math.sqrt(2.6e6 / area) : 2); this.first = Math.min(this.maxDpr, 1.5, Math.max(1, Math.sqrt(1.1e6 / area)));      // old iPads have many pixels and few muscles
      this.learned = store.get('gfxq'); if (!(this.learned?.at > Date.now() - 12096e5)) this.learned = null; this.res = this.first; this.ms = 16; this.jit = 0; this.tick = 0; this.mode = 'auto'; this.enemies = new Map(); this.ninjas = new Map(); this.shots = new Map(); this.drops = []; this.box = { at: 0 }; this.boxAt = BOXES[0]; this.falls = []; this.open = this.mask = 0; this.shade = 0; this.near = 0;
   }

@@ -1,3 +1,4 @@
+import { signal } from './watch.js';
 import './compat.js';
 import { View } from './view.js';
 import { Arms } from './arms.js';
@@ -48,11 +49,20 @@ function outfit() {
   Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, next: 0, reload: 0, swap: 0, ads: 0, run: 0, bloom: 0, blade: 0, spin: 0, queued: false, knife: false }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); fx.shake = 0;
   Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0, open: 0, mask: 0, slow: 0, run: 0, eyeOff: 0, land: 0, sway: 0, pace: 1 }); told = false;
 }
-function report(a) { told = true; text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]); }
+function report(a) { told = true; text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); if (__ZENITH__) {
+    const w=latest.watch, won=w?.stage===11;
+    $('over').querySelector('.school').textContent=won?'Watch completed':'Zenith City';
+    if(won) {
+      text('overWave','Survived');
+      text('overBest', 'Round '+a+' · '+Math.floor(w.elapsed/60)+':'+String(w.elapsed%60).padStart(2,'0'));
+    }
+  }
+  const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]); }
 function onSnap(m) {
   if (!net) return; const o = net.solo ? 0 : m.T - performance.now(); clockOff = clockOff === null || o > clockOff ? o : clockOff + (o - clockOff) * 0.02;
   if ((latest?.ph === 'over' && m.ph !== 'over') || (m.w < 1 && wave > 0)) { outfit(); spawnMe(); }      // a new match: back in the bunker, whose gate has just shut, with a full pistol
   latest = m; m.pm = new Map(m.p.map(p => [p[0], p])); m.em = new Map(m.e.map(e => [e[0], e])); snaps.push(m); if (snaps.length > 12) snaps.shift();
+  if (__ZENITH__) me.watch = m.watch;
   me.open = m.m[0]; me.mask = solids(m.m[0], m.m[2]); me.boards = m.m[1]; if (RIDES.length) heard(m.m[10]); view.sync(m); me.turret = m.m[7] === me.id;
   const p = m.pm.get(me.id);
   if (p) {
@@ -72,7 +82,13 @@ function onSnap(m) {
 const far = (x, y, z) => { const dx = x - me.x, dz = z - me.z, l = Math.hypot(dx, dz); snd.from(l < 0.5 ? 0 : (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / l * 0.75); return Math.hypot(dx, y - me.y, dz); }, jolt = (d, r, k = 0.8) => { fx.shake = Math.max(fx.shake, clamp(k * (1.1 - d / r), 0, k)); };
 function event(v) {
   const [t, a, b, c, d, e, f, g, h, k] = v, nm = id => roster.get(id)?.[1] || 'Ninja', col = id => css(NINJA[roster.get(id)?.[2] || 0]), mine = a === me.id;
-  if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); if (b >= FIRST_DRAGON) snd.play('roar', far(e, f, g)); else voice(n, 'die', far(e, f, g)); if (isHuge(n)) banner(NICE[n] === NICE.frost ? 'Elder Ice Dragon down' : 'Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
+  if (__ZENITH__ && t === 'watch') signal(a, banner);
+  else if (__ZENITH__ && t === 'vent') signal(12, () => {});
+  else if (__ZENITH__ && t === 'landing' && mine) {
+    Object.assign(me, { x:b, y:c, z:d, vx:0, vy:0, vz:0, good:[b,c,d], yaw:c===-4?Math.PI:0 });
+    view.snap=true; snd.play('clack');
+  }
+  else if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); if (b >= FIRST_DRAGON) snd.play('roar', far(e, f, g)); else voice(n, 'die', far(e, f, g)); if (isHuge(n)) banner(NICE[n] === NICE.frost ? 'Elder Ice Dragon down' : 'Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
   else if (t === 'P') { view.shot(a, b, c, d, e, f, g, h); if (b === 3) toss(far(c, d, e)); else snd.play('whoosh', far(c, d, e)); }
   else if (t === 'X') { view.shots.delete(a); view.boom(b, c, d, e); const q = far(c, d, e); if (b === 3) shatter(q); if (b === 0 || b === 2) { snd.play('boom', q); jolt(q, 14); } }
   else if (t === 'E') { view.explode(a, b, c); const q = far(a, b, c); snd.play('boom', q); jolt(q, 12, 0.6); }

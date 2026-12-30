@@ -6,6 +6,8 @@ import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync } from 'no
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Mesh } from './bake/lib.mjs';
+import { downtown } from './zenith/duluth.mjs';
+import { cast } from './zenith/cast.mjs';
 import { facade } from './zenith/facade.mjs';
 import { altar } from './bake/scene.mjs';
 import { readWorld, writeWorld } from './bake/world.mjs';
@@ -116,6 +118,7 @@ const w = Object.fromEntries(chunks.map(c => [c, new Mesh()])); let kept = 0; fo
   m.t.push(...[0, 1, 2].map(k => { const a = i * 9 + k * 3, b = m.vert([P[a], P[a + 1], P[a + 2]], [N[a], N[a + 1], N[a + 2]], [UV[i * 6 + k * 2], UV[i * 6 + k * 2 + 1]], TT, layer, { flag, ao: flag === 3 ? 1 : 0.1 + 0.9 * ao[who[i * 3 + k]] }); m.v[b].s = mt === 'snow' ? 1 : Math.min(1, SN[i * 3 + k]); if (lm[i * 6] >= 0) m.v[b].l = [lm[i * 6 + k * 2], lm[i * 6 + k * 2 + 1]]; return b; }));
 }
 if (H.proxies.length) facade(w.tower);
+if (w.city.t.length && !process.env.AREA) downtown(w);
 for (const m of Object.values(w)) if (m.v.some(v => v.l)) for (const v of m.v) v.l ||= [0, 0];
 { const q = new Mesh(); SHRINES.forEach((s, i) => { altar(q, { x: s.x, z: s.z, rot: s.rot || 0, perk: s.perk ?? i }); const z = zoneOf(s.x, s.z, s.f), m = w[z === 7 ? 'street' : 'z' + z]; for (let a = 0; a < q.t.length; a++) m.t.push(m.v.push({ ...q.v[q.t[a]], l: [0, 0], p: q.v[q.t[a]].p.map((v, e) => e === 1 ? v + s.f : v) }) - 1); q.v.length = q.t.length = 0; }); }      // the four altars
 log('kept', kept, 'of', n, 'triangles');
@@ -133,5 +136,6 @@ DOORS.forEach((d, i) => { const m = w['door' + i]; if (!m) return; delete w['doo
 for (const [k, q] of [['car', RIDES[0]], ['stage', RIDES[1]]]) if (w[k]) for (const v of w[k].v) v.p = [v.p[0] - q.x, v.p[1] - q.from[0], v.p[2] - q.z];      // about the middle of their floor
 for (const k of Object.keys(w)) { w['s_' + k] = w[k]; delete w[k]; }
 const OLD = ['bunker', 'bunker2', 'court', 'court2', 'canyon', 'canyon2', 'cliff', 'cliff2', 'cliff3', 'cliff4', 'edge', 'ground', 'cloth', 'door', 'rotor', 'tuft', 'pebble'], base = readWorld(root + 'assets/world.bin'), { mesh, vol, sun, sunc, at: a0, ...keep } = base.meta; void mesh; void vol; void sun; void sunc; void a0;
+await cast(w, keep.rigs);
 const r2 = v => +v.toFixed(2), meta = { ...keep, vol: VOL, sun: SUN, sunc: SUNC, skyRot: +process.env.SKYROT || 0, lamps: H.lamps.filter(l => l.k === 'halo').map(l => ({ p: [l.p[0], l.p[2], -l.p[1]].map(r2), c: l.c.map(r2), i: l.w })), chunks: chunks.slice(0, D0), fires: H.lamps.filter(l => l.k === 'blaze').map(l => [l.p[0], l.p[2], -l.p[1], l.w, l.h, l.c].map(r2)), see: { ...TAB, at: table } }, kb = writeWorld(out + 'world.bin', meta, w, base, OLD); log('world.bin', kb, 'KB brotli');
 for (const k of Object.keys(w)) { const h = meta.mesh[k]; console.log(' ', k, h.n, 'verts', h.i / 3, 'tris', h.f / 3 || '', 'far', (['P', 'N', 'U', 'C', 'I', 'L'].reduce((s, q) => s + (h[q]?.[1] || 0), 0) / 1024).toFixed(0), 'KB'); }

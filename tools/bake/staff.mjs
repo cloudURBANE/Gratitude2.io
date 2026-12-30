@@ -47,11 +47,11 @@ function skull(m, J, o = {}) {
     cap([0, 0.004, -0.094], [0, -0.02, -0.107], 0.0085, 0.006, { k: 0.01 * k }), egg([0, -0.055, -0.066], [0.035, 0.03, 0.036], { k: 0.012 * k }), cap([0.012, -0.05, -0.088], [0.012, -0.076, -0.094], 0.009, 0.0085, { lr: true, k: 0.01 * k }), cap([0.03, -0.074, -0.075], [0.012, -0.077, -0.095], 0.0085, 0.0085, { lr: true, k: 0.008 * k }),
     egg([ex, ey, -0.092], [eye[0], eye[1], 0.042], { cut: true, k: 0.007 * k, rot: [0, -0.18, tilt * 14], lr: true }), egg([0.0065, -0.043, -0.108], [0.0085, 0.013, 0.026], { cut: true, k: 0.004 * k, rot: [0, 0, 0.3], lr: true }), egg([0, -0.03, -0.112], [0.006, 0.013, 0.02], { cut: true, k: 0.004 * k }),
     egg([0.092, 0.012, -0.04], [0.02, 0.042, 0.042], { cut: true, k: 0.022 * k, lr: true }), egg([0.066, -0.066, -0.03], [0.02, 0.022, 0.035], { cut: true, k: 0.015 * k, lr: true }),
-  ]), { cell: 0.0062 * k, tris: o.tris || 860, tile: 2.2, round: [q([0, -0.1, 0]), q([0, 0.12, 0]), 0.6], detail: (x, y, z) => fbm(x * 55, y * 55, z * 55, 2) * 0.0022, color: (p, n, x, ao) => IVORY(p, 0.98, (0.3 + 0.75 * ao) * (0.1 + 0.9 * step(0.72, 1.12, socket(p)))) });
+  ]), { cell: 0.0049 * k, tris: (o.tris || 860) + 440, tile: 2.2, round: [q([0, -0.1, 0]), q([0, 0.12, 0]), 0.6], detail: (x, y, z) => fbm(x * 55, y * 55, z * 55, 2) * 0.0022, color: (p, n, x, ao) => IVORY(p, 0.98, (0.3 + 0.75 * ao) * (0.1 + 0.9 * step(0.72, 1.12, socket(p)))) });
   const jaw = (a, b, ra, rb, x) => cap(a, b, ra, rb, { bone: JAW, k: 0.009 * k, lr: true, ...x });
-  solid(m, mirror([jaw([0.066, -0.032, 0.002], [0.057, -0.086, -0.012], 0.0095, 0.012), jaw([0.057, -0.086, -0.012], [0.024, -0.113, -0.082], 0.012, 0.0115), jaw([0.024, -0.113, -0.082], [0, -0.116, -0.094], 0.012, 0.013, { k: 0.012 * k }), jaw([0.05, -0.088, -0.03], [0.016, -0.1, -0.088], 0.008, 0.0085), jaw([0.016, -0.1, -0.088], [0, -0.1, -0.093], 0.0085, 0.0085), { c: q([0, -0.122, -0.093]), r: r([0.018, 0.012, 0.012]), bone: JAW, layer: L.bone, k: 0.01 * k }]), { cell: 0.0062 * k, tris: o.jaw || 250, tile: 2.2, round: [q([0, -0.1, 0.02]), q([0, 0.12, 0.02]), 0.6], color: (p, n, x, ao) => IVORY(p, 0.94, 0.3 + 0.7 * ao) });
+  solid(m, mirror([jaw([0.066, -0.032, 0.002], [0.057, -0.086, -0.012], 0.0095, 0.012), jaw([0.057, -0.086, -0.012], [0.024, -0.113, -0.082], 0.012, 0.0115), jaw([0.024, -0.113, -0.082], [0, -0.116, -0.094], 0.012, 0.013, { k: 0.012 * k }), jaw([0.05, -0.088, -0.03], [0.016, -0.1, -0.088], 0.008, 0.0085), jaw([0.016, -0.1, -0.088], [0, -0.1, -0.093], 0.0085, 0.0085), { c: q([0, -0.122, -0.093]), r: r([0.018, 0.012, 0.012]), bone: JAW, layer: L.bone, k: 0.01 * k }]), { cell: 0.0049 * k, tris: (o.jaw || 250) + 130, tile: 2.2, round: [q([0, -0.1, 0.02]), q([0, 0.12, 0.02]), 0.6], color: (p, n, x, ao) => IVORY(p, 0.94, 0.3 + 0.7 * ao) });
   const N = o.teeth || 9; for (const low of [0, 1]) for (let i = 0; i < N; i++) { if (o.gap === i + low * 10) continue; const a = (i / (N - 1) - 0.5) * 2.5, grin = (o.grin ?? 0.012) * (abs(a) / 1.25) ** 2, w = 0.0365 / N * 2.35 * (1 - abs(a) * 0.12), y = low ? -0.1 : -0.078, h = (low ? 0.0145 : 0.0185) * (1 + 0.14 * sin(i * 5.1 + low)), j = 0.0012 * sin(i * 7 + low * 2); tooth(m, q([sin(a) * 0.034, y + grin, -0.062 - cos(a) * 0.039 + low * 0.003]), [sin(a), 0, -cos(a)], (w + j) * k, (low ? h : -h) * k, 0.0075 * k, low ? JAW : SKULL, o.gold === i + low * 10); }
-  for (const s of [1, -1]) ball(m, q([s * ex, ey, -0.074]), r([0.0115, 0.0115, 0.0115]), { layer: L.steel, flag: GLOW, bone: SKULL, uv: n => [0.755 + 0.06 * clamp(-n[2]), 0.5] }, 7, 5); return { q, k };
+  for (const s of [1, -1]) ball(m, q([s * ex, ey, -0.074]), r([0.0095, 0.008, 0.009]), { layer: L.steel, flag: GLOW, bone: SKULL, uv: n => [0.755 + 0.118 * clamp(-n[2]), 0.5] }, 12, 8); return { q, k };
 }
 function tooth(m, p, out, w, h, d, bone, gold) { const x = [-out[2], 0, out[0]], at = (a, b, c) => V.add(p, [x[0] * a + out[0] * c, b, x[2] * a + out[2] * c]), t = gold ? [1.5, 1.15, 0.35] : [1, 1.15, 0], layer = gold ? L.steel : L.bone, flag = gold ? PAINT : 0, f = (pts, n, g = 1) => { const id = pts.map((v, i) => m.vert(v, V.norm(V.add(n, V.mul(V.sub(v, p), 18))), [v[0] * 4, v[1] * 4], t.map((c, k) => (k === 1 || gold ? c * (i < 2 ? 0.55 * g : g) : c)), layer, { flag, ...own(bone) })), up = V.cross(V.sub(pts[1], pts[0]), V.sub(pts[2], pts[0])); V.dot(up, n) > 0 ? (m.tri(id[0], id[1], id[2]), m.tri(id[0], id[2], id[3])) : (m.tri(id[0], id[2], id[1]), m.tri(id[0], id[3], id[2])); }, a = w / 2, b = w * 0.42; f([at(-a, 0, 0), at(a, 0, 0), at(b, h, 0.0008), at(-b, h, 0.0008)], out); for (const s of [1, -1]) f([at(s * a, 0, 0), at(s * a, 0, -d), at(s * b, h, -d), at(s * b, h, 0.0008)], V.mul(x, s), 0.6); f([at(-b, h, 0), at(b, h, 0), at(b, h, -d), at(-b, h, -d)], [0, sign(h), 0], 0.8); }
 
@@ -104,7 +104,7 @@ const main = (p, k = 1) => [0, dirt(p) * k, 0], second = (p, k = 1) => [1, dirt(
 
 /* ---------- Mr Tweed: bow tie, tweed jacket hanging open over bare ribs, a rolled map for a club ---------- */
 export function tweed() {
-  const m = new Mesh(), J = body({ hem: 0.79, prop: 0.44 }), S = skull(m, J, { k: 1.12, brow: 0.004, gap: 15, grin: 0.014 });
+  const m = new Mesh(), J = body({ hem: 0.79, prop: 0.44 }), S = skull(m, J, { k: 1.12, brow: 0.004, gap: 15, grin: 0.006 });
   cervical(m, J); ribs(m, { n: 5, rx: 0.135, rz: 0.1 }); hand(m, J, 1, { grip: true }); hand(m, J, -1);
   const rows = [[0.79, 0.19, 0.14, 0.005], [0.86, 0.186, 0.138, 0.005], [0.97, 0.174, 0.128, 0.005], [1.09, 0.163, 0.118, 0], [1.2, 0.176, 0.124, 0.005], [1.31, 0.196, 0.132, 0.01], [1.4, 0.212, 0.13, 0.014], [1.452, 0.19, 0.112, 0.016], [1.487, 0.118, 0.088, 0.016], [1.508, 0.082, 0.074, 0.014]];
   const open = v => 0.2 + 0.34 * step(0.3, 0.62, v) - 0.02 * v + 0.16 * step(0.28, 0, v), tint = (u, v, p) => chalky(p, main(p, 0.86 + 0.14 * step(0.02, 0.05, v)), 0.6).map((c, i) => (i === 1 ? c : i * 0));
@@ -124,10 +124,10 @@ export function tweed() {
   m.cyl(0.0048, 0.0048, 0.12, L.wood, [1.9, 1.35, 0.3], [-0.115, 1.375, -0.117], [0.12, 0, 0.15], 6, { flag: PAINT, ...own(1) }); m.cyl(0.0055, 0.0055, 0.018, L.cloth, [1.7, 0.7, 0.75], [-0.1245, 1.442, -0.1095], [0.12, 0, 0.15], 6, { flag: PAINT, ...own(1) });
   // whiskers: a proud moustache, side tufts and three combed-over strands
   const H = { layer: L.cloth, flag: PAINT, k: 0.008 }, grey = (p, n, q, ao) => [1.25, 1.2, 1.12].map(c => c * (0.45 + 0.55 * ao) * (0.8 + 0.3 * sin(p[0] * 420 + p[1] * 160)));
-  solid(m, mirror([{ a: S.q([0.004, -0.062, -0.112]), b: S.q([0.034, -0.071, -0.104]), ra: 0.0125, rb: 0.012, bone: SKULL, lr: true, ...H }, { a: S.q([0.034, -0.071, -0.104]), b: S.q([0.064, -0.055, -0.08]), ra: 0.011, rb: 0.0035, bone: SKULL, lr: true, ...H }, { a: S.q([0.012, 0.022, -0.1]), b: S.q([0.06, 0.03, -0.075]), ra: 0.0085, rb: 0.006, bone: SKULL, lr: true, ...H }]), { cell: 0.006, tris: 130, tile: 5, round: [S.q([0, -0.1, 0.02]), S.q([0, 0.1, 0.02]), 0.5], color: grey });
+  solid(m, mirror([{ a: S.q([0.004, -0.062, -0.112]), b: S.q([0.034, -0.071, -0.104]), ra: 0.007, rb: 0.006, bone: SKULL, lr: true, ...H }, { a: S.q([0.034, -0.071, -0.104]), b: S.q([0.064, -0.055, -0.08]), ra: 0.011, rb: 0.0035, bone: SKULL, lr: true, ...H }, { a: S.q([0.012, 0.022, -0.1]), b: S.q([0.06, 0.03, -0.075]), ra: 0.0085, rb: 0.006, bone: SKULL, lr: true, ...H }]), { cell: 0.006, tris: 130, tile: 5, round: [S.q([0, -0.1, 0.02]), S.q([0, 0.1, 0.02]), 0.5], color: grey });
   solid(m, mirror([{ c: S.q([0.078, 0.012, 0.035]), r: [0.02, 0.045, 0.045], bone: TOP, lr: true, ...H }, { c: S.q([0.05, -0.005, 0.09]), r: [0.045, 0.045, 0.026], bone: TOP, lr: true, ...H }]), { cell: 0.009, tris: 130, tile: 5, round: [S.q([0, -0.1, 0.02]), S.q([0, 0.1, 0.02]), 0.5], color: grey });
   for (let i = 0; i < 3; i++) { const z = -0.048 + i * 0.038, P = []; for (let j = 0; j <= 5; j++) { const a = -1.05 + j / 5 * 2.1, h = Math.sqrt(max(0.05, 1 - ((z - 0.015) / 0.105) ** 2)); P.push([...S.q([sin(a) * 0.081 * h, 0.043 + cos(a) * 0.0815 * h + 0.002, z + 0.02 * sin(a)]), 0.0105 * (1 - abs(a) * 0.35)]); } m.tube(P, L.cloth, [1.2, 1.15, 1.05], { seg: 3, tile: 0.12, flag: PAINT, flat: 0.7, bones: P.map(() => own(TOP)) }); }
-  map(m, J); return { mesh: m, bones: rig(J), lod: 1650, top: 5000 };
+  map(m, J); return { mesh: m, bones: rig(J), lod: 1650, top: 5650 };
 }
 function map(m, J) {                                          // rolled up, a strap round the middle, sea and coast on the outside
   const g = grip(J), z0 = g[2] + 0.13, z1 = g[2] - J.prop, r = 0.03, sheetAt = (u, v) => { const a = u * 2 * PI * 1.12, R = r * (1 + u * 0.16 + 0.12 * step(0.25, 0, abs(v - 0.0)) + 0.1 * step(0.85, 1, v)); return [g[0] + sin(a) * R, g[1] + cos(a) * R, mix(z0, z1, v), 1]; }, land = p => fbm(p[0] * 30 + 3, p[1] * 30, p[2] * 11, 3);
@@ -164,7 +164,7 @@ export function chalk() {
   m.tube([[...S.q([-0.008, -0.004, -0.116]), 0.0036], [...S.q([0.008, -0.004, -0.116]), 0.0036]], L.leather, [1.6, 0.35, 0.5], { seg: 4, flag: PAINT, cap: false, bones: [own(TOP), own(TOP)] });
   const g = grip(J), z0 = g[2] + 0.1, z1 = g[2] - J.prop; m.box(0.007, 0.05, z0 - z1, L.wood, (p) => { const t = (p[2] - z1) * 100; return [1.9, 1.5, 0.75].map(c => c * (0.9 + 0.1 * sin(t))); }, [g[0], g[1], (z0 + z1) / 2], [0, 0, 0], { flag: PAINT, long: 'z', ...own(PROP) });
   for (let i = 0; i < 14; i++) for (const s of [1, -1]) { const z = z1 + 0.02 + i * 0.036, h = i % 5 === 0 ? 0.024 : 0.013; const id = [[0, 0], [0.003, 0], [0.003, h], [0, h]].map(([a, b]) => m.vert([g[0] + s * 0.0038, g[1] + 0.0245 - b, z + a], [s, 0, 0], [0, 0], [0.25, 0.15, 0.1], L.cloth, { flag: PAINT, ...own(PROP) })); s < 0 ? (m.tri(id[0], id[1], id[2]), m.tri(id[0], id[2], id[3])) : (m.tri(id[0], id[2], id[1]), m.tri(id[0], id[3], id[2])); }
-  return { mesh: m, bones: rig(J), lod: 1650, top: 5000 };
+  return { mesh: m, bones: rig(J), lod: 1650, top: 5650 };
 }
 
 /* ---------- Coach Rattle: visor, track jacket, whistle, shorts over bare knees ---------- */
@@ -190,7 +190,7 @@ export function coach() {
   // visor: towelling band and a long brim
   const band = S.q([0, 0.03, 0.006]), kk = S.k; sheet(m, (u, v) => { const a = u * 2 * PI, r = 0.0865 + 0.004 * sin(v * PI); return [band[0] + sin(a) * r * kk, band[1] + (v * 0.036 - 0.004) * kk, band[2] - cos(a) * (r + 0.019) * kk, 1]; }, 16, 3, { layer: L.cloth, tile: 0.12, wrap: 1, tint: [0, 1.7, 1], bone: TOP });
   sheet(m, (u, v) => { const a = (u - 0.5) * 2.5, r = 0.088 + v * 0.082 * max(0, 1 - (a / 1.32) ** 4); return [band[0] + sin(a) * r * kk, band[1] + (0.008 - v * 0.028 - 0.012 * (a / 1.25) ** 2) * kk, band[2] - cos(a) * (r + 0.019) * kk, 1]; }, 12, 3, { layer: L.leather, out: [0, 1, -0.3], tint: [1, 1.9, 0].map((c, i) => [0.3, 1.9, 0.5][i]), flag: PAINT, bone: TOP, lining: [0.1, 0.55, 0.2], coarse: 1 });
-  return { mesh: m, bones: rig(J), lod: 1650, top: 5000 };
+  return { mesh: m, bones: rig(J), lod: 1650, top: 5650 };
 }
 
 /* ---------- Headmaster Marrow: a third taller, mortarboard, billowing gown over a barrel of ribs, brass hand bell ---------- */
@@ -220,7 +220,7 @@ export function marrow() {
   const chop = { layer: L.cloth, flag: PAINT, k: 0.02 }; solid(m, mirror([{ a: S.q([0.079, 0.02, -0.01]), b: S.q([0.074, -0.07, -0.03]), ra: 0.013, rb: 0.026, bone: SKULL, lr: true, ...chop }, { c: S.q([0.079, -0.062, -0.035]), r: [0.022, 0.045, 0.045], bone: SKULL, lr: true, ...chop }, { a: S.q([0.07, -0.08, -0.03]), b: S.q([0.05, -0.15, -0.05]), ra: 0.026, rb: 0.004, bone: JAW, lr: true, ...chop }, { a: S.q([0.01, 0.018, -0.105]), b: S.q([0.066, 0.045, -0.078]), ra: 0.011, rb: 0.008, bone: SKULL, lr: true, ...chop }]), { cell: 0.0105, tris: 230, tile: 4, round: [S.q([0, -0.1, 0.02]), S.q([0, 0.1, 0.02]), 0.6], color: (p, n, q, ao) => [1.45, 1.42, 1.4].map(c => c * (0.4 + 0.6 * ao) * (0.8 + 0.25 * sin(p[0] * 300 + p[2] * 260 + p[1] * 60))) });
   // the bell: turned handle, brass mouth
   const g = grip(J), bell = own(PROP), prof = (pts, layer, tint, seg) => m.lathe(pts, layer, tint, [g[0], g[1], g[2]], seg, { flag: PAINT, tile: 0.4, ...bell }); prof([[0.001, -0.09], [0.022, -0.075], [0.024, -0.05], [0.014, -0.03], [0.02, 0.0], [0.018, 0.05], [0.024, 0.065], [0.012, 0.08]], L.wood, [1.0, 0.6, 0.42], 8); prof([[0.012, 0.075], [0.05, 0.09], [0.068, 0.13], [0.076, 0.2], [0.095, 0.26], [0.122, 0.295], [0.112, 0.295], [0.07, 0.22], [0.001, 0.13]], L.steel, [1.9, 1.35, 0.42], 12); ball(m, [g[0], g[1], g[2] - 0.27], [0.026, 0.026, 0.026], { layer: L.steel, flag: PAINT, tint: [0.9, 0.65, 0.3], bones: bell }, 6, 4);
-  return { mesh: m, bones: rig(J), lod: 2150, top: 5900 };
+  return { mesh: m, bones: rig(J), lod: 2150, top: 6550 };
 }
 
 /* ---------- Sharpeners: a hand pencil sharpener that grew pencil legs ----------
