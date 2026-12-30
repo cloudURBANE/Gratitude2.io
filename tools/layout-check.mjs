@@ -22,7 +22,7 @@ try {
   await p.evaluate(() => {
     window.requestAnimationFrame = () => 0; const $ = id => document.getElementById(id), T = (id, t) => { $(id).textContent = t; };
     window.fill = lefty => {
-      Object.assign(__game.opt, { lefty, fire2: true }); $('turn').classList.remove('on'); T('round', '38'); T('left', 'Next in 12'); $('pts').textContent = '128450'; T('gunname', 'Storm Caller +'); T('gunnext', 'Storm Caller'); T('ammo', '225'); T('mag', ' / 630'); $('ammoBox').classList.remove('solo');
+      Object.assign(__game.opt, { lefty, fire2: true }); $('turn').classList.remove('on'); T('round', '38'); T('left', document.body.classList.contains('zenith') ? 'Captain’s salute' : 'Next in 12'); $('pts').textContent = '128450'; T('gunname', 'Storm Caller +'); T('gunnext', 'Storm Caller'); T('ammo', '225'); T('mag', ' / 630'); $('ammoBox').classList.remove('solo');
       T('bossname', 'Mega Dragon, storm'); T('tip', 'Teachers tear the boards off. Stand at a window and hold the hand button.'); T('useText', 'Forge Storm Caller'); T('useNote', 'Double damage, bigger magazine'); T('useCost', '5000');
       $('board').innerHTML = '<div><b>128450</b><span>Wolfgang Amade</span></div>'.repeat(4); $('feed').innerHTML = '<div style="animation:none">Wolfgang Amade headshot Mega Dragon</div>'.repeat(4);
       for (const id of ['boss', 'tip', 'use', 'bladeB', 'perk0', 'perk1', 'perk2', 'perk3']) $(id).classList.add('on'); for (const e of document.querySelectorAll('#play *')) e.style.animation = e.style.transition = 'none'; __game.pads.layout();

@@ -22,7 +22,7 @@ export function prompt(p,w,r) {
   if(i>=0 && (i!==9 || !r.t && r.end)) return { label:stations[i][3], msg:['u','watch',i], note:i===6?'Close for Overwatch':i===0?'The Last Watch':'' };
 }
 export function signal(s,banner) {
-  if(s!==6) banner(...steps[s]);
+  if(s!==6 && steps[s]) banner(...steps[s]);
   const k=kit(); if(!k) return;
   const {tone,hiss}=k,t=k.ac.currentTime;
   const horn=(a,d,f)=>{
