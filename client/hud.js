@@ -87,7 +87,7 @@ export function usable(view, latest, solo) {
   if (near(FORGE_AT, 3) && !me.death) r = gun.up[slot] ? { label: 'Already forged' } : { label: 'Forge ' + GUNS[slot].name, note: forgeNote(slot), cost: FORGE.cost, msg: ['u', 'forge', 0, slot] };
   if (RIDES.length) r = offer(near, me.open) || r;
   if (m[6] && !m[7] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: 'Man the turret', msg: ['u', 'turret'] };
-  if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Truck turret' : 'Tower turret', note: 'Unlocks at round 10' };
+  if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Street turret' : 'Tower turret', note: 'Unlocks at round 10' };
   return r;
 }
 export function prompt(u) { tog('use', 'on', !!u); if (!u) return; text('useText', u.label); text('useNote', u.note || ''); text('useCost', u.cost ? String(u.cost) : ''); tog('use', 'poor', !!u.cost && me.pts < u.cost); }
