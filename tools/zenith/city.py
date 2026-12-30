@@ -91,10 +91,13 @@ def brown():
     for i, (x, k, c) in enumerate(((-54, 'suv', (.7, .71, .72)), (-49.6, 'hatch', (.3, .1, .1)), (-41, 'sedan', (.62, .63, .65)), (-32.6, 'suv', (.16, .2, .3)), (-24, 'pickup', (.35, .36, .38)))): car(k, x, 41.6, up(41.6) + .02, pi / 2 + R.uniform(-.05, .05), c, rx=-.09, coll=False)
     # the bank of blasted rock along the walk
     hb = lambda x, y: up(y) + .95 * math.sin(min(1, max(0, (y - 30.2) / 2.9)) * pi / 2) * (1 - max(0, y - 34.4) / 3.4) * (.86 + .3 * noise.noise((x * .3, y * .5, 2))); nx, ny = 44, 7; X = [-68 + 54.6 * i / nx for i in range(nx + 1)]; Y = [30.1, 30.9, 31.8, 32.8, 33.8, 34.8, 36.2, 37.8]; paint(.8, .78, .78); mesh([(x, y, hb(x, y) + .02 - (.1 if y in (30.1, 37.8) else 0)) for x in X for y in Y], [(i * 8 + j, i * 8 + 8 + j, i * 8 + 9 + j, i * 8 + 1 + j) for i in range(nx) for j in range(ny)], 'gravel', .8, True)
+    Q = random.Random(41)      # worn boulders, sunk to the middle and blown half clear, so each one reads whole against the white
     for i in range(130):
-        s = R.uniform(.24, .66) * (1.35 if i % 9 == 0 else 1); x, y = R.uniform(-67, -14.5), R.uniform(30.3, 34.9); bm = bmesh.new()
-        for k in range(14): v = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1))).normalized() * R.uniform(.86, 1.); bm.verts.new((v.x * s * .62, v.y * s * .5, v.z * s * .42))
-        q = bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=list({g for g in q['geom_interior'] + q['geom_unused'] if isinstance(g, bmesh.types.BMVert)}), context='VERTS'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); g = R.uniform(.50, .78); paint(g * .93, g * .97, g * 1.03); add(frombm(bm), 'concrete', Matrix.Translation((x, y, hb(x, y) + s * .10)) @ Matrix.Rotation(R.random() * 6, 4, 'Z'), .75)
+        s = R.uniform(.24, .66) * (1.35 if i % 9 == 0 else 1); x, y = R.uniform(-67, -14.5), R.uniform(30.3, 34.9); [R.gauss(0, 1) for _ in range(42)]; [R.random() for _ in range(14)]; g = R.uniform(.50, .78); a = R.random() * 6
+        if i % 2: continue
+        s *= 1.25; bm = bmesh.new(); w = Vector((Q.uniform(.5, .74), Q.uniform(.42, .56), Q.uniform(.36, .52))) * s
+        for k in range(44): v = Vector((Q.gauss(0, 1), Q.gauss(0, 1), Q.gauss(0, 1))).normalized(); v *= .86 + .3 * noise.noise(v * 1.5 + Vector((i, 0, 0))); bm.verts.new((v.x * w.x, v.y * w.y, v.z * w.z))
+        q = bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=list({g_ for g_ in q['geom_interior'] + q['geom_unused'] if isinstance(g_, bmesh.types.BMVert)}), context='VERTS'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); paint(g * .93, g * .97, g * 1.03); add(frombm(bm), 'concrete', Matrix.Translation((x, min(y, 34.6), hb(x, min(y, 34.6)) + w.z * .12)) @ Matrix.Rotation(a, 4, 'Z'), .42, True)
     paint(); [tree(x, 36.5, up(36.5), R.uniform(5, 6.4), 30 + i, False, 3) for i, x in enumerate((-20, -34))]
 def library():
     """Duluth Public Library, built long and low like an ore boat: grey metal over a dark glass ground floor, the roof in three steps, its bow to the avenue."""

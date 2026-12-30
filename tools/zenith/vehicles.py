@@ -152,7 +152,7 @@ def model(kind, near):
     D = KINDS[kind]; B = Body(D); G = Geo(); wr, Ra, sill = D['wr'], D['wr'] + D['arch'], D['sill']; B.mid = (D['cab'][0][0][0] + D['cab'][-1][0][0]) / 2; AT = B.AT; fine = 1 if near else 0; bed = D.get('bed')
     # ---- the flank ----
     st = ([0, .16, .32, .46, .58, .69, .80, .92, 1.06, 1.24] if near else [0, .40, .70, 1.05]); xs = [B.xy(a)[0][0] for a in st]; A1 = B.ax(D['axles'][0]); A2 = B.ax(D['axles'][1]); mids = np.linspace(A1 + Ra + .05, A2 - Ra - .05, 9 if near else 3); cols = st + [float(m) for m in mids] + [AT - a for a in st[::-1]]
-    na = 12 if near else 6; outer = []; lowa = lambda a: B.L(B.xy(a)[0][0])
+    na = 22 if near else 6; outer = []; lowa = lambda a: B.L(B.xy(a)[0][0])
     for A0, x0 in ((None, None),): pass
     def arch(x0): return [(B.ax(x0 + math.cos(pi * i / na) * Ra), wr + math.sin(pi * i / na) * Ra) for i in range(na + 1)]
     f0, f1 = B.ax(D['axles'][0] + Ra), B.ax(D['axles'][0] - Ra); r0, r1 = B.ax(D['axles'][1] + Ra), B.ax(D['axles'][1] - Ra)
@@ -254,14 +254,14 @@ def model(kind, near):
         L = [(.17 + .0 * i, 0) for i in range(1)]; f = lambda x, y: (A(x, y, B.h(x, y)), B.hn(x, y)); yh = B.W * .80; X = np.linspace(hx - .04, B.xf - .17, 9); Y = lambda x: min(yh, yh - max(0, x - (B.xf - .62)) ** 2 * .75); p = [f(x, Y(x)) for x in X]; G.ribbon('ink', [q[0] for q in p], [q[1] for q in p], .007); p = [f(B.xf - .165 + (Y(X[-1]) - y) * .055, y) for y in np.linspace(Y(X[-1]), 0, 6)]; G.ribbon('ink', [q[0] for q in p], [q[1] for q in p], .007)
         if kind == 'sedan': yd = B.W * .70; p = [f(x, yd) for x in np.linspace(tx + .02, B.xr + .10, 6)]; G.ribbon('ink', [q[0] for q in p], [q[1] for q in p], .007)
     # ---- the cabin ----
-    sub = {0: 2, 1: 3, 2: 2, 3: 4, 4: 1, 5: 4, 6: 3, 7: 2, 8: 2} if near else {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1, 8: 1}; hatchy = kind != 'sedan'; UU, KK = [], []; e = .10
+    sub = {0: 3, 1: 5, 2: 4, 3: 6, 4: 1, 5: 6, 6: 5, 7: 4, 8: 3} if near else {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1, 8: 1}; hatchy = kind != 'sedan'; UU, KK = [], []; e = .10
     marks = [(0, 1.94, 'glass'), (1.94, 2.0, 'black'), (2.0, 2.78, 'paint'), (2.78, 3.0, 'black'), (3.0, 3.96, 'glass'), (3.96, 5.04, 'black'), (5.04, 5.94, 'glass'), (5.94, 6.06, 'black')] + ([(6.06, 6.93, 'paint'), (6.93, 7.0, 'black'), (7.0, 9, 'glass')] if kind != 'pickup' else [(6.06, 7.25, 'paint'), (7.25, 9, 'glass')])
     if kind in ('suv', 'hatch', 'van'): marks[6:9] = [(5.04, 6., 'glass'), (6., 6.93, 'paint')]
     if not near: marks = [(0, 2., 'glass'), (2., 2.85, 'paint'), (2.85, 3.98, 'glass'), (3.98, 5.02, 'black'), (5.02, 6., 'glass'), (6., 7., 'paint'), (7., 9, 'glass')]
     for a, b, k in marks:
         n = max(1, round((b - a) * (2.4 if near else 1.))) if k != 'black' else 1
         for i in range(n): UU.append(a + (b - a) * i / n); KK.append(k)
-    UU.append(9.); TT = (0, .05, .36, .68, .925, 1.) if near else (0, .5, .93, 1.); P_ = [[B.cab(u, t) for t in TT] for u in UU]; N_ = [[B.cabn(u, t) for t in TT] for u in UU]
+    UU.append(9.); TT = (0, .05, .22, .42, .62, .79, .925, 1.) if near else (0, .5, .93, 1.); P_ = [[B.cab(u, t) for t in TT] for u in UU]; N_ = [[B.cabn(u, t) for t in TT] for u in UU]
     for i, u in enumerate(UU): p = P_[i][-1]; N_[i][-1] = unit(N_[i][-1] + B.rn(p[0], p[1]))
     G.grid(lambda i, j: ('black' if KK[i] != 'paint' else 'paint') if near and j == 0 else 'paint' if j == len(TT) - 2 and (2 <= UU[i] < 7 or not near) else 'black' if j == len(TT) - 2 else KK[i], P_, N_)
     ends = [r[-1] for r in P_]; x0, x1 = ends[0][0], ends[-1][0]; RP, RN = [], []; qs = (0, .14, .48, 1.) if near else (0, .3, 1.)
@@ -283,15 +283,15 @@ def model(kind, near):
         c = B.cab(3.0, .06) + A(.05, .12, .05); G.box('paint', c, (.08, .17, .10), taper=(.6, .8))
         for a in (D['lamp'][1][0], D['lamp'][2][0] + .05): z = (D['lamp'][1][1] + D['lamp'][2][2]) / 2; n = B.N(a, z); G.add('lens', [B.P(a, z) + n * .012 + t * .045 for t in (np.cross(n, A(0, 0, 1)), A(0, 0, 1), -np.cross(n, A(0, 0, 1)), A(0, 0, -1))], [n] * 4, [(0, 1, 2, 3)])
     # ---- wheels in their houses ----
-    seg = 20 if near else 10
+    seg = 40 if near else 10
     for x0 in D['axles']:
         yb = B.P(B.ax(x0), wr)[1]; yo = yb - .028; c = A(x0, yo, wr); T = [pi * i / na for i in range(na + 1)]; S_ = [B.P(B.ax(x0 + math.cos(t) * Ra), wr + math.sin(t) * Ra) for t in T]
         G.grid('well', [[p, A(p[0], yb - .30, p[2])] for p in S_], [[A(-math.cos(t), 0, -math.sin(t))] * 2 for t in T]); G.add('well', [A(x0 + math.cos(t) * Ra, yb - .30, wr + math.sin(t) * Ra) for t in T] + [A(x0 - Ra, yb - .30, sill + .02), A(x0 + Ra, yb - .30, sill + .02)], [A(0, 1, 0)] * (na + 3), [tuple(range(na + 3))])
         if near: G.grid('trim' if D['cladding'] else 'dirt2', [[p + A(0, .001, 0), A(x0 + math.cos(t) * (Ra - .012), p[1] - .018, wr + math.sin(t) * (Ra - .012))] for p, t in zip(S_, T)], [[A(-math.cos(t) * .5, .8, -math.sin(t) * .5)] * 2 for t in T])
         r = wr; rr = .665 * r if kind != 'pickup' else .60 * r
         if near:
-            G.lathe('tyre', c, [(rr - .004, -.012), (rr + .014, .006), (r * .93, .006), (r * .99, -.022)], seg); G.lathe('tread', c, [(r * .99, -.022), (r, -.05), (r, -.19)], seg); G.add('tread', [c + A(math.cos(i * 2 * pi / 12) * r * .985, -.19, math.sin(i * 2 * pi / 12) * r * .985) for i in range(12)], [A(0, -1, 0)] * 12, [tuple(range(12))])
-            G.lathe('rim', c, [(rr * .955, -.030), (rr * .965, -.004), (rr + .002, -.002)], seg); G.lathe('rim2', c, [(rr * .90, -.15), (rr * .94, -.03)], seg, flip=1); disc_ = lambda k, d, q, n: G.add(k, [c + A(0, d, 0)] + [c + A(math.cos(i * 2 * pi / n) * q, d, math.sin(i * 2 * pi / n) * q) for i in range(n)], [A(0, 1, 0)] * (n + 1), [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]); disc_('ink', -.14, rr * .93, 16); disc_('disc', -.105, rr * .70, 18)
+            G.lathe('tyre', c, [(rr - .004, -.012), (rr + .014, .006), (r * .93, .006), (r * .99, -.022)], seg); G.lathe('tread', c, [(r * .99, -.022), (r, -.05), (r, -.19)], seg); G.add('tread', [c + A(math.cos(i * 2 * pi / 20) * r * .985, -.19, math.sin(i * 2 * pi / 20) * r * .985) for i in range(20)], [A(0, -1, 0)] * 20, [tuple(range(20))])
+            G.lathe('rim', c, [(rr * .955, -.030), (rr * .965, -.004), (rr + .002, -.002)], seg); G.lathe('rim2', c, [(rr * .90, -.15), (rr * .94, -.03)], seg, flip=1); disc_ = lambda k, d, q, n: G.add(k, [c + A(0, d, 0)] + [c + A(math.cos(i * 2 * pi / n) * q, d, math.sin(i * 2 * pi / n) * q) for i in range(n)], [A(0, 1, 0)] * (n + 1), [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]); disc_('ink', -.14, rr * .93, 28); disc_('disc', -.105, rr * .70, 18)
             ns, pair, w0, w1 = dict(five=(5, .17, .030, .021), ten=(5, .20, .026, .024), six=(6, 0, .070, .062))[D['wheel']]; k_ = r / .33
             for i in range(ns):
                 for s_ in ((-1, 1) if pair else (0,)):

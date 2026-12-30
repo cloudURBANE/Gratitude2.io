@@ -44,18 +44,19 @@ def tree(x,y,z,h=5.,seed=0,guard=True,depth=4):
             for k in range(n): a = k*2*pi/n; V.append(p+(u*math.cos(a)+v*math.sin(a))*w); SN.append(lie)
         for i in range(len(P)-1):
             for k in range(n): a, b = o+i*n+k, o+i*n+(k+1)%n; F.append((a,b,o+(i+1)*n) if rad[i+1] == 0 else (a,b,b+n,a+n))
-    def limb(p,d,L,w,k):
-        P, m = [p], (4 if k == depth else 3 if k > 1 else 2 if k else 1)
+    def limb(p,d,L,w,k,w0=0):
+        d0 = d; P, m = [p], (4 if k == depth else 3 if k > 1 else 2 if k else 1)
         for i in range(m): d = (d+Vector((r.uniform(-.16,.16),r.uniform(-.16,.16),r.uniform(-.02,.12)))).normalized(); P.append(P[-1]+d*L/m)
         rad = [w*(1-.36*i/m) for i in range(m+1)]
         if k == depth: rad[0] *= 1.45; rad[1] *= 1.04      # the foot flares into the ground
         if not k: rad[-1] = 0
-        tube(P,rad,8 if k == depth else 5 if k > 2 else 4 if k > 1 else 3)
+        if w0: rad[0] = w0; P[0] = P[0]-d0*w0*.5      # the leader grows on from the end of its parent, as thick as that was: no stump where a limb forks
+        tube(P,rad,12 if k == depth else 7 if k > 2 and depth > 3 else 5 if k > 2 else 4 if k > 1 else 3)
         if not k: return
         a0 = r.random()*6.28; c = 3 if k > 1 else 4
         for i in range(c):
             a = a0+i*2*pi/c+r.uniform(-.5,.5); t = r.uniform(.42,.82) if i else r.uniform(.12,.4); u = d.orthogonal().normalized(); v = d.cross(u); s = 1 if not i else r.uniform(.45,.97); q = s*(len(P)-1); j = min(int(q),len(P)-2)
-            limb(P[j].lerp(P[j+1],q-j),(d*math.cos(t)+(u*math.cos(a)+v*math.sin(a))*math.sin(t)+Vector((0,0,.24))).normalized(),L*r.uniform(.58,.80),max(.0045,rad[-1]*r.uniform(.55,.82)),k-1)
+            limb(P[j].lerp(P[j+1],q-j),(d*math.cos(t)+(u*math.cos(a)+v*math.sin(a))*math.sin(t)+Vector((0,0,.24))).normalized(),L*r.uniform(.58,.80),max(.0045,rad[-1]*r.uniform(.55,.82)),k-1,0 if i else rad[-1])
     limb(Vector((x,y,z-.03)),Vector((0,0,1)),h*.34,h*.0155,depth); me = bpy.data.meshes.new('tree'); me.from_pydata(V,[],F); me.update(); g = r.uniform(.50,.60); paint(g,g*.92,g*.85); o = add(me,'leather',Matrix(),0,True); q = np.ones(len(V)*4,np.float32); q[::4] = SN; o.data.color_attributes['snow'].data.foreach_set('color',q); paint()
     if guard: paint(.36,.25,.2); box((x,y,z+.012),(1.25,1.25,.03),'rust',bev=0,snow=.3); paint(); col((x,y,z+1.2),(.26,.26,2.4))
 
