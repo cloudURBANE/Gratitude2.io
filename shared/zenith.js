@@ -104,6 +104,7 @@ const cage = (need, y, gx, gz, w) => {
 const at = e => DOORS.findIndex(d => d.gate === 1 && d.end === e), LAND = [
   ...cage(at(0), TOP, -1, -4.5, 1.2), [1, 22, -4.5, 0.4, 1.2, TOP - 0.1, TOP, 0, at(0)], ...cage(at(1), 0.1, 1, -6.2, 0.65),
   [1, 23.4, -4.5, 1.32, 3.05, -1.8, 0.02, 0], [3, 23.4, -1.4, 1.35, 0.05, -1.8, 6, 0], [3, 23.4, -7.6, 1.35, 0.05, -1.8, 6, 0], [3, 24.7, -7.23, 0.05, 0.37, -1.8, 6, 0], [3, 24.7, -3.48, 0.05, 2.07, -1.8, 6, 0],
+  [3, TURRET_AT.x, TURRET_AT.z, 0.7, 0.7, 0, 2.2, 0],      // the street turret: bodies walk round it, shots go over and past it, the gunner's own above all
 ];
 export const { perched, cellPos, cellOf, walkable, flow, newField, downhill, paths } = floorsOf({ SOLID: [...SOLID, ...LAND], DOORS, WINDOWS, SHRINES, BOXES, NAV, deep: -12, lid, inShell });
 export const dropTop = () => 1.9;
