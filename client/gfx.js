@@ -114,6 +114,7 @@ export const COMMON = `
 vec3 film(vec3 c){ c=c*uExp*${__ZENITH__ ? '1.42' : '1.12'}; float p=max(c.r,max(c.g,c.b)); c=mix(c,vec3(p),smoothstep(1.2,9.,p)*.55); c=c*(c*6.2+.5)/(c*(c*6.2+1.7)+.06); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.06); c+=vec3(-.014,.002,.022)*(1.-l)*(1.-l)*smoothstep(0.,.25,l+.08)+vec3(.016,.006,-.014)*l; vec2 q=gl_FragCoord.xy/uRes-.5; return c*(1.-dot(q,q)*.42); }      // soft toe and shoulder, highlights bleach, shadows lean cool
 vec2 skyUV(vec3 d){ return vec2(atan(d.z,d.x)*.1591549+uSkyRot, 1.-min(.998,acos(clamp(d.y,-1.,1.))/1.8151424)); }${FOG}`;
 const VERT = `
+invariant gl_Position;
 attribute vec4 aCol; attribute float aAO;
 #ifdef LM
 attribute vec2 aLm; varying vec2 vLm;
@@ -164,6 +165,9 @@ void main(){
   if(vFlag>1.5&&vFlag<2.5) vTint.rgb=uTeam*1.5;
 #endif
   gl_Position=projectionMatrix*viewMatrix*w;
+#ifdef PRE
+  if(vL==29.||vL==31.) gl_Position=vec4(2.,2.,2.,1.);      // paint and lettering have holes, so they hide nothing
+#endif
 }`;
 const FRAG = `
 precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
@@ -257,11 +261,11 @@ void main(){
 #if defined(CLOSE)&&!defined(LOW)
   vec2 slide=vec2(0.), fi=fineOf(vL);
   if(fi.x>=0.&&uHi>0.&&flag<.5&&dist<60.){
-    vec2 gx=dFdx(vUv),gy=dFdy(vUv),uv=vUv; float near=smoothstep(13.,5.,dist), deep=1.;
+    vec2 gx=dFdx(vUv),gy=dFdy(vUv),uv=vUv; float near=smoothstep(8.5,4.,dist), deep=1.;
     if(near>0.&&fi.y>0.){      // the eye looks into the joints: walk down its ray until it meets the surface
       vec3 p1=dFdx(vW),p2=dFdy(vW),c2=cross(p2,N),c1=cross(N,p1); float det=dot(p1,c2); if(abs(det)>1e-12){
         float nv0=max(dot(N,V),.2); vec3 go=-(V-N*dot(N,V))/nv0*fi.y*near; vec2 du=vec2(dot(c2*gx.x+c1*gy.x,go),dot(c2*gx.y+c1*gy.y,go))/det;
-        float n=mix(14.,7.,nv0), st=1./n, z=0., h=1.-textureGrad(uAlbH,vec3(uv,fi.x),gx,gy).a, was=h, zw=0.; for(int i=0;i<14;i++){ if(z>=h) break; was=h; zw=z; z+=st; h=1.-textureGrad(uAlbH,vec3(uv+du*z,fi.x),gx,gy).a; }
+        float n=mix(10.,4.,nv0)*(.5+.5*near), st=1./n, lod=max(0.,log2(max(length(gx),length(gy))*1024.)-1.), z=0., h=1.-textureLod(uAlbH,vec3(uv,fi.x),lod).a, was=h, zw=0.; for(int i=0;i<10;i++){ if(z>=h) break; was=h; zw=z; z+=st; h=1.-textureLod(uAlbH,vec3(uv+du*z,fi.x),lod).a; }
         float a=z-h,b=was-zw; float zz=mix(z,zw,a/max(a+b,1e-4)); slide=du*zz; uv+=slide; deep=1.-zz; }
     }
     vec4 f=textureGrad(uAlbH,vec3(uv,fi.x),gx,gy); vec3 fm=textureGrad(uNrmH,vec3(uv,fi.x),gx,gy).xyz;
@@ -714,6 +718,8 @@ export function geo(name) { const g = A.mesh[name]; if (!g.attributes.aAO) { con
 export function material(name, defines = {}, extra = {}, depth = false) {
   const g = A.mesh[name], near = !depth && (!__ZENITH__ || !!g.attributes.aLm) && !('SKIN' in defines) && !('GUN' in defines), m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: depth ? DEPTH : FRAG, defines: { ...defines, ...(__SCHOOL__ ? { SCHOOL: '' } : {}), ...(__ZENITH__ ? { ZENITH: '', FOLD: `vec3(${(A.light.fold || [999, 0, 999]).map(v => v.toFixed(2))})` } : {}), ...(g.attributes.aLm ? { LM: '' } : {}), ...(RICH && near ? { CLOSE: '' } : {}), ...(LOW ? { LOW: '' } : {}) }, uniforms: { ...U, uFit: { value: g.fit }, uUS: { value: g.us }, ...extra } }); if (near) m.userData.near = true; if (!depth) lib.push(m); return m;
 }
+// The same piece, depth only, drawn before everything else: what stands behind a wall is then never painted, and painting is what costs (phones paint hidden walls in full, because some of these surfaces have holes)
+export const veil = (name, geometry) => { const m = material(name, { PRE: '' }, {}, true); m.colorWrite = false; const q = new THREE.Mesh(geometry, m); q.renderOrder = -1; q.frustumCulled = false; return fixed(q); };
 export const mesh = (name, defines, extra) => { const m = new THREE.Mesh(geo(name), material(name, defines, extra)); return m; };
 export const fixed = m => { m.updateMatrix(); m.matrixAutoUpdate = false; return m; };
 export const skyMesh = () => { const s = new THREE.Mesh(new THREE.SphereGeometry(300, 40, 24, 0, 6.2832, 0, 1.79), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); }', fragmentShader: `uniform sampler2D uSky; uniform vec2 uRes; uniform vec3 uSun,uEye; uniform float uExp,uT,uSkyRot; varying vec3 d; ${COMMON} void main(){ vec3 n=normalize(d); vec3 c=skyC(n,0.); float s=max(dot(n,uSun),0.); ${__SCHOOL__ ? 'c+=vec3(.62,.78,1.)*(pow(s,60.)*.05+pow(s,900.)*.22+smoothstep(.99972,.99982,s)*1.5*(.8+.3*sin(n.x*260.)*sin(n.y*210.))); float h=1.-smoothstep(-.1,.12,n.y); c=mix(c,haze(n),h*.35);' : 'c+=vec3(1.,.72,.42)*(pow(s,24.)*.22+pow(s,220.)*.9+smoothstep(.99965,.9998,s)*26.); float h=1.-smoothstep(-.04,.2,n.y); c=mix(c,haze(n),h*.62);'} gl_FragColor=vec4(film(c),1.); }` })); s.renderOrder = -10; s.frustumCulled = false; return s; };

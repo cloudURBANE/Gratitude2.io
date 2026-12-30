@@ -21,7 +21,7 @@ export class Rooms {
   }
   on(m) { this.v.scene.add(m); return m; }
   frame() {
-    const v = this.v, C = v.cam, e = C.position, S = this.see, fine = !LOW && v.res >= Math.min(v.maxDpr, 1.7) - 0.01; if (fine !== this.fine) { this.fine = fine; U.uFine.value = fine ? 1 : 0; if (!fine) this.bloom.free(); }
+    const v = this.v, C = v.cam, e = C.position, S = this.see, fine = v.plush; if (fine !== this.fine) { this.fine = fine; U.uFine.value = fine ? 1 : 0; if (!fine) this.bloom.free(); }
     const l = S.y.filter(y => e.y >= y).length, i = Math.floor((e.x - S.x0) / S.step), j = Math.floor((e.z - S.z0) / S.step), list = S.at[l * S.w * S.h + j * S.w + i]; if (list && list !== this.list) { this.list = list; this.need.length = 0; for (const [c, ...m] of list) this.need[c] = m.length ? m : 1; } else if (!list && this.lostT !== l) { this.need.length = 0; }
     const all = !list, open = v.open; C.updateMatrixWorld(); this.seen.setFromProjectionMatrix(this.pv.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse)); if (all) this.list = null;
     for (const p of this.pieces) { const n = this.need[p.i], ok = all || n === 1 || (n && n.some(m => (open & m) === m)); if (p.door) { p.m.visible = ok && p.m.position.distanceToSquared(e) < 2500 && !p.door.gone; continue; } if (p.g.far) { const d = p.box.distanceToPoint(e); if (d > 9) p.lite = true; else if (d < 7) p.lite = false; const ix = LOW || p.lite ? p.g.far : p.full; if (p.g.index !== ix) p.g.setIndex(ix); } p.m.visible = !!ok && (!p.box || this.seen.intersectsBox(p.box)); }

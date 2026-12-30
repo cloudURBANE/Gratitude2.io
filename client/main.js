@@ -166,13 +166,14 @@ function lerpWorld(dt) {
 let last = 0, bad = 0, savedT = 0;
 const oops = e => { if (bad < 5) console.error(e); };
 // One failed frame is skipped, not fatal. If they keep failing, start the page afresh and rejoin.
-function frame(ts) { requestAnimationFrame(frame); try { draw(ts); bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; comeBack(); } } }
+let work = 0;      // what the code takes of a frame, for ?fps
+function frame(ts) { requestAnimationFrame(frame); const t0 = performance.now(); try { draw(ts); work += (performance.now() - t0 - work) * 0.05; bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; comeBack(); } } }
 let idle = 0, hooks = null;
 const meter = /[?&]fps\b/.test(location.search) && document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:99;font:600 12px monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none' }));      // ?fps in the address shows speed, sharpness and how much of the picture's finish is on
 function draw(ts) {
   if (paused && (idle = (idle + 1) % 4)) return;      // behind the pause sheet a quarter of the frames will do, and the phone cools down
   const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const still = paused && !!net?.solo, dt = still ? 0 : Math.min(raw, 0.05);      // a solo pause stops everything, reloads and falls too
-  now += dt; if (!paused) view.adapt(raw); if (meter) meter.textContent = `${Math.round(1000 / view.ms)} fps  ${view.res.toFixed(2)}x  ${view.rich ? 'ultra' : view.air?.fine && view.roomy ? 'full' : view.air?.fine ? 'high' : 'plain'}${net && !net.solo ? `  ping ${Math.round(net.ping)} ms  shown ${Math.round(world.delay)} ms late` : ''}`; const cam = view.cam;
+  now += dt; if (!paused) view.adapt(raw); if (meter) meter.textContent = `${Math.round(1000 / view.ms)} fps  ${view.res.toFixed(2)}x  ${view.rich ? 'ultra' : view.low ? 'smoothest' : 'high'}${view.plush ? '' : ' thinned'}  code ${work.toFixed(0)} ms  start ${view.timed ? view.timed.toFixed(0) + ' ms' : 'known'}  ${screen.width}x${screen.height} ${view.guess === 'rich' ? 'strong' : 'unsure'}${net && !net.solo ? `  ping ${Math.round(net.ping)} ms  shown ${Math.round(world.delay)} ms late` : ''}`; const cam = view.cam;
   if (menu.busy()) return; if (!playing) { snd.prep(); const d = menu.scene(dt, now); if (d) { view.spare(now); view.frame(d, now, null); } return; }
   if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); if (now > 60) session.set('lost', 0); } const busy = paused || $('over').classList.contains('on'), h = held();
   inp.poll(raw); const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
@@ -212,7 +213,7 @@ function alone(quiet) { start(true, store.get(SAVE)?.game?.wave > 0, quiet); fee
 function start(solo, cont, quiet) {
   if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = myName() || 'Ninja ' + (10 + Math.random() * 89 | 0);
   me.color = color; arms.setColor(color); outfit(); gun.shots = arms.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; world.reset(); run = 0; late = same = false; tips.reset();
-  playing = true; paused = false; inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
+  playing = true; paused = false; view.gov.rest(4); inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
   if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, ice: iceRoom(room), save: cont ? store.get(SAVE) : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy, back: quiet }, onNet), slowT = setTimeout(() => { if (net && !net.solo && !latest) lost('Connecting', true); }, 3500);
   savedT = 1; if (!dived && !quiet) menu.ring();
