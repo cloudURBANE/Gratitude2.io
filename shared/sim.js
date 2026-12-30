@@ -6,6 +6,7 @@ import { rideY, aboard, gateOf } from './rides.js';
 import { clearance, lane, PADS, PERCHES, HOLE } from './sky.js';
 import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 import * as frost from './frost.js';
+import { cleanName } from './names.js';
 
 const quest = RIDES[0]?.watch;
 export const TICK = 1 / 20;
@@ -40,10 +41,7 @@ const num = (v, lo, hi) => (Number.isFinite(v) ? clamp(v, lo, hi) : 0);
 const near = (p, o, d) => Math.hypot(p.x - o.x, p.z - o.z) < d && (o.f === undefined || Math.abs(p.y - o.f) < 2.6);      // f: the floor it stands on, where a map has several
 const ALL = (1 << DOORS.length) - 1;
 
-export function cleanName(s) {
-  const n = String(s ?? '').replace(/[^\p{L}\p{N} _.'!-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
-  return n || 'Ninja';
-}
+export { cleanName };
 
 const slim = z => z > 2 ? 1.3 * z : 0.3;      // half the width of a dragon with its wings folded for a dive, beyond the 0.9 m the height map already keeps clear
 const EYE = 1.6, IRONS = 3, away = e => e.mode === 'rise' || e.mode === 'climb', outdoors = e => e.win >= 0 && !e.inside;      // IRONS: Lodestone lumps that may lie in one game at a time

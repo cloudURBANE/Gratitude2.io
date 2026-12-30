@@ -9,11 +9,14 @@ import { geo, material } from './gfx.js';
 import { me, opt, store, fx, SAVE } from './state.js';
 import { $, css } from './hud.js';
 import { NINJA, NINJA_NAME } from './palette.js';
+import * as friends from './friends.js';
 import { KINDS } from '../shared/sim.js';
 import { clamp, lerp, angDiff } from '../shared/world.js';
 const body = document.body, params = new URLSearchParams(location.search), SOLO = !!window.SOLO_ONLY, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const AUTO = navigator.webdriver && !params.has('show');      // scripted checks go straight to the menu and the match; ?show=1 gives them the whole ceremony
 const roomOf = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+// The intro film plays each time the game is opened, not again when the map changes. A tapped notification goes straight to the others.
+const CALLED = params.has('bell'), seenNow = () => { try { return !!sessionStorage.getItem('nvd.film'); } catch { return true; } }, INTRO = !SOLO && !AUTO && !CALLED && !seenNow();
 let view, on, ready = false, entered = false, inFilm = false, open = false, color = store.get('color', Math.random() * 8 | 0);
 export const pickedColor = () => color, room = () => roomOf($('room').value), setRoom = r => { $('room').value = r; roomLabel(); }, busy = () => inFilm;
 export const say = t => { $('msg').textContent = t; };
@@ -30,15 +33,15 @@ export function early(resuming) {
   const first = () => { touched = performance.now(); snd.unlock(); if (open && !inFilm) score.start(); }; for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, first, { passive: true });
   fit(); addEventListener('resize', fit); visualViewport?.addEventListener('resize', fit); visualViewport?.addEventListener('scroll', fit); setTimeout(nextRule, 2600); ruleT = setInterval(nextRule, 5200);
   if (resuming) { entered = true; body.classList.add('logo2'); return; }
-  if (!SOLO && !store.get('film') && !AUTO) reel.preloadFilm?.();
+  if (INTRO) reel.preloadFilm?.();
   $('enter').hidden = false; $('enter').onclick = enter;      // a real button over the whole screen: Safari only counts that as permission to make sound
 }
 async function enter() {
   if (entered) return; entered = true; snd.unlock(); score.ui('slash'); $('enter').hidden = true; body.classList.remove('gate');
-  if (!SOLO && !store.get('film') && !AUTO) await film(2); body.classList.add('logo2'); if (ready) show(); else if (opt.sound) score.start();
+  if (INTRO) await film(store.get('film') ? 0.4 : 2); body.classList.add('logo2'); if (ready) show(); else if (opt.sound) score.start();
 }
 async function film(skipAfter) {
-  if (inFilm) return; inFilm = true; score.stop(0.3); const f = $('film'); f.hidden = false; let r = 'failed'; try { r = await reel.playFilm(f, { skipAfter }); } catch (e) { console.error(e); } if (r !== 'failed') store.set('film', 1); f.hidden = true; f.textContent = ''; reel.dropFilm?.(); inFilm = false; if (open) score.start(); return r;
+  if (inFilm) return; inFilm = true; score.stop(0.3); const f = $('film'); f.hidden = false; let r = 'failed'; try { r = await reel.playFilm(f, { skipAfter }); } catch (e) { console.error(e); } if (r !== 'failed') { store.set('film', 1); try { sessionStorage.setItem('nvd.film', 1); } catch {} } f.hidden = true; f.textContent = ''; reel.dropFilm?.(); inFilm = false; if (open) score.start(); return r;
 }
 // Safari's bars and keyboard move the real edges about, so the layout is told where they are
 function fit() { const s = document.documentElement.style, v = visualViewport; if (!body.classList.contains('typing')) s.setProperty('--vh', innerHeight / 100 + 'px'); s.setProperty('--vt', (v?.offsetTop || 0) + 'px'); }
@@ -47,9 +50,9 @@ function fit() { const s = document.documentElement.style, v = visualViewport; i
 export function init(o) {
   ({ view, on } = o);
   NINJA.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', css(c)); b.setAttribute('aria-label', NINJA_NAME[i] + ' scarf'); b.onclick = () => { const same = i === color; color = i; store.set('color', i); paint(); score.ui('cloth'); if (!same) cheer(); }; $('colors').append(b); }); paint();
-  const name = $('name'); name.value = store.get('name', ''); $('room').value = roomOf(params.get('room') || window.ROOM); roomLabel(); name.oninput = note; note();
-  $('form').onsubmit = e => { e.preventDefault(); if (!SOLO && !navigator.onLine) on.alone(); else on.start(SOLO); }; $('solo').onclick = () => on.start(true); $('cont').onclick = () => on.start(true, true); $('replay').onclick = () => film(0); $('replay').hidden = SOLO || !reel.HAS; $('invite').onclick = $('invite0').onclick = invite;
-  for (const q of document.querySelectorAll('.maplink')) q.onclick = e => { if (!navigator.onLine) { e.preventDefault(); say('The other maps need internet.'); return; } const n = $('name').value.trim(); if (n) store.set('name', n); store.set('color', color); }; if (SOLO) { for (const q of document.querySelectorAll('.maplink')) q.hidden = true; $('solo').hidden = $('roomRow').hidden = $('invite0').hidden = true; } offer();
+  const name = $('name'); $('room').value = roomOf(params.get('room') || window.ROOM); roomLabel(); signing(); note();
+  $('form').onsubmit = e => { e.preventDefault(); if (!SOLO && !navigator.onLine) on.alone(); else on.start(SOLO); }; $('solo').onclick = () => on.start(true); $('cont').onclick = () => on.start(true, true); $('invite').onclick = $('invite0').onclick = invite;
+  for (const q of document.querySelectorAll('.maplink')) q.onclick = e => { if (!navigator.onLine) { e.preventDefault(); say('The other maps need internet.'); return; } store.set('color', color); }; if (SOLO) { for (const q of document.querySelectorAll('.maplink')) q.hidden = true; $('solo').hidden = $('roomRow').hidden = $('invite0').hidden = true; } offer();
   for (const f of [name, $('room')]) { f.addEventListener('focus', () => { if (!matchMedia('(pointer:coarse)').matches) return; body.classList.add('typing'); body.classList.toggle('inroom', f.id === 'room'); }); f.addEventListener('blur', () => setTimeout(() => { if (document.activeElement === f) return; body.classList.remove('typing', 'inroom'); scrollTo(0, 0); fit(); }, 160)); }      // a moment later, or the button under the thumb moves away before the tap lands
   $('room').oninput = roomLabel; $('room').onchange = () => { $('room').value = room(); $('roomRow').open = false; ask(true); }; $('room').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('room').blur(); } };
   $('menu').addEventListener('pointerdown', e => { const b = e.target.closest('button,label,summary'); if (b && !b.closest('#colors')) score.ui(b.classList.contains('chalky') ? 'chalk' : 'tap'); if (!e.target.closest('#roomRow')) $('roomRow').open = false; });
@@ -58,16 +61,40 @@ export function init(o) {
 }
 const roomLabel = () => { $('roomText').textContent = room() ? 'Room ' + room() : 'Room code'; for (const q of document.querySelectorAll('.maplink')) q.href = q.pathname + (room() ? '?room=' + room() : ''); };      // the other maps, same room
 const paint = () => { [...$('colors').children].forEach((b, i) => { b.classList.toggle('sel', i === color); b.setAttribute('aria-pressed', i === color); }); document.documentElement.style.setProperty('--team', css(NINJA[color])); };
-const note = () => { const n = $('name').value.trim(); $('name').classList.toggle('ask', !n && !store.get('name')); $('goNote').textContent = !SOLO && !navigator.onLine ? $('cont').hidden ? 'Solo, no internet' : 'Continue solo, no internet' : !SOLO && offline() ? 'Solo if there is no answer' : n ? (n === store.get('name') ? 'Continue as ' : 'Play as ') + n : 'Jump into the fight'; };
+const note = () => { $('myName').textContent = friends.myName() || 'Ninja'; $('goNote').textContent = !SOLO && !navigator.onLine ? $('cont').hidden ? 'Solo, no internet' : 'Continue solo, no internet' : !SOLO && offline() ? 'Solo if there is no answer' : 'Jump into the fight'; };
 export function offer() { const w = store.get(SAVE)?.game?.wave; $('cont').hidden = !(w > 0); if (w > 0) words($('cont'), 'Continue, round ' + (w + 1)); words($('solo'), w > 0 ? 'New solo' : 'Play solo'); note(); }
 const words = (el, t) => { el.innerHTML = svg(t.toUpperCase().replace(',', ''), { d: 5 }) + '<span class="sr"></span>'; el.lastChild.textContent = t; };
 async function invite(e) {
   const b = e.currentTarget.querySelector('span') || e.currentTarget, was = b.textContent, u = new URL(location.href), r = room(); u.search = ''; if (r && r !== 'DOJO') u.searchParams.set('room', r);
   try { if (navigator.share) await navigator.share({ title: 'Ninjas vs Mega Dragons', text: 'Come fight dragons with me', url: u.href }); else { await navigator.clipboard.writeText(u.href); b.textContent = 'Link copied'; setTimeout(() => { b.textContent = was; }, 1600); } } catch {}
 }
-export function loaded(resuming) { ready = true; clearInterval(ruleT); body.classList.add('ready'); setTimeout(() => body.classList.add('show3d'), 950); if (resuming || inFilm) return; if (entered || AUTO || store.get('film') || SOLO) show(); else body.classList.add('gate'); }
-export function show() { entered = open = true; touched = performance.now(); $('enter').hidden = true; body.classList.remove('gate'); body.classList.add('inmenu', 'logo2'); if (dive) end(); note(); view.clear(); cast = null; score.start(); clearInterval(whoT); asked = 0; if (played) setTimeout(ask, 6000, true); else ask(true); whoT = setInterval(ask, 12000); }
+export function loaded(resuming) { ready = true; clearInterval(ruleT); body.classList.add('ready'); setTimeout(() => body.classList.add('show3d'), 950); if (resuming || inFilm) return; if (entered || !INTRO || offline()) show(); else body.classList.add('gate'); }
+export function show() { entered = open = true; touched = performance.now(); $('enter').hidden = true; body.classList.remove('gate'); body.classList.add('inmenu', 'logo2'); if (dive) end(); note(); if (!AUTO && !step) hello(!friends.myName() ? claimed ? 'same' : 'name' : wantsRing() ? 'ring' : ''); view.clear(); cast = null; score.start(); clearInterval(whoT); asked = 0; if (played) setTimeout(ask, 6000, true); else ask(true); whoT = setInterval(ask, 12000); }
 export function hide() { open = false; played = true; clearInterval(whoT); score.stop(1.4); $('name').blur(); $('room').blur(); $('roomRow').open = false; body.classList.remove('gate', 'inmenu'); $('enter').hidden = true; }
+/* ================= who is playing on this phone ================= */
+// The first time: your name, then whether you want to hear when the others play. After that the menu greets you by name.
+let step = '', trying = false, claimed = false;      // claimed: another phone has the name this one used so far
+ const RING = { off: 'Get a notification on this phone when friends or family start a match.', install: 'On an iPhone or iPad this works once the game is on your Home Screen. In Safari tap Share, then Add to Home Screen, and open the game from there.', blocked: 'Notifications are switched off for this game. Allow them in the settings of this phone, then come back.', failed: 'That did not work. Check your connection and try again.' };
+const wantsRing = () => !store.get('rang') && ['off', 'install'].includes(friends.bell());
+function hello(s) { step = s; body.classList.toggle('hello', !!s); $('hello').dataset.step = s; $('bellRow').hidden = friends.bell() === 'none'; $('bell').checked = friends.bell() === 'on'; if (s === 'ring') ringSays(friends.bell()); if (s === 'name' && !matchMedia('(pointer:coarse)').matches) $('name').focus(); if (!s) note(); }
+function ringSays(is) { $('ringText').textContent = RING[is] || RING.off; $('ringYes').hidden = is === 'install' || is === 'blocked'; $('ringNo').textContent = $('ringYes').hidden ? 'Got it' : 'Not now'; }
+const next = () => hello(wantsRing() ? 'ring' : '');
+async function signIn(mine) {
+  if (trying) return; const n = friends.realName($('name').value); $('name').classList.toggle('ask', !n); if (!n) return $('name').focus(); trying = true; $('hello').classList.add('busy'); $('name').blur();
+  const r = await friends.signIn(n, color, mine); trying = false; $('hello').classList.remove('busy'); if (r.is === 'taken') { $('sameName').textContent = r.name; return hello('same'); }
+  if (mine && r.color >= 0) { color = r.color; store.set('color', color); paint(); } claimed = false; note(); next();
+}
+async function ringNow() { if (trying) return; trying = true; $('hello').classList.add('busy'); const is = await friends.ringOn(color); trying = false; $('hello').classList.remove('busy'); if (is === 'on') { store.set('rang', 1); hello(''); say('Notifications are on.'); setTimeout(() => { if ($('msg').textContent === 'Notifications are on.') say(''); }, 4000); } else { if (step !== 'ring') hello('ring'); ringSays(is === 'off' ? 'off' : is); } }
+function signing() {
+  $('hiName').onsubmit = e => { e.preventDefault(); signIn(); }; $('name').oninput = () => $('name').classList.remove('ask'); $('sameYes').onclick = () => signIn(true); $('sameNo').onclick = () => { claimed = false; $('name').value = ''; hello('name'); $('name').focus(); };
+  $('notMe').onclick = () => { $('name').value = ''; hello('name'); $('name').focus(); }; $('ringYes').onclick = ringNow; $('ringNo').onclick = () => { store.set('rang', 1); hello(''); };
+  $('bell').onchange = async () => { if (!$('bell').checked) { await friends.ringOff(); return hello(''); } if (friends.bell() === 'off') ringNow(); else { $('bell').checked = false; hello('ring'); } };
+  // Someone who played before names were kept is signed in by the name they used last
+  const old = friends.realName(store.get('name', '')); if (!friends.myName() && old) store.set('me', old); $('name').value = friends.myName(); hello('');
+  if (CALLED) { const u = new URL(location.href); u.searchParams.delete('bell'); history.replaceState(null, '', u); }
+  const hand = () => friends.check(color).then(r => { if (r?.is !== 'taken') return; store.set('me', ''); claimed = true; $('sameName').textContent = r.name; $('name').value = r.name; if (open) hello('same'); }); if (!AUTO && !SOLO) { setTimeout(hand, 1500); addEventListener('online', () => { if (store.get('due')) hand(); }); }
+  friends.onTap(to => { if (!open || inFilm) return; const u = new URL(to, location.href); if (u.pathname === location.pathname && roomOf(u.searchParams.get('room')) === room()) ask(true); else location.href = u.href; });
+}
 // Who is already in there? Asked now and then for the first two minutes only, so a phone left on the menu costs nothing.
 let whoT = 0, asked = 0, played = false;      // coming out of a match, wait until the room has noticed you left
 const status = () => { const el = $('who'), t = el.textContent; if (offline()) el.textContent = 'No internet. You can still play solo.'; else if (!t && isSaved()) el.textContent = 'Saved on this phone. Plays without internet too.'; };
@@ -78,7 +105,7 @@ async function ask(now) {
 }
 
 /* ================= the live title scene ================= */
-const OX = __ZENITH__ ? -15 : __SCHOOL__ ? 4.2 : 0, OY = __ZENITH__ ? -4 : 0, OZ = __ZENITH__ ? 19 : __SCHOOL__ ? -5 : 0, HOME = { x: 0.1 + OX, z: 3.5 + OZ }, LANES = [['teacher', -9, 1, 0.62, 0], ['teacher', 7, -1.5, 0.5, 5], ['sub', -13, -3.2, 0.9, 11]].map(l => [l[0], l[1] + OX, l[2] + OZ, l[3], l[4]]); let cast = null, clock = 0, cheerT = 0, turn = 0, touched = 0, odd = false, owed = 0;
+const OX = __ZENITH__ ? -15 : __SCHOOL__ ? 4.2 : 0, OY = __ZENITH__ ? -4 : 0, OZ = __ZENITH__ ? 16 : __SCHOOL__ ? -5 : 0, HOME = { x: 0.1 + OX, z: 3.5 + OZ }, LANES = [['teacher', -9, 1, 0.62, 0], ['teacher', 7, -1.5, 0.5, 5], ['sub', -13, -3.2, 0.9, 11]].map(l => [l[0], l[1] + OX, l[2] + OZ, l[3], l[4]]); let cast = null, clock = 0, cheerT = 0, turn = 0, touched = 0, odd = false, owed = 0;
 const wide = () => view.w > view.h;
 export function scene(dt, now) {      // returns the time to draw, or 0 to sit this frame out: left alone for a while, the phone gets to cool down
   if (performance.now() - touched > 20000 && (odd = !odd)) { owed = dt; return 0; } dt += owed; owed = 0;

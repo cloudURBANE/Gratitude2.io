@@ -17,7 +17,8 @@ import { wirePads, offer as offerPreset, withdraw, G, hit, layout } from './pads
 import * as menu from './menu.js';
 import * as score from './score.js';
 import { NINJA } from './palette.js';
-import { KINDS, FIRST_DRAGON, isHuge, ELEMENTS, TICK, cleanName } from '../shared/sim.js';
+import { KINDS, FIRST_DRAGON, isHuge, ELEMENTS, TICK } from '../shared/sim.js';
+import { playerKey, myName } from './friends.js';
 import { offline, peek } from './offline.js';
 import { iceRoom } from '../shared/frost.js';
 import { GUNS, GUN, PERKS, POWER, forgeNote } from '../shared/guns.js';
@@ -190,7 +191,7 @@ const lost = (t, way) => { text('lostText', t); $('lost').classList.add('on'); $
 let slowT = 0;
 function alone(quiet) { start(true, store.get(SAVE)?.game?.wave > 0, quiet); feed([['No internet. Playing solo.', '#f1c27a']]); const mine = net, room = menu.room() || 'DOJO', t = setInterval(async () => { if (net !== mine) clearInterval(t); else if (navigator.onLine && await peek(room) && net === mine) { clearInterval(t); banner('Internet is back', 'Leave the match to play with friends', 'gold'); } }, 10000); }
 function start(solo, cont, quiet) {
-  if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = cleanName($('name').value || 'Ninja ' + (10 + Math.random() * 89 | 0)); $('name').value = name; store.set('name', name);
+  if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = myName() || 'Ninja ' + (10 + Math.random() * 89 | 0);
   me.color = color; arms.setColor(color); outfit(); gun.shots = arms.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; tips.reset();
   playing = true; paused = false; inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
@@ -199,7 +200,6 @@ function start(solo, cont, quiet) {
   if (inp.touch && !SOLO_ONLY) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); awake(); hintTurn();
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
-const playerKey = () => { let k = store.get('key'); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); store.set('key', k); } return k; };
 function leave() { unlost(); net?.close(); net = null; playing = false; snaps = []; latest = null; hud.tidy(); session.set('back', null); menu.offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.setWeak(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); body.classList.remove('playing', 'paused'); withdraw(); document.exitPointerLock?.(); menu.show(); }
 function openMenu(v) { paused = v; body.classList.toggle('paused', v); inp.enabled = !v; inp.reset(); if (v) document.exitPointerLock?.(); }
 let upright = false; const hintTurn = () => $('turn').classList.toggle('on', playing && inp.touch && innerHeight > innerWidth && !upright && !G.tab && !menu.diving());

@@ -60,6 +60,16 @@ npm run deploy    # needs a Cloudflare login
 
 A free Worker holds 3 MB zipped, and the build prints how much is used. The intro film, large icon, link card and everything in `maps/` live in a KV store instead; `npm run deploy` uploads them first.
 
+The intro film (`client/film.js`) plays each time the game is opened, not again when the map changes, and never for someone who came by tapping a notification.
+
+## Names and notifications
+
+The first start asks who is playing. A name is a person: it is typed once, and from then on the phone is known by a random key it made itself (`client/friends.js`). A name that is already in use on another phone asks "Is that you?", one tap adds the phone. There are no passwords, because the game is for family and friends: anybody with the address can sign in and gets the same notifications. The list lives in one Durable Object, `FriendList` (`worker/friends.js`); a name no phone uses any more is dropped.
+
+When someone joins an online match after being away for half an hour, every other person who turned notifications on gets one, except those already in that match. Solo games tell nobody. `worker/push.js` seals and signs the messages itself; the signing keys are made on the first start and kept in the list's storage, so there is no secret to set up. Losing that storage means everyone has to turn notifications on again. iPhones and iPads (16.4 or newer) only allow notifications for a game on the Home Screen, and the game says so.
+
+`node tools/push-check.mjs https://...` signs in a stand-in phone at Mozilla's push service and fails unless the notification really arrives.
+
 Where things are solid is decided in `shared/world.js`; the cliff outline and the height of everything dragons must fly over are measured from the drawn models by `node tools/cliffs.mjs` (run it after moving scenery). `shared/sky.js` holds the few places where a dragon may land. Every sound is made in code, in `client/grit.js`, `client/shots.js` and, for the music, the mystery box and the air of each map, `client/pieces.js`.
 
 The Elder Ice Dragon lives in `shared/frost.js` (its attacks) and `client/frost.js` (its body, grown in code from the dragon sculpt, so it costs almost no download). A new map switches it on with `new Game(random, true)`.
