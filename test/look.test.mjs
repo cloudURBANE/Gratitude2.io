@@ -29,7 +29,7 @@ test('On the weakest phone the city keeps every triangle of its signs and lit le
   const { MeshoptDecoder: D } = await import('meshoptimizer'); await D.ready; const b = read('maps/zenith/world.bin'), n = b.readUInt32LE(0), { mesh } = JSON.parse(b.toString('utf8', 4, 4 + n)), at = q => b.subarray(4 + n + q[0], 4 + n + q[0] + q[1]);
   for (const k of ['s_city', 's_far', 's_street']) {
     const h = mesh[k], C = new Uint8Array(h.n * 4); D.decodeVertexBuffer(C, h.n, 4, at(h.C));
-    const signs = (q, i) => { const o = new Uint8Array(i * h.sz); D.decodeIndexBuffer(o, i, h.sz, at(q)); const I = h.sz === 2 ? new Uint16Array(o.buffer) : new Uint32Array(o.buffer); let s = 0; for (let t = 0; t < i; t += 3) { const a = C[I[t] * 4 + 3]; s += (a & 31) === 31 || a >> 5 === 3; } return s; };
+    const signs = (q, i) => { const o = new Uint8Array(i * h.sz); D.decodeIndexBuffer(o, i, h.sz, at(q)); const I = h.sz === 2 ? new Uint16Array(o.buffer) : new Uint32Array(o.buffer); let s = 0; for (let t = 0; t < i; t += 3) { const a = C[I[t] * 4 + 3]; s += (a & 31) === 31 || a >> 5 === 3 || (k === 's_city' && (a & 31) === 29); } return s; };
     const all = signs(h.I, h.i); assert.ok(all > 50, k); assert.equal(signs(h.J, h.f), all, k); assert.ok(h.f < h.i * 0.75, k + ' is still lighter');
   }
 });

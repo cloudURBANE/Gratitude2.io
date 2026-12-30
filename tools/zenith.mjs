@@ -166,7 +166,7 @@ for (const [k, m] of Object.entries(w)) {
     const room = /^z[0-9]$/.test(k);
     m.lod = Math.min(room ? 8500 : Infinity, Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
     m.slip = k === 'z6' ? 0.022 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
-    if (/^(far|city|street|ave|lot)$/.test(k)) m.whole = (layer, flag) => layer === 31 || flag === 3;      // signs and lit letters keep their shape on the weakest phone too
+    if (/^(far|city|street|ave|lot)$/.test(k)) m.whole = (layer, flag) => layer === 31 || flag === 3 || (k === 'city' && layer === 29);      // signs, lit letters and the painted ring on Lake Hall keep their shape on the weakest phone too
   } else m.slip = 0.0001;
 }
 // Double doors are two leaves, each about its own hinge; what rolls up is one piece about its middle

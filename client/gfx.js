@@ -208,6 +208,24 @@ float lies(float s){
   float n=texture(uAlb,vec3(vW.xz*.061,7.)).g-.36, n2=texture(uAlb,vec3(vW.xz*.23,2.)).g-.4, x=vW.x+n*1.6+sin(vW.z*.16)*.5, d=min(min(abs(x-29.9),abs(x-31.6)),min(abs(x-36.6),abs(x-38.3)));
   return s*clamp(1.-(walk?0.:1.05)*smoothstep(.62,.18,d+n2*.9)-smoothstep(9.5,14.6,vW.z+n*9.+n2*3.)*1.2-smoothstep(-3.5,-7.,vW.z+n*6.)*1.2,0.,1.); }
 #endif
+#if defined(ZENITH)&&!defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+bool open_(){ return abs(vW.x)>22.6||abs(vW.z)>9.; }
+// Behind the glass of the four cars one can walk up to. No geometry: the eye's ray is followed through the cabin to the seats, the dashboard, the wheel, or out by the far window
+bool slab_(vec3 p,vec3 id,vec3 c,vec3 h,inout float t,inout float sh){ vec3 a=(c-p)*id, b=abs(id)*h, n=a-b, f=a+b; float t0=max(n.x,max(n.y,n.z)), t1=min(f.x,min(f.y,f.z)); if(t0>t1||t0<0.||t0>t) return false; vec3 q=abs(p-c+(t0)/id); float r=min(.07,min(h.y,h.z)*.7); if(length(max(q.yz-h.yz+r,0.))>r+.002) return false; t=t0;      // upholstery has round corners
+  sh=t0==n.y?1.:t0==n.x?.62:.42; return true; }
+vec4 cabin(vec3 wp,vec3 d){      // rgb: how light what is met is; a: 1 where the ray goes out again
+  vec4 car=wp.y<-1.5?(wp.x<0.?vec4(-13.,26.,1.,.36):vec4(28.4,22.,-1.,.22)):(wp.x<0.?vec4(-16.,-14.9,-1.,0.):vec4(16.,-23.,1.,.22)); vec3 p=vec3((wp.x-car.x)*car.z,wp.y+(wp.y<-1.5?4.:0.),(wp.z-car.y)*car.z);
+  if(abs(p.x)>3.||abs(p.z)>1.2) return vec4(0.);
+  d.xz*=car.z; p.y-=car.w; d+=vec3(1e-4); vec3 id=1./d; float t=9., sh=0.; vec3 col=vec3(0.);
+  vec3 e=max((vec3(1.02,1.36,.80)-p)*id,(vec3(-1.75,.25,-.80)-p)*id); float te=max(.02,min(e.x,min(e.y,e.z))); t=te; vec3 q=p+d*te; bool hit=false;
+  for(int i=-1;i<2;i+=2){ float k=float(i);
+    hit=slab_(p,id,vec3(-.36,.80,.37*k),vec3(.085,.34,.235),t,sh)||hit; hit=slab_(p,id,vec3(-.43,1.21,.37*k),vec3(.045,.085,.125),t,sh)||hit; hit=slab_(p,id,vec3(-1.30,1.09,.36*k),vec3(.05,.07,.12),t,sh)||hit; hit=slab_(p,id,vec3(-.05,.44,.37*k),vec3(.27,.09,.24),t,sh)||hit; }
+  hit=slab_(p,id,vec3(-1.24,.72,0.),vec3(.10,.32,.66),t,sh)||hit; hit=slab_(p,id,vec3(.88,.76,0.),vec3(.20,.15,.74),t,sh)||hit;
+  float tw=(.52-p.x)*id.x; if(tw>0.&&tw<t){ vec2 w=(p+d*tw).yz-vec2(.94,-.37); float rr=length(w); if(abs(rr-.175)<.015||(rr<.175&&abs(w.x+.01)<.014)||rr<.045) return vec4(vec3(.05),0.); }
+  if(hit){ vec3 h=p+d*t; float seam=smoothstep(.012,.0,abs(fract(h.z*8.)-.5)*.12); return vec4(vec3(.115,.108,.10)*sh*(1.-.35*seam)*smoothstep(.45,1.3,h.y),0.); }
+  if(te==e.y) return vec4(d.y>0.?vec3(.045,.043,.04):vec3(.008),0.);      // the lining of the roof, or the floor
+  bool post=te==e.z&&(abs(q.x+.16)<.055||q.x<-1.45||q.x>.85+(.94-q.y)*1.2); return q.y<.97||post?vec4(vec3(.028),0.):vec4(vec3(0.),1.); }
+#endif
 #if defined(ZENITH)&&!defined(GUN)&&!defined(SKIN)
 // What stands in the street or the lot, cars above all: road salt from the sills up, spray behind the wheels, a dry film on the glass where no wiper reaches
 void salted(inout vec4 t,inout vec3 m,inout vec3 tint,vec3 N){
@@ -278,7 +296,15 @@ void main(){
     if(vL==29.&&N.y>.9&&vW.x>27.&&vW.x<42.&&vW.z>-7.5&&vW.z<15.&&vW.y<.05&&lies(1.)>.42) discard;      // the avenue's yellow line shows only where its snow is worn away
     vec3 s1=texture(uAlb,vec3(abs(N.y)>.6?vW.xz*.17:vec2(vW.x+vW.z*.93,vW.y)*.17,7.)).rgb; if(vL<30.5) t.rgb*=.8+s1.g*.55;
     if(vL==22.||vL==9.||vL==11.) salted(t,m,tint,N);
+#ifdef LOW
+    // old phones: one look at a stretched stain, so the outside walls are not spotless there either
+    if((vL==12.||vL==2.||vL==29.)&&abs(N.y)<.3&&(vW.z<-8.3||vW.x<-21.8)){ float run=smoothstep(.34,.56,texture(uAlb,vec3((vW.x+vW.z)*.47,vW.y*.03,7.)).g); t.rgb*=mix(vec3(1.),vec3(.62,.60,.55),run*.7)*mix(vec3(.55,.52,.47),vec3(1.),smoothstep(-.1,1.1,vW.y+(run-.5)*.5)); }
+#endif
 #ifndef LOW
+    // Bark: furrows along the limb, paler ridges, lichen on the weather side
+    if(vL==9.&&vTint.b<vTint.r*.93&&vTint.r>.4&&open_()){
+      float a=atan(N.x,N.z), f1=texture(uAlb,vec3(a*.42+vW.x*.3,vW.y*.42,21.)).g, f2=texture(uAlb,vec3(a*1.3,vW.y*.9+vW.x,18.)).g, f3=texture(uAlb,vec3(a*.3+vW.x,vW.y*.6,2.)).g, near=smoothstep(9.,2.5,dist), fur=smoothstep(.10,.34,f1*.6+f2*.5);
+      t.rgb*=mix(1.,.38+fur*.95,.45+.55*near); t.rgb=mix(t.rgb,vec3(.40,.43,.38)*(.5+f2),smoothstep(.40,.60,f3)*.35*smoothstep(-.2,.7,-N.x)); m.z=.92; m.xy+=(texture(uNrm,vec3(a*1.3,vW.y*.9+vW.x,18.)).xy-.5)*1.4*near; }
     bool open=abs(vW.x)>22.6||abs(vW.z)>9.; float g0=vW.y<-2.5?-4.:0.;
     // Road paint: ground away by tyres and plows, first where the stones stand up
     if(vL==29.&&N.y>.9&&open&&vW.y-g0<.035&&vW.y-g0>-.01&&dot(tint,tint)>1.){
@@ -572,6 +598,10 @@ void main(){
     if(Rs.y<0.&&up<0.) env=vec3(.05,.047,.043)*(.4+min(1.2,lum*3.)); env*=.55+.45*ao; }
 #endif
   vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.)*(1.-rough*.45)+F0*pt*.6;
+#if defined(ZENITH)&&!defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+  if(flag==1.&&vL==11.&&abs(vTint.r-.088)<.012&&abs(vTint.b-.168)<.012&&dist<14.&&wp.y<2.4){ vec4 in_=cabin(wp,-Vw); float clear=smoothstep(.62,.12,rough)*smoothstep(14.,9.,dist); vec3 lamp_=max(amb,vec3(.05))*.55, out_=(Vw.y<-.03?skyC(-Vw,4.)*.5:vec3(.15,.155,.165)*lamp_*1.2+vec3(.008));
+    c=mix(c,Fe*env+(1.-Fe)*(in_.rgb*lamp_*1.5+in_.a*out_),clear); }
+#endif
 #if !defined(LOW)&&!defined(GUN)&&!defined(SKIN)
   vec3 Hb=normalize(Vw+normalize(D+vec3(0.,.001,0.))); float hb=max(dot(nw,Hb),0.), db=hb*hb*(a2q-1.)+1.; 
 #ifdef ZENITH
