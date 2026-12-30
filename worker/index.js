@@ -5,8 +5,6 @@ import { brotliDecompressSync } from 'node:zlib';
 import site, { BUILD, MEDIA } from '../dist/site.js';
 import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
 import { iceRoom } from '../shared/frost.js';
-import * as school from '../dist/frostbell-sim.js';
-import * as city from '../dist/zenith-sim.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
@@ -72,14 +70,14 @@ export default {
 
 // sim: the rules this room plays by, which know the map
 export class GameRoom extends DurableObject {
-  get sim() { return { Game }; }
+  async rules() { return { Game }; }
   constructor(ctx, env) {
     super(ctx, env);
     this.socks = new Map();     // player id -> { ws, key, n }
     this.nextId = 1; this.loop = null; this.last = 0;
-    this.fresh();
     // A deploy or a crash wipes memory. The last finished round is on disk, so the match carries on from there.
-    ctx.blockConcurrencyWhile(async () => {
+    ctx.blockConcurrencyWhile(async () => {      // nobody gets in before this is done
+      this.sim = await this.rules(); this.fresh();
       try { const s = await ctx.storage.get('match'); if (s && Date.now() - s.at < HOLD * 2 && this.game.restore(s.game)) { this.match = s.match; this.emptyAt = Date.now(); this.kits = new Map(s.kits.map(([k, v]) => [k, { ...v, at: Date.now() }])); this.saved = this.game.wave; } } catch (e) { console.error('restore', e); this.fresh(); }
     });
   }
@@ -165,5 +163,6 @@ export class GameRoom extends DurableObject {
     for (const [id, s] of [...this.socks]) try { s.ws.send(text); } catch { this.drop(id); }
   }
 }
-export class FrostRoom extends GameRoom { get sim() { return school; } }
-export class ZenithRoom extends GameRoom { get sim() { return city; } }
+// A map's rules measure its floors as they load. Loaded only by a room that needs them, or the Worker takes longer to start than Cloudflare allows.
+export class FrostRoom extends GameRoom { rules() { return import('../dist/frostbell-sim.js'); } }
+export class ZenithRoom extends GameRoom { rules() { return import('../dist/zenith-sim.js'); } }
