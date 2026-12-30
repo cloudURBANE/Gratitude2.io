@@ -72,9 +72,10 @@ def sky():
                     for e in (0, 1): r = r + hsh(i[..., 0] + a, i[..., 1] + b, i[..., 2] + e) * (w[..., 0] if a else 1 - w[..., 0]) * (w[..., 1] if b else 1 - w[..., 1]) * (w[..., 2] if e else 1 - w[..., 2])
             out = out + r * amp; tot += amp; amp *= .52
         return out / tot
-    h = np.clip(d[..., 1], .03, 1)[..., None]; pl = np.stack([d[..., 0] / (h[..., 0] + .12) * 1.1, d[..., 2] / (h[..., 0] + .12) * 1.9, np.zeros_like(h[..., 0])], -1); warp = fbm(pl * .8 + 3.1, 4)[..., None]; n = fbm(pl + warp * 1.4); n2 = fbm(pl * 1.03 + warp * 1.4 + np.array([.07, -.12, .0])); den = np.clip((n - .47) * 5.2, 0, 1); den = den * np.clip((up + .02) * 14, 0, 1); edge = np.clip((n - n2) * 6 + .5, 0, 1)
-    lightc = np.array([.035, .055, .095]) + np.array([.42, .19, .10]) * (g ** 3) * np.exp(-t * 5) * .9 * edge[..., None] + np.array([.11, .13, .17]) * edge[..., None] * .35 + np.array([.10, .065, .03]) * np.exp(-t * 6) * .35
-    c = c * (1 - den[..., None] * .82) + lightc * den[..., None] * .82; st = rng.random((cut, W)) > .99955; c = c + (st * rng.random((cut, W)) ** 3 * np.clip(up * 2.4, 0, 1) * (1 - den))[..., None] * np.array([.55, .6, .75])
+    h = np.clip(d[..., 1], .03, 1)[..., None]; pl = np.stack([d[..., 0] / (h[..., 0] + .12) * 1.1, d[..., 2] / (h[..., 0] + .12) * 1.9, np.zeros_like(h[..., 0])], -1); warp = fbm(pl * .8 + 3.1, 4)[..., None]; n = fbm(pl + warp * 1.4); n2 = fbm(pl * 1.03 + warp * 1.4 + np.array([.07, -.12, .0])); den = np.clip((n - .405) * 4.6, 0, 1); den = den * np.clip((up + .02) * 14, 0, 1); edge = np.clip((n - n2) * 6 + .5, 0, 1)
+    lightc = np.array([.05, .072, .115]) + np.array([.42, .19, .10]) * (g ** 3) * np.exp(-t * 5) * .9 * edge[..., None] + np.array([.11, .13, .17]) * edge[..., None] * .5 + np.array([.19, .12, .065]) * np.exp(-t * 3.2) * (.55 + .45 * (1 - edge[..., None]))      # the last term: the town lights the clouds from below
+    c = c + np.array([.13, .085, .05]) * hz * .55
+    c = c * (1 - den[..., None] * .92) + lightc * den[..., None] * .92; st = rng.random((cut, W)) > .99955; c = c + (st * rng.random((cut, W)) ** 3 * np.clip(up * 2.4, 0, 1) * (1 - den))[..., None] * np.array([.55, .6, .75])
     below = np.clip(-d[..., 1] * 12, 0, 1)[..., None]; c = c * (1 - below) + np.array([.03, .045, .075]) * below; c = np.sqrt(np.clip(c * 1.05, 0, 1)); Image.fromarray((c * 255 + rng.random(c.shape)).clip(0, 255).astype(np.uint8)).save(OUT + 'sky.webp', quality=88, method=6)
 if __name__ == '__main__':
     if 'sky' not in sys.argv[1:]: main()

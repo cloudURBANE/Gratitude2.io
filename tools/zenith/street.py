@@ -61,15 +61,29 @@ def tree(x,y,z,h=5.,seed=0,guard=True,depth=4):
 
 def bank(x0,y0,x1,y1,z,w=1.0,h=.42,dirt=.25):
     """Snow thrown up by the plow: a broken ridge with old crust on the side of the street."""
-    a, b = Vector((x0,y0)), Vector((x1,y1)); L = (b-a).length; d = (b-a)/L; n = Vector((-d.y,d.x)); N, K = max(3,int(L/.42)), 7; V, F = [], []; s = R.random()*90
+    a, b = Vector((x0,y0)), Vector((x1,y1)); L = (b-a).length; d = (b-a)/L; n = Vector((-d.y,d.x)); N, K = max(6,int(L/.17)), 11; V, F = [], []; s = R.random()*90; r = random.Random(int(s*1e4))      # its own dice: the rest of the street stays as it was
     for i in range(N+1):
-        t = i/N; e = min(1,t*L/.9,(1-t)*L/.9)
+        t = i/N; l = t*L; e = min(1,l/1.5,(L-l)/1.5); e = e*e*(3-2*e); e *= .62+.62*noise.noise((l*.33,s,7)) if e == 1 else .62
+        wl, wr = (max(.12,e+.1)*(1+.42*noise.noise((l*1.1,s,q))+.2*noise.noise((l*3.7,s,q+4))) for q in (0,9))
         for k in range(K+1):
-            u = k/K*2-1; q = a+d*(t*L)+n*(u*w*.5*(.85+.3*noise.noise((t*L*.7,s,0)))); m = max(0,1-u*u)**.7; g = m*e*h*(.72+.55*noise.noise((t*L*.55+s,u*.8,0))+.35*noise.noise((t*L*1.9,u*2.2,s)))
+            u = k/K*2-1; q = a+d*(l+.05*noise.noise((l*5,u*4,s)))+n*(u*w*.56*min(1.25,max(.3,wl if u < 0 else wr))); m = max(0,1-abs(u)**1.7); p = Vector((q.x,q.y,s)); clod = 1-min(1,noise.voronoi(p*3.4)[0][0]*1.7); fine = noise.noise(p*9)
+            g = m*h*(1.28*e*(.8+.4*noise.noise(p*1.1))+.34*clod*(.35+m)+.10*fine)
             V.append((q.x,q.y,z-.03+max(0,g)))
     for i in range(N):
         for k in range(K): o = i*(K+1)+k; F.append((o,o+1,o+K+2,o+K+1) if n.dot(Vector((-d.y,d.x))) < 0 else (o,o+K+1,o+K+2,o+1))
-    me = bpy.data.meshes.new('bank'); me.from_pydata(V,[],F); me.update(); paint(.93,.95,.98); add(me,'snow',Matrix(),1,True); paint()
+    me = bpy.data.meshes.new('bank'); me.from_pydata(V,[],F); me.update(); paint(.93,.95,.98); add(me,'snow',Matrix(),1,True)
+    for _ in range(int(L*2.2)):      # lumps that rolled off the blade
+        k = r.choice((-1,1)); q = a+d*r.uniform(.2,L-.2)+n*(k*w*r.uniform(.44,.86)); c = r.uniform(.03,.10)*(1.5 if r.random() < .12 else 1); bm = bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1,radius=c); o = Vector((r.random()*50,0,0))
+        for v in bm.verts: v.co *= 1+.55*noise.noise(v.co*14+o); v.co.z *= .72
+        add(frombm(bm),'snow',Matrix.Translation((q.x,q.y,z+c*.35)) @ Matrix.Rotation(r.random()*6.28,4,'Z'),1,False)
+    paint()
+
+def kerb(x0,x1,y,side,z=0):
+    """A granite kerb along the street, in stones, a little uneven, rubbed by plows. side: +1 the walk lies to the north."""
+    r = random.Random(int(x0*31+y*17)); x = x0
+    while x < x1-.1:
+        L = min(r.uniform(1.5,2.4),x1-x); g = r.uniform(.84,1.02); paint(g*.90,g*.95,g*1.02); box((x+L/2,y+side*.09+r.uniform(-.006,.006),z-.02+r.uniform(-.004,.004)),(L-.014,.18,.13),'concrete',r.uniform(-.0016,.0016),bev=.018,snow=.35); x += L
+    paint()
 
 def jersey(x,y,z,rz=0,L=3.):
     M = Matrix.Translation((x,y,z)) @ Matrix.Rotation(rz,4,'Z'); p = [(-.30,0),(.30,0),(.30,.08),(.13,.33),(.075,.81),(-.075,.81),(-.13,.33),(-.30,.08)]; V = [(sx*L/2,a,b) for sx in (-1,1) for a,b in p]; n = len(p)
@@ -97,6 +111,7 @@ def build():
         for y in (18.58,18.86): line(x,y,.008,R.uniform(4.2,4.96),.11,YELLOW)
     for x in (-21,-11,-1,9,19):      # parking bays along both curbs
         for y in (13.4,24.0): line(x,y+.0,.008,.1,1.9)
+    kerb(-30.5,23.2,12.4,-1); kerb(-30.5,23.4,25,1)
     # crosswalks over both legs, as painted at Sixth Avenue
     for i in range(9): line(25.,13.2+1.32*i,.01,2.7,.62)
     for i in range(9): line(28.0+1.62*i,10.6,.01,.66,2.6)

@@ -18,6 +18,7 @@ def light(p, rgb=(1., .8, .55), power=1., d=None, cone=0., r=0.):
     LAMPS.append(dict(k='fire', p=[round(v, 3) for v in p], c=list(rgb), w=power, **(dict(d=list(d), cone=cone) if d else {}), **(dict(r=r) if r else {})))
 def halo(p, rgb=(1., .72, .4), size=1.): LAMPS.append(dict(k='halo', p=[round(v, 3) for v in p], c=list(rgb), w=size))      # the soft glow round a lamp in the cold air, drawn by the game
 WARM, WHITE, COOL, SODIUM, STREETLED = (1., .74, .46), (1., .93, .82), (.8, .93, 1.), (1., .58, .22), (1., .87, .70)      # the city changed its street lights to white ones
+STREETCUT = .52      # and their heads throw the light down, in a pool: the cosine of how far out it reaches
 def quad(M, w, h, m, uv=(0, 0, 1, 1), snow=0):
     """A flat picture, w by h, facing +z of M, lower left of the picture first. uv: x0, y0, x1, y1 in the cell of its material, y down like in the picture file."""
     me = bpy.data.meshes.new('q'); me.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [], [(0, 1, 2, 3)]); u = me.uv_layers.new(name='uv'); a, b, c, d = uv

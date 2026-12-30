@@ -88,6 +88,10 @@ def shops():
     blade((64.7, 30.2, 13.2), S_, 8.6, 1.42, (.44, .13, .11), 'HOTEL', (1.24, .26, .17), size=1.12, arm=.4); roof_letters('ZENITH', 45.9, 38.6, 12.55, W_, 1.55, (1.10, .74, .30)); light((44.4, 38.6, 14.6), (1., .60, .26), 4, r=.8)
     # painted on brick a century ago
     for n, x in (('ghost', 45.4), ('ghost2', 45.4)): yc, zc, w, h = WALL[n]; pic(n, facing((x - .03, yc, zc), W_), w, h)
+    # three old reflectors still burn over the painted wall that looks at the crossing
+    yc, zc, w, h = WALL['ghost']
+    for k in (-1, 0, 1):
+        a = Vector((45.4, yc + k * 3.6, zc + h / 2 + .35)); e = a + Vector((-1.15, 0, .30)); paint(.12, .13, .13); pipe([a, a + Vector((-.4, 0, .4)), a + Vector((-.95, 0, .46)), e], .02, 'metal', 5); cyl(e + Vector((0, 0, -.16)), .20, .04, .18, 'metal', 10, snow=.8); paint(1.2, 1.04, .78); cyl(e + Vector((0, 0, -.155)), .13, .13, .012, 'lamp', 8, snow=0); paint(); light(e + Vector((0, 0, -.24)), WARM, 9, r=.15)
 def crossing():
     """What stands in the street itself: names of the streets on the signal arms, the way to the library, and the rules for a night like this."""
     zone('street')

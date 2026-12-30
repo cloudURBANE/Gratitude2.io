@@ -2,7 +2,7 @@
 downtown to the east, the hill to the north, and toward the lake the rail yard, the freeway, the arena, the aquarium, the harbor and the Aerial Lift Bridge.
 city: what stands close, lit like the streets. far: the rest, drawn and lit by client/zenith.js, which also puts windows into walls of block, brick and tile."""
 from kit import *
-from street import jersey, tree, bank, line, YELLOW
+from street import kerb, jersey, tree, bank, line, YELLOW
 from tower import text
 from vehicles import car, tiny
 SEA = -11.
@@ -27,12 +27,13 @@ def near():
     zone('city'); paint()
     # Superior Street and the avenue go on past the barriers
     pave(42.5, 12.4, 118, 25, 0, 'asphalt'); pave(42.5, 8.4, 118, 12.4, .02, 'sidewalk'); pave(42.5, 25, 118, 29.5, .02, 'sidewalk'); pave(-92, 12.4, -30.5, 25, 0, 'asphalt'); pave(-92, 25, -30.5, 29.5, .02, 'sidewalk'); pave(-92, 8.4, -30.5, 12.4, .02, 'sidewalk')
-    for x in (58, 76, 94): [(pole_(x, y), light((x, y, 7.6), STREETLED, 11), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
-    for x in (-42, -60): [(pole_(x, y), light((x, y, 7.6), STREETLED, 11), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
+    for x in (58, 76, 94): [(pole_(x, y), light((x, y, 7.6), STREETLED, 24, (0, 0, -1), STREETCUT), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
+    for x in (-42, -60): [(pole_(x, y), light((x, y, 7.6), STREETLED, 24, (0, 0, -1), STREETCUT), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
+    kerb(45.6, 118, 12.4, -1); kerb(45.6, 118, 25, 1); kerb(-92, -31, 12.4, -1); kerb(-92, -31, 25, 1)
     for x in (*range(-88, -30, 5), *range(46, 116, 5)): line(x, 18.58, .008, 4.6, .11, YELLOW); line(x, 18.86, .008, 4.6, .11, YELLOW)
     car('sedan', 52, 14.9, 0, 0, (.75, .76, .77), coll=False); car('van', 66, 23.1, 0, pi, (.20, .24, .30), coll=False); car('sedan', -38, 23., 0, pi + .05, (.24, .25, .27), coll=False); car('suv', 82, 14.9, 0, .02, (.62, .62, .60), coll=False)
     M = rise_(30, 122, 26.8, 42.5, 'asphalt', 0); rise_(30, 122, 24.2, 26.8, 'sidewalk', .03); rise_(30, 122, 42.5, 45.2, 'sidewalk', .03)
-    for y in (42, 62, 84): z = up(y); pole_(28.3, y, z); light((28.3, y, z + 7.4), STREETLED, 11); halo((28.3, y, z + 7.5), STREETLED, 1.7); pole_(43.6, y + 9, z + 1); light((43.6, y + 9, z + 8.4), STREETLED, 10); halo((43.6, y + 9, z + 8.5), STREETLED, 1.7)
+    for y in (42, 62, 84): z = up(y); pole_(28.3, y, z); light((28.3, y, z + 7.4), STREETLED, 24, (0, 0, -1), STREETCUT); halo((28.3, y, z + 7.5), STREETLED, 1.7); pole_(43.6, y + 9, z + 1); light((43.6, y + 9, z + 8.4), STREETLED, 22, (0, 0, -1), STREETCUT); halo((43.6, y + 9, z + 8.5), STREETLED, 1.7)
     car('sedan', 30.6, 38, up(38), pi / 2, (.50, .13, .12), rx=-.10, coll=False); car('sedan', 40.4, 52, up(52), -pi / 2, (.34, .38, .42), rx=.10, coll=False)
     for y in range(45, 118, 5): [line(x, y, up(y) + .014, .11, 4.5, YELLOW, math.atan(.1)) for x in (34.5, 34.78)]
     pave(-70, 29.5, 23.6, 30.45, .02, 'sidewalk')      # the walk reaches the walls
