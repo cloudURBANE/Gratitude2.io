@@ -2,9 +2,9 @@ import { kit, play } from './audio.js';
 import { stations, stationAt } from '../shared/watch.js';
 
 const steps = [
-  ['Mail wall'], ['Apartment 1411','The watchman left a frequency on the slip'],
+  ['Mail wall'], ['Apartment 1411','His radio is still on. Take the stairs by the elevator to floor 14'],
   ['Lower steam mains','Two valves in the south tunnel'],
-  ['Lockdown','Utility units online · Take the stairs'],
+  ['Lockdown','Robots in the tower · Take the stairs'],
   ['Roof aerial','Emergency power restored'], ['Captain’s salute','One long blast, two short'],
   ['Listen'], ['Hold the light','Guide the ship through the canal'],
   ['Garage drop','Take the elevator on 14'], ['Dock open','Run through the shutter or close it'],
@@ -19,7 +19,11 @@ export function status(w) {
 }
 export function prompt(p,w,r) {
   const i=stationAt(p,w);
-  if(i>=0 && (i!==9 || !r.t && r.end)) return { label:stations[i][3], msg:['u','watch',i], note:i===6?'Close for Overwatch':i===0?'The Last Watch':'' };
+  if(i>=0 && (i!==9 || !r.t && r.end)) return { label:i===1&&w.stage>1?'Listen to the radio':stations[i][3], msg:['u','watch',i], note:i===6?'Close for Overwatch':i===0?'The Last Watch':'' };
+}
+// The set answers whoever stands at it with what the watch needs next.
+export function radio(w,banner) {
+  banner(...steps[w.stage]); const k=kit(); if(k) k.hiss(k.ac.currentTime,.9,.3,'bandpass',2600,900);
 }
 export function signal(s,banner) {
   if(s!==6 && steps[s]) banner(...steps[s]);

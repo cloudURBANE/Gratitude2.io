@@ -109,9 +109,9 @@ export function watchScene(scene) {
   const machines=[5.06,6,6.94].map(z=>glow(-5.96,1.45,z,0xff381a,2));
   const ring=new T.Mesh(new T.RingGeometry(3.53,3.6,64),new T.MeshBasicMaterial({color:0xffc369,transparent:true,depthWrite:false}));
   ring.rotation.x=-Math.PI/2; ring.position.set(10.6,39.24,4.6); scene.add(ring);
-  let next=0,intensity=.4,last=0;
+  let next=0,air=0,intensity=.4,last=0;
   return (eye,t)=>{
-    const dt=Math.max(0,t-last); if(t<last) next=0; last=t;
+    const dt=Math.max(0,t-last); if(t<last) next=air=0; last=t;
     const w=me.watch,s=w?.stage??0;
     paper.visible=Math.abs(eye.y-1.5)<2 && eye.distanceTo(paper.position)<14;
     for(const [m,y] of batches) m.visible=y===null||Math.abs(eye.y-y-1.6)<2.2;
@@ -127,6 +127,11 @@ export function watchScene(scene) {
       m.visible=!!w && (i===10?s===7:i===7||i===8?s>=1&&s<10:available(w,i)) && eye.distanceTo(m.position)<30;
       m.material.opacity=i===10?intensity:i===7||i===8?s===3?.65+.35*Math.sin(t*9):.35:.73+.27*Math.sin(t*6+i)*Math.cos(t*11);
     });
+    // Static from the set in 1411, for everyone near it, before and after it is tuned.
+    if(s>=1 && s<11 && t>air){
+      const k=kit(), d=eye.distanceTo(lights[1].position); air=t+.5;
+      if(k && d<11){ k.hiss(k.ac.currentTime,.4+Math.random()*.6,(s===1?.11:.06)*(1-d/11),'bandpass',1500+Math.random()*1800,1100,3); air=t+.7+Math.random()*1.1; }
+    }
     if(s===4){
       lights[4].position.y=40.76+.04*Math.sin(t*87);
       lights[4].material.opacity=Math.sin(t*26)>.35?1:.12;

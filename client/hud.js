@@ -1,5 +1,5 @@
-import { threats } from './tower-ui.js';
 import { prompt as watchPrompt, status } from './watch.js';
+import { goal, stations } from '../shared/watch.js';
 // All screen furniture. DOM is only touched when a value changes.
 import { wire as line } from './wire.js';
 import { me, gun, held, has, store, armed } from './state.js';
@@ -41,6 +41,7 @@ function drawMap(view) {
   const dot = (x, z, r, col) => { const [u, v] = at(x, z, true); c.beginPath(); c.arc(u, v, r, 0, 7); c.fillStyle = col; c.fill(); };
   const b = BOXES[view.box.at]; if (b) { const [u, v] = at(b.x, b.z, true); c.fillStyle = '#e8b84a'; c.fillRect(u - 5, v - 5, 10, 10); }
   DOORS.forEach((d, i) => { if (!(me.open >> i & 1) && d.gate === undefined && (!__ZENITH__ || Math.abs(me.y - (d.f || 0)) < 3)) { const [u, v] = at(d.x, d.z, true); c.fillStyle = '#7fd0ff'; c.fillRect(u - 4, v - 4, 8, 8); } });
+  if (__ZENITH__ && me.watch) for (const i of goal(me.watch, me.y)) { const [u, v] = at(stations[i][0], stations[i][2], true); c.beginPath(); c.moveTo(u, v - 14); c.lineTo(u + 11, v); c.lineTo(u, v + 14); c.lineTo(u - 11, v); c.closePath(); c.fillStyle = '#fff3d0'; c.fill(); c.strokeStyle = '#1a1410'; c.lineWidth = 2.5; c.stroke(); }
   for (const o of view.drops) dot(o[1], o[3], 8, css(POWER[o[4]].color)); for (const n of view.ninjas.values()) if (n.g.visible) { if (n.down) dot(n.x, n.z, 9 + 4 * Math.sin(performance.now() / 110), '#fff'); dot(n.x, n.z, 7, css(NINJA[n.ci])); }
   for (const e of view.enemies.values()) { c.globalAlpha = __SCHOOL__ && !e.dragon && Math.abs(e.y - me.y) > 2.6 ? 0.4 : 1; dot(e.x, e.z, isHuge(e.k) ? 14 : e.dragon ? 10 : 6, e.dragon ? css(ELEMENT[Math.max(0, e.el)]) : '#ff4433'); } c.globalAlpha = 1;
   c.beginPath(); c.moveTo(R, R - 11); c.lineTo(R + 8, R + 8); c.lineTo(R, R + 3); c.lineTo(R - 8, R + 8); c.fillStyle = '#fff'; c.fill(); c.restore();
@@ -48,7 +49,7 @@ function drawMap(view) {
 
 export function frame(dt, view, aim, inp, latest, roster) {
   const h = held(), g = h.def; text('ammo', h.ammo.mag === Infinity ? '\u221e' : String(h.ammo.mag)); text('mag', h.ammo.mag === Infinity ? '' : ' / ' + h.ammo.res); text('gunname', h.special || nameOf(h.g, h.up)); tog('ammoBox', 'low', h.ammo.mag <= magOf(h.g, h.up) * 0.25); tog('ammoBox', 'forged', !!h.up);
-  const steel = armed(h), full = magOf(h.g, h.up), other = h.special ? '' : steel ? nameOf(h.g, h.up) : gun.slots.length > 1 ? nameOf(gun.slots[1 - gun.at], gun.up[gun.slots[1 - gun.at]]) : (__ZENITH__?'Pry bar':'Katana'); if (steel) text('gunname', (__ZENITH__?'Pry bar':'Katana')); tog('ammoBox', 'steel', steel); sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (me.watch?.stage===10 ? .8 : 1) * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other); tog('ammoBox', 'solo', !other);
+  const steel = armed(h), full = magOf(h.g, h.up), other = h.special ? '' : steel ? nameOf(h.g, h.up) : gun.slots.length > 1 ? nameOf(gun.slots[1 - gun.at], gun.up[gun.slots[1 - gun.at]]) : 'Katana'; if (steel) text('gunname', 'Katana'); tog('ammoBox', 'steel', steel); sty('magfill', 'transform', `scaleX(${(gun.reload > 0 ? 1 - gun.reload / (g.reload * (me.watch?.stage===10 ? .8 : 1) * (has(1) ? 0.5 : 1)) : Math.min(1, h.ammo.mag / full)).toFixed(2)})`); tog('ammoBox', 'busy', gun.reload > 0); text('gunnext', other); tog('ammoBox', 'solo', !other);
   const life = me.down ? 0 : clamp(me.hp / me.maxHp, 0, 1); sty('hpfill', 'transform', `scaleX(${life.toFixed(2)})`); tog('hp', 'low', life < 0.4);
   text('pts', String(me.pts)); sty('hurt', 'opacity', me.down ? '0.9' : clamp((0.72 - me.hp / me.maxHp) * 1.35, 0, 0.92).toFixed(2));
   const spread = 4 + (g.hip * 260 | 0) + gun.bloom * 14 + (me.air ? 8 : 0) + Math.min(6, me.speed), hide = gun.ads > 0.5 || me.sprint || me.down || gun.reload > 0 || gun.blade > 0.1; sty('cross', '--g', spread.toFixed(0) + 'px'); sty('cross', 'opacity', hide ? '0' : '0.9'); tog('cross', 'hot', !!aim.hot); if (__WIRE__) tog('cross', 'wire', line.can && !hide);
@@ -66,14 +67,14 @@ function blade(view) {
 let boardKey = '';
 export const clearBoard = () => { boardKey = ''; };
 function board(view, latest, roster) {
-  const rows = latest.p.map(p => [p[0], roster.get(p[0])?.[1] || (__ZENITH__?'Survivor':'Ninja'), roster.get(p[0])?.[2] || 0, p[8], p[9], p[11] > 0, p[14], p[19],latest.stats?.[p[0]]?.[0]||0]), key = JSON.stringify(rows);
+  const rows = latest.p.map(p => [p[0], roster.get(p[0])?.[1] || 'Ninja', roster.get(p[0])?.[2] || 0, p[8], p[9], p[11] > 0, p[14], p[19],latest.stats?.[p[0]]?.[0]||0]), key = JSON.stringify(rows);
   if (key !== boardKey) {
     boardKey = key; const live = $('board'), end = $('finalRows'); live.textContent = end.textContent = '';
     for (const r of rows) { if (r[0] !== me.id) { const d = document.createElement('div'), b = document.createElement('b'), a = document.createElement('span'); b.textContent = r[5] ? 'down' : r[6] ? 'away' : r[3]; a.textContent = r[1]; a.style.color = css(NINJA[r[2]]); if (r[5]) d.className = 'down'; d.append(b, a); live.append(d); } }
     for (const r of [...rows].sort((a, b) => b[4] - a[4])) { const d = document.createElement('div'); for (const v of [r[1], r[4], r[7], ...(__ZENITH__?[r[8]]:[]), r[3]]) { const s = document.createElement('span'); s.textContent = v; d.append(s); } d.firstChild.style.color = css(NINJA[r[2]]); end.append(d); }
   }
-  const boss = [...view.enemies.values()].find(e => isHuge(e.k)); tog('boss', 'on', !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', __ZENITH__ ? threats[boss.k] : boss.k === 'frost' ? 'Elder Ice Dragon' : `Mega Dragon, ${ELEMENTS[Math.max(0, boss.el)]}`); }
-  text('left', __ZENITH__ && latest.watch && (latest.watch.stage > 0 || latest.w < 2) ? status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
+  const boss = [...view.enemies.values()].find(e => isHuge(e.k)); tog('boss', 'on', !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', boss.k === 'frost' ? 'Elder Ice Dragon' : `Mega Dragon, ${ELEMENTS[Math.max(0, boss.el)]}`); }
+  text('left', latest.ph === 'over' ? (latest.tm > 0 ? `Next match in ${Math.ceil(latest.tm)}` : '') : __ZENITH__ && latest.watch && (latest.watch.stage > 0 || latest.w < 2) ? status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
   const m = latest.m, death = Math.ceil(me.death); powerIcons([0, m[8], m[9], 0, death]); crowd = !!boss || m[8] > 0 || m[9] > 0 || death > 0; tog('hud', 'crowd', crowd);
 }
 

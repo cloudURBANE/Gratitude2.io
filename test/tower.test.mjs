@@ -4,8 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Ray,Vector3} from 'three';
 import {GUNS} from '../shared/guns.js';
 import {viewMaterial,magazinePose} from '../client/weapon-material.js';
-import {debrief,threats,marker,promptBand} from '../client/tower-ui.js';
-import {towerPage} from '../tools/zenith/page.mjs';
+import {debrief,marker,promptBand} from '../client/tower-ui.js';
 import {readWorld,unpack} from '../tools/bake/world.mjs';
 const world=readWorld('maps/zenith/world.bin');
 const src=f=>readFileSync(f,'utf8');
@@ -26,6 +25,7 @@ test('Every receiver, slide and magazine can be forged without changing any avat
       assert.deepEqual(hands,before);
     }
   }
+  assert.deepEqual(viewMaterial('blade',state),[{GUN:''},{uG2W:state.uG2W}]);assert.match(src('client/arms.js'),/M\('katana', 'blade'\)/);
   assert.match(src('client/gfx.js'),/#ifdef WEAPON\s+uniform vec3 uForge/);
 });
 
@@ -41,12 +41,16 @@ test('Extended magazine travels axially inside the grip and retains finite textu
   assert.ok(v.filter(q=>q.p[1]<-.06).every(q=>q.layer===9));
 });
 
-test('Gateway title, actions, outcomes and threat labels have no school or device-specific copy',()=>{
-  const page=towerPage(src('client/index.html'));
-  const copy=page.replace(/<script[^]*?<\/script>/g,'').replace(/class="phone"/g,'');
+test('Zenith City is the same game: ninjas with swords against dragons',()=>{
+  const base=readWorld('assets/world.bin'), bytes=(w,n)=>Object.fromEntries(['P','N','U','C','B','W','I','J'].filter(k=>w.meta.mesh[n][k]).map(k=>{const [i,l]=w.meta.mesh[n][k];return [k,Buffer.from(w.body.subarray(i,i+l)).toString('base64')];}));
+  for(const name of ['dragon','katana','handR','handL','handC']) assert.deepEqual(bytes(world,name),bytes(base,name),name);
+  for(const f of ['client/hud.js','client/main.js','client/menu.js','client/tower-ui.js','client/watch.js','tools/zenith/cast.mjs','tools/build.mjs'])
+    assert.doesNotMatch(src(f),/pry ?bar|survivor'|aircraft|interceptor|utility unit|gateway towers/i,f);
+});
+
+test('The report tells how the night watch ended',()=>{
   const records=Array.from({length:12},(_,stage)=>debrief({stage,elapsed:65},10,12));
-  assert.doesNotMatch(copy+JSON.stringify([records,threats]),/ninja|academy|ice dragon|\bphone\b/i);
-  assert.match(copy,/Survivor.*Revives/);assert.match(records[9].quest,/4\/5/);
+  assert.match(records[9].quest,/4\/5/);
   assert.equal(records[10].outcome,'Kept the Watch');
   assert.equal(records[11].outcome,'Escaped via Garage');
   assert.match(records[11].record,/1:05 · Best on this device: Round 12/);
@@ -112,11 +116,11 @@ test('No red survey pins or suspended planks remain in the entry and chest paths
   assert.doesNotMatch(src('tools/zenith/lobby.py'),/at\(2\.35, -6\.05|tape\(\[\(\.78, 1\.35/);
   assert.doesNotMatch(src('tools/zenith/bowery.py'),/15\.4 \+ i \* 1\.5|the mast:/);
 });
-test('Residents and survivor have valid skinned meshes with no emission, team ribbons or loose accessories',()=>{
+test('Every creature of the city has a valid skinned mesh',()=>{
   for (const name of ['teacher','teacher2','principal','sub','ninja','dragon']){
     const mesh=unpack(world,name);
     assert.ok(mesh.v.length>800,name);
-    assert.ok(mesh.v.every(v=>v.flag===4 && v.p.every(Number.isFinite)),name);
+    assert.ok(mesh.v.every(v=>v.p.every(Number.isFinite)),name);
   }
 });
 
@@ -143,8 +147,8 @@ test('Drops stay below the eye and disappear before reaching the near plane',()=
   }
 });
 test('No triangles tether either sleeve to the hip when reaching for a weapon',()=>{
-  for(const name of ['ninja','teacher','teacher2','sub','principal']){
-    const h=world.meta.mesh[name], first=name==='ninja'?3:4;
+  for(const name of ['ninja']){
+    const h=world.meta.mesh[name], first=3;
     const [bi,bl]=h.B,[wi,wl]=h.W;
     const b=world.body.subarray(bi,bi+bl),weights=world.body.subarray(wi,wi+wl);
     const {t}=unpack(world,name), groups=new Set();

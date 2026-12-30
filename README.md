@@ -88,7 +88,7 @@ Zenith City building footprints and street alignments © [OpenStreetMap contribu
 
 ### The Last Watch
 
-In Zenith City, open box 1411 in the lobby and tune the radio in the east apartment on floor 14. The stair signs next to the elevator connect the two landings. The upper and lower sections of the tower have separate navigation meshes, so this middle stretch uses an interaction. Walk down the basement stairs and open both valves at the south tunnel gauges. Defeat the utility units to release the elevator.
+In Zenith City, open box 1411 in the lobby and tune the radio in the east apartment on floor 14. The set then stays on: everyone hears it, and whoever walks up to it is told what the watch needs next. A pale diamond on every player's map shows the current step, or the stair sign that leads to it. The stair signs next to the elevator connect the two landings. The upper and lower sections of the tower have separate navigation meshes, so this middle stretch uses an interaction. Walk down the basement stairs and open both valves at the south tunnel gauges. Destroy the robots to release the elevator.
 
 Crank the rooftop aerial and sound the salute. Once the ship answers, keep at least one standing player within 3.6 metres of the beacon for 60 seconds in total. Extra players don't speed it up. Take the car from 14 for the emergency descent. The car uses its normal travel cycle and transfers the occupants to the garage at the end.
 

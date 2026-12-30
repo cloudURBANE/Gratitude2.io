@@ -7,6 +7,7 @@ import { Friends } from './friends.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
+const GRACE = 10000;              // how long only those who were in it may walk back into a match nobody is in
 const HOLD = 300000;              // how long a match waits for phones that locked, crashed or lost signal
 const BURST = 200;                // messages a phone may send at once after a stall: five seconds of 20 positions and 18 shots; it refills at 12 a tick
 
@@ -97,20 +98,23 @@ export class GameRoom extends DurableObject {
     // A deploy or a crash wipes memory. The last finished round is on disk, so the match carries on from there.
     ctx.blockConcurrencyWhile(async () => {      // nobody gets in before this is done
       this.sim = await this.rules(); this.fresh();
-      try { const s = await ctx.storage.get('match'); if (s && Date.now() - s.at < HOLD * 2 && this.game.restore(s.game)) { this.match = s.match; this.emptyAt = Date.now(); this.kits = new Map(s.kits.map(([k, v]) => [k, { ...v, at: Date.now() }])); this.saved = this.game.wave; } } catch (e) { console.error('restore', e); this.fresh(); }
+      try { const s = await ctx.storage.get('match'); if (s && Date.now() - s.at < HOLD * 2 && this.game.restore(s.game)) { this.match = s.match; this.emptyAt = Date.now(); this.kits = new Map(s.kits.map(([k, v]) => [k, { ...v, run: this.game.run, at: Date.now() }])); this.saved = this.game.wave; } } catch (e) { console.error('restore', e); this.fresh(); }
     });
   }
-  fresh() { this.game = new this.sim.Game(); this.kits = new Map(); this.match = Date.now(); this.emptyAt = 0; this.saved = 0; this.fails = 0; this.left = false; }      // kits: reconnect key -> what they had
+  fresh() { this.game = new this.sim.Game(); this.kits = new Map(); this.match = Date.now(); this.emptyAt = 0; this.saved = 0; this.fails = 0; this.left = false; }      // kits: reconnect key -> what they had, and in which match (run)
+  kitOf(key) { const k = this.kits.get(key); return k && k.run === this.game.run && Date.now() - k.at < HOLD ? k : null; }      // guns and points belong to the match they were earned in
+  // Nobody is here. Is what is left of the last match still somebody's? Not once it is lost or everyone walked out, and a stranger to it does not have to wait for whoever vanished.
+  stale(key, back) { if (this.socks.size) return false; const mine = !!this.kitOf(key); if (this.game.phase === 'over') return !(mine && back); const gone = Date.now() - this.emptyAt; return !!this.emptyAt && (gone > HOLD || (!mine && this.game.wave > 0 && gone > GRACE)); }
   persist() {
     const game = this.game.save(); if (!(game.wave > 0) || this.game.phase === 'over') return;
-    const kits = new Map(this.kits); for (const [id, s] of this.socks) { const p = this.game.players.get(id); if (s.key && p) kits.set(s.key, this.sim.kit(p)); }
+    const kits = new Map([...this.kits].filter(([, k]) => k.run === this.game.run)); for (const [id, s] of this.socks) { const p = this.game.players.get(id); if (s.key && p) kits.set(s.key, this.sim.kit(p)); }
     this.ctx.storage.put('match', { at: Date.now(), match: this.match, game, kits: [...kits] }).catch(e => console.error('save', e));
   }
   forget() { this.saved = 0; this.ctx.storage.delete('match').catch(() => {}); }
 
   async fetch(req) {
     const q = new URL(req.url).searchParams, key = (q.get('key') || '').slice(0, 40);
-    if (!this.loop && this.emptyAt && Date.now() - this.emptyAt > HOLD) { this.fresh(); this.forget(); }
+    const back = q.get('back') === '1'; if (this.stale(key, back)) { this.fresh(); this.forget(); }
     this.game.ice = !(this instanceof FrostRoom || this instanceof ZenithRoom) && this.sim.iceRoom(q.get('room') || '');
     // A phone coming back from the lock screen replaces its own old connection.
     if (key) for (const [id, s] of this.socks) if (s.key === key) this.drop(id, 'Reconnected elsewhere');
@@ -121,7 +125,7 @@ export class GameRoom extends DurableObject {
       ws.close(4001, 'Room full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    const id = this.nextId++, saved = this.kits.get(key), same = !!saved && Date.now() - saved.at < HOLD;
+    const id = this.nextId++, kept = this.kitOf(key), saved = this.game.phase === 'over' && !back ? null : kept, same = !!saved;
     this.kits.delete(key);
     this.game.addPlayer(id, q.get('name'), Number(q.get('color')), same ? saved : null, q.get('easy') === '1');
     this.socks.set(id, { ws, key, n: BURST });
@@ -152,10 +156,12 @@ export class GameRoom extends DurableObject {
     if (!s) return;
     this.socks.delete(id);
     const p = this.game.removePlayer(id);
-    if (s.key && p) { if (this.kits.size >= 64) this.kits.delete(this.kits.keys().next().value); this.kits.set(s.key, { ...this.sim.kit(p), at: Date.now() }); }
+    if (s.key && p) { if (this.kits.size >= 64) this.kits.delete(this.kits.keys().next().value); this.kits.set(s.key, { ...this.sim.kit(p), run: this.game.run, at: Date.now(), left: !!left }); }
     try { s.ws.close(why ? 4000 : 1000, why); } catch {}
     if (s.key) this.tell(l => l.left(s.key));
     this.emptyAt = Date.now(); this.left = !!left;
+    // The last one walked out: the next Play is a new match at once, unless a friend's signal dropped a moment ago
+    if (left && !this.socks.size && ![...this.kits.values()].some(k => !k.left && k.run === this.game.run && Date.now() - k.at < GRACE)) { this.fresh(); this.forget(); this.emptyAt = Date.now(); this.left = true; }
     this.say(this.game.roster());
   }
 

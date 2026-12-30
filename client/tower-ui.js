@@ -1,8 +1,4 @@
-export const threats = {
-  teacher:'Resident',teacher2:'Utility worker',sub:'Dockhand',principal:'Warden',bot:'Quarantine unit',
-  fire:'Incinerator',ice:'Coolant carrier',storm:'Arc carrier',earth:'Demolition unit',
-  mega:'Harbor interceptor',frost:'Whiteout interceptor'
-};
+// The end of a night watch in words, where a teammate marker goes, and where the use button fits.
 export function debrief(w,round,best) {
   const stage=w?.stage||0, seconds=Math.floor(w?.elapsed||0);
   const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');

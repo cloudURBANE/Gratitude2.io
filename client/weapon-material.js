@@ -2,6 +2,7 @@
 // holds even a reference to the mutable colour uniform.
 export function viewMaterial(role, uniforms) {
   const { uG2W, uTeam, uForge } = uniforms;
+  if (role === 'blade') return [{ GUN: '' }, { uG2W }];      // plain steel: no glove cloth, no forge
   return role === 'weapon'
     ? [{ GUN: '', WEAPON: '' }, { uG2W, uForge }]
     : [{ GUN: '', TINTED: '' }, { uG2W, uTeam }];

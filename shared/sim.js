@@ -52,15 +52,16 @@ export class Game {
       enemies: [], shots: [], zones: [], rings: [], irons: [], drops: [], queue: [], wave: 0, phase: 'wait', timer: wait, spawnT: 0, flowT: 0, dropsLeft: 0, bots: false,
       open: 0, boards: WINDOWS.map(() => BOARDS), box: { at: this.rand() < 0.5 ? 0 : 1, st: 0, t: 0, gun: 0, pid: 0, uses: 0 }, turret: { on: false, pid: 0, ammo: 10 }, insta: 0, double: 0, boards$: new Map(), rides: RIDES.map(() => ({ end: 0, t: 0 })),
     });
-    if (quest) { this.watch = quest.initial(); this.restart = null; }
+    this.run = 1 + (Math.random() * 1e9 | 0); this.restart = null;      // which match this is: nothing anybody carried in another one counts here
+    if (quest) this.watch = quest.initial();
     for (const p of this.players.values()) this.fresh(p);
   }
   fresh(p) { Object.assign(p, { ready: false, revives: 0, cross: false, hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
   // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
-  save() { return { v: SAVE, ...(this.watch && { watch: { ...this.watch } }), wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open & ~GATES, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
+  save() { return { v: SAVE, run: this.run, ...(this.watch && { watch: { ...this.watch } }), wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open & ~GATES, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
   restore(s) {
     if (s?.v !== SAVE || !(s.wave > 0)) return false;
-    this.reset(8);
+    this.reset(8); if (s.run > 0) this.run = s.run;
     if (this.watch && s.watch) {
       this.watch = { ...s.watch };
       // A resumed game starts at the lobby, with the round's enemies rebuilt.
@@ -70,10 +71,12 @@ export class Game {
     if (s.ice) this.ice = true; this.wave = Math.min(999, s.wave | 0); this.open = s.open & ALL & ~GATES | roundOf(this.wave, 1, this.ice).open; this.box.at = clamp(s.box | 0, 0, BOXES.length - 1); this.turret.on = this.wave >= 10; return true;
   }
   addPlayer(id, name, color, saved, easy) {
-    const p = { id, name: cleanName(name,this.watch?'Survivor':undefined), color: num(color | 0, 0, 7), x: SPAWN.x, y: SPAWN.y || 0, z: SPAWN.z, yaw: SPAWN.yaw || 0, pitch: 0, fl: 0, shots: 0, seen: this.time, easy: !!easy };
+    const p = { id, name: cleanName(name), color: num(color | 0, 0, 7), x: SPAWN.x, y: SPAWN.y || 0, z: SPAWN.z, yaw: SPAWN.yaw || 0, pitch: 0, fl: 0, shots: 0, seen: this.time, easy: !!easy };
     this.fresh(p);
     if (saved) { Object.assign(p, kit(saved)); p.hp = this.maxHp(p); }
     else if (this.wave > 1) p.pts = Math.min(3000, 500 + this.wave * 250);     // a late arrival can afford a gun
+    // Whoever presses Play while the last match still shows its result came for the next one
+    if (this.phase === 'over' && !saved) { p.ready = true; if (!this.watch) this.timer = Math.min(this.timer, 5); }
     this.players.set(id, p); return p;
   }
   removePlayer(id) { const p = this.players.get(id); this.players.delete(id); if (this.turret.pid === id) this.turret.pid = 0; return p; }
@@ -321,10 +324,11 @@ export class Game {
   step(dt) {
     this.time += dt;
     if (this.watch && this.phase === 'over') {
-      const everyone=this.players.size>0 && [...this.players.values()].every(p=>p.ready);
-      this.restart=everyone ? (this.restart ?? 5)-dt : null;
+      // The result stays up until somebody wants to go on. From then on the others have ten seconds, five once all are ready: one phone left on the table never holds up the rest.
+      const here=[...this.players.values()].filter(p=>this.time-p.seen<=5), limit=!here.some(p=>p.ready) ? 0 : here.every(p=>p.ready) ? 5 : 10;
+      this.restart=limit ? Math.min(this.restart ?? limit,limit)-dt : null;
       this.timer=Math.max(0,this.restart||0);
-      if (everyone && this.restart<=1e-6) this.reset(5);
+      if (limit && this.restart<=1e-6) this.reset(5);
       return;
     }
     this.insta = Math.max(0, this.insta - dt); this.double = Math.max(0, this.double - dt);
@@ -503,7 +507,7 @@ export class Game {
   roster() { return { t: 'who', p: [...this.players.values()].map(p => [p.id, p.name, p.color]) }; }
   snapshot(now) {
     const b = this.box, msg = {
-      t: 's', T: Math.round(now), w: this.wave, ph: this.phase, tm: r2(Math.max(0, this.timer)), q: this.queue.length,
+      t: 's', T: Math.round(now), g: this.run, w: this.wave, ph: this.phase, tm: r2(Math.max(0, this.timer)), q: this.queue.length,
       m: [this.open, this.boards.join(''), b.at, b.st, b.pid, b.gun, this.turret.on ? 1 : 0, this.turret.pid, Math.ceil(this.insta), Math.ceil(this.double), ...(RIDES.length ? [this.rides.map(r => [r.end, r2(r.t)])] : [])],
       p: [...this.players.values()].map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), p.fl, Math.ceil(p.hp), p.pts, p.kills, p.shots, r2(p.down), r2(p.rev), r2(p.death), p.away ? 1 : 0, p.lives, p.held, p.perks, p.guns.map(g => g.g * 2 + g.up), p.heads, ...(p.wire ? [p.wire] : [])]),
       e: this.enemies.map(e => [e.id, KINDS.indexOf(e.k), r2(e.x), r2(e.y), r2(e.z), r2(e.yaw), Math.ceil(e.hp / e.max * 100), e.st, ELEMENTS.indexOf(e.el)]),

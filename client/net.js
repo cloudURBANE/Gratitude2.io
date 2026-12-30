@@ -3,8 +3,8 @@ import { Game, TICK, kit } from '../shared/sim.js';
 
 const SILENT = 5000;            // the server speaks 20 times a second, so this much silence means the line is dead
 export class Online {
-  constructor({ room, name, color, key, easy }, on) {
-    Object.assign(this, { on, tries: 0, open: false, done: false, ping: 0, heard: 0 }); this.q = new URLSearchParams({ room, name, color, key, easy: easy ? 1 : 0 }); this.connect();
+  constructor({ room, name, color, key, easy, back }, on) {
+    Object.assign(this, { on, tries: 0, open: false, done: false, ping: 0, heard: 0 }); this.q = new URLSearchParams({ room, name, color, key, easy: easy ? 1 : 0 }); if (back) this.q.set('back', 1); this.connect();      // back: this phone was in the match a moment ago and did not press Play for a new one
     addEventListener('online', this.up = () => { if (!this.done && !this.ws) this.connect(); });
     this.beat = setInterval(() => { this.check(); this.send(['ping', performance.now() | 0]); }, 2000);
   }
@@ -12,7 +12,7 @@ export class Online {
     clearTimeout(this.timer); const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${__AT__}/ws?${this.q}`);
     const slow = setTimeout(() => { if (ws.readyState === 0) this.lost(ws); }, 7000);
     ws.onopen = () => { clearTimeout(slow); if (ws !== this.ws) { ws.close(); return; } this.open = true; this.heard = performance.now(); };
-    ws.onmessage = e => { if (this.done || ws !== this.ws) return; this.heard = performance.now(); let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'pong') this.ping = performance.now() - m.c; else { if (m.t === 'full') this.done = true; else if (m.t === 'hi') this.tries = 0; this.on(m); } };
+    ws.onmessage = e => { if (this.done || ws !== this.ws) return; this.heard = performance.now(); let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'pong') this.ping = performance.now() - m.c; else { if (m.t === 'full') this.done = true; else if (m.t === 'hi') { this.tries = 0; this.q.set('back', 1); } this.on(m); } };
     ws.onclose = e => { clearTimeout(slow); if (this.done || ws !== this.ws) return; if (e.code === 4000 && e.reason !== 'Away too long') { this.done = true; this.on({ t: 'bye' }); return; } this.lost(ws); };
   }
   // Give up on this socket now and dial again. Safari can take a minute to admit a line died while the phone was locked.

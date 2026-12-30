@@ -1,8 +1,6 @@
-import { hand } from '../bake/hands.mjs';
 import { ninja } from '../bake/creatures.mjs';
 import { body, MODELS } from '../bake/models.mjs';
 import { armor } from './armor.mjs';
-import { resident, aircraft, pryBar } from './residents.mjs';
 // Tiny display details can remain as lighting proxies. Drop complete faces
 // before mobile simplification so struts cannot collapse into long streaks.
 function omitFaces(mesh, omit) {
@@ -20,12 +18,13 @@ export async function cast(meshes, rigs) {
     ((Math.abs(r-.7)<.01 && Math.abs(g-.5)<.01)||Math.abs(r-1.05)<.01||Math.abs(r-1.1)<.01));
   if(cafe) omitFaces(cafe,({layer,p:[x,y,z]})=>
     layer===31 && x< -11 && x> -13 && y<1.2 && Math.abs(z-.52)<.2);
-  for (const name of ['teacher','teacher2','sub','principal']) meshes[name]=resident(name,rigs[name]);
-  const player=await body('ninja',()=>ninja(null,armor))();
-  Object.assign(meshes,player.meshes);
-  rigs.ninja=player.rig;
-  meshes.dragon=aircraft(rigs.dragon);
-  meshes.katana=pryBar();
+  // The same dead, dragons, katana and gloves as on every map. Only the ninja wears more: lacquered plate over the cloth, for the cold.
+  for (const name of ['teacher','teacher2','sub','principal','ninja']) {
+    const build = name === 'ninja' ? body(name, () => ninja(null, armor)) : MODELS[name];
+    const model = await build();
+    Object.assign(meshes, model.meshes);
+    rigs[name] = model.rig;
+  }
   const pistol=await MODELS.pistol();
   meshes.pistol_m=pistol.meshes.pistol_m;
   // Receiver atlas coordinates are unsuitable for the long, exposed polymer
@@ -35,5 +34,4 @@ export async function cast(meshes, rigs) {
     if(y>-.039) continue;
     v.layer=9; v.uv=[(x+z)*5,(-.927*y+.375*z)*5];v.tint=[.31,.32,.34];
   }
-  for(const side of ['R','L','C']) meshes['hand'+side]=hand(side,true);
 }

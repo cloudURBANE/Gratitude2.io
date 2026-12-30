@@ -104,14 +104,9 @@ input:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visi
  #who{left:0;right:0;max-width:none;text-align:center;padding:0 16px;top:calc(12*var(--u) + var(--st) + 33vw)} #hello{left:calc(14*var(--u));right:calc(14*var(--u));width:auto;bottom:calc(20*var(--u) + var(--sb))}}
 @media(max-height:300px){#hello{padding:10px 14px}#hello>*{gap:8px}#hello p{font-size:13px;line-height:1.3}#invite0,#side [for=easy]{display:none}}      /* a small phone with the bars of Safari showing; both are in the pause menu too */
 @media(prefers-reduced-motion:reduce){#stage *,#title .up,#title .dn,#enter,.eye,.es,.hand,.eyes,.dragon *,#title .hot,.phone{animation:none!important}#title .cut,.sweep,#stage .em{display:none}.dragon{transform:translate(48vw,10%)}.dragon .w1{display:none}.eyes{opacity:1}.hand{transform:translateY(12%)}.pks .in,.win.hit,.ready.logo2 .win,#rule.new,.on #grades div,.hello #hello{animation:none}#title,.win,#form,#side,#loading .slate{transition-duration:.01s}}
-.zenith #title b{display:block;color:#e5decf;letter-spacing:.06em;line-height:.9;font-family:var(--disp);font-weight:900;font-size:min(9.2vw,13vh);text-align:center;text-shadow:0 2px 9px #07090a}
-.zenith #title b+b{color:#bb6147;letter-spacing:.19em;font-size:min(7.3vw,10vh)}
 .zenith #finalHead,.zenith #finalRows div{grid-template-columns:1.45fr .72fr 1.1fr .89fr .9fr;gap:3px;align-items:center}
 .zenith #finalHead{font:600 clamp(10px,2.5vw,14px)/1.25 var(--ui);opacity:.86}
 .zenith #finalRows span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zenith #over .school{opacity:1;color:#d9b88f;letter-spacing:.15em}
 .zenith #remark{color:#c1c9c9;font-style:normal}
 .zenith #again:disabled{opacity:.72}
-.zenith #stage{background:radial-gradient(ellipse at 74% 105%,#9d6752,transparent 52%),linear-gradient(#090e16,#27333e 68%,#11191e)}
-.zenith .towerlights{position:absolute;bottom:0;right:7%;height:88%;width:26%;background:repeating-linear-gradient(0deg,transparent 0 3%,#0f1419 3% 6.6%),repeating-linear-gradient(90deg,#10171c 0 6%,transparent 6% 10%),linear-gradient(134deg,#2d373d,#9d704f 21%,#1a252e 25% 65%,#84634b 69%,#253139 78%);transform:perspective(55vh) rotateY(-28deg);box-shadow:3vw 0 #14191f}
-.zenith #loading .win{background:linear-gradient(165deg,#434d50,#1a2229 42%,#080c10);border:5px solid #16191c}

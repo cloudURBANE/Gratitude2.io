@@ -101,7 +101,7 @@ test('packed city characters keep their animation rigs and distant meshes', asyn
   }
 });
 
-import { stations, stationAt } from '../shared/watch.js';
+import { stations, stationAt, goal } from '../shared/watch.js';
 function watchParty() {
   const g=new Game(W.rng(52)), a=g.addPlayer(1,'A',0), b=g.addPlayer(2,'B',1);
   g.wave=3; g.timer=1000;
@@ -214,18 +214,31 @@ test('the detailed sedan, pickup and both SUVs survive packing', async () => {
   }
 });
 
-test('Tower debrief waits indefinitely for all players, cancels on late join and counts down once',()=>{
+test('The result stays up until somebody goes on, then nobody can hold up the others',()=>{
   const g=new Game(W.rng(77));
   g.addPlayer(1,'Alex',0); g.addPlayer(2,'Bill',1);
-  g.phase='over'; g.wave=9;
-  const tick=n=>{for(let i=0;i<n;i++) g.step(.1);};
-  tick(600); assert.equal(g.phase,'over');
-  g.message(1,['again']); tick(100); assert.equal(g.phase,'over'); assert.equal(g.timer,0);
-  g.message(2,['again']); tick(20); assert.equal(g.snapshot(0).tm,3);
-  g.addPlayer(3,'Chris',2); tick(40); assert.equal(g.timer,0);
-  g.removePlayer(3); tick(49); assert.equal(g.phase,'over');
-  tick(1); assert.equal(g.phase,'wait'); assert.equal(g.wave,0);
+  g.phase='over'; g.wave=9; const run=g.run;
+  const tick=(n,here=[1,2,3])=>{for(let i=0;i<n;i++){for(const id of here) if(g.players.has(id)) g.players.get(id).seen=g.time; g.step(.1);}};
+  tick(600); assert.equal(g.phase,'over'); assert.equal(g.timer,0);
+  g.message(1,['again']); tick(20); assert.equal(g.snapshot(0).tm,8);
+  g.message(2,['again']); tick(1); assert.ok(g.timer<=5);
+  tick(48); assert.equal(g.phase,'over'); tick(3);
+  assert.equal(g.phase,'wait'); assert.equal(g.wave,0); assert.notEqual(g.run,run);
   assert.deepEqual(g.snapshot(0).stats[1],[0,false]);
+  // a phone left on the table does not count, and somebody new came to play
+  g.phase='over'; tick(80,[2]); assert.equal(g.phase,'over'); g.message(2,['again']); tick(51,[2]); assert.equal(g.phase,'wait');
+  g.phase='over'; g.addPlayer(3,'Chris',2); tick(102); assert.equal(g.phase,'wait');
+});
+
+test('The radio in 1411 is for everyone: it stays on, tells the rest what is next and never skips a step',()=>{
+  const {g,a,b,at,run}=watchParty();
+  assert.deepEqual(goal(g.watch,0),[0]);
+  at(a,0); assert.deepEqual(goal(g.watch,0),[7]); assert.deepEqual(goal(g.watch,36.2),[1]);
+  at(a,7); at(b,7); at(a,1); assert.equal(g.watch.stage,2);
+  g.events.length=0; at(b,1); assert.equal(g.watch.stage,2);
+  assert.deepEqual(g.events.filter(v=>v[0]==='radio'),[['radio',b.id,0]]);
+  assert.deepEqual(goal(g.watch,36.2),[8]); assert.deepEqual(goal(g.watch,-8.4),[2,3]);
+  g.watch.stage=5; at(b,1); assert.equal(g.watch.stage,5);
 });
 
 test('Tower solo remains on the result and Play again starts a fresh watch',()=>{
@@ -243,7 +256,7 @@ test('A completed rescue credits one revive to the helper, not the patient or a 
   g.raise(b,1);assert.equal(a.revives,0);
 });
 
-test('Interceptor keeps clear of the machine room and resumes flight outside the ramp',()=>{
+test('A dragon keeps clear of the machine room and resumes flight outside the ramp',()=>{
   const {protectFlight}=W.RIDES[0].watch;
   for (const size of [1,2.3,2.5]) {
     const e={x:0,z:3,y:38,vy:-3,vx:0,vz:0};

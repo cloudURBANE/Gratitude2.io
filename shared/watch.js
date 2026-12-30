@@ -21,12 +21,18 @@ export const nearStation = (p,i,r=2) => {
 export function available(w,i) {
   const s=w.stage;
   if(i===7 || i===8) return s>=1;
+  if(i===1) return s>=1 && s<11;      // once tuned the set stays on: everyone in the party can walk up and hear it
   if(i===9) return s===8 || s===9;
   if(i===2 || i===3) return s===2 && !(w.valves & (1 << (i-2)));
-  return (i===6 && s===9) || (i===s && [0,1,4,5].includes(s));
+  return (i===6 && s===9) || (i===s && [0,4,5].includes(s));
 }
 export function stationAt(p,w) {
   return stations.findIndex((_,i)=>available(w,i) && nearStation(p,i,i===9?1.17:i===6?1.3:i===2||i===3?1.85:2));
+}
+// Where the party has to go now, for a player at height y: the place itself, or the stair sign that leads to it.
+export function goal(w,y) {
+  const s=w.stage, at=[[0],[1],[2,3],[],[4],[5],[],[10],[9],[6]][s]||[];
+  return at.filter(i=>s!==2 || available(w,i)).map(i=>Math.abs(stations[i][1]-y)<3 ? i : y>30 && y<38.5 && stations[i][1]<30 ? 8 : y>-2 && y<3 && stations[i][1]>30 ? 7 : -1).filter((i,n,a)=>i>=0 && a.indexOf(i)===n);
 }
 function stage(g,s,t=0) {
   g.watch.stage=s; g.watch.timer=t; g.flowT=0;
@@ -61,7 +67,7 @@ export function useWatch(g,p,i) {
     return;
   }
   if(i===0){ g.open |= 1<<12; stage(g,1); }
-  if(i===1) stage(g,2);
+  if(i===1){ const first=w.stage===1; if(first) stage(g,2); g.ev('radio',p.id,first?1:0); }
   if(i===2 || i===3){
     w.valves |= 1<<(i-2); g.ev('vent',i);
     if(w.valves!==3) return;

@@ -94,11 +94,7 @@ body:not(.touch) #pads>#use.on{display:grid;left:50%!important;right:auto!import
 .zenith #useText{white-space:normal;overflow-wrap:anywhere}
 .zenith #pads>#use{grid-template-columns:minmax(0,1fr) auto;gap:.28em;padding-left:.75em}
 .zenith #pads>#use>span{min-width:0}
-.zenith #hit.dead{stroke:#bd987d;animation:hit .23s ease-out}
-.zenith #hurt{background:radial-gradient(ellipse,transparent 43%,#44080030 65%,#380500bd 100%)}
-.zenith #feed div{background:#0f1316c9;border-radius:12px;padding:2px 7px;filter:saturate(.35)}
 .zenith #reviving{top:57%;padding:6px 12px;background:#11181bd9;border-radius:12px}
-.zenith #powerBig{display:none}
 .zenith #powers .pw{width:32px;height:32px}
 .zenith #banner{top:calc(var(--st) + 21%);margin:auto;width:46%;max-width:480px}
 .zenith #banner b{font-size:clamp(15px,4.5vh,28px);line-height:1.04}
