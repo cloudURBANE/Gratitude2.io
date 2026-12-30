@@ -36,7 +36,7 @@ Then look at it. `game-quality` says how. `node tools/tour.mjs` takes pictures o
 ## Before it goes live
 
 - Only with the owner's yes, and only with `npm run deploy`. It refuses while anybody is playing, because a deploy cuts every connection and reloads every page. Do not use `DEPLOY_NOW=1` to save time.
-- Afterwards run `node tools/smoke.mjs` once more on what you deployed and say plainly what was not tested, for example a real iPhone.
+- Afterwards play what is really live, `SITE=https://<the live address> node tools/smoke.mjs`, and say plainly what was not tested, for example a real iPhone.
 
 ## Places that break easily
 

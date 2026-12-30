@@ -1,5 +1,6 @@
 // Plays every map in a real browser and fails if something a player would notice is broken. Rules tests never load the client; this does.
 //   npm run build, then: node tools/smoke.mjs [bunker] [frostbell] [zenith]      (needs Playwright; about a minute, the maps run side by side)
+//   SITE=https://... plays what is deployed there instead, alone, without joining anybody's room
 // Checked: every gun and the katana make a sound, leave a hit mark and do damage; every enemy can be drawn, hit and killed; every event the rules can send is handled; no errors.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -9,7 +10,7 @@ const { chromium } = createRequire(import.meta.url)('playwright'), root = new UR
 const TYPE = { html: 'text/html', js: 'text/javascript', webp: 'image/webp', bin: 'application/octet-stream', png: 'image/png' }, files = new Map();
 const read = p => { if (!files.has(p)) { const b = readFileSync(p); files.set(p, p.includes('dist/school') && /\.(js|bin)$/.test(p) ? brotliDecompressSync(b) : b); } return files.get(p); };
 const srv = createServer((q, r) => { let f = decodeURIComponent(q.url.split('?')[0].slice(1)); if (!f || f.endsWith('/')) f += 'index.html'; const p = [root + 'dist/school/' + f, root + 'maps/' + f, root + 'public/' + f, root + 'static/' + f].find(existsSync); if (!p) { r.writeHead(f === 'favicon.ico' ? 204 : 404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || '' }); r.end(read(p)); }).listen(0, '127.0.0.1');
-await new Promise(r => srv.on('listening', r));
+await new Promise(r => srv.on('listening', r)); const SITE = process.env.SITE || `http://127.0.0.1:${srv.address().port}`;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 async function play(map) {
   const bad = [], p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage(), once = s => { if (!bad.includes(s)) bad.push(s); };
@@ -18,7 +19,8 @@ async function play(map) {
     Element.prototype.requestFullscreen = undefined; localStorage.setItem('nvd.opt', JSON.stringify({ preset: 'standard', gfx: 'low', sound: true })); window.heard = 0;
     for (const C of [AudioScheduledSourceNode, AudioBufferSourceNode]) { const s = C.prototype.start; C.prototype.start = function (...a) { window.heard++; return s.apply(this, a); }; }
   });
-  await p.goto(`http://127.0.0.1:${srv.address().port}/${map === 'bunker' ? '' : map + '/'}`); await p.waitForFunction(() => window.__game, null, { timeout: 60000, polling: 100 }); await p.evaluate(() => __game.start(true, false, true)); await p.waitForFunction(() => __game.latest, null, { timeout: 60000, polling: 100 });
+  if (process.env.SITE) await p.route('**/friends', r => r.abort());      // the stand-in must not turn up in the real list
+  await p.goto(`${SITE}/${map === 'bunker' ? '' : map + '/'}`); await p.waitForFunction(() => window.__game, null, { timeout: 60000, polling: 100 }); await p.evaluate(() => __game.start(true, false, true)); await p.waitForFunction(() => __game.latest, null, { timeout: 60000, polling: 100 });
   bad.push(...await p.evaluate(async () => {
     const G = __game, q = G.net.game, me = G.me, P = q.players.get(1), bad = [], wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await wait(30); return f(); };
     Object.assign(q, { timer: 1e6, phase: 'fight', wave: 3 }); let marks = 0; new MutationObserver(() => marks++).observe(document.getElementById('hit'), { attributes: true, attributeFilter: ['class'] });
