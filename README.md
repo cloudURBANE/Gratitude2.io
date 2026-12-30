@@ -79,6 +79,8 @@ The Elder Ice Dragon lives in `shared/frost.js` (its attacks) and `client/frost.
 
 Agents working on this game must read `.claude/skills/game-quality/SKILL.md` first.
 
+Graphics has four settings. **Auto** guesses from the screen how strong a device is (`client/tier.js`), then times a few real frames behind the loading screen and picks the tier: Ultra (close-up textures, housefronts mirrored in cars, their cabins, more pixels), High, or Smoothest. When frames run long later on, it lowers sharpness, then leaves Ultra, then drops the costly lighting, and remembers that for two weeks. The other three settings are the player's word and stay put. `?fps` in the address shows frames per second, sharpness and the tier in use.
+
 Phones with room to spare also get `client/post.js`: sunlight and moonlight hanging in the air (walked through the sun shadow map), shade in corners, rippled reflections on wet floors, sharpening, blur when the view swings, grain, and a jolt when hit. Add `?fps` to the address to see speed, sharpness and whether it is on (`full`).
 
 Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the scans, `node tools/layout-check.mjs` checks the controls on every screen size, `node tools/smoke.mjs` plays every map in a real browser, and `node tools/cast.mjs out.png` lines up all the characters.

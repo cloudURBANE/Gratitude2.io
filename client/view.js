@@ -2,7 +2,8 @@ import { contactRadius } from './tower-effects.js';
 import { marker } from './tower-ui.js';
 // Puts the world on screen: static scenery, moving bodies, props that change, effects, and the frame itself.
 import * as THREE from 'three';
-import { A, U, load, fine, lightAt, setLow, mesh, material, geo, depthOf, fixed, skyMesh, Shadow, LOW, bounds } from './gfx.js';
+import { device, guess, sharpness, judge } from './tier.js';
+import { A, U, load, fine, lightAt, setLow, setRich, RICH, mesh, material, geo, depthOf, fixed, skyMesh, Shadow, LOW, bounds } from './gfx.js';
 import { Zoo, Batch } from './creatures.js';
 import { Particles, Beams, GroundRing, Stains, Wonders, lit, canvas, SOFT, SMOKE, SPARK, SPECK } from './fx.js';
 import { Scenery } from './scenery.js';
@@ -21,9 +22,12 @@ export class View {
   constructor(el) {
     const r = this.r = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance', stencil: false }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.info.autoReset = false; r.setClearColor(0x6b5138);
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 2, 0.1, __ZENITH__ ? 7000 : 340); this.cam.rotation.order = 'YXZ'; this.gunScene = new THREE.Scene(); this.gunCam = new THREE.PerspectiveCamera(50, 2, 0.01, 4); this.scene.matrixWorldAutoUpdate = true;
-    const area = screen.width * screen.height; this.maxDpr = Math.min(window.devicePixelRatio || 1, 2, matchMedia('(pointer: coarse)').matches ? Math.sqrt(2.6e6 / area) : 2); this.first = Math.min(this.maxDpr, 1.5, Math.max(1, Math.sqrt(1.1e6 / area)));      // old iPads have many pixels and few muscles
-     this.learned = store.get('gfxq'); if (!(this.learned?.at > Date.now() - 12096e5)) this.learned = null; this.res = this.first; this.ms = 16; this.jit = 0; this.tick = 0; this.mode = 'auto'; this.enemies = new Map(); this.ninjas = new Map(); this.shots = new Map(); this.drops = []; this.box = { at: 0 }; this.boxAt = BOXES[0]; this.falls = []; this.open = this.mask = 0; this.shade = 0; this.near = 0;
+    this.dev = device(); this.guess = guess(this.dev); this.sharp();
+     this.learned = store.get('gfxq'); if (!(this.learned?.at > Date.now() - 12096e5) || this.learned.rich === undefined) this.learned = null; this.res = this.first; this.ms = 16; this.jit = 0; this.tick = 0; this.mode = 'auto'; this.enemies = new Map(); this.ninjas = new Map(); this.shots = new Map(); this.drops = []; this.box = { at: 0 }; this.boxAt = BOXES[0]; this.falls = []; this.open = this.mask = 0; this.shade = 0; this.near = 0;
   }
+  sharp() { const s = sharpness(this.dev, RICH); this.maxDpr = s.most; this.first = s.first; }
+  // rich: the top tier. The plainest lighting and the top tier never go together
+  tier(rich, low = false) { setRich(rich && !low); setLow(low); this.sharp(); if (RICH && this.warmed) this.fine(); }
   async load(cb, slim) { const px = Math.min(screen.width, screen.height) * Math.min(window.devicePixelRatio || 1, 2); await load(cb, slim || px < 700 ? 256 : px < 800 ? 384 : 512, t => this.r.initTexture(t)); for (const t of [U.uVol, U.uDir, U.uSky, U.uMask]) { if (!t.value) continue; this.r.initTexture(t.value); window.beat?.(); await new Promise(r => setTimeout(r)); } this.world(); this.resize(); }
   world() {
     const s = this.scene, m = n => { const q = fixed(mesh(n, n === 'ground' ? { GROUND: '' } : {})); s.add(q); return q; }; const parts = __SCHOOL__ ? A.meta.chunks.map(c => 's_' + c).filter(n => A.mesh[n]) : STATIC; U.uSkyRot.value = __SCHOOL__ ? A.meta.skyRot : 0.9826; s.add(skyMesh()); this.stat = Object.fromEntries(parts.map(n => [n, m(n)]));
@@ -45,24 +49,43 @@ export class View {
   gunModel(id, up, far) { const g = new THREE.Group(), D = A.meta.guns[id], mesh = n => new THREE.Mesh(geo(n), (this.skins ||= {})[n] ||= material(n)); if (far && A.mesh[id + '_l']) { g.add(mesh(id + '_l')); return g; } g.add(mesh(id)); if (A.mesh[id + '_s']) { const q = g.spin = mesh(id + '_s'); if (id === 'magnum') q.position.y = D.spinAt[1]; g.add(q); } if (A.mesh[id + '_m']) g.add(mesh(id + '_m')); void up; return g; }
   chalk(name, price) { const [c, x] = canvas(512, 256); x.fillStyle = 'rgba(236,228,210,.8)'; x.textAlign = 'center'; x.font = '700 74px "Chalkduster","Bradley Hand","Marker Felt",cursive'; x.fillText(name, 256, 120); x.font = '700 58px "Chalkduster","Bradley Hand","Marker Felt",cursive'; x.fillText(price, 256, 196); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { x.globalAlpha = R() * 0.5; x.fillRect(R() * 512, R() * 256, 1 + R() * 5, 1 + R() * 2); } return new THREE.CanvasTexture(c); }
   label(text, col, px = 40) { const [c, x] = canvas(256, 128); x.font = `800 ${px}px "Avenir Next Condensed",AvenirNextCondensed-Heavy,"Arial Narrow",sans-serif`; x.textAlign = 'center'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,8,6,.85)'; x.strokeText(text, 128, 78); x.fillStyle = col; x.fillText(text, 128, 78); return new THREE.CanvasTexture(c); }
-  quality(q) { this.mode = q; if (!this.scene.children.length) return; const L = q === 'auto' ? this.learned : null; setLow(q === 'low' || !!L?.low); this.locked = q !== 'auto'; this.res = q === 'low' ? Math.min(this.maxDpr, 1) : q === 'high' ? this.maxDpr : L ? clamp(L.res, 0.6, this.maxDpr) : this.first; this.trial = this.cuts = this.roof = 0; this.resize(); }
+  get rich() { return RICH; }
+  // The page died while the top tier was on: likely too little memory, so auto leaves it alone here for two weeks
+  shy() { this.learned = { low: !!this.learned?.low, rich: false, res: Math.min(this.learned?.res || 1.5, 1.5), at: Date.now() }; store.set('gfxq', this.learned); }
+  // auto: what was learned here before, else the guess, which warm() then measures. ultra, high and low are the player's word and stay
+  quality(q) {
+    this.mode = q; if (!this.scene.children.length) return; const L = q === 'auto' ? this.learned : null; this.tier(q === 'ultra' || q === 'auto' && (L ? !!L.rich : this.guess === 'rich'), q === 'low' || !!L?.low); this.locked = q !== 'auto';
+    this.res = q === 'low' ? Math.min(this.maxDpr, 1) : q === 'high' || q === 'ultra' ? this.maxDpr : L ? clamp(L.res, 0.6, this.maxDpr) : this.first; this.trial = this.cuts = this.roof = 0; this.resize();
+  }
+  // Times the real picture on this very device, behind the loading screen: a few frames to wake the chip, then the middle of the next ones
+  measure() {
+    const r = this.r, gl = r.getContext(), px = new Uint8Array(4), T = [], c = this.cam, was = [c.position.clone(), c.rotation.clone()], [x, y, z, yaw] = __ZENITH__ ? [2, 1.6, -19, 90] : __SCHOOL__ ? [0, 1.7, 4, 0] : [8, 1.7, 2, 0]; c.position.set(x, y, z); c.rotation.set(0, -yaw * Math.PI / 180, 0); c.updateMatrixWorld(); U.uEye.value.copy(c.position); const p = this.post, full = this.roomy && !LOW;
+    for (let i = 0; i < 11; i++) { const t = performance.now(); r.setRenderTarget(null); r.clear(); if (full) p.draw(r, this.scene, c, 0, 0, 0); else r.render(this.scene, c); r.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = performance.now() - t; if (i > 3) T.push(ms); if (ms > 120 && i > 1) { T.push(ms); break; } }
+    c.position.copy(was[0]); c.rotation.copy(was[1]); c.updateMatrixWorld(); return T.sort((a, b) => a - b)[T.length >> 1];
+  }
   // What this phone settled on, so the next match starts smooth instead of stuttering its way down again (forgotten after two weeks)
-  remember() { if (this.locked || this.trial || this.capped) return; if (this.mode === 'auto' && (LOW || this.res < this.first - 0.05)) store.set('gfxq', { low: LOW, res: Math.round(this.res * 100) / 100, at: Date.now() }); else if (this.mode === 'auto') store.set('gfxq', null); }
+  remember() { if (this.locked || this.trial || this.capped || this.mode !== 'auto') return; const start = RICH === (this.guess === 'rich') && !LOW && this.res >= this.first - 0.05; store.set('gfxq', start ? null : { low: LOW, rich: RICH, res: Math.round(this.res * 100) / 100, at: Date.now() }); }
   resize() { const w = window.innerWidth, h = window.innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.res); this.r.setSize(w, h, false); this.r.getDrawingBufferSize(U.uRes.value); this.cam.aspect = this.gunCam.aspect = w / h; this.gunCam.fov = w > h ? 50 : 66; this.gunCam.updateProjectionMatrix(); }
   // Drops sharpness when frames run long, then the costly lighting, and creeps back when there is headroom.
   adapt(dt) {
     if (dt > 0.2) return; this.ms += (dt * 1000 - this.ms) * 0.05; this.jit += (Math.abs(dt * 1000 - this.ms) - this.jit) * 0.05; if (++this.tick < 70) return; this.tick = 0; if (this.locked) return;
     // A steady 30 is Low Power Mode or a hot phone, which no blur can speed up, or a scene just too heavy for 60. One deep cut tells which; if nothing changes, keep the looks and play at 30.
     const at30 = Math.abs(this.ms - 33.4) < 1.8 && this.jit < 4; if (this.trial) { const was = this.trial; this.trial = 0; if (at30) { this.capped = true; this.res = was; this.resize(); return; } this.roof = was * 0.9; } else if (at30 && !this.capped) { this.trial = this.res; this.res = Math.max(0.6, this.res * 0.6); this.resize(); return; } if (this.ms < 26) this.capped = false;
-    const slow = this.ms > (this.capped ? 38 : 21); if (slow && this.res <= 0.86 && !LOW) { setLow(true); this.res = Math.min(this.maxDpr, 1); this.resize(); this.was = undefined; this.cuts = 0; return; }
+    const slow = this.ms > (this.capped ? 38 : 21); if (slow && RICH && this.res <= Math.max(1.2, this.first * 0.86)) { this.tier(false); this.res = this.first; this.resize(); this.was = undefined; this.cuts = 0; return; }
+    if (slow && this.res <= 0.86 && !LOW) { setLow(true); this.res = Math.min(this.maxDpr, 1); this.resize(); this.was = undefined; this.cuts = 0; return; }
     const next = clamp(slow ? this.res * 0.84 : this.ms < 17.6 && !(this.cuts > 2) ? this.res * 1.08 : this.res, LOW ? 0.6 : 0.85, Math.min(this.maxDpr, this.roof || 9));
     if (next < this.res) { this.cuts = (this.cuts || 0) + 1; if (LOW && this.cuts > 3 && Math.abs(this.ms - this.was) < 1.2) { this.locked = true; this.res = Math.min(this.maxDpr, 1.2); this.resize(); return; } this.was = this.was === undefined ? this.ms : lerp(this.was, this.ms, 0.5); }   // Low Power Mode is capped at 30, blur won't fix it
     if (Math.abs(next - this.res) > 0.04) { this.res = next; this.resize(); }
   }
   // Draws every object once into a few pixels behind the loading screen, so shaders, textures and buffers reach the graphics chip now and not in the first fight.
-  // Finer surfaces for computers, once the game is up (gfx.js)
+  // Finer surfaces for strong devices, once the game is up (gfx.js)
   fine() { return fine(t => this.r.initTexture(t)); }
   async warm() {
+    await this.ready(); if (this.mode !== 'auto' || this.learned) { this.warmed = true; return; }
+    const was = RICH ? 'rich' : 'full', ms = this.measure(), now = judge(RICH, ms); this.timed = ms; if (now !== was) { this.tier(now === 'rich', now === 'plain'); this.res = now === 'plain' ? Math.min(this.maxDpr, 1) : this.first; this.resize(); await this.ready(); if (now === 'rich' && judge(true, this.measure()) !== 'rich') { this.tier(false); this.res = this.first; this.resize(); await this.ready(); } }
+    this.warmed = true; this.resize();
+  }
+  async ready() {
     const r = this.r, back = [], set = (o, k, v) => { if (o[k] !== v) { const was = o[k]; back.push(() => { o[k] = was; }); o[k] = v; } };
     for (const s of [this.scene, this.gunScene, this.sun.scene, this.dyn.scene]) s.traverse(q => { set(q, 'visible', true); set(q, 'frustumCulled', false); if (q.isInstancedMesh && !q.count) set(q, 'count', 1); if (q.geometry?.isInstancedBufferGeometry && !q.geometry.instanceCount) set(q.geometry, 'instanceCount', 1); });
     const late = new Promise(f => setTimeout(f, 8000)), beat = setInterval(() => window.beat?.(), 1000); if (r.extensions.has('KHR_parallel_shader_compile')) for (const [s, c] of [[this.scene, this.cam], [this.gunScene, this.gunCam]]) await Promise.race([r.compileAsync(s, c).catch(() => {}), late]); clearInterval(beat);
@@ -70,8 +93,8 @@ export class View {
   }
   // The plainer shaders, built one by one while the menu is up: dropping to them in the thick of a fight must not freeze the game.
   spare(t) {
-    if (this.spares === undefined) { const seen = new Set(); this.spares = []; this.spareT = t + 3; if (this.mode !== 'auto' || LOW) return; for (const s of [this.scene, this.gunScene]) s.traverse(q => { const m = q.material; if (!m?.defines || !m.uniforms?.uFit) return; const k = JSON.stringify(m.defines) + !!q.isInstancedMesh; if (!seen.has(k)) { seen.add(k); this.spares.push(q); } }); }
-    if (!this.spares.length || t < this.spareT || LOW || this.mode !== 'auto') return; this.spareT = t + 0.6; const q = this.spares.pop(), m = q.material, u = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: { ...m.defines, LOW: '' }, uniforms: m.uniforms }), o = q.isInstancedMesh ? new THREE.InstancedMesh(q.geometry, u, 1) : new THREE.Mesh(q.geometry, u), s = new THREE.Scene(); if (q.isInstancedMesh) o.instanceMatrix = q.instanceMatrix; o.frustumCulled = false; s.add(o); (this.kept ||= []).push(u); this.r.setViewport(0, 0, 2, 2); this.r.render(s, this.cam); this.r.setViewport(0, 0, this.w, this.h);
+    if (this.spares === undefined) { const seen = new Set(); this.spares = []; this.spareT = t + 3; if (this.mode !== 'auto' || LOW) return; for (const s of [this.scene, this.gunScene]) s.traverse(q => { const m = q.material; if (!m?.defines || !m.uniforms?.uFit) return; const k = JSON.stringify(m.defines) + !!q.isInstancedMesh; if (!seen.has(k)) { seen.add(k); this.spares.push([q, true]); if (m.defines.CLOSE !== undefined) this.spares.push([q, false]); } }); }
+    if (!this.spares.length || t < this.spareT || LOW || this.mode !== 'auto') return; this.spareT = t + 0.6; const [q, low] = this.spares.pop(), m = q.material, { CLOSE: _, ...plain } = m.defines, u = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: low ? { ...plain, LOW: '' } : plain, uniforms: m.uniforms }), o = q.isInstancedMesh ? new THREE.InstancedMesh(q.geometry, u, 1) : new THREE.Mesh(q.geometry, u), s = new THREE.Scene(); if (q.isInstancedMesh) o.instanceMatrix = q.instanceMatrix; o.frustumCulled = false; s.add(o); (this.kept ||= []).push(u); this.r.setViewport(0, 0, 2, 2); this.r.render(s, this.cam); this.r.setViewport(0, 0, this.w, this.h);
   }
 
   /* ----- the parts of the map that change ----- */

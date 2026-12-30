@@ -172,7 +172,7 @@ const meter = /[?&]fps\b/.test(location.search) && document.body.appendChild(Obj
 function draw(ts) {
   if (paused && (idle = (idle + 1) % 4)) return;      // behind the pause sheet a quarter of the frames will do, and the phone cools down
   const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const still = paused && !!net?.solo, dt = still ? 0 : Math.min(raw, 0.05);      // a solo pause stops everything, reloads and falls too
-  now += dt; if (!paused) view.adapt(raw); if (meter) meter.textContent = `${Math.round(1000 / view.ms)} fps  ${view.res.toFixed(2)}x  ${view.air?.fine && view.roomy ? 'full' : view.air?.fine ? 'high' : 'plain'}${net && !net.solo ? `  ping ${Math.round(net.ping)} ms  shown ${Math.round(world.delay)} ms late` : ''}`; const cam = view.cam;
+  now += dt; if (!paused) view.adapt(raw); if (meter) meter.textContent = `${Math.round(1000 / view.ms)} fps  ${view.res.toFixed(2)}x  ${view.rich ? 'ultra' : view.air?.fine && view.roomy ? 'full' : view.air?.fine ? 'high' : 'plain'}${net && !net.solo ? `  ping ${Math.round(net.ping)} ms  shown ${Math.round(world.delay)} ms late` : ''}`; const cam = view.cam;
   if (menu.busy()) return; if (!playing) { snd.prep(); const d = menu.scene(dt, now); if (d) { view.spare(now); view.frame(d, now, null); } return; }
   if (!net) return; net.frame(raw, paused); if (!playing || !net) return; if ((savedT -= raw) < 0) { savedT = 10; note(); view.remember(); if (now > 60) session.set('lost', 0); } const busy = paused || $('over').classList.contains('on'), h = held();
   inp.poll(raw); const zoom = lerp(1, h.def.scope ? 0.27 : 0.62, gun.ads), sens = 0.0054 * opt.sens * zoom * (aim.slow || 1); look.dx = busy ? 0 : inp.look.x * sens; look.dy = busy ? 0 : inp.look.y * sens * (opt.invert ? -1 : 1); inp.look.x = inp.look.y = 0;
@@ -238,9 +238,10 @@ async function boot() {
   const back = left(), again = crashed(back); menu.early(again);
   try { view = new View($('c')); } catch (e) { window.bootStop?.('The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'); throw e; }
   try { await view.load(menu.progress, (session.get('back')?.n || 0) > 1 || session.get('lost') > 1); } catch (e) { window.bootFail?.(); throw e; }
-  if (__WIRE__) hooks = new WireView(view); arms = new Arms(view); arms.setColor(menu.pickedColor()); inp = new Input($('play'), () => snd.unlock()); view.wonders.onLand = o => { const q = far(...o.p); snd.play('hammer', q, 0.6); cue('lodePull', far(...o.p)); jolt(q, 7, 0.35); }; view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); view.quality(opt.gfx); wire();
+  if (__WIRE__) hooks = new WireView(view); arms = new Arms(view); arms.setColor(menu.pickedColor()); inp = new Input($('play'), () => snd.unlock()); view.wonders.onLand = o => { const q = far(...o.p); snd.play('hammer', q, 0.6); cue('lodePull', far(...o.p)); jolt(q, 7, 0.35); }; view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); if (!opt.tiers) { opt.tiers = 1; if (opt.gfx === 'high' && view.guess === 'rich') opt.gfx = 'ultra'; } if (again && back.n > 1 && opt.gfx === 'auto') view.shy(); view.quality(opt.gfx); wire();      // what used to be called Best looking is Ultra on a strong device
+ 
   menu.init({ view, on: { start, alone, landed() { inp.reset(); inp.pressed = {}; inp.enabled = playing && !paused; hintTurn(); }, round: () => latest ? latest.w + (latest.ph === 'wait' ? 1 : 0) : net?.game ? net.game.wave + 1 : 1 } });
-  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, menu, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; await view.warm(); menu.loaded(again); if (opt.gfx !== 'low') view.fine(); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); });
+  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, menu, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; await view.warm(); menu.loaded(again); view.fine(); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); });
   if (again) resume(back); else if (back && !back.solo) say('Your match may still be going. Press Play to jump back in.');
 }
 boot();

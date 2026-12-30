@@ -10,7 +10,7 @@ THREE.ColorManagement.enabled = false;
 const HI = __ZENITH__ ? [[18, .013], [27, .012], [19, .022], [21, .016], [2, .004], [3, .014], [12, .012], [22, 0], [28, .012], [29, 0], [25, .0035], [7, .004]]
   : __SCHOOL__ ? [[2, .03], [3, .014], [4, .009], [5, .006], [7, .005], [12, .004], [18, .016], [21, .009]]
   : [[0, .014], [1, .012], [2, .045], [3, .022], [4, .012], [5, .008], [6, 0], [7, .003], [19, .006], [21, .04]];
-export let FINE = false;
+let CAN = false; export let RICH = false;      // whether the close-up sheet may come at all; whether this device draws the top tier (tier.js)
 const LAYERS = __ZENITH__ ? 32 : 24, COLS = 4, CELL = 512;
 export const A = { mesh: {}, meta: null };
 const inline = () => window.ASSETS;                          // the single-file build carries its assets with it
@@ -72,7 +72,7 @@ export async function load(progress, size, upload) {
   const vol = d => { const t = new THREE.Data3DTexture(d, V.nx, V.nz, V.ny); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uVol.value = vol(a); U.uDir.value = vol(b); A.vol = a;
   U.uVo.value.set(V.x0 - V.step / 2, V.z0 - V.step / 2, V.y0 - V.stepY / 2); U.uVs.value.set(1 / (V.nx * V.step), 1 / (V.nz * V.step), 1 / (V.ny * V.stepY)); U.uSun.value.set(...M.sun); U.uSunC.value.set(...M.sunc);
   lm.close(); pixels.c.width = pixels.c.height = 0; pixels.c = null; const im = await image(files[6]), sc = document.createElement('canvas'); sc.width = im.width; sc.height = im.height; sc.getContext('2d').drawImage(im, 0, 0); im.close(); const sky = new THREE.CanvasTexture(sc); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.needsUpdate = true; sky.onUpdate = () => { sc.width = sc.height = 0; }; U.uSky.value = sky; A.light = V;
-  FINE = size === 512 && !inline() && matchMedia('(pointer: fine)').matches && !((navigator.deviceMemory || 8) < 8);
+  CAN = size === 512 && !inline();
   // The signs, a sheet of their own: lettering needs four times the pixels of a wall. On small phones it is halved
   if (__ZENITH__) { const im = await image(files[8]), k = size < 384 ? 0.5 : 1, c = document.createElement('canvas'); files[8] = null; c.width = im.width * k; c.height = im.height * k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); im.close(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 0; t.onUpdate = null; }; upload(t); U.uSign.value = t; await rest(); }
   if (__ZENITH__) { const lm = await image(files[7]), k = size < 384 ? 0.5 : 1, c = document.createElement('canvas'); c.width = lm.width * k; c.height = lm.height * k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(lm, 0, 0, c.width, c.height); lm.close(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.onUpdate = () => { c.width = c.height = 0; }; U.uLm.value = t; }
@@ -80,13 +80,13 @@ export async function load(progress, size, upload) {
 }
 // The close-up sheet comes while the game already runs, one picture at a time, and fades in. If it does not come, nothing is missing but detail
 export async function fine(upload) {
-  if (!FINE || U.uHi.value) return; const Q = 1024, px = Q * Q * 4, sheet = async name => image(await grab(__SCHOOL__ ? `${name}?v=${__TAGS__[name]}` : `bunker/${name}?v=${__FINE__[name]}`));
+  if (!CAN || !RICH || U.uHi.value || fine.on) return; fine.on = true; const Q = 1024, px = Q * Q * 4, sheet = async name => image(await grab(__SCHOOL__ ? `${name}?v=${__TAGS__[name]}` : `bunker/${name}?v=${__FINE__[name]}`));
   const stack = async list => {
     const to = new Uint8Array(px * HI.length).fill(255);
     for (const [name, c] of list) { const im = await sheet(name); for (let l = 0; l < HI.length; l++) { const d = pixels(im, l % COLS * Q, (l / COLS | 0) * Q, Q, Q), o = l * px; hem(d, Q); if (c < 0) tone(HI[l][0], d); if (c < 0) for (let i = 0; i < px; i += 4) { to[o + i] = d[i]; to[o + i + 1] = d[i + 1]; to[o + i + 2] = d[i + 2]; } else for (let i = 0; i < px; i += 4) to[o + i + c] = d[i]; await rest(); } im.close(); }
     const t = new THREE.DataArrayTexture(to, Q, Q, HI.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; upload(t); await rest(); return t;
   };
-  try { const a = await stack([['hi_albedo.webp', -1], ['hi_h.webp', 3]]), b = await stack([['hi_nx.webp', 0], ['hi_ny.webp', 1], ['hi_rough.webp', 2]]); U.uAlbH.value = a; U.uNrmH.value = b; for (let i = 1; i <= 20; i++) { U.uHi.value = i / 20; await new Promise(f => setTimeout(f, 40)); } } catch (e) { console.warn('No close-up sheet: ' + e.message); }
+  try { const a = await stack([['hi_albedo.webp', -1], ['hi_h.webp', 3]]), b = await stack([['hi_nx.webp', 0], ['hi_ny.webp', 1], ['hi_rough.webp', 2]]); U.uAlbH.value = a; U.uNrmH.value = b; for (let i = 1; i <= 20; i++) { U.uHi.value = i / 20; await new Promise(f => setTimeout(f, 40)); } } catch (e) { console.warn('No close-up sheet: ' + e.message); } fine.on = false;
   if (pixels.c) { pixels.c.width = pixels.c.height = 0; pixels.c = null; }
 }
 const blank = () => { const t = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; };
@@ -208,7 +208,11 @@ float lies(float s){
   float n=texture(uAlb,vec3(vW.xz*.061,7.)).g-.36, n2=texture(uAlb,vec3(vW.xz*.23,2.)).g-.4, x=vW.x+n*1.6+sin(vW.z*.16)*.5, d=min(min(abs(x-29.9),abs(x-31.6)),min(abs(x-36.6),abs(x-38.3)));
   return s*clamp(1.-(walk?0.:1.05)*smoothstep(.62,.18,d+n2*.9)-smoothstep(9.5,14.6,vW.z+n*9.+n2*3.)*1.2-smoothstep(-3.5,-7.,vW.z+n*6.)*1.2,0.,1.); }
 #endif
-#if defined(ZENITH)&&!defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+// The top tier (CLOSE, see tier.js) also gets what costs a third of a frame on a phone: housefronts mirrored in the cars, their cabins, bark, dirt laid on from three sides
+#if defined(CLOSE)&&!defined(LOW)
+#define RICH
+#endif
+#if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
 bool open_(){ return abs(vW.x)>22.6||abs(vW.z)>9.; }
 // Behind the glass of the four cars one can walk up to. No geometry: the eye's ray is followed through the cabin to the seats, the dashboard, the wheel, or out by the far window
 bool slab_(vec3 p,vec3 id,vec3 c,vec3 h,inout float t,inout float sh){ vec3 a=(c-p)*id, b=abs(id)*h, n=a-b, f=a+b; float t0=max(n.x,max(n.y,n.z)), t1=min(f.x,min(f.y,f.z)); if(t0>t1||t0<0.||t0>t) return false; vec3 q=abs(p-c+(t0)/id); float r=min(.07,min(h.y,h.z)*.7); if(length(max(q.yz-h.yz+r,0.))>r+.002) return false; t=t0;      // upholstery has round corners
@@ -230,8 +234,8 @@ vec4 cabin(vec3 wp,vec3 d){      // rgb: how light what is met is; a: 1 where th
 // What stands in the street or the lot, cars above all: road salt from the sills up, spray behind the wheels, a dry film on the glass where no wiper reaches
 void salted(inout vec4 t,inout vec3 m,inout vec3 tint,vec3 N){
   float h=vW.y-(vW.y<-1.5?-4.:0.); if(h>2.1||(abs(vW.x)<22.6&&abs(vW.z)<9.)) return;
-#ifdef LOW
-  float film=smoothstep(1.05,.2,h)*(vL==9.?.35:.72), s2=.35;      // old phones: the same dirt by height alone
+#ifndef RICH
+  float film=smoothstep(1.05,.2,h)*(vL==9.?.35:.72), s2=.35;      // phones: the same dirt by height alone
 #else
   vec3 w=abs(N)/(abs(N.x)+abs(N.y)+abs(N.z)); float s1=texture(uAlb,vec3(vW.zy*.8,7.)).g*w.x+texture(uAlb,vec3(vW.xz*.8,7.)).g*w.y+texture(uAlb,vec3(vW.xy*.8,7.)).g*w.z, s2=texture(uAlb,vec3(vW.zy*2.9,18.)).g*w.x+texture(uAlb,vec3(vW.xz*2.9,18.)).g*w.y+texture(uAlb,vec3(vW.xy*2.9,18.)).g*w.z, run=texture(uAlb,vec3((vW.x+vW.z)*1.1,vW.y*.07,7.)).g;
   float film=clamp(smoothstep(1.12,.30,h+(s1-.36)*1.5+(run-.36)*.9)*.80+smoothstep(.34,.62,s1*.7+run*.5)*.10+smoothstep(.42,.6,s2)*smoothstep(1.3,.4,h)*.20,0.,.88); if(vL==9.) film*=.45;
@@ -296,20 +300,23 @@ void main(){
     if(vL==29.&&N.y>.9&&vW.x>27.&&vW.x<42.&&vW.z>-7.5&&vW.z<15.&&vW.y<.05&&lies(1.)>.42) discard;      // the avenue's yellow line shows only where its snow is worn away
     vec3 s1=texture(uAlb,vec3(abs(N.y)>.6?vW.xz*.17:vec2(vW.x+vW.z*.93,vW.y)*.17,7.)).rgb; if(vL<30.5) t.rgb*=.8+s1.g*.55;
     if(vL==22.||vL==9.||vL==11.) salted(t,m,tint,N);
-#ifdef LOW
-    // old phones: one look at a stretched stain, so the outside walls are not spotless there either
+#ifndef RICH
+    // phones: one look at a stretched stain, so the outside walls are not spotless there either
     if((vL==12.||vL==2.||vL==29.)&&abs(N.y)<.3&&(vW.z<-8.3||vW.x<-21.8)){ float run=smoothstep(.34,.56,texture(uAlb,vec3((vW.x+vW.z)*.47,vW.y*.03,7.)).g); t.rgb*=mix(vec3(1.),vec3(.62,.60,.55),run*.7)*mix(vec3(.55,.52,.47),vec3(1.),smoothstep(-.1,1.1,vW.y+(run-.5)*.5)); }
 #endif
-#ifndef LOW
+#ifdef RICH
     // Bark: furrows along the limb, paler ridges, lichen on the weather side
     if(vL==9.&&vTint.b<vTint.r*.93&&vTint.r>.4&&open_()){
       float a=atan(N.x,N.z), f1=texture(uAlb,vec3(a*.42+vW.x*.3,vW.y*.42,21.)).g, f2=texture(uAlb,vec3(a*1.3,vW.y*.9+vW.x,18.)).g, f3=texture(uAlb,vec3(a*.3+vW.x,vW.y*.6,2.)).g, near=smoothstep(9.,2.5,dist), fur=smoothstep(.10,.34,f1*.6+f2*.5);
       t.rgb*=mix(1.,.38+fur*.95,.45+.55*near); t.rgb=mix(t.rgb,vec3(.40,.43,.38)*(.5+f2),smoothstep(.40,.60,f3)*.35*smoothstep(-.2,.7,-N.x)); m.z=.92; m.xy+=(texture(uNrm,vec3(a*1.3,vW.y*.9+vW.x,18.)).xy-.5)*1.4*near; }
+#endif
+#ifndef LOW
     bool open=abs(vW.x)>22.6||abs(vW.z)>9.; float g0=vW.y<-2.5?-4.:0.;
     // Road paint: ground away by tyres and plows, first where the stones stand up
     if(vL==29.&&N.y>.9&&open&&vW.y-g0<.035&&vW.y-g0>-.01&&dot(tint,tint)>1.){
       float st=texture(uAlb,vec3(vW.xz*.2,18.)).g, old=texture(uAlb,vec3(vW.xz*.07+.3,7.)).g, old2=texture(uAlb,vec3(vW.xz*.31,4.)).g, w=(old-.37)*2.2+(old2-.5)*1.1+(st-.3)*1.7;
       if(w>.27) discard; t.rgb*=mix(vec3(.80,.79,.77),vec3(.40,.385,.37),smoothstep(-.35,.27,w)); m.z=.62; m.xy=mix(m.xy,texture(uNrm,vec3(vW.xz*.2,18.)).xy,.8); }
+#ifdef RICH
     // Siding: what a winter of road salt and rain runs down it. Streaks from the seams, a grey hem near the ground
     if(vL==12.&&abs(N.y)<.3&&(abs(vW.x)>21.8||abs(vW.z)>8.3)){ float a=vW.x+vW.z, r1=texture(uAlb,vec3(a*.83,vW.y*.035,7.)).g, r2=texture(uAlb,vec3(a*.19,vW.y*.021+.4,2.)).g, run=smoothstep(.40,.62,r1*.7+r2*.45), hem=smoothstep(1.5,.0,vW.y+(s1.g-.36)*2.4);
       t.rgb*=mix(vec3(1.),vec3(.66,.63,.57),run*.75)*mix(vec3(1.),vec3(.52,.48,.42),hem*.8); m.z=min(1.,m.z+.12*run+.2*hem); }
@@ -317,6 +324,7 @@ void main(){
     if((vL==2.||vL==29.)&&abs(N.y)<.3&&open&&vW.z<-9.){ float a=vW.x+vW.z, h=vW.y-g0, r1=texture(uAlb,vec3(a*.47,vW.y*.027,7.)).g, r2=texture(uAlb,vec3(a*.13+.6,vW.y*.017,2.)).g, r3=texture(uAlb,vec3(a*1.7,vW.y*.06+.2,4.)).g, big=texture(uAlb,vec3(vec2(a,vW.y)*.043,7.)).g;
       float run=smoothstep(.39,.60,r1*.72+r2*.42)*(.55+.45*smoothstep(.0,5.,h)), n=(big-.36)*2.6+(r3-.5)*.5, foot=smoothstep(1.25,.05,h+n), salt=smoothstep(.16,.02,abs(h+n*.55-.62))*.55+smoothstep(.55,.85,r3+foot*.2)*foot*.35;
       t.rgb*=(.80+big*.62)*mix(vec3(1.),vec3(.50,.49,.46),run*.62)*mix(vec3(1.),vec3(.50,.47,.43),foot*.75); t.rgb+=vec3(.15,.15,.145)*salt/max(vec3(.5),tint); m.z=clamp(m.z+.1*foot-.16*run,.3,1.); }
+#endif
 #endif
     // The chips are ground flush and sealed under the same wax.
     if(vL==30.){
@@ -381,9 +389,14 @@ void main(){
       m.xy=mix(m.xy,texture(uNrm,q).xy,ds); float dr=texture(uAlb,vec3(vW.xz*.11,19.)).g, ph=dot(vW.xz,vec2(3.4,1.9))+dr*21.+sin(vW.z*.9+vW.x*.35)*3.+sin(vW.x*1.7-vW.z*.6)*1.6, rf=ds*up*smoothstep(1.,.3,fwidth(ph)); rf*=smoothstep(.25,.6,texture(uAlb,vec3(vW.xz*.047+.3,19.)).g); if(heap) rf=0.; m.xy+=vec2(.86,.48)*cos(ph)*.05*rf; t.rgb*=mix(vec3(1.),vec3(.84,.88,.96)+(dr-.5)*.5,ds)*(1.+sin(ph)*.018*rf);      // wind has combed it
 #ifdef ZENITH
       if(heap){      // what the plow threw up: old crust, coarse as sugar, grit and exhaust in it, worst at the foot and where it has melted back
+#ifdef RICH
         vec3 w3=pow(abs(N),vec3(4.)); w3/=w3.x+w3.y+w3.z;
 #define TRI(k,l) (texture(uAlb,vec3(vW.zy*k,l)).g*w3.x+texture(uAlb,vec3(vW.xz*k,l)).g*w3.y+texture(uAlb,vec3(vW.xy*k,l)).g*w3.z)
-        float a1=TRI(.62,18.), a2=TRI(.33,7.), a3=TRI(.9,28.), fall=smoothstep(14.,3.,dist), dirt=clamp(smoothstep(.40,.0,hh+(a2-.36)*1.5)*.9+smoothstep(.15,.8,1.-N.y)*.2,0.,1.), grit=smoothstep(.30,.46,a1);
+        float a1=TRI(.62,18.), a2=TRI(.33,7.), a3=TRI(.9,28.);
+#else
+        float a1=texture(uAlb,vec3(vW.xz*.62+vW.y*.4,18.)).g, a2=s1.g, a3=.3;
+#endif
+        float fall=smoothstep(14.,3.,dist), dirt=clamp(smoothstep(.40,.0,hh+(a2-.36)*1.5)*.9+smoothstep(.15,.8,1.-N.y)*.2,0.,1.), grit=smoothstep(.30,.46,a1);
         t.rgb=vec3(.70,.735,.79)*(.72+a2*.45+(a3-.3)*.55*fall); t.rgb=mix(t.rgb,vec3(.25,.23,.21)*(.45+a1*1.8),dirt*(.42+.5*grit)); m.z=mix(.78,.5,dirt*.6); m.xy=vec2(.5)+(texture(uNrm,vec3(vW.xz*.62+vW.y*.4,28.)).xy-.5)*1.3*fall; }
 #endif
 #endif
@@ -586,7 +599,7 @@ void main(){
   ins=mix(ins,.97,smoothstep(1.5,2.3,uExp)); Fe=mix(F0,Fe,.45);      // eyes opened wide means we are indoors: no sky to mirror
 #endif
   vec3 env=mix(skyC(R,rough*8.),room,ins)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
-#if defined(ZENITH)&&!defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+#if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
   // A car mirrors the street it stands in: the ray is followed to the housefronts on both sides, dark walls with some windows lit, and only above them the sky
   if(flag==1.&&vL==11.&&(abs(wp.x)>22.6||abs(wp.z)>9.)&&wp.y<2.4){
     vec3 Rs=reflect(-Vw,normalize(mix(Nw,nw,.12)));      // lacquer and glass are smooth, whatever dust lies on them
@@ -598,7 +611,7 @@ void main(){
     if(Rs.y<0.&&up<0.) env=vec3(.05,.047,.043)*(.4+min(1.2,lum*3.)); env*=.55+.45*ao; }
 #endif
   vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.)*(1.-rough*.45)+F0*pt*.6;
-#if defined(ZENITH)&&!defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+#if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
   if(flag==1.&&vL==11.&&abs(vTint.r-.088)<.012&&abs(vTint.b-.168)<.012&&dist<14.&&wp.y<2.4){ vec4 in_=cabin(wp,-Vw); float clear=smoothstep(.62,.12,rough)*smoothstep(14.,9.,dist); vec3 lamp_=max(amb,vec3(.05))*.55, out_=(Vw.y<-.03?skyC(-Vw,4.)*.5:vec3(.15,.155,.165)*lamp_*1.2+vec3(.008));
     c=mix(c,Fe*env+(1.-Fe)*(in_.rgb*lamp_*1.5+in_.a*out_),clear); }
 #endif
@@ -692,13 +705,14 @@ void main(){
   gl_FragColor=vec4(film(c),1.-wet);
 }`;
 const DEPTH = 'void main(){ gl_FragColor=vec4(1.); }';
+export function setRich(v) { if (RICH === v) return; RICH = v; for (const m of lib) if (m.userData.near) { v ? m.defines.CLOSE = '' : delete m.defines.CLOSE; m.needsUpdate = true; } }
 export let LOW = false; const lib = []; export function setLow(v) { if (LOW === v) return; LOW = v; for (const m of lib) { v ? m.defines.LOW = '' : delete m.defines.LOW; m.needsUpdate = true; } }
 // three declares `normal` as vec3, so occlusion travels as its own view of the same bytes
 // The size of a model in metres, whichever way its corners are stored
 export function bounds(o) { const B = new THREE.Box3(); o.updateMatrix(); o.traverse(m => { const g = m.geometry, f = g?.fit; if (!f) return; if (!g.real) { if (g.boundingBox) g.real = g.boundingBox.clone(); else { const k = new THREE.Box3().setFromBufferAttribute(g.attributes.position), c = new THREE.Vector3(f.x, f.y, f.z); k.min.multiplyScalar(f.w).add(c); k.max.multiplyScalar(f.w).add(c); g.real = k; } } if (m !== o) m.updateMatrix(); B.union(m === o ? g.real : g.real.clone().applyMatrix4(m.matrix)); }); return B; }
 export function geo(name) { const g = A.mesh[name]; if (!g.attributes.aAO) { const src = g.attributes.normal, ib = new THREE.InterleavedBuffer(src.array, 4), pb = new THREE.InterleavedBuffer(g.attributes.position.array, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aAO', new THREE.InterleavedBufferAttribute(ib, 1, 3, true)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(pb, 3, 0, true)); if (__SCHOOL__) g.setAttribute('aSnow', new THREE.InterleavedBufferAttribute(pb, 1, 3, true)); } return g; }
 export function material(name, defines = {}, extra = {}, depth = false) {
-  const g = A.mesh[name], m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: depth ? DEPTH : FRAG, defines: { ...defines, ...(__SCHOOL__ ? { SCHOOL: '' } : {}), ...(__ZENITH__ ? { ZENITH: '', FOLD: `vec3(${(A.light.fold || [999, 0, 999]).map(v => v.toFixed(2))})` } : {}), ...(g.attributes.aLm ? { LM: '' } : {}), ...(FINE && (!__ZENITH__ || g.attributes.aLm) && !('SKIN' in defines) && !('GUN' in defines) ? { CLOSE: '' } : {}), ...(LOW ? { LOW: '' } : {}) }, uniforms: { ...U, uFit: { value: g.fit }, uUS: { value: g.us }, ...extra } }); if (!depth) lib.push(m); return m;
+  const g = A.mesh[name], near = !depth && (!__ZENITH__ || !!g.attributes.aLm) && !('SKIN' in defines) && !('GUN' in defines), m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: depth ? DEPTH : FRAG, defines: { ...defines, ...(__SCHOOL__ ? { SCHOOL: '' } : {}), ...(__ZENITH__ ? { ZENITH: '', FOLD: `vec3(${(A.light.fold || [999, 0, 999]).map(v => v.toFixed(2))})` } : {}), ...(g.attributes.aLm ? { LM: '' } : {}), ...(RICH && near ? { CLOSE: '' } : {}), ...(LOW ? { LOW: '' } : {}) }, uniforms: { ...U, uFit: { value: g.fit }, uUS: { value: g.us }, ...extra } }); if (near) m.userData.near = true; if (!depth) lib.push(m); return m;
 }
 export const mesh = (name, defines, extra) => { const m = new THREE.Mesh(geo(name), material(name, defines, extra)); return m; };
 export const fixed = m => { m.updateMatrix(); m.matrixAutoUpdate = false; return m; };
