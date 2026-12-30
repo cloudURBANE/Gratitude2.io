@@ -37,6 +37,7 @@ for o in PARTS:
     else: s = s * 0
     tt = np.array(np.broadcast_to(np.array(o['tint'][:], np.float32), (n, 3)))
     uv = uv / np.array([SCALE[MATERIALS[k]] for k in mt])[:, None, None]
+    uv[(mt == MI['brick']) & (ck == CH.index('lot'))] *= 1.8      # the hut on the lot is seen from an arm's length: bricks at their true size, about eight centimetres a course
     if me.uv_layers: uv = a(me.uv_layers[0].data, 'uv', 2)[lp]                                     # signs and pictures say themselves where they lie
     proxy.extend([bool(o.get('proxy'))] * n)
     for L_, v in ((POS, p), (NOR, no), (UV, uv), (SN, s), (TI, tt), (MA, mt), (CK, ck)): L_.append(v)

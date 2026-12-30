@@ -229,7 +229,7 @@ def model(kind, near):
         for x in D['handles']:
             a, z = zt(x, .775 if kind != 'pickup' else .79); along([(a - .085 + .17 * k / 3, z - .004) for k in range(4)], .046, 'ink'); p, n = B.P(a, z), B.N(a, z); r = [(-.095, .001), (-.080, .024), (-.03, .032), (.05, .032), (.085, .024), (.10, .001)]
             G.grid('paint', [[p + A(u, 0, e * .013) + n * (d if abs(e) < .5 else max(d - .010, 0)) for e in (-1.2, -.35, .35, 1.2)] for u, d in r], [[unit(n * (1.2 if abs(e) < .5 else .5) + A((u > .06) * .6 - (u < -.06) * .6, 0, e * (.3 if abs(e) < .5 else 1.))) for e in (-1.2, -.35, .35, 1.2)] for u, d in r])
-        x = D['axles'][1] - .10; a, z = zt(x, .80); along([(a + math.cos(t) * .085, z + math.sin(t) * .075) for t in np.linspace(0, 2 * pi, 13)], .005, 'ink') if kind != 'pickup' else None
+        x = D['axles'][1] - .10; a, z = zt(x, .80); along([(a + math.cos(t) * .085, z + math.sin(t) * .075) for t in np.linspace(0, 2 * pi, 33)], .005, 'ink') if kind != 'pickup' else None
         a = B.ax(B.xf - .13 - (.05 if kind == 'pickup' else 0)); along([(AT - .60 + .13 * k, B.D['sill'] + .17) for k in range(2)], .030, 'red2')
         if bed: along([zt(-1.17, 1.), zt(-1.17, .5), zt(-1.17, .06)], .018, 'ink')
         zb = {'sedan': .575, 'suv': .50, 'hatch': .50, 'van': .50, 'pickup': .345}[kind]
