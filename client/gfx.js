@@ -578,6 +578,11 @@ void main(){
     float an=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; vec2 o=vec2(cos(an),sin(an))*.0007; sh=(texture(uSh,c+vec3(o,0.))+texture(uSh,c-vec3(o,0.))+texture(uSh,c+vec3(-o.y,o.x,0.)*.6)+texture(uSh,c+vec3(o.y,-o.x,0.)*.6))*.25;
     vec3 e=(uShDM*vec4(q,1.)).xyz*.5+.5; if(sh>0.&&all(greaterThan(e.xy,vec2(.01)))&&all(lessThan(e,vec3(.99)))) sh*=texture(uShD,e);
 #endif
+#if defined(ZENITH)&&!defined(GUN)
+    // The last light is a wide band of sky, not a point: the tower's shadow melts away, the further off the wider. The map can only cut it sharp, so next to its edge the light fades out to meet it.
+    // Seen from the light the tower is a plain block: 24.1 m to either side, 44 m high. HU: across the light, HV: against it
+    if(sh>0.&&wp.y<30.&&(abs(wp.x)>27.||wp.z<-6.)){ const vec2 HV=vec2(-.6847,.7288), HU=vec2(.7288,.6847); float x=dot(wp.xz,HU), away=(x<0.?10.:-10.)-dot(wp.xz,HV); if(away>0.){ float w=1./(away*.36+.05); sh*=max(smoothstep(0.,1.,(abs(x)-24.1)*w),smoothstep(0.,1.,(wp.y+away*.464-44.)*w)); } }
+#endif
     sh*=ndl*smoothstep(-.1,.12,gn);
   }
   vec3 sun=uSunC*sh; amb*=ao*1.25;

@@ -31,6 +31,10 @@ test('nobody walks through the street turret, and it stops no shot', () => {
   }
   for (const [x, z] of [[T.x - 3, T.z], [T.x + 3, T.z], [T.x, T.z + 3]]) assert.ok(reach(W.SPAWN, near({ x, z, f: 0 }), ALL), 'the way round it is shut');
 });
+test('the tower\'s soft shadow follows the light the city was baked with', async () => {
+  const { readFileSync } = await import('node:fs'), { readWorld } = await import('../tools/bake/world.mjs'), sun = readWorld(new URL('../maps/zenith/world.bin', import.meta.url).pathname).meta.sun, l = Math.hypot(sun[0], sun[2]), src = readFileSync(new URL('../client/gfx.js', import.meta.url), 'utf8'), m = src.match(/HV=vec2\((-?[\d.]+),(-?[\d.]+)\), HU=vec2\((-?[\d.]+),(-?[\d.]+)\)/), rise = +src.match(/wp\.y\+away\*([\d.]+)-44/)[1];
+  assert.ok(m, 'the tower cuts a hard edge across Lake Hall'); const [vx, vz, ux, uz] = m.slice(1).map(Number); assert.ok(Math.hypot(vx - sun[0] / l, vz - sun[2] / l) < 0.01 && Math.abs(rise - sun[1] / l) < 0.01, 'the light has moved'); assert.ok(Math.abs(vx * ux + vz * uz) < 0.001);
+});
 test('nobody can stand in a wall or leave the city', () => {
   const r = W.rng(9), mask = W.solids(ALL & ~W.GATES, 0), P = W.paths(); for (let i = 0; i < 5000; i++) { const n = r() * P.count | 0, b = { y: P.walk[n] }; if (P.doorOf[n] >= 0 && W.GATES >> P.doorOf[n] & 1) continue; /* the floor of a lift that is not there */ [b.x, b.z] = W.cellPos(n); const y0 = b.y, a = r() * 6.28; for (let k = 0; k < 160; k++) { b.x += Math.cos(a) * 0.19; b.z += Math.sin(a) * 0.19; W.pushOut(b, mask); b.y = Math.max(W.ground(b.x, b.z, b.y, mask), b.y - 0.4); } assert.ok(b.x > -31 && b.x < 43 && b.z > -30 && b.z < 33 && b.y > -8.7, `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}`); if (y0 > 30) assert.ok(b.y > 30, `fell from the tower at ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); }
 });
