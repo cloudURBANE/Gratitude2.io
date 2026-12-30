@@ -57,7 +57,7 @@ def gauge(p, ang, r, px, t=BRASS):
 def blot(x, y, h, rx, ry, m='floor', t=(.6, .6, .6), n=26, rough=.35, rz=0):
     """Something spilt: a flat shape with an uneven edge."""
     sd = R.random() * 90; Vs = [(0, 0, 0)] + [(rx * math.cos(a) * q, ry * math.sin(a) * q, 0) for i in range(n) for a in (i * 2 * pi / n,) for q in (1 + rough * 1.6 * noise.noise((math.cos(a) * 1.3 + sd, math.sin(a) * 1.3, sd)),)]
-    return mesh(Vs, [(0, i + 1, (i + 1) % n + 1) for i in range(n)], m, t, T_((x, y, F[0] + max(h, .009))) @ RZ(rz), False)
+    return mesh(Vs, [(0, i + 1, (i + 1) % n + 1) for i in range(n)], m, t, T_((x, y, F[0] + max(h, .012))) @ RZ(rz), False)
 def mound(x, y, rx, ry, h, t=(.66, .68, .72), n=18):
     """Slush pushed aside: a low heap with an uneven edge that melts into the floor."""
     sd = R.random() * 90; Vs = [(0, 0, h)]
@@ -196,7 +196,7 @@ def garage():
     # bays, painted long ago
     for x in (4.0, 6.7, 9.4, 12.1, 14.8, 17.9):
         y = 8.1
-        while y > 3.2: L = R.uniform(.5, 1.5); L = min(L, y - 3.1); b(x, y - L / 2, .003, .1, L, .006, 'metal', (1.05, .95, .55)); y -= L + R.choice((.02, .02, .10, .24))
+        while y > 3.2: L = R.uniform(.5, 1.5); L = min(L, y - 3.1); b(x, y - L / 2, .012, .1, L, .006, 'metal', (1.05, .95, .55)); y -= L + R.choice((.02, .02, .10, .24))
     for i, x in enumerate((5.35, 8.05, 10.75, 13.45, 19.5)): sign('basement', facing((x, 8.17, z + 1.7), 0), .34, .34, (i * 16, 74, 16, 16)); b(x, 7.75, .07, 1.7, .16, .12, 'concrete', (1.0, .98, .9), bev=.03)
     for i in range(9): b(10.6 + i * .38, -4.4, .003, .2, 1.7, .006, 'metal', (1.05, .95, .55), rz=.6)                 # keep clear, before the door
     # the cars
@@ -272,7 +272,7 @@ def garage():
     # a work lamp put down on the floor beside the open hood, still burning: low, so everything throws a long shadow down the lane
     b(11.75, 2.55, .09, .26, .12, .18, 'metal', (.75, .58, .1), bev=.02); b(11.615, 2.55, .11, .012, .1, .13, 'glow', (1.0, .86, .6)); light((11.45, 2.55, z + .2), (1., .8, .52), 2.6, (-1, -.28, .04), .4, .08); halo((11.55, 2.55, z + .13), (1., .8, .52), .5)
     bulkhead((11.2, -8.17, z + 2.3), pi, True, (1., .14, .06), 1.2, .55)
-    handprint(wallm(2.135, LOW + 1.3, -2.6, pi / 2, .3), 1.1, .5); trail([(9.0, -3.0), (6.0, -3.2), (3.6, -3.0), (2.4, -3.0)], .32, y=LOW + .006)
+    handprint(wallm(2.135, LOW + 1.3, -2.6, pi / 2, .3), 1.1, .5); trail([(9.0, -3.0), (6.0, -3.2), (3.6, -3.0), (2.4, -3.0)], .32, y=LOW + .014)
     M = facing((15.0, -7.98, z + 2.55), pi); b(15.0, -8.1, 2.55, .56, .14, .26, 'metal', (.5, .5, .5)); sign('basement', T_((15.0, -8.025, z + 2.55)) @ RZ(pi) @ RX(pi / 2), .52, .22, (104, 76, 32, 14), 1.5); light((15.0, -7.7, z + 2.5), (.3, 1., .45), .5)
     bulkhead((2.15, -3.0, z + 2.85), pi / 2, True, (1., .16, .08), 1.1, .5); bulkhead((21.68, -7.6, z + 2.4), -pi / 2, True, (1., .72, .42), 1.0, 0)
     sign('basement', facing((2.135, -4.75, z + 1.75), pi / 2), .62, .37, (60, 0, 44, 26)); light((12, -7.4, z + 1.2), (.35, .5, .8), .6)
@@ -451,7 +451,7 @@ def tunnels():
     station(z)
     M = T_((-12.3, -5.15, z + .035)) @ RZ(2.9); mb(M, (0, 0, 0), (.22, .065, .065), 'metal', (.16, .16, .17), .012); mb(M, (.135, 0, 0), (.06, .095, .095), 'metal', (.2, .2, .21), .012); mb(M, (.168, 0, 0), (.006, .075, .075), 'glow', (1.3, 1.25, 1.1))
     light(M @ V((.25, 0, .08)), (1., .93, .8), 1.7, M.to_3x3() @ V((1, 0, .12)), .72, .05); halo(M @ V((.2, 0, .02)), (1., .93, .8), .35)
-    trail([(-10.8, 4.9), (-12.6, 5.6), (-14.0, 6.6), (-14.0, 8.6)], .3, y=DEEP + .006)
+    trail([(-10.8, 4.9), (-12.6, 5.6), (-14.0, 6.6), (-14.0, 8.6)], .3, y=DEEP + .014)
     handprint(wallm(-12.55, DEEP + 1.25, 6.97, 0, -.4), 1.1, .4); handprint(wallm(-7.02, DEEP + 1.2, 1.9, -pi / 2, .2), 1.05, .15, left=True)
     # cables on the inner walls
     for a, c in (((-16.9, 3.84), (-7.1, 3.84)), ((6.1, 3.84), (15.9, 3.84)), ((-7.16, -3.9), (-7.16, 3.9)), ((3.26, -3.9), (3.26, 3.9)), ((-3.9, -4.16), (3.0, -4.16)), ((6.1, -4.16), (15.9, -4.16)), ((15.84 + .32, -3.9), (16.16, 3.9))):

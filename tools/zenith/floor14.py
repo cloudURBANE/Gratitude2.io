@@ -214,6 +214,8 @@ def repaint():
             q = f.calc_center_median() + f.normal * .12; r = 'rest'
             if HIGH < q.z < HIGH + H and abs(f.normal.z) < .5: r = next((k for k, v in FLATS.items() if v[0] < q.x < v[2] and v[1] < q.y < v[3]), 'shaft' if -3 < q.x < 3.4 and -5.5 < q.y < -1.1 else 'rest')
             elif z == 'z9': continue
+            c = f.calc_center_median()
+            if (r != 'rest' or m == 'drywall') and (abs(c.x) > 21.76 or abs(c.y) > 11.43): continue      # wall ends beyond the rooms: the shell already has them, and two there flicker
             S.setdefault(r, []).append([v.co.copy() for v in f.verts])
         for r, fs in S.items():
             V = [v for f in fs for v in f]; F = []; i = 0

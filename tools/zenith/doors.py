@@ -88,7 +88,7 @@ def trail(pts, w=.34, y=.0185, tint=(.2, .085, .062)):
     brown = tuple(v * 1.0 for v in tint); dark = tuple(v * .55 for v in tint)
     band(0, .66, 0, lambda u: w * .36 * (1 - .55 * u), brown, y)
     band(.03, .5, -w * .03, lambda u: w * .19 * (1 - .7 * u), dark, y + .009)
-    for off, u0, u1, hw in ((-.2, .42, 1., .022), (.02, .55, .93, .03), (.19, .5, .82, .014), (.1, .66, 1., .009)): band(u0, u1, off * w / .36, lambda u: hw * (1.3 - u * .6), brown, y + .0045, 30)
+    for off, u0, u1, hw in ((-.08, .5, .9, .034), (.07, .58, .84, .022), (.0, .68, 1., .014)): band(u0, u1, off * w / .36, lambda u: hw * (1.3 - u * .6), brown, y + .0045, 30)
     for i in range(14):      # a few drops, close by
         u = R.random() * .5; x, z = path(u); q = R.choice((-1, 1)) * w * R.uniform(.55, .95); r = R.uniform(.008, .024); x += q * .7; z += q * .5
         _mesh([(x + math.cos(t) * r, -(z + math.sin(t) * r), y) for t in [j * pi / 4 for j in range(8)]], [tuple(range(7, -1, -1))], 'drywall', brown, Matrix())

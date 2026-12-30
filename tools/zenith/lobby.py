@@ -91,7 +91,7 @@ def hung(x0, z0, x1, z1, y, gone=(), t=(1, 1, 1)):
     for i, (a, b, c, d) in enumerate(holes):
         paint(.8, .8, .8)
         for k in ((a, (b + d) / 2, .02, s), (c, (b + d) / 2, .02, s), ((a + c) / 2, b, s, .02), ((a + c) / 2, d, s, .02)): O().b((k[0], -k[1], y + .005), (k[2], k[3], .025), 'metal', skip='u')
-        if i % 3 == 0: paint(*t); at(a + .3, d - .02, 0, y - .28, .0).b((0, 0, 0), (.58, .015, .58), 'ceiling', rx=R.uniform(-.25, .25), rz=R.uniform(-.1, .1))      # still hanging by one edge
+        if i % 3 == 0: paint(*t); at(a + .3, d - .02, 0, y - .17, .0).b((0, 0, 0), (.58, .015, .32), 'ceiling', rx=R.uniform(-.25, .25), rz=R.uniform(-.1, .1))      # still hanging by one edge
         elif i % 3 == 1: paint(.12, .12, .13); q = R.uniform(.3, .8); O().tube([(a + .15, -b - .2, y + .2), (a + .2, -b - .25, y - q * .7), (a + .32, -b - .3, y - q), (a + .4, -b - .34, y - q * .5), (a + .45, -b - .4, y + .2)], .009, 'metal', 3)
     paint()
 def debris(x, z, n=5, r=.6):
@@ -110,7 +110,7 @@ def can(x, z, y, rgb=WARM, p=1., aim=None, on=True, cone=.55):
     paint(.3, .3, .31); at(x, z, 0, y - .07).lathe((0, 0, 0), [(.075, 0), (.085, .07)], 'metal', 10, caps=False); paint(*(rgb if on else BLACK)); at(x, z, 0, y - .06).lathe((0, 0, 0), [(.07, 0), (.03, .004)], 'glow' if on else 'glassdark', 8, caps=True); paint(); on and lampat(x, y - .12, z, rgb, p, aim or (0, -1, 0), cone)
 def exit_(x, y, z, ang, arrow=0, on=True):
     g = G(x, -z, y, ang); paint(.7, .7, .7); g.b((0, 0, 0), (.44, .07, .2), 'metal'); g.b((0, 0, .15), (.05, .05, .12), 'metal'); paint(); f = facing((x, -z, y), ang); sign('lobby', f @ Matrix.Translation((0, 0, .037)), .4, .16, (0, 0, 40, 16), 1.7 if on else .5)
-    if on: q = f @ Vector((0, -.05, .3)); light(tuple(q), (.25, 1., .5), .16)
+    if on: q = f @ Vector((0, -.05, .3)); light(tuple(q), (.25, 1., .5), .07)
 def flood(x, y, z, ang, p=1.6, red=False):
     """A battery lamp for when the mains fail: a box with two heads."""
     g = G(x, -z, y, ang); paint(.8, .8, .76); g.b((0, -.05, 0), (.34, .1, .16), 'metal', .02); c = (1., .2, .1) if red else (1., .9, .72)
@@ -363,7 +363,7 @@ def lobby():
     plateon(.13, 1.15, 1.06, N, .13, .3); framed(-2.78, 1.6, 1.05, N, .45, .6, (0, 16, 48, 64), STEEL); pic(.1, 1.62, 1.045, N, .28, .36, (192, 16, 28, 36), 0, 0, .06)
     # two columns: one in a planter, one with the Guard's sandbags at its foot
     def column(x, z, r=.29):
-        g = at(x, z); paint(*SLATE); g.lathe((0, 0, 0), [(r, 0), (r, 3.6)], 'metal', 16, caps=False); paint(*RUBBER); g.lathe((0, 0, 0), [(r + .02, 0), (r + .02, .14), (r, .14)], 'metal', 16, caps=False); paint(*STEEL); g.lathe((0, 0, 3.4), [(r + .03, 0), (r + .03, .2)], 'steel', 16); [g.lathe((0, 0, q), [(r + .006, 0), (r + .006, .02)], 'steel', 16, caps=False) for q in (1.2, 2.4)]
+        g = at(x, z); paint(*SLATE); g.lathe((0, 0, 0), [(r, 0), (r, 3.6)], 'metal', 14, caps=False); paint(*RUBBER); g.lathe((0, 0, 0), [(r + .02, 0), (r + .02, .14), (r, .14)], 'metal', 14, caps=False); paint(*STEEL); g.lathe((0, 0, 3.4), [(r + .03, 0), (r + .03, .2)], 'steel', 14); [g.lathe((0, 0, q), [(r + .006, 0), (r + .006, .02)], 'steel', 14, caps=False) for q in (1.2, 2.4)]
     column(-3.2, -2.2); column(4.6, -3.4); col((4.6, 3.4, 1.8), (.6, .6, 3.6)); col((-3.2, 2.2, 1.8), (.6, .6, 3.6)); col((-3.2, 2.2, .26), (1.7, 1.7, .52)); g = at(-3.2, -2.2)
     paint(.7, .72, .75)
     for s in (-1, 1): g.b((s * .78, 0, .26), (.14, 1.7, .52), 'terrazzo', .015); g.b((0, s * .78, .26), (1.43, .14, .52), 'terrazzo', .015)
@@ -463,7 +463,7 @@ def community():
     duct((-18.6, 3.7), (-7.3, 3.7), 3.47, .5); duct((-9.8, -8), (-9.8, 3.4), 3.47); paint(.7, .2, .15); O().tube([(-17.4, 8, 3.42), (-17.4, -8, 3.42)], .03, 'metal', 6)
     for x in (-17, -13, -9.4):
         for z in (-5.6, -.3, 5.2): sprinkler(x, z, lo)
-    for x, z, rz, o, p, h in ((-14.4, -6.3, 0, 1, 1.0, 0), (-9.0, -5.1, 0, 0, 0, 0), (-16.2, .9, 0, 0, 0, 0), (-12.0, .9, 0, 0, 0, .3), (-17.4, 4.5, 0, 0, 0, 0), (-12.6, 4.5, 0, 0, 0, .4), (-8.4, 5.1, 0, 0, 0, 0), (-20.4, -.6, 0, 0, 0, 0), (-18.0, -4.5, 0, 0, 0, 0)): troffer(x, z, lo, rz, WHITE, p, bool(o), h)
+    for x, z, rz, o, p, h in ((-14.4, -6.3, 0, 1, .75, 0), (-9.0, -5.1, 0, 0, 0, 0), (-16.2, .9, 0, 0, 0, 0), (-12.0, .9, 0, 0, 0, .3), (-17.4, 4.5, 0, 0, 0, 0), (-12.6, 4.5, 0, 0, 0, .4), (-8.4, 5.1, 0, 0, 0, 0), (-20.4, -.6, 0, 0, 0, 0), (-18.0, -4.5, 0, 0, 0, 0)): troffer(x, z, lo, rz, WHITE, p, bool(o), h)
     exit_(-7.2, 2.62, -3, Wt); exit_(-20.6, 2.62, .85, N); flood(-7.13, 2.75, .2, Wt, .12); flush()
     kitchen(); aid(); t = water(-8.15, -7.45, 0, 4)
     q = at(-8.3, -7.45, .2, t); paint(.5, .54, .58); q.b((0, 0, .05), (.4, .3, .1), 'cloth', .02); carton(-9.35, -7.8, .3, .5, .4, .4)
@@ -528,7 +528,7 @@ def island():
         paint(.8, .78, .74); g.b((x, -.105, 1.54), (1.12, .05, 1.02), 'gloss', .01); paint(1.5, 1.6, 1.7); g.b((x, -.134, 1.54), (.84, .01, .74), 'glassdark', skip='k')
         for a, b in [(sx * .49, -.38 + j * .19) for sx in (-1, 1) for j in range(5)] + [(-.25 + .25 * j, .44) for j in range(3)]:
             dead = R.random() < (.2 if i == 0 else .92); paint(.5, .48, .45) if dead else paint(1., .82, .58); g.lathe((x + a, -.13, 1.54 + b), [(.018, 0), (.036, .03), (.03, .055), (.004, .07)], 'gloss' if dead else 'glow', 7, rx=pi / 2)
-        if i == 0: light(tuple(g.at(x, -.42, 1.62)), (1., .72, .46), 2.2, r=.4)
+        if i == 0: light(tuple(g.at(x, -.42, 1.62)), (1., .72, .46), 2.4, tuple(g.at(x, -1.42, .85) - g.at(x, -.42, 1.62)), .35, .4)
         t = g.sub((x, -.26, .806)); [bottle(t, R.uniform(-.55, .55), R.uniform(-.02, .12), R.uniform(.12, .22), R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6), (.8, .8, .8)))) for _ in range(5)]; paint(.35, .5, .6); t.lathe((-.3, -.06, 0), [(.035, 0), (.035, .15)], 'gloss', 7); paint(*BLACK); [t.b((-.3 + .012 * k, -.06, .16), (.008, .02, .1), 'metal', ry=.15 * k) for k in (-1, 0, 1)]; t.b((.25, -.08, .02), (.2, .035, .03), 'metal', .01, rz=.5)
         styling(cx - x + (0, .12, -.1)[i], z - 1.18, (pi + pi, pi + .6, pi - .5)[i] + (0 if i else 0))
     col((cx, 1.55, 1.15), (w, .2, 2.3)); col((cx, 2.32, .5), (w - .5, 1.4, 1.0)); paint()

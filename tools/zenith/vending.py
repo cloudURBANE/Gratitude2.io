@@ -19,22 +19,23 @@ def write(M, s, h, rgb, m='glow', fit=9.):
                 dx, dz = bx - ax, bz - az; l = math.hypot(dx, dz); dx, dz = dx / l * t, dz / l * t
                 L.append([(ax - dx + dz, 0, az - dz - dx), (bx + dx + dz, 0, bz + dz - dx), (bx + dx - dz, 0, bz + dz + dx), (ax - dx - dz, 0, az - dz + dx)])
     paint(*rgb); quads(M, L, m); paint()
-def bottle(M, rgb, h=.2, r=.038):
-    """Five sides, a neck and a screw cap."""
-    prof = ((r, 0), (r, h * .68), (r * .42, h * .84), (r * .42, h)); n = 5; V = [(math.cos(i * 2 * pi / n) * a, math.sin(i * 2 * pi / n) * a, z) for a, z in prof for i in range(n)]
-    me = bpy.data.meshes.new('b'); me.from_pydata(V, [], [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(prof) - 1) for i in range(n)]); me.update(); paint(*rgb); add(me, 'gloss', M, 0, True); paint()
-    a = r * .55; V = [(math.cos(i * 2 * pi / n) * a, math.sin(i * 2 * pi / n) * a, z) for z in (h, h + .022) for i in range(n)]
-    me = bpy.data.meshes.new('c'); me.from_pydata(V, [], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n, 2 * n))]); me.update(); paint(1.35, 1.35, 1.4); add(me, 'gloss', M, 0); paint()
-def can(M, rgb, label, h=.125, r=.033):
-    """Six sides: a silver rim and lid over a printed body."""
-    n = 6
-    def ring(a, z0, z1, t, lid=False):
-        V = [(math.cos(i * 2 * pi / n) * a, math.sin(i * 2 * pi / n) * a, z) for z in (z0, z1) for i in range(n)]
-        me = bpy.data.meshes.new('k'); me.from_pydata(V, [], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + ([tuple(range(n, 2 * n))] if lid else [])); me.update(); paint(*t); add(me, 'gloss', M, 0); paint()
-    ring(r, 0, h * .3, rgb); ring(r, h * .3, h * .62, label); ring(r, h * .62, h * .9, rgb); ring(r * .86, h * .9, h, (1.25, 1.27, 1.3), True)
+def turned(M, prof, n, rgb, lid=False):
+    """Rings (radius, height) joined, n sides; a top when lid."""
+    V = [(math.cos(i * 2 * pi / n) * a, math.sin(i * 2 * pi / n) * a, z) for a, z in prof for i in range(n)]
+    F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(prof) - 1) for i in range(n)] + ([tuple(range((len(prof) - 1) * n, len(prof) * n))] if lid else [])
+    me = bpy.data.meshes.new('b'); me.from_pydata(V, [], F); me.update(); paint(*rgb); add(me, 'gloss', M, 0); paint()
+def bottle(M, rgb, h=.25, r=.044):
+    """Four sides drawn in to a neck, and a screw cap: 26 triangles."""
+    turned(M, ((r, 0), (r, h * .68), (r * .45, h * .87)), 4, rgb); turned(M, ((r * .55, h * .86), (r * .55, h)), 4, (1.35, 1.35, 1.4), True)
+def can(M, rgb, h=.17, r=.033):
+    """Five sides and a silver lid: 18 triangles."""
+    turned(M, ((r, 0), (r, h * .9)), 5, rgb); turned(M, ((r, h * .9), (r * .84, h)), 5, (1.25, 1.27, 1.3), True)
 def machine(z, name, sub, case, trim, lit, drink, label, live):
     F = Matrix.Translation((X, -z, 0)) @ Matrix.Rotation(pi / 2, 4, 'Z')                                 # local -y is the front, which looks east into the corridor
-    def b(c, s, m, t, bev=0.): paint(*t); o = box((0, 0, 0), s, m, bev=bev, snow=0); o.data.transform(F @ Matrix.Translation(c)); paint(); return o
+    def b(c, s, m, t, bev=0.):
+        if s[1] <= .016:      # a plate on the front: only the face one can see
+            x, y, z_ = c[0], c[1] - s[1] / 2, c[2]; paint(*t); quads(F, [[(x - s[0] / 2, y, z_ - s[2] / 2), (x + s[0] / 2, y, z_ - s[2] / 2), (x + s[0] / 2, y, z_ + s[2] / 2), (x - s[0] / 2, y, z_ + s[2] / 2)]], m); paint(); return
+        paint(*t); o = box((0, 0, 0), s, m, bev=0, snow=0); o.data.transform(F @ Matrix.Translation(c)); paint(); return o
     at = lambda x, y, z_: F @ Matrix.Translation((x, y, z_))
     lx, rx, f = -W / 2, W / 2, -D / 2; wl, wr, z0, z1 = lx + .05, rx - .25, .46, 1.56; wc = (wl + wr) / 2
     b((0, D / 2 - .03, H / 2), (W, .06, H), 'metal', case)
@@ -60,13 +61,13 @@ def machine(z, name, sub, case, trim, lit, drink, label, live):
     b((0, f - .008, 1.585), (W - .12, .008, .014), 'steel', (.8, .8, .82))
     # inside: the back glows cold, four shelves of bottles
     b((wc, D / 2 - .07, (z0 + z1) / 2), (wr - wl, .01, z1 - z0), 'glow' if live else 'metal', (.56, .62, .68) if live else (.12, .12, .13))
-    for k in range(4):
-        h = z0 + .01 + k * .272; b((wc, -.1, h), (wr - wl, .42, .016), 'steel', (.75, .76, .8))
+    for k in range(3):
+        h = z0 + .02 + k * .36; b((wc, -.1, h), (wr - wl, .42, .016), 'steel', (.75, .76, .8))
         b((wc, f + .1, h - .014), (wr - wl, .012, .028), 'gloss', (1.3, 1.3, 1.28))
-        for i in range(5):
-            x = wl + .075 + i * (wr - wl - .15) / 4
-            if not live and (k > 1 or R.random() < .55) and not (k == 3 and i == 4): continue
-            if name == 'KESTREL' and k < 2: [can(at(x + q, f + .17 + R.uniform(-.008, .012), h + .008), drink, label) for q in (-.031, .031)]; continue
+        for i in range(4):
+            x = wl + .08 + i * (wr - wl - .16) / 3
+            if not live and (k > 1 or R.random() < .55) and not (k == 2 and i == 3): continue
+            if name == 'KESTREL' and k < 2: [can(at(x + q, f + .17 + R.uniform(-.008, .012), h + .008), drink) for q in (-.033, .033)]; paint(*label); quads(at(x, f + .133, h + .075), [[(-.062, 0, -.024), (.062, 0, -.024), (.062, 0, .024), (-.062, 0, .024)]], 'gloss'); paint(); continue
             bottle(at(x, f + .17 + R.uniform(-.01, .02), h + .008), drink)
             paint(*label); quads(at(x, f + .128, h + .078), [[(-.028, 0, -.028), (.028, 0, -.028), (.028, 0, .028), (-.028, 0, .028)]], 'gloss'); paint()
     def frame(M):
