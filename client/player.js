@@ -124,21 +124,22 @@ function cast(ox, oy, oz, d, view, range, fat, pierce) {
 }
 function shoot(h, inp, view, net, on) {
   const g = h.def, ads = gun.ads > 0.8, A = h.ammo; A.mag--; const gap = me.turret ? 0.045 : g.gap; gun.next = gun.run && gun.next > -gap ? gun.next + gap : gap;      // the part of a frame a shot came late is taken off the next wait, so the real rate is the same at 30 and 120 pictures a second
-   gun.shots++; gun.run++; gun.flash = g.cone ? 0 : 1; gun.bolt = 0;
-  if (g.cone || g.pull) wonder(g, view, net, on);
-  const ox = me.x, oy = me.y + EYE, oz = me.z, fat = clamp(helpOf(inp), 0.25, 1.4), tally = new Map();
+  gun.shots++; gun.run++; gun.flash = g.cone ? 0 : 1; gun.bolt = 0;
+  // What a shot does comes first: damage, hit mark, sound, kick. What it looks like is kept in `show` and drawn last, so a fault in an effect can never take the shot itself away.
+  const ox = me.x, oy = me.y + EYE, oz = me.z, fat = clamp(helpOf(inp), 0.25, 1.4), tally = new Map(), show = [];
   for (let i = 0; i < (g.cone || g.pull ? 0 : g.pellets); i++) {
     const cone = lerp(g.hip * (1 + gun.bloom * 1.4) * (me.air ? 1.5 : 1), g.ads, gun.ads > 0.6 ? 1 : 0), a = Math.random() * 6.283, r = Math.sqrt((i + Math.random()) / g.pellets) * cone;
     const d = dirFrom(me.pitch + rec.p + Math.sin(a) * r, me.yaw + rec.y + Math.cos(a) * r).clone(), c = cast(ox, oy, oz, d, view, 160, fat, g.pierce || 1), last = c.hits.length >= (g.pierce || 1) ? c.hits.at(-1).t : c.wall, m = muzzleAt(d, ads), end = [ox + d.x * last, oy + d.y * last, oz + d.z * last];
-    if (g.chain) view.arc(...m, ...end, 1.2); else if (g.blast) view.dart(...m, ...end); else if (g.pellets === 1 || i % 2 === 0) view.tracer(...m, ...end, h.up ? 2 : g.scope ? 1 : 0);
-    for (const q of c.hits) { const v = tally.get(q.e) || { n: 0, crit: 0 }; v.n++; v.crit = Math.max(v.crit, q.crit); tally.set(q.e, v); view.blood(ox + d.x * q.t, oy + d.y * q.t, oz + d.z * q.t, d, q.e, q.crit); }
-    if (!c.hits.length && c.wall < 159 && !g.blast) view.impact(...end, d);
+    show.push(() => { if (g.chain) view.arc(...m, ...end, 1.2); else if (g.blast) view.dart(...m, ...end); else if (g.pellets === 1 || i % 2 === 0) view.tracer(...m, ...end, h.up ? 2 : g.scope ? 1 : 0); });
+    for (const q of c.hits) { const v = tally.get(q.e) || { n: 0, crit: 0 }; v.n++; v.crit = Math.max(v.crit, q.crit); tally.set(q.e, v); show.push(() => view.blood(ox + d.x * q.t, oy + d.y * q.t, oz + d.z * q.t, d, q.e, q.crit)); }
+    if (!c.hits.length && c.wall < 159 && !g.blast) show.push(() => view.impact(...end, d));
     if (g.blast) setTimeout(() => net.send(['x', ...end.map(v => Math.round(v * 100) / 100)]), last / 62 * 1000);
   }
   let top = 0; for (const [e, v] of tally) { net.send(['h', e.id, v.crit, h.code, v.n]); e.hit = 1; e.head = v.crit; e.shown = 3; top = Math.max(top, v.crit ? 2 : 1); } if (top) on.mark(top === 2 ? 'head' : 'body');
   // Recoil: a small climb with a repeatable wander, and it settles back by itself.
   const [ku, ks] = g.kick, calm = ads ? 0.8 : 1, first = g.auto && gun.run < 4 ? 0.75 : 1; rec.gp += ku * calm * first; rec.gy += (Math.sin(gun.run * 0.62) * ks * 0.7 + (Math.random() - 0.5) * ks) * calm;
   gun.kickV += clamp(ku * 90, 0.45, 2.4); gun.twist += (Math.random() - 0.5) * clamp(ku * 6, 0.04, 0.16); gun.bloom = Math.min(1, gun.bloom + (g.auto ? 0.13 : 0.5)); if (ku > 0.02 || g.rattle) fx.shake = Math.max(fx.shake, g.rattle || 0.2); if (g.id === 'garand' && A.mag === 0) cue('ping'); snd.shot(g.id, 0, h.up);
+  if (g.cone || g.pull) wonder(g, view, net, on); for (const f of show) f();
 }
 // The two weapons whose work is done by the referee: the phone only says where they pointed, and shows what it can at once
 function wonder(g, view, net, on) {
@@ -149,8 +150,9 @@ function wonder(g, view, net, on) {
 function slash(view, net, on) {
   dirFrom(me.pitch, me.yaw); let b = null, bd = 99;
   for (const e of view.enemies.values()) { const s = STAT[e.k].size, dx = e.x - me.x, dz = e.z - me.z, d = Math.hypot(dx, dz) - (e.dragon ? 1.4 * s : 0.3), dot = -(dx * Math.sin(me.yaw) + dz * Math.cos(me.yaw)) / (Math.hypot(dx, dz) || 1); if (d < BLADE.reach && dot > 0.45 && Math.abs(e.y - me.y) < 2.5 * s && d < bd) { bd = d; b = e; } }
-  if (!b) return; net.send(['h', b.id, 0, 100, 1]); b.hit = 1; b.shown = 3; const q = b.sph[1] || [b.x, b.y + 1, b.z]; view.blood(q[0], q[1], q[2], fwd, b, 1); on.mark('body'); snd.play('slice'); fx.shake = Math.max(fx.shake, 0.22);
+  if (!b) return; net.send(['h', b.id, 0, 100, 1]); b.hit = 1; b.shown = 3; on.mark('body'); snd.play('slice'); fx.shake = Math.max(fx.shake, 0.22);
   if (bd > 0.7) { const l = Math.hypot(b.x - me.x, b.z - me.z); me.vx += (b.x - me.x) / l * 5; me.vz += (b.z - me.z) / l * 5; }
+  const q = b.sph[1] || [b.x, b.y + 1, b.z]; view.blood(q[0], q[1], q[2], fwd, b, 1);
 }
 export function gotGun(g, slotList, up) { gun.up[g] = up; fill(g); const i = slotList.indexOf(g); gun.slots = slotList; if (i >= 0) { gun.at = i; gun.swap = 0.2; gun.want = -1; gun.reload = 0; gun.bolt = 9; gun.knife = false; } }
 void GUNS; void GUN;
