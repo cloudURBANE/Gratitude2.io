@@ -38,11 +38,11 @@ export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math
 const set = { terrain: () => 0, doors: 3, lid: () => Infinity };
 export const setup = o => Object.assign(set, o);
 // The mask says what stands where right now: one bit for every open door, and above them 1 + the spot the mystery box is at (0: nowhere).
-// A collider can belong to a door, to a box spot, or be a blocker (win) that stops bodies but not bullets.
+// A collider can belong to a door, to a box spot, or be a blocker (win) that stops bodies but not bullets. need: it is only there while that door is open.
 export const solids = (open, box) => (open & (1 << set.doors) - 1) | (box + 1) << set.doors;
 export const colliders = [];
 // Every shape has the same fields in the same order: rays ask hundreds of them at a time, and mixed shapes cost a phone five times the memory
-export const solid = (cyl, x, z, r, hx, hz, y0, y1, rot, o = {}) => colliders.push({ cyl, x, z, r, hx, hz, y0, y1, c: Math.cos(rot), s: Math.sin(rot), br: cyl ? r : Math.hypot(hx, hz), win: o.win, door: o.door, box: o.box, stair: o.stair, cliff: o.cliff });
+export const solid = (cyl, x, z, r, hx, hz, y0, y1, rot, o = {}) => colliders.push({ cyl, x, z, r, hx, hz, y0, y1, c: Math.cos(rot), s: Math.sin(rot), br: cyl ? r : Math.hypot(hx, hz), win: o.win, door: o.door, need: o.need, box: o.box, stair: o.stair, cliff: o.cliff });
 
 // Which colliders can matter at a spot, by 4 m square, filled in when first asked. Bodies ask thousands of times a second.
 const squares = new Map(), NONE = [];
@@ -50,7 +50,7 @@ export function around(x, z) {
   if (!(Math.abs(x) < 120 && Math.abs(z) < 120)) return NONE; const i = Math.floor(x / 4), j = Math.floor(z / 4), k = i * 100 + j; let l = squares.get(k); if (l) return l;
   l = colliders.filter(c => { const r = c.br + 5; return Math.max(0, i * 4 - c.x, c.x - i * 4 - 4) < r && Math.max(0, j * 4 - c.z, c.z - j * 4 - 4) < r; }); squares.set(k, l); return l;
 }
-export const gone = (c, open) => c.door !== undefined ? (open >> c.door & 1) === 1 : c.box !== undefined && open >> set.doors !== c.box + 1;
+export const gone = (c, open) => c.need !== undefined ? (open >> c.need & 1) === 0 : c.door !== undefined ? (open >> c.door & 1) === 1 : c.box !== undefined && open >> set.doors !== c.box + 1;
 export function insideTop(c, x, z, pad) {
   const dx = x - c.x, dz = z - c.z;
   if (c.cyl) return dx * dx + dz * dz < (c.r + pad) * (c.r + pad);
@@ -62,9 +62,9 @@ export function ground(x, z, y, open = 0) {
   for (const c of around(x, z)) if (c.y1 > g && c.y1 <= y + STEP && !c.win && c.door === undefined && insideTop(c, x, z, 0.15) && !gone(c, open)) g = c.y1;
   return g;
 }
-export function ceiling(x, z, y) {
+export function ceiling(x, z, y, open = 0) {
   let top = set.lid(x, z, y);
-  for (const c of around(x, z)) if (c.y0 < top && c.y0 >= y && insideTop(c, x, z, 0)) top = c.y0;
+  for (const c of around(x, z)) if (c.y0 < top && c.y0 >= y && insideTop(c, x, z, 0) && !(c.need !== undefined && gone(c, open))) top = c.y0;
   return top;
 }
 // Slide a standing body out of walls. b = {x, y, z}

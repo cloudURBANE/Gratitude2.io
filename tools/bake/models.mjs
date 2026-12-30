@@ -12,6 +12,7 @@ export const rigOf = bones => bones.map(b => [b.a, b.b, b.up].map(v => v.map(x =
 export const body = (name, f) => async () => { const c = f(); c.mesh.lod = c.lod; c.mesh.top = c.top; return { meshes: { [name]: c.mesh }, rig: rigOf(c.bones) }; };
 const gun = (id, from = id => guns(null, id)[id]) => async () => { const { g, s, m, l, ...rest } = from(id); return { meshes: { [id]: g, ...(s && { [id + '_s']: s }), ...(m && { [id + '_m']: m }), ...(l && { [id + '_l']: l }) }, gun: rest }; };
 export const MODELS = {
+  cage: async () => (await import('../zenith/cage.mjs')).cage(),      // Zenith City's work lift
   dragon: body('dragon', dragon), teacher: body('teacher', tweed), teacher2: body('teacher2', chalk), sub: body('sub', coach), principal: body('principal', marrow), bot: body('bot', sharpener), globe: async () => ({ meshes: { globe: globe() } }), femur: async () => ({ meshes: { femur: femur() } }), gear: async () => ({ meshes: { gear: gear() } }),
   hands: async () => ({ meshes: { handR: hand('R'), handC: hand('C'), handL: hand('L') } }),
   box: async () => ({ meshes: { chest: crate(), lid: lid(), boxlock: Object.assign(lock(), { fine: true }) } }),

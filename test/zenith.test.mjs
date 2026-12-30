@@ -24,7 +24,7 @@ test('dragons have room: pads and perches are clear and under open sky', () => {
   for (const z of [W.STREET, W.LOT]) assert.ok(PADS.filter(p => p.zone === z).length >= 3, `${PADS.filter(p => p.zone === z).length} pads in ${z}`); for (const p of [...PADS, ...PERCHES]) assert.ok(W.outside(p.x, p.z, p.y) && W.zoneOf(p.x, p.z, p.y) === p.zone); for (const p of PERCHES) assert.ok(W.walkable(p.x, p.z, p.y)); assert.ok(clearance(0, 0, 5) > 38 && clearance(-10, -20, 4) < 20);
 });
 test('nobody can stand in a wall or leave the city', () => {
-  const r = W.rng(9), mask = W.solids(ALL & ~W.GATES, 0), P = W.paths(); for (let i = 0; i < 5000; i++) { const n = r() * P.count | 0, b = { y: P.walk[n] }; [b.x, b.z] = W.cellPos(n); const y0 = b.y, a = r() * 6.28; for (let k = 0; k < 160; k++) { b.x += Math.cos(a) * 0.19; b.z += Math.sin(a) * 0.19; W.pushOut(b, mask); b.y = Math.max(W.ground(b.x, b.z, b.y, mask), b.y - 0.4); } assert.ok(b.x > -31 && b.x < 43 && b.z > -30 && b.z < 33 && b.y > -8.7, `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}`); if (y0 > 30) assert.ok(b.y > 30, `fell from the tower at ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); }
+  const r = W.rng(9), mask = W.solids(ALL & ~W.GATES, 0), P = W.paths(); for (let i = 0; i < 5000; i++) { const n = r() * P.count | 0, b = { y: P.walk[n] }; if (P.doorOf[n] >= 0 && W.GATES >> P.doorOf[n] & 1) continue; /* the floor of a lift that is not there */ [b.x, b.z] = W.cellPos(n); const y0 = b.y, a = r() * 6.28; for (let k = 0; k < 160; k++) { b.x += Math.cos(a) * 0.19; b.z += Math.sin(a) * 0.19; W.pushOut(b, mask); b.y = Math.max(W.ground(b.x, b.z, b.y, mask), b.y - 0.4); } assert.ok(b.x > -31 && b.x < 43 && b.z > -30 && b.z < 33 && b.y > -8.7, `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}`); if (y0 > 30) assert.ok(b.y > 30, `fell from the tower at ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); }
 });
 function play(seed, wave, open, spot, secs) {
   const g = new Game(W.rng(seed)), p = g.addPlayer(1, 'A', 0); g.wave = wave - 1; g.open = open; g.timer = 0.1; const trace = { dragons: 0, near: 0, g };
@@ -41,7 +41,7 @@ test('the elevator: dead without power, 250 points, shut while it moves, and it 
   g.spawn('teacher', [q.x, q.z]); const e = g.enemies.at(-1); Object.assign(e, { x: q.x + 0.4, z: q.z, y: 0, st: 0 }); run(q.time / 2 + 0.1); assert.ok(Math.abs(e.y - W.HIGH) < 0.6, `the dead in the car go along, not to ${e.y}`);
   run(q.time / 2); assert.equal(g.rides[0].end, 1); assert.ok(g.open & high && !(g.open & low));
 });
-test('the swing stage: goes from the roof to the street once the roof is open, and comes back when called for nothing', () => {
+test('the work lift: goes from the roof to the street once the roof is open, and comes back when called for nothing', () => {
   const q = W.RIDES[1], { g, p, run } = rider(1 << W.SWITCH | 1 << q.on, { x: q.x, y: W.TOP, z: q.z }); run(0.2); g.message(1, ['u', 'ride', 1]); run(q.time + 1); assert.equal(g.rides[1].end, 1); assert.equal(p.pts, 750);
   Object.assign(p, { x: q.call[1][0], z: q.call[1][1], y: 0 }); g.rides[1].end = 0; run(0.2); g.message(1, ['u', 'ride', 1]); run(q.time + 1); assert.equal(g.rides[1].end, 1); assert.equal(p.pts, 750);
 });
@@ -63,7 +63,7 @@ test('a continuous two-player run clears both boss waves and starts round 21', (
   assert.deepEqual(bosses, new Set(['frost', 'mega']));
   assert.equal(g.wave, 21);
 });
-test('Gateway cladding packs with finite bounds and leaves the swing stage and apartment windows open', async () => {
+test('Gateway cladding packs with finite bounds and leaves the work lift and apartment windows open', async () => {
   const { Mesh, pack } = await import('../tools/bake/lib.mjs'), { facade } = await import('../tools/zenith/facade.mjs');
   const m = new Mesh(), win = new Mesh(); facade(m, win); assert.ok(win.t.length > 600);
   const h = pack({ tower: m }).head.tower;

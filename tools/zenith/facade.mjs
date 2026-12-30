@@ -60,7 +60,7 @@ export function facade(mesh, win, sheet = () => null) {
     for (let r = 0; r < 12; r++) { const y = FOOT + r * ROW, y1 = r < 11 ? y + ROW : TOP + 1.12;
       if (r < 11) concrete(w, 0, long, y, y1, .03);
       else if (s < 0) { concrete(w, 0, WING - .75, y, y1, .03); concrete(w, WING + .75, long, y, y1, .03); w.face(WING - .75, y, 1.5, HIGH - .3 + SILL - y, .03, CONC, 2); w.face(WING - .75, HIGH - .3 + SILL + TALL, 1.5, y1 - HIGH + .3 - SILL - TALL, .03, CONC, 2); }
-      else { concrete(w, 0, long, y, 38.9, .03); w.face(0, 38.9, 15., y1 - 38.9, .03, CONC, 2); w.face(17.4, 38.9, long - 17.4, y1 - 38.9, .03, CONC, 2); }      // the swing stage reaches the gap in the parapet
+      else { concrete(w, 0, long, y, 38.9, .03); w.face(0, 38.9, 15., y1 - 38.9, .03, CONC, 2); w.face(17.4, 38.9, long - 17.4, y1 - 38.9, .03, CONC, 2); }      // the work lift reaches the gap in the parapet
     }
     const q = wall(0, s * (s > 0 ? 8.5 : 8.5), -s, 0); for (let r = 0; r < 12; r++) concrete(q, 0, 3.2, FOOT + r * ROW, r < 11 ? FOOT + (r + 1) * ROW : TOP + 1.12, .03);
   }

@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { me, gun, rec, look, fx, opt, held, has, fill, armed, KNIFE } from './state.js';
 import { GUNS, GUN, BLADE, magOf } from '../shared/guns.js';
 import { STAT, isHuge } from '../shared/sim.js';
-import { EYE, BODY_H, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, outside, clamp, lerp, angDiff, LOWEST, RIDES } from '../shared/world.js';
+import { EYE, BODY_H, BODY_R, TURRET_AT, ground, ceiling, pushOut, allowed, perched, raycast, sees, zoneOf, outside, clamp, lerp, angDiff, LOWEST, RIDES } from '../shared/world.js';
 import * as snd from './audio.js';
 import { pull } from './wire.js';
-import { stepRides } from './rides.js';
+import { stepRides, rides } from './rides.js';
+import { hold } from '../shared/rides.js';
 
 // A sound that may not have been written yet: says whether it was there
 export const cue = (name, dist = 0) => { try { snd.play(name, dist); return true; } catch { return false; } };
@@ -14,10 +15,12 @@ export const aim = { id: 0, hot: false, clear: false, t: 0, slow: 1, auto: false
 const fwd = new THREE.Vector3();
 export function dirFrom(p, y) { const c = Math.cos(p); return fwd.set(-Math.sin(y) * c, Math.sin(p), -Math.cos(y) * c); }
 
+// Out of the walls, or, in a cage on its way, inside its bars
+const solidly = cage => cage < 0 ? pushOut(me, me.mask) : hold(cage, me, rides.S[cage].y, BODY_R);
 export function movePlayer(dt, inp, view) {
   me.slow = Math.max(0, me.slow - dt); me.eyeOff *= Math.exp(-13 * dt); me.land *= Math.exp(-7 * dt);
-  if (me.turret) { me.lean *= Math.exp(-8 * dt); me.sway *= Math.exp(-14 * dt); me.pace = 1; Object.assign(me, { x: TURRET_AT.x + Math.sin(me.yaw) * 0.95, y: TURRET_AT.y, z: TURRET_AT.z + Math.cos(me.yaw) * 0.95, vx: 0, vy: 0, vz: 0, air: false, sprint: false, run: 0, speed: 0 }); return; }
-  const h = held(), ads = gun.ads > 0.4, high = !me.air && perched(me); let ix = inp.move.x, iy = inp.move.y; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } if (me.down) ix = iy = 0; if (high) { ix *= 0.2; iy *= 0.2; const k = Math.exp(-13.4 * dt); me.vx *= k; me.vz *= k; }
+  if (me.turret) { if (RIDES.length) stepRides(dt, view); me.lean *= Math.exp(-8 * dt); me.sway *= Math.exp(-14 * dt); me.pace = 1; Object.assign(me, { x: TURRET_AT.x + Math.sin(me.yaw) * 0.95, y: TURRET_AT.y, z: TURRET_AT.z + Math.cos(me.yaw) * 0.95, vx: 0, vy: 0, vz: 0, air: false, sprint: false, run: 0, speed: 0 }); return; }
+  const h = held(), ads = gun.ads > 0.4, cage = RIDES.length ? stepRides(dt, view) : -1, high = !me.air && cage < 0 && perched(me); let ix = inp.move.x, iy = inp.move.y; const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } if (me.down) ix = iy = 0; if (high) { ix *= 0.2; iy *= 0.2; const k = Math.exp(-13.4 * dt); me.vx *= k; me.vz *= k; }
   const push = inp.soft ? inp.sprint : inp.keySprint, wind = has(2);
   me.sprint = push && iy > 0.4 && !inp.held.aim && !inp.held.fire && gun.reload <= 0 && !me.down && gun.next < 0.02 && !aim.auto && gun.blade <= 0;
   me.run = clamp(me.run + (me.sprint ? dt / (wind ? 0.2 : 0.4) : -dt / 0.2), 0, 1);      // a run is built up and eased out of, never switched on
@@ -33,19 +36,18 @@ export function movePlayer(dt, inp, view) {
     else if (me.air && me.jumps < 2) { me.vy = 6.6; me.jumps = 2; me.buffer = 0; snd.play('jump'); view.puff(me.x, me.y, me.z, 5); }
   }
   const n = Math.max(1, Math.ceil(Math.hypot(me.vx, me.vz) * dt / 0.2)), x0 = me.x, z0 = me.z;
-  for (let i = 0; i < n; i++) { me.x += me.vx * dt / n; me.z += me.vz * dt / n; pushOut(me, me.mask); }
+  for (let i = 0; i < n; i++) { me.x += me.vx * dt / n; me.z += me.vz * dt / n; solidly(cage); }
   // What really moved is what counts for footsteps and sway. A wall eats whatever speed you are not still pushing into it, so you never have to peel yourself off.
   const mx = me.x - x0, mz = me.z - z0, px = mx - me.vx * dt, pz = mz - me.vz * dt, pl = Math.hypot(px, pz), sp = Math.min(Math.hypot(me.vx, me.vz), Math.hypot(mx, mz) / dt);
   if (pl > 1e-5) { const nx = px / pl, nz = pz / pl, into = -(me.vx * nx + me.vz * nz) - Math.max(0, -(wx * nx + wz * nz)); if (into > 0) { me.vx += nx * into; me.vz += nz * into; } }
   // Bodies are solid: you get shoved round the horde rather than walking through it
-  if (!me.down) for (const e of view.enemies.values()) if (!isHuge(e.k)) { const R = e.dragon ? 1.4 * e.size : e.k === 'principal' ? 0.95 : e.k === 'bot' ? 0.45 : 0.72, dx = me.x - e.x, dz = me.z - e.z, d = Math.hypot(dx, dz); if (d < R && d > 0.01 && Math.abs(e.y - me.y) < 1.3 && e.st !== 5) { me.x += dx / d * (R - d) * Math.min(1, dt * 14); me.z += dz / d * (R - d) * Math.min(1, dt * 14); pushOut(me, me.mask); } }
-  me.vy -= (line ? 9 : 20.5) * dt; const head = me.y + BODY_H; me.y += me.vy * dt; if (me.vy > 0) { const lid = ceiling(me.x, me.z, head - 0.05); if (me.y + BODY_H > lid) { me.y = lid - BODY_H; me.vy = 0; } }
-  const g = ground(me.x, me.z, me.y - Math.min(0, me.vy * dt), me.mask);
+  if (!me.down) for (const e of view.enemies.values()) if (!isHuge(e.k)) { const R = e.dragon ? 1.4 * e.size : e.k === 'principal' ? 0.95 : e.k === 'bot' ? 0.45 : 0.72, dx = me.x - e.x, dz = me.z - e.z, d = Math.hypot(dx, dz); if (d < R && d > 0.01 && Math.abs(e.y - me.y) < 1.3 && e.st !== 5) { me.x += dx / d * (R - d) * Math.min(1, dt * 14); me.z += dz / d * (R - d) * Math.min(1, dt * 14); solidly(cage); } }
+  me.vy -= (line ? 9 : 20.5) * dt; const head = me.y + BODY_H; me.y += me.vy * dt; if (me.vy > 0) { const lid = cage < 0 ? ceiling(me.x, me.z, head - 0.05, me.mask) : rides.S[cage].y + 2.45; if (me.y + BODY_H > lid) { me.y = lid - BODY_H; me.vy = 0; } }
+  const g = cage < 0 ? ground(me.x, me.z, me.y - Math.min(0, me.vy * dt), me.mask) : rides.S[cage].y;
   if (me.y <= g || (!me.air && me.vy <= 0 && me.y - g < 0.55)) { if (me.air && me.vy < -4) { me.land = Math.min(1, -me.vy / 12); snd.play('land'); } me.eyeOff += me.air ? Math.min(0, me.y - g - Math.min(0, me.vy * dt)) : me.y - g; me.y = g; me.vy = 0; me.air = false; me.jumps = 0; } else me.air = true;
-  if (RIDES.length) stepRides(dt, view);
   // Rooftops, wall tops and cactuses are slippery, and there is no way round a shut gate: you end up back where you last stood fairly.
   const fair = allowed(me.x, me.z, me.open, me.y); if (!me.air && !perched(me) && fair) { me.good = [me.x, me.y, me.z]; me.lostT = 0; }
-  else if (me.good && (!fair || perched(me))) {
+  else if (me.good && cage < 0 && (!fair || perched(me))) {
     const G = me.good, dx = G[0] - me.x, dz = G[2] - me.z, l = Math.hypot(dx, dz) || 1; me.lostT = (me.lostT || 0) + dt;
     if (me.lostT > 2.2 || me.y < LOWEST) { [me.x, me.y, me.z] = G; me.vx = me.vy = me.vz = 0; me.lostT = 0; } else if (!me.air) { me.x += dx / l * 5 * dt; me.z += dz / l * 5 * dt; pushOut(me, me.mask); }
   }

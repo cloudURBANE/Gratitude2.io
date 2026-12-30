@@ -13,7 +13,7 @@ export const LOBBY = 0, COMMUNITY = 1, SALON = 2, GARAGE = 3, BOILER = 4, TUNNEL
 export const LOW = -4, DEEP = -8.4, HIGH = 36.2, TOP = 39.2;      // heights: garage and lot, tunnels, fourteenth floor, roof
 // Sixth Avenue runs down to Michigan Street: how high the ground is there
 export const hill = z => (z < -7 ? 0 : z > 15 ? LOW : LOW * (z + 7) / 22);
-// f: the floor the thing stands on. sw: a switch, not a door. gate: opens and shuts by itself, with the lift (0) or the swing stage (1), at that end of the ride.
+// f: the floor the thing stands on. sw: a switch, not a door. gate: opens and shuts by itself, with the lift (0) or the work lift outside (1), at that end of the ride.
 export const DOORS = [
   { x: -7, z: -3, axis: 'z', cost: 750, zones: [LOBBY, COMMUNITY], name: 'the community room' },
   { x: 9, z: -3, axis: 'z', cost: 750, zones: [LOBBY, SALON], name: 'the salon' },
@@ -30,14 +30,15 @@ export const DOORS = [
   { x: -13, z: -8.1, axis: 'x', f: LOW, sw: 1, cost: 0, zones: [LOBBY, FLOOR14], name: 'the power' },
   { x: -1.5, z: 1.2, axis: 'x', w: 0.9, f: 0, gate: 0, end: 0, cost: 0, zones: [LOBBY, LOBBY], name: 'the elevator', k: 'slide' },
   { x: -1.5, z: 1.2, axis: 'x', w: 0.9, f: HIGH, gate: 0, end: 1, cost: 0, zones: [FLOOR14, FLOOR14], name: 'the elevator', k: 'slide' },
-  { x: 22.2, z: -4.5, axis: 'z', w: 1.2, f: TOP, gate: 1, end: 0, cost: 0, zones: [ROOF, ROOF], name: 'the swing stage' },
+  { x: 22.2, z: -4.5, axis: 'z', w: 1.2, f: TOP, gate: 1, end: 0, cost: 0, zones: [ROOF, ROOF], name: 'the work lift', k: 'slide' },
+  { x: 24.7, z: -6.2, axis: 'z', w: 0.65, f: 0, gate: 1, end: 1, cost: 0, zones: [STREET, STREET], name: 'the work lift', k: 'slide' },
 ].map(d => ({ w: 1.3, f: 0, ...d, late: d.gate !== undefined ? 1 : 0 }));
 export const SWITCH = DOORS.findIndex(d => d.sw), GATES = DOORS.reduce((m, d, i) => m | (d.gate !== undefined ? 1 << i : 0), 0);
-// What carries people. from: the floor at each end. The lift is a closed car: it shuts, travels and opens on another floor. The swing stage
-// is a painters' platform on two ropes at the blank east wall, so its height is real all the way down. on: the switch or door it needs.
+// What carries people. from: the floor at each end. The lift is a closed car: it shuts, travels and opens on another floor. The work lift
+// is a builders' cage on two ropes at the blank east wall, so its height is real all the way down. hx, hz: the room inside it. on: the switch or door it needs.
 export const RIDES = [
   { x: -1.5, z: 2.75, hx: 1.25, hz: 1.35, from: [0, HIGH], time: 7, cost: 250, closed: true, watch, on: SWITCH, call: [[0.35, 0.6], [0.35, 0.6]], name: 'the elevator' },
-  { x: 23.2, z: -4.5, hx: 0.62, hz: 3.1, from: [TOP, 0.1], time: 13, cost: 250, closed: false, on: DOORS.findIndex(d => d.zones[1] === ROOF), call: [[20.9, -4.5], [24.9, -4.5]], name: 'the swing stage' },
+  { x: 23.4, z: -4.5, hx: 1.05, hz: 2.8, from: [TOP, 0.1], time: 15, cost: 250, closed: false, on: DOORS.findIndex(d => d.zones[1] === ROOF), call: [[20.9, -4.5], [25.9, -6.2]], name: 'the work lift' },
 ];
 
 // n points into the room. Skeletons appear at `from`, tear the boards off at `out` and climb through to `inn`.
@@ -75,7 +76,7 @@ export function zoneOf(x, z, y = 0) {
   if (y < LOW - 1.2) return z < 9.6 ? TUNNEL : BOWERY;
   return z < (x > 22 ? 1 : -5) ? STREET : LOT;
 }
-// A room is open when open doors lead there from the lobby. Two ways lead one way only: the hole in the lot down to the Bowery, and the swing stage from the roof to the street.
+// A room is open when open doors lead there from the lobby. Two ways lead one way only: the hole in the lot down to the Bowery, and the work lift from the roof to the street.
 let zo = -1, zm = 0;
 export function zoneOpen(z, open) {
   if (open !== zo) { zo = open; zm = 1; for (let k = 0; k < 11; k++) { DOORS.forEach((d, i) => { if (open >> i & 1 && (zm >> d.zones[0] & 1 || zm >> d.zones[1] & 1)) zm |= 1 << d.zones[0] | 1 << d.zones[1]; }); if (zm >> LOT & 1) zm |= 1 << BOWERY; if (zm >> ROOF & 1) zm |= 1 << STREET; } }
@@ -93,7 +94,18 @@ const lid = () => 60;
 export const terrain = () => -12, LOWEST = -10.5;
 export const props = [], ridges = [];
 export const NAV = { x0: -31, z0: -30, w: 74, h: 63 };
-export const { perched, cellPos, cellOf, walkable, flow, newField, downhill, paths } = floorsOf({ SOLID, DOORS, WINDOWS, SHRINES, BOXES, NAV, deep: -12, lid, inShell });
+// The work lift. Where it stands still it is a room of bars with a gate: floor, walls and cover are there exactly while that gate is open. On the street
+// it comes down into a fenced landing on a concrete base, so nobody can stand under it, and nobody can climb onto it.
+const cage = (need, y, gx, gz, w) => {
+  const q = RIDES[1], bars = (x, z, hx, hz, a = 0, b = 6) => [3, x, z, hx, hz, y + a, y + b, 0, need], out = [[1, q.x, q.z, q.hx + 0.05, q.hz + 0.05, y - 0.16, y, 0, need], bars(q.x, q.z, q.hx, q.hz, 2.45)];
+  for (const s of [-1, 1]) { out.push(bars(q.x, q.z + s * (q.hz + 0.05), q.hx + 0.1, 0.05)); if (s !== gx) out.push(bars(q.x + s * (q.hx + 0.05), q.z, 0.05, q.hz)); }
+  const a = q.z - q.hz, b = q.z + q.hz; for (const [m, n] of [[a, gz - w], [gz + w, b]]) out.push(bars(q.x + gx * (q.hx + 0.05), (m + n) / 2, 0.05, (n - m) / 2)); return out;
+};
+const at = e => DOORS.findIndex(d => d.gate === 1 && d.end === e), LAND = [
+  ...cage(at(0), TOP, -1, -4.5, 1.2), [1, 22, -4.5, 0.4, 1.2, TOP - 0.1, TOP, 0, at(0)], ...cage(at(1), 0.1, 1, -6.2, 0.65),
+  [1, 23.4, -4.5, 1.32, 3.05, -1.8, 0.02, 0], [3, 23.4, -1.4, 1.35, 0.05, -1.8, 6, 0], [3, 23.4, -7.6, 1.35, 0.05, -1.8, 6, 0], [3, 24.7, -7.23, 0.05, 0.37, -1.8, 6, 0], [3, 24.7, -3.48, 0.05, 2.07, -1.8, 6, 0],
+];
+export const { perched, cellPos, cellOf, walkable, flow, newField, downhill, paths } = floorsOf({ SOLID: [...SOLID, ...LAND], DOORS, WINDOWS, SHRINES, BOXES, NAV, deep: -12, lid, inShell });
 export const dropTop = () => 1.9;
 export const outside = (x, z, y) => { const q = zoneOf(x, z, y); return q === STREET || q === LOT || q === ROOF; };
 

@@ -2,7 +2,7 @@
 // inside the browser for solo. Owns rounds, enemies, points, purchases and damage.
 // Phones own their own movement and aim, which is what makes shooting feel instant.
 import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf, solids, roundOf, START, dropTop, outside, orbitIn, PLAY, LEVELS, RIDES, GATES } from './world.js';
-import { rideY, aboard, gateOf } from './rides.js';
+import { rideY, aboard, gateOf, hold } from './rides.js';
 import { clearance, lane, PADS, PERCHES, HOLE } from './sky.js';
 import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 import * as frost from './frost.js';
@@ -158,7 +158,7 @@ export class Game {
   // Moves a body the way something else wants it to go. Never into a wall, off the edge of a floor or where it could not have walked itself
   slide(e, dx, dz) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2)), ok = () => walkable(e.x, e.z, e.y) && this.zoneOpen(zoneOf(e.x, e.z, e.y));
-    for (let i = 0; i < n; i++) { const x = e.x, z = e.z, was = ok(); e.x += dx / n; e.z += dz / n; pushOut(e, this.mask, 0.38, 1.2); const g = ground(e.x, e.z, e.y, this.mask); if (Math.abs(g - e.y) > 0.9 || Math.hypot(e.x - x, e.z - z) > 0.5 || (was && !ok())) { e.x = x; e.z = z; return; } e.y = g; }
+    for (let i = 0; i < n; i++) { const x = e.x, z = e.z, was = ok(); e.x += dx / n; e.z += dz / n; if (e.ride) { hold(e.ride - 1, e, e.y, 0.38); continue; } pushOut(e, this.mask, 0.38, 1.2); const g = ground(e.x, e.z, e.y, this.mask); if (Math.abs(g - e.y) > 0.9 || Math.hypot(e.x - x, e.z - z) > 0.5 || (was && !ok())) { e.x = x; e.z = z; return; } e.y = g; }
   }
   // Lodestone: a lump of iron ore, too hot to look at, that sticks where it lands, or drops to the floor when it was a body that stopped it
   cast(p, yaw, pitch) {
@@ -249,13 +249,14 @@ export class Game {
       if (aboard(i, p, q.from[r.end])) { if (pay(q.cost, 'ride')) this.depart(i, p.id); } else if (q.call.some(([x, z], k) => k !== r.end && near(p, { x, z, f: q.from[k] }, 2.6))) this.depart(i, 0);      // sending for it is free
     } else if (kind === 'turret') { const T = this.turret; if (T.pid === p.id) T.pid = 0; else if (T.on && !T.pid && Math.hypot(p.x - TURRET_AT.x, p.z - TURRET_AT.z) < 2.6 && Math.abs(p.y - TURRET_AT.y) < 1.5) T.pid = p.id; }
   }
-  // Rides: its doors stand open only where it stands still. Whatever is in a closed car goes along, friend or not.
-  depart(i, pid) { const r = this.rides[i]; r.t = 1e-3; this.gates(); this.ev('r', i, r.end, pid); }
+  // Rides: its doors stand open only where it stands still. Whatever is in it goes along, friend or not. e.ride: one more than the moving cage it is in.
+  depart(i, pid) { const r = this.rides[i], q = RIDES[i]; r.t = 1e-3; if (!q.closed) for (const e of this.enemies) if (!isDragon(e.k) && aboard(i, e, q.from[r.end])) e.ride = i + 1; this.gates(); this.ev('r', i, r.end, pid); }
   gates() { let o = this.open & ~GATES; this.rides.forEach((r, i) => { const g = gateOf(DOORS, i, r.end); if (g >= 0 && !r.t && o >> RIDES[i].on & 1) o |= 1 << g; }); if (o !== this.open) { this.open = o; this.flowT = 0; } }
   stepRides(dt) {
     this.rides.forEach((r, i) => {
       if (!r.t) return; const q = RIDES[i], was = r.t; r.t += dt;
       if (q.closed && was <= q.time / 2 && r.t > q.time / 2) for (const e of this.enemies) if (!isDragon(e.k) && aboard(i, e, q.from[r.end])) e.y += q.from[1 - r.end] - q.from[r.end];
+      if (!q.closed) for (const e of this.enemies) if (e.ride === i + 1) { e.y = rideY(i, r.end, Math.min(r.t, q.time - 1e-3)); hold(i, e, e.y, 0.38); if (r.t >= q.time) e.ride = 0; }
       if (r.t >= q.time) {
         if (r.express) { quest.garageLanding(this, aboard); r.express = false; }
         r.t = 0; r.end = 1 - r.end; this.ev('r', i, r.end, -1); }
@@ -311,7 +312,7 @@ export class Game {
   }
   // Puts a walker at a window or burrow near the players, coming up out of the ground.
   place(e) {
-    Object.assign(e, { y: 0, win: -1, inside: false, next: null, speed: 0, still: 0, px: 1e9, pz: 1e9 });
+    Object.assign(e, { y: 0, ride: 0, win: -1, inside: false, next: null, speed: 0, still: 0, px: 1e9, pz: 1e9 });
     // Come from somewhere near the action: windows if anyone is in the bunker, burrows in open zones
     const zs = new Set(this.live().map(p => zoneOf(p.x, p.z, p.y))), spots = []; WINDOWS.forEach((v, i) => { if (zs.has(v.zone) || (!this.open && v.zone === START)) spots.push(['w', i], ['w', i]); }); for (const b of BURROWS) if (zs.has(b[0]) && this.zoneOpen(b[0]) && !this.live().some(p => Math.hypot(p.x - b[1], p.z - b[2]) < 6)) spots.push(['b', b]);
     if (!spots.length && LEVELS) {      // a room with no way in for them: come through the ones next to it
@@ -402,7 +403,7 @@ export class Game {
     if (e.k === 'principal' && (e.sp = (e.sp ?? 3) - dt) <= 0 && d > 5 && d < 20 && sees(e.x, e.y + 1.8, e.z, p.x, p.y + 1.2, p.z, this.mask)) { e.mode = 'spit'; e.st = ST.aim; e.t = 0.9; return; }
     // Wedged somewhere it cannot get out of? Dig down and come up nearer, so a round can always be finished.
     if (d < 3.2 || Math.hypot(e.x - e.px, e.z - e.pz) > 1.2) { e.px = e.x; e.pz = e.z; e.still = 0; } else if ((e.still += dt) > 9) { this.place(e); return; }
-    let dir = d < 9 && up < 1.2 && (!LEVELS || ground(e.x + dx / d * 0.9, e.z + dz / d * 0.9, e.y, this.mask) > e.y - 1.2) && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.mask) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
+    let dir = e.ride ? aboard(e.ride - 1, p, e.y) ? [dx / d, dz / d] : [0, 0] : d < 9 && up < 1.2 && (!LEVELS || ground(e.x + dx / d * 0.9, e.z + dz / d * 0.9, e.y, this.mask) > e.y - 1.2) && sees(e.x, e.y + 0.45, e.z, p.x, p.y + 0.45, p.z, this.mask) ? [dx / d, dz / d] : downhill(this.field, e.x, e.z, e.y);
     if (RIDES.length) { if (dir) e.lost = 0; else if ((e.lost = (e.lost || 0) + dt) > 2.5) { e.lost = 0; this.place(e); return; } }      // they took the lift: come up where they are now
     if (!dir) dir = [dx / d, dz / d]; e.leap = !!dir[2];
     this.advance(e, dir[0], dir[1], d < 1.1 && up < 2.6 ? 0 : e.top, dt);
@@ -414,6 +415,7 @@ export class Game {
     const want = Math.atan2(-sx, -sz), off = angDiff(e.yaw, want); e.yaw += clamp(off, -4.2 * dt, 4.2 * dt);
     const lurch = e.top < 2.4 ? 1 + 0.35 * Math.sin(this.time * 3.4 + e.seed) : 1, go = top * lurch * Math.max(0.15, Math.cos(clamp(off, -1.4, 1.4)));
     const ox = e.x, oz = e.z; e.speed += (go - e.speed) * Math.min(1, dt * 5); e.x -= Math.sin(e.yaw) * e.speed * dt; e.z -= Math.cos(e.yaw) * e.speed * dt;
+    if (e.ride) { hold(e.ride - 1, e, e.y, 0.38); return; }
     if (!(e.win >= 0 && !e.inside)) pushOut(e, this.mask, 0.38, 1.2);
     let g = ground(e.x, e.z, e.y, this.mask); if (LEVELS && !e.leap && g < e.y - 1.2) { const was = ground(ox, oz, e.y, this.mask); if (was > e.y - 1.2) { e.x = ox; e.z = oz; g = was; e.speed *= 0.5; } }      // jostled at the edge of a floor: keeps its feet, unless down is the way it wants to go
     e.y += clamp(g - e.y, -9 * dt, 6 * dt);

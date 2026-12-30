@@ -1,12 +1,12 @@
 // A map of rooms with floors above one another: its solid shapes, and how the dead find their way up and down its stairs.
 // The map file says where things are and gets back what the rules ask of every map (school.js, zenith.js).
 import { solid, colliders, STEP, insideTop, sees, around, setup } from './space.js';
-// solid: rows of [kind, x, z, half width, half depth, bottom, top, turn]. deep: lower than anything. lid: a ceiling for bodies. inShell: where there can be floor at all
+// solid: rows of [kind, x, z, half width, half depth, bottom, top, turn, the door it is only there with]. deep: lower than anything. lid: a ceiling for bodies. inShell: where there can be floor at all
 export function floorsOf({ SOLID, DOORS, WINDOWS, SHRINES, BOXES, NAV, deep, lid, inShell }) {
 // kind: 0 solid, 1 floor or step (walked on, and drawn on the map of paths), 2 only bodies stop here, 3 bars: bodies stop, bullets pass, 4 roof
 setup({ terrain: () => deep, doors: DOORS.length, lid });
 const floors = new Set();
-for (const [k, x, z, hx, hz, y0, y1, rot] of SOLID) { solid(false, x, z, 0, hx, hz, y0, y1, rot, { win: k === 2 || k === 3 || undefined }); if (k === 1) floors.add(colliders.at(-1)); }
+for (const [k, x, z, hx, hz, y0, y1, rot, need] of SOLID) { solid(false, x, z, 0, hx, hz, y0, y1, rot, { win: k === 2 || k === 3 || undefined, need }); if (k === 1) floors.add(colliders.at(-1)); }
 const box = (x, z, hx, hz, y0, y1, rot, o) => solid(false, x, z, 0, hx, hz, y0, y1, rot, o);
 for (const w of WINDOWS) box(w.x, w.z, 0.4, 0.95, w.y + 0.9, w.y + 2.5, 0, { win: true });
 DOORS.forEach((d, i) => box(d.x, d.z, d.axis === 'x' ? d.w + 0.1 : 0.5, d.axis === 'x' ? 0.5 : d.w + 0.1, d.f, d.f + (d.late ? 4.2 : 3), 0, { door: i }));
@@ -25,7 +25,7 @@ const free = (x, z, y, pad) => { let d = -1, b = -1; for (const k of around(x, z
 for (let c = 0; c < NC; c++) {
   first[c] = H.length; const x = NAV.x0 + (c % NAV.w) + 0.5, z = NAV.z0 + ((c / NAV.w) | 0) + 0.5; if (!inShell(x, z)) continue;
   const tops = [...new Set(around(x, z).filter(k => floors.has(k) && insideTop(k, x, z, 0.1)).map(k => k.y1))].sort((a, b) => b - a); let last = 99;
-  for (const y of tops) { if (last - y < 1.6) continue; const f = free(x, z, y, 0.38); if (!f) continue; H.push(y); colOf.push(c); doorOf.push(f[0]); boxOf.push(f[1]); last = y; }
+  for (const y of tops) { if (last - y < 1.6) continue; const f = free(x, z, y, 0.38); if (!f) continue; const need = around(x, z).find(k => k.y1 === y && k.need !== undefined && floors.has(k) && insideTop(k, x, z, 0.1))?.need; H.push(y); colOf.push(c); doorOf.push(need ?? f[0]); boxOf.push(f[1]); last = y; }
 }
 first[NC] = H.length; const NN = H.length, walk = Float32Array.from(H), DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1], to = new Int32Array(NN * 8).fill(-1);
 const colAt = (c, dx, dz) => { const x = c % NAV.w + dx, z = (c / NAV.w | 0) + dz; return x < 0 || z < 0 || x >= NAV.w || z >= NAV.h ? -1 : z * NAV.w + x; }, level = (c, y, d) => { if (c < 0) return -1; for (let n = first[c]; n < first[c + 1]; n++) if (Math.abs(walk[n] - y) < d) return n; return -1; };

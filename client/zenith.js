@@ -1,7 +1,7 @@
 import { watchScene } from './watch-scene.js';
-// What moves and shines in Zenith City beside the rules: glass, the glow round lamps in the frozen air, a little drifting snow, steam from the grates, the elevator and the swing stage.
+// What moves and shines in Zenith City beside the rules: glass, the glow round lamps in the frozen air, a little drifting snow, steam from the grates, the elevator and the work lift.
 import * as THREE from 'three';
-import { A, U, COMMON, LOW } from './gfx.js';
+import { A, U, COMMON, LOW, mesh, fixed } from './gfx.js';
 import { HP, add, still, fires, Rooms } from './rooms.js';
 import { RIDES, zoneOf } from '../shared/world.js';
 import { rideY } from '../shared/rides.js';
@@ -58,13 +58,22 @@ function indicator() {
   m.show = (floor, way) => { const key = floor + ':' + way; if (key === was) return; was = key; const I = []; const tens = floor / 10 | 0; if (tens) for (const s of DIGIT[tens]) I.push(...SEG[0][s]); for (const s of DIGIT[floor % 10]) I.push(...SEG[1][s]); if (way) I.push(...arrow[way > 0 ? 0 : 1]); g.setIndex(I); };
   m.show(1, 0); m.frustumCulled = false; return m;
 }
+// What belongs to the work lift beside the cage itself: its two gates, the plate that folds down onto the roof, the ropes it hangs on, the landing on the street and the way through the parapet
+function workLift(sc, view) {
+  if (!A.mesh.s_land) return () => {}; const q = RIDES[1], put = (n, x, y, z) => { const m = sc.on(mesh(n)); m.position.set(x, y, z); return m; }, top = q.from[0], land = fixed(put('s_land', q.x, 0, q.z)), sill = fixed(put('s_sill', 22.2, top, q.z)), west = [-1, 1].map(s => [put('s_gatew', q.x - 1.17, 0, q.z), s]), east = put('s_gatee', q.x + 1.17, 0, 0), flap = put('s_flap', q.x - 1.1, 0, q.z), ropes = [-1, 1].map(s => put('s_rope', q.x, 0, q.z + s * 3.05)), S = rides.S[1], g = [0, 0]; let was = performance.now(); flap.rotation.order = 'YXZ';
+  return (e, y) => {
+    const now = performance.now(), dt = Math.min(0.1, (now - was) / 1000), h = rideY(1, S.end, S.t), near = Math.hypot(e.x - q.x, e.z - q.z); was = now; for (const k of [0, 1]) g[k] = Math.min(1, Math.max(0, g[k] + (view.open >> q.on & 1 && !S.t && S.end === k ? dt : -dt) / 0.8)); const [a, b] = g.map(u => u * u * (3 - 2 * u)), cage = near < 60 && Math.abs(h - y) < 60;
+    for (const [m, s] of west) { m.position.set(q.x - 1.17, h, q.z + s * (0.6 + 1.2 * a)); m.visible = cage; } east.position.set(q.x + 1.17, h, -6.2 + 1.34 * b); flap.position.y = h; flap.rotation.z = -(1 - a) * 1.5; east.visible = flap.visible = cage;
+    for (const r of ropes) { const from = h + 1.36; r.position.y = from; r.scale.y = Math.max(0.05, top + 1.95 - from); r.visible = near < 60; } land.visible = near < 60 && y < 30; sill.visible = near < 45 && y > 20;
+  };
+}
 export class Scenery extends Rooms {
   constructor(view) {
     super(view); this.watch = watchScene(view.scene); this.halos = this.on(halos()); this.snow = this.on(snow()); if (A.meta.fires?.length) this.fires = this.on(fires());
     const p = view.stat.s_panes; if (p) { p.material = glass(); p.renderOrder = 3; this.pieces = this.pieces.filter(q => q.m !== p); }
     this.sky = new Horizon(m => this.on(m), view.stat);
     this.rides = [view.stat.s_car, view.stat.s_stage].map(m => { if (m) { m.matrixAutoUpdate = true; this.pieces = this.pieces.filter(q => q.m !== m); } return m; });
-    this.lamps = this.on(failing()); this.ballast = [ballast(), ballast()]; this.clock = performance.now(); if (this.rides[0]) { this.floor = indicator(); this.floor.position.set(0, 2.3, 1.436 - RIDES[0].z); this.rides[0].add(this.floor); }
+    this.cage = workLift(this, view); this.lamps = this.on(failing()); this.ballast = [ballast(), ballast()]; this.clock = performance.now(); if (this.rides[0]) { this.floor = indicator(); this.floor.position.set(0, 2.3, 1.436 - RIDES[0].z); this.rides[0].add(this.floor); }
   }
   // the failing lamps and the floor indicator
   lift(e) {
@@ -75,7 +84,7 @@ export class Scenery extends Rooms {
     if (this.floor) { const p = Math.min(1, Math.max(0, (s.t - 1) / 5)), k = p * p * (3 - 2 * p), up = s.end === 0; this.floor.show(s.t ? Math.round(up ? 1 + 13 * k : 14 - 13 * k) : s.end ? 14 : 1, s.t ? up ? 1 : -1 : 0); }
   }
   frame() {
-    super.frame(); const e = this.v.cam.position, y = e.y - 1.6; this.watch(e,U.uT.value); this.lift(e); this.rides.forEach((m, i) => { if (!m) return; const q = RIDES[i], s = rides.S[i], h = rideY(i, s.end, s.t); m.position.set(q.x, h, q.z); m.visible = Math.abs(h - y) < (q.closed ? 6 : 60) && Math.hypot(e.x - q.x, e.z - q.z) < 60; });
+    super.frame(); const e = this.v.cam.position, y = e.y - 1.6; this.watch(e,U.uT.value); this.lift(e); this.rides.forEach((m, i) => { if (!m) return; const q = RIDES[i], s = rides.S[i], h = rideY(i, s.end, s.t); m.position.set(q.x, h, q.z); m.visible = Math.abs(h - y) < (q.closed ? 6 : 60) && Math.hypot(e.x - q.x, e.z - q.z) < 60; }); this.cage(e, y);
     this.snow.geometry.setDrawRange(0, LOW ? 220 : 700); this.zone = zoneOf(e.x, e.z, y); this.snow.visible = this.zone !== 5 && this.zone !== 6; this.sky.show(this.snow.visible);
   }
 }

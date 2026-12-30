@@ -25,6 +25,7 @@ export async function cast(meshes, rigs) {
     Object.assign(meshes, model.meshes);
     rigs[name] = model.rig;
   }
+  Object.assign(meshes, (await MODELS.cage()).meshes);
   const pistol=await MODELS.pistol();
   meshes.pistol_m=pistol.meshes.pistol_m;
   // Receiver atlas coordinates are unsuitable for the long, exposed polymer
