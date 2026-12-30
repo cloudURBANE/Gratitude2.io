@@ -2,6 +2,7 @@
 The cladding, the windows and the panel joints of the slabs are drawn by facade.mjs when the city is packed."""
 from kit import *
 from shell import WING
+from doors import handprint, wallm
 CONC = (1.38, 1.29, 1.29)                                                          # painted precast panels, a grey with a little green in it
 
 def text(s, M, size, m='metal', depth=.05, serif=True, align='CENTER', shear=0):
@@ -21,6 +22,48 @@ def stairs_tower(side, y0, y1, z0):
         z = 4.2 + i * 2.88; paint(.34, .35, .35); box((side * 22.6, yc, z + .02), (1.24, d - .5, .2), 'concrete', bev=0, snow=.6)
         for s in (-1, 1): paint(.66, .36, .27); box((side * 22.6, yc + s * (d / 2 - .3), z + .66), (1.22, .07, 1.05), 'metal', bev=0, snow=0)
     paint(); col((side * (22 + x1) / 2, yc, (z0 + top) / 2), (x1 - 22, d, top - z0), k='stone')
+def car():
+    """The working lift, an older apartment car: brushed steel, a handrail worn bright, the floor rubbed through before the door, buttons, the
+    inspector's certificate. One ceiling panel burns; the other is the failing one, which the game lights and lets stutter (client/zenith.js)."""
+    zone('car'); X, Y = -1.5, -2.75
+    def b(c, s, m, t=(1, 1, 1), bev=0, rz=0): paint(*t); box(c, s, m, rz, bev=bev, snow=0); paint()
+    STEEL_, DARK_, RAIL = (.82, .84, .86), (.3, .31, .33), (1.3, 1.3, 1.34)
+    b((X, Y, -.06), (2.6, 2.8, .12), 'lino', (.34, .33, .33))                                            # rubber floor, and where thousands stood and turned it is gray
+    for dx, dy, sx, sy in ((0, .7, 1.1, .9), (.05, .1, .8, .5), (-.3, -.5, .45, .35)): b((X + dx, Y + dy, .0015 + sy * .001), (sx, sy, .002), 'lino', (.52, .5, .48))
+    b((X, Y, 2.43), (2.6, 2.8, .12), 'metal', (.5, .51, .53))
+    for x, s in ((-2.79, 1), (-.21, -1)):
+        b((x, Y, 1.2), (.08, 2.8, 2.4), 'steel', STEEL_)
+        for y in (-3.45, -2.05): b((x + s * .044, y, 1.3), (.008, .02, 2.1), 'steel', DARK_)             # the seams between the panels
+        b((x + s * .046, Y, .12), (.012, 2.8, .22), 'metal', DARK_)                                      # kick plate, scuffed
+    b((X, -4.12, 1.2), (2.6, .08, 2.4), 'steel', STEEL_); b((X, -4.072, .12), (2.5, .012, .22), 'metal', DARK_)
+    for x in (-2.05, -.95): b((x, -4.074, 1.3), (.02, .008, 2.1), 'steel', DARK_)
+    # handrail on three sides
+    paint(*RAIL)
+    for x0, y0, x1, y1 in ((-2.67, -3.99, -2.67, -1.75), (-.33, -3.99, -.33, -1.75), (-2.67, -3.99, -.33, -3.99)):
+        a, c = Vector((x0, y0, .92)), Vector((x1, y1, .92)); d = c - a; cyl((0, 0, 0), .024, .024, d.length, 'steel', 7, True, 0, Matrix.Translation(a) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+    for x, y, rz in ((-2.71, -3.7, 0), (-2.71, -2.0, 0), (-.29, -3.7, 0), (-.29, -2.0, 0), (-2.2, -4.03, pi / 2), (-.8, -4.03, pi / 2)): box((x, y, .92), (.09, .03, .03), 'steel', rz, bev=0, snow=0)
+    paint()
+    # the front: returns either side of the door and the header over it
+    for x, w in ((-2.57, .42), (-.43, .42)): b((x, -1.385, 1.2), (w, .05, 2.4), 'steel', STEEL_)
+    b((X, -1.385, 2.31), (1.72, .05, .18), 'steel', STEEL_)
+    b((X, -1.42, 2.3), (.56, .02, .17), 'glassdark', (.5, .5, .55))                                        # the floor indicator: the game draws its figures
+    b((X, -1.5, .008), (1.8, .16, .016), 'steel', RAIL)                                                   # the sill
+    # the button panel on the right return
+    px = -.43; b((px, -1.42, 1.22), (.22, .02, .62), 'steel', (1.15, 1.15, 1.18), .006)
+    for i in range(7):
+        for k in (-1, 1):
+            z = .99 + i * .062; lit = (i, k) == (6, 1); paint(*((1.4, .9, .35) if lit else (.45, .46, .5))); box((px + k * .042, -1.436, z), (.038, .014, .034), 'glow' if lit else 'steel', bev=0, snow=0); paint()
+    b((px - .042, -1.436, .935), (.045, .016, .04), 'metal', (.75, .1, .07)); b((px + .045, -1.434, .935), (.03, .012, .03), 'metal', DARK_); b((px, -1.434, 1.475), (.16, .008, .05), 'glassdark', (.7, .7, .75))
+    # the certificate in its frame, under scratched plastic, on the left wall
+    b((-2.742, -2.45, 1.55), (.014, .34, .42), 'metal', (.14, .13, .12)); b((-2.733, -2.45, 1.55), (.006, .29, .37), 'drywall', (1.05, 1.02, .9))
+    for i, w in enumerate((.2, .13, .22, .21, .19, .2, .12)): b((-2.729, -2.45, 1.69 - i * .042 - (.02 if i > 1 else 0)), (.002, w, .012 if i == 0 else .006), 'metal', (.25, .24, .24))
+    b((-2.729, -2.37, 1.41), (.002, .034, .034), 'metal', (.45, .14, .1))
+    # ceiling lights: the steady one, and the dark frame of the failing one
+    for x in (-2.15, -.85): b((x, Y, 2.362), (.64, 1.2, .016), 'metal', (.34, .35, .36))
+    b((-2.15, Y, 2.352), (.54, 1.08, .012), 'lamp', (.72, .74, .74)); b((-.85, Y, 2.352), (.54, 1.08, .012), 'gloss', (.55, .56, .56))
+    # somebody was in here with it: a hand slid down the back wall, a second on the left
+    handprint(wallm(-.82, 1.25, 4.078, pi, .25), 1.1, .55); handprint(wallm(-2.748, 1.05, 3.4, pi / 2, -.3), 1.05, .2, left=True)
+    for z in (0, HIGH): light((X, Y, z + 2.15), (.86, .92, 1.), .9, r=.3)
 def build():
     zone('tower'); paint(*CONC); h, m = 31.7, 20.05
     # The mass behind the cladding, one face a side so the baked light runs on without a seam. Both shafts stay clear between the floors
@@ -46,13 +89,7 @@ def build():
         paint(.4, .4, .42); cyl((x, -7, 45.1), .09, .035, 7, 'iron', 8)
         for k in range(3): box((x, -7, 48 + k * 1.1), (1.1 - k * .25, .03, .03), 'iron', .6 * k, bev=0)
         paint(1, .1, .035); cyl((x, -7, 52.1), .105, .105, .24, 'lamp', 8); paint(); halo((x, -7, 52.2), (1., .10, .04), 1.1)
-    zone('car')
-    for h in (-.06,2.43):
-        box((-1.5,-2.75,h),(2.6,2.8,.12),'metal',bev=0)
-    for x in (-2.79,-.21):
-        box((x,-2.75,1.2),(.08,2.8,2.4),'steel')
-    box((-1.5,-4.12,1.2),(2.6,.08,2.4),'wood')
-    box((-1.5,-2.75,2.35),(1.5,.55,.04),'lamp')
+    car()
     zone('stage')
     box((23.2,4.5,TOP-.08),(1.4,6.4,.16),'steel')
     for y in (1.4,7.6):

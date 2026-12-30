@@ -2,6 +2,8 @@
 Places are given in the game's metres, x and z (south), by at(x, z, turn, height); rz 0 faces south, pi north, pi/2 east, -pi/2 west, as in tools/school/rooms_west.py, whose small tools are used here."""
 from kit import *
 import importlib.util
+import vending
+from doors import handprint, trail, wallm, gouges
 _s = importlib.util.spec_from_file_location('rooms_west', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/rooms_west.py')); rw = importlib.util.module_from_spec(_s); _s.loader.exec_module(rw)
 G, put, flush, O, free, wb, spillsnow = rw.G, rw.put, rw.flush, rw.O, rw.free, rw.wb, rw.snowbank
 LIT = ('z0', 'z1', 'z2'); N, S, E, Wt = pi, 0, pi / 2, -pi / 2
@@ -89,7 +91,7 @@ def hung(x0, z0, x1, z1, y, gone=(), t=(1, 1, 1)):
     for i, (a, b, c, d) in enumerate(holes):
         paint(.8, .8, .8)
         for k in ((a, (b + d) / 2, .02, s), (c, (b + d) / 2, .02, s), ((a + c) / 2, b, s, .02), ((a + c) / 2, d, s, .02)): O().b((k[0], -k[1], y + .005), (k[2], k[3], .025), 'metal', skip='u')
-        if i % 3 == 0: paint(*t); at(a + .3, d - .02, 0, y - .28, .0).b((0, 0, 0), (.58, .015, .58), 'ceiling', rx=R.uniform(-.25, .25), rz=R.uniform(-.1, .1))      # still hanging by one edge
+        if i % 3 == 0: paint(*t); at(a + .3, d - .02, 0, y - .17, .0).b((0, 0, 0), (.58, .015, .32), 'ceiling', rx=R.uniform(-.25, .25), rz=R.uniform(-.1, .1))      # still hanging by one edge
         elif i % 3 == 1: paint(.12, .12, .13); q = R.uniform(.3, .8); O().tube([(a + .15, -b - .2, y + .2), (a + .2, -b - .25, y - q * .7), (a + .32, -b - .3, y - q), (a + .4, -b - .34, y - q * .5), (a + .45, -b - .4, y + .2)], .009, 'metal', 3)
     paint()
 def debris(x, z, n=5, r=.6):
@@ -108,7 +110,7 @@ def can(x, z, y, rgb=WARM, p=1., aim=None, on=True, cone=.55):
     paint(.3, .3, .31); at(x, z, 0, y - .07).lathe((0, 0, 0), [(.075, 0), (.085, .07)], 'metal', 10, caps=False); paint(*(rgb if on else BLACK)); at(x, z, 0, y - .06).lathe((0, 0, 0), [(.07, 0), (.03, .004)], 'glow' if on else 'glassdark', 8, caps=True); paint(); on and lampat(x, y - .12, z, rgb, p, aim or (0, -1, 0), cone)
 def exit_(x, y, z, ang, arrow=0, on=True):
     g = G(x, -z, y, ang); paint(.7, .7, .7); g.b((0, 0, 0), (.44, .07, .2), 'metal'); g.b((0, 0, .15), (.05, .05, .12), 'metal'); paint(); f = facing((x, -z, y), ang); sign('lobby', f @ Matrix.Translation((0, 0, .037)), .4, .16, (0, 0, 40, 16), 1.7 if on else .5)
-    if on: q = f @ Vector((0, -.05, .3)); light(tuple(q), (.25, 1., .5), .16)
+    if on: q = f @ Vector((0, -.05, .3)); light(tuple(q), (.25, 1., .5), .07)
 def flood(x, y, z, ang, p=1.6, red=False):
     """A battery lamp for when the mains fail: a box with two heads."""
     g = G(x, -z, y, ang); paint(.8, .8, .76); g.b((0, -.05, 0), (.34, .1, .16), 'metal', .02); c = (1., .2, .1) if red else (1., .9, .72)
@@ -250,7 +252,7 @@ def desk():
     t = b.sub((0, 0, .75), pi); monitor(t, -.75, -.02, .52, .1); monitor(t, -.15, .03, .52, -.08); papers(t.sub((.8, -.05, 0)), .6, .3, 6); paint(*BLACK); t.b((-.45, -.24, .012), (.44, .15, .022), 'metal', .006); t.b((.42, .0, .03), (.2, .22, .05), 'metal', .01); t.b((.62, -.22, .03), (.06, .22, .04), 'metal', .015); t.tube([(.42, -.08, .05), (.5, -.2, .06), (.6, -.14, .04)], .006, 'metal', 3); mug(t, 1.1, .1)
     c = at(7.12, -.65, N, 1.105); papers(c.sub((.9, .0, 0)), .5, .15, 4); paint(.2, .24, .3); c.b((.3, -.02, .015), (.36, .26, .03), 'leather', .006); pic(5.95, 1.25, -.8, N, .32, .15, (220, 0, 36, 16), 0, .2); paint(.3, .3, .3); c.b((1.17, -.12, .05), (.34, .012, .16), 'metal', rx=-.2)
     # the lamp still burns on the building's battery
-    paint(.25, .3, .28); c.lathe((-1.3, .12, 0), [(.09, 0), (.08, .02), (.012, .03), (.012, .32)], 'metal', 10); c.lathe((-1.3, .05, .3), [(.13, 0), (.05, .1), (.03, .13)], 'metal', 10, rx=.3); paint(*WARM); c.lathe((-1.3, .03, .31), [(.1, 0), (.03, .02)], 'glow', 8, rx=.3); paint(); light(tuple(c.at(-1.3, .02, .24)), WARM, .75)
+    paint(.25, .3, .28); c.lathe((-1.3, .12, 0), [(.09, 0), (.08, .02), (.012, .03), (.012, .32)], 'metal', 10); c.lathe((-1.3, .05, .3), [(.13, 0), (.05, .1), (.03, .13)], 'metal', 10, rx=.3); paint(*WARM); c.lathe((-1.3, .03, .31), [(.1, 0), (.03, .02)], 'glow', 8, rx=.3); paint(); light(tuple(c.at(-1.3, .02, .24)), WARM, 1.7, r=.12); halo(tuple(c.at(-1.3, .02, .3)), WARM, .45)
     g.solid((0, .0, .55), (w, .6, 1.1)); b.solid((0, .02, .37), (w, .72, .75))
     # an office chair, pushed over as they ran
     q = at(6.1, 1.05, .7, .26, 0, 1.45); office(q)
@@ -282,7 +284,7 @@ def mail():
                     paint(.07, .07, .08); g.b((X, -.044, Y), (cw - .01, .004, ch - .01), 'metal', skip='kdulr'); paint(v, v, v); g.sub((X - cw / 2 + .006, -.062, Y), R.uniform(-2.3, -1.2), 0, 0).b((cw / 2 - .006, 0, 0), (cw - .01, .012, ch - .01), 'steel')
                     if q < .04: paint(.9, .88, .8); g.b((X, -.075, Y - .02), (.12, .09, .012), 'drywall', rx=.25, rz=R.uniform(-.3, .3))
     paint(.36, .38, .41); g.b((0, -.05, H + .33), (W + .12, .1, .26), 'metal', .01); pic(x + .102, B + H + .33, z0 + W / 2, E, .66, .22, (60, 0, 36, 12))
-    paint(*COOL); g.b((0, -.14, H + .185), (W - .2, .05, .02), 'glow'); paint(.6, .6, .6); g.b((0, -.14, H + .205), (W - .1, .08, .025), 'metal'); light((x + .4, -(z0 + .8), 1.98), COOL, .8, r=.2); light((x + .4, -(z0 + 2.05), 1.98), COOL, .8, r=.2)
+    paint(*COOL); g.b((0, -.14, H + .185), (W - .2, .05, .02), 'glow'); paint(.6, .6, .6); g.b((0, -.14, H + .205), (W - .1, .08, .025), 'metal'); light((x + .4, -(z0 + .8), 1.98), COOL, .2, r=.2); light((x + .4, -(z0 + 2.05), 1.98), COOL, .2, r=.2)
     for i in range(26): a, d = R.uniform(0, 6.3), R.random(); paint(*R.choice(((.92, .9, .82), (.9, .84, .66), (.8, .86, .9)))); at(x + .2 + d * 1.5, z0 + R.uniform(0, 3), a, .014 + i * .0004).b((0, 0, 0), (.22, .11, .002), 'drywall', skip='d')
     # sorting shelf across from the boxes, parcels nobody fetched
     s = at(-3.13, 3.1, Wt); paint(*WALNUT); s.b((0, -.22, .86), (1.9, .44, .04), 'wood', .01); [s.b((k * .92, -.21, .43), (.04, .4, .85), 'wood') for k in (-1, 1)]; s.b((0, -.2, .3), (1.82, .38, .03), 'wood'); s.solid((0, -.22, .45), (1.9, .44, .9)); pic(-3.137, 1.5, 3.1, Wt, .42, .3, (192, 80, 28, 20)); paint()
@@ -320,7 +322,7 @@ def vestibule():
     for s, x in ((-1, -.5), (1, 2.5)): P(x, z1, H / 2, .08, .1, H); P((x + (x0 if s < 0 else x1)) / 2, z1, .1, .6, .07, .2); P((x + (x0 if s < 0 else x1)) / 2, z1 + .07, .06, .62, .05, .1); P(x - s * .04, z1 + .07, H / 2, .06, .05, H - .1); P((x0 if s < 0 else x1), z1 + .07, H / 2, .06, .05, H - .1); col(((x + (x0 if s < 0 else x1)) / 2, -z1, H / 2), (.66, .14, H), k='bars'); zone('panes'); quad(facing(((x + (x0 if s < 0 else x1)) / 2, -z1, 1.4), S), .55, 2.5, 'pane'); zone('z0')
     P(1, z1 + .02, H + .06, 4.3, .24, .22); paint(*STEEL); P(1, z1 + .145, H + .06, 4.3, .01, .16); paint(*BLACK); P(1, z1 + .16, H + .02, .16, .05, .06); paint(*GREIGE)
     for x in (x0, x1): P(x, (z0 + z1) / 2, H + .42, .12, 1.5, .8)
-    P(1, z1, H + .52, 4.3, .12, .7); hung(x0, z0, x1, z1, H + .05); troffer(1, -7.45, H + .05, 0, COOL, 1.5); exit_(1, 2.95, -6.6, S)
+    P(1, z1, H + .52, 4.3, .12, .7); hung(x0, z0, x1, z1, H + .05); troffer(1, -7.45, H + .05, 0, COOL, .6); exit_(1, 2.95, -6.6, S)
     paint(.26, .27, .29); flat(x0 + .05, z0, x1 - .05, z1, .012, 'carpet', .8); flat(-.4, z1, 2.4, -4.6, .013, 'carpet', .9); paint(*STEEL); P(1, z1 + .07, .012, 4.1, .12, .02)
     spillsnow(-.72, 7.6, .0, .75, 1.1, .13); spillsnow(2.7, 7.4, .0, .7, 1.4, .16); spillsnow(.6, 8.0, .0, 1.5, .4, .04)
     for i in range(34): a = R.random() * 6.3; paint(.55, .7, .72); q = at(-1.15 + R.gauss(-.25, .28), -7.05 + R.gauss(.1, .28), a, .014); s = R.uniform(.02, .09); put([q.at(0, 0, 0), q.at(s, 0, 0), q.at(s * .3, s * .8, .002)], [(0, 1, 2)], 'gloss')
@@ -348,17 +350,20 @@ def lobby():
     for x, z in ((-1.2, -3), (2, -3)): sprinkler(x, z, 3.6)
     flush()
     # light: the raised field, the relief, islands along the edge, dead panels between them
-    troffer(-1.5, -4.2, 3.59, 0, WHITE, 1.9); troffer(2.2, -1.8, 3.59, 0, WHITE, 1.7); troffer(2.2, -4.2, 3.59, 0, on=False); troffer(-1.5, -1.8, 3.59, 0, on=False, hang=.34)
-    for x in (-2.2, .2, 2.6): can(x, -.35, 3.6, WARM, 3.6, (0, -.42, 1.35), cone=.45); paint(*BLACK)
-    for x, z, o, p in ((-5.1, -6.3, 1, 1.3), (6.6, -5.7, 0, 0), (6.3, -2.7, 1, 1.5), (-5.1, -.9, 0, 0), (-5.1, 6.9, 0, 0), (6.3, 3.3, 1, 1.2), (.3, 6.9, 1, 1.)): troffer(x, z, lo, 0 if abs(x) < 4 else pi / 2, WHITE if p != 1. else COOL, p, bool(o))
-    exit_(-6.8, 2.62, -3, E); exit_(8.8, 2.62, -3, Wt); flood(-6.87, 2.8, -5.1, E, 1.2); flood(3.53, 2.75, 4.4, E, .9, True); flood(-3.13, 2.75, 5.0, Wt, .8, True)
+    troffer(-1.5, -4.2, 3.59, 0, WHITE, .75); troffer(2.2, -1.8, 3.59, 0, on=False); lampat(2.2, 3.3, -1.8, COOL, .55); troffer(2.2, -4.2, 3.59, 0, on=False);      # the second is the failing one: the game lights it (client/zenith.js)
+    troffer(-1.5, -1.8, 3.59, 0, on=False, hang=.34)
+    for x in (-2.2, .2, 2.6): can(x, -.35, 3.6, WARM, 1.7, (0, -.42, 1.35), cone=.45); paint(*BLACK)
+    for x, z, o, p in ((-5.1, -6.3, 0, 0), (6.6, -5.7, 0, 0), (6.3, -2.7, 1, .5), (-5.1, -.9, 0, 0), (-5.1, 6.9, 0, 0), (6.3, 3.3, 0, 0), (.3, 6.9, 0, 0)): troffer(x, z, lo, 0 if abs(x) < 4 else pi / 2, WHITE if p != 1. else COOL, p, bool(o))
+    exit_(-6.8, 2.62, -3, E); exit_(8.8, 2.62, -3, Wt); flood(-6.87, 2.8, -5.1, E, .55); flood(3.53, 2.75, 4.4, E, .9, True); flood(-3.13, 2.75, 5.0, Wt, .8, True)
     relief(); desk(); mail(); shaft(); vestibule(); flush()
+    for x in (-4.6, 6.4): lampat(x, 2.1, -7.85, (.42, .58, 1.), .7, (0, -.45, 1), .25, .1)
+    for x in (-5.2, 6.1): lampat(x, 2.4, 7.9, (.42, .58, 1.), .45, (0, -.55, -1), .3, .1)
     # the lifts' front: indicator, call plate, directory, notice
     for x in (-1.5, 1.65): pic(x, 2.375, 1.03, N, .26, .13, (40, 0, 20, 12), .75); paint(*BLACK); at(x, 1.075, N, 2.375).b((0, -.02, 0), (.3, .04, .17), 'metal')
     plateon(.13, 1.15, 1.06, N, .13, .3); framed(-2.78, 1.6, 1.05, N, .45, .6, (0, 16, 48, 64), STEEL); pic(.1, 1.62, 1.045, N, .28, .36, (192, 16, 28, 36), 0, 0, .06)
     # two columns: one in a planter, one with the Guard's sandbags at its foot
     def column(x, z, r=.29):
-        g = at(x, z); paint(*SLATE); g.lathe((0, 0, 0), [(r, 0), (r, 3.6)], 'metal', 16, caps=False); paint(*RUBBER); g.lathe((0, 0, 0), [(r + .02, 0), (r + .02, .14), (r, .14)], 'metal', 16, caps=False); paint(*STEEL); g.lathe((0, 0, 3.4), [(r + .03, 0), (r + .03, .2)], 'steel', 16); [g.lathe((0, 0, q), [(r + .006, 0), (r + .006, .02)], 'steel', 16, caps=False) for q in (1.2, 2.4)]
+        g = at(x, z); paint(*SLATE); g.lathe((0, 0, 0), [(r, 0), (r, 3.6)], 'metal', 14, caps=False); paint(*RUBBER); g.lathe((0, 0, 0), [(r + .02, 0), (r + .02, .14), (r, .14)], 'metal', 14, caps=False); paint(*STEEL); g.lathe((0, 0, 3.4), [(r + .03, 0), (r + .03, .2)], 'steel', 14); [g.lathe((0, 0, q), [(r + .006, 0), (r + .006, .02)], 'steel', 14, caps=False) for q in (1.2, 2.4)]
     column(-3.2, -2.2); column(4.6, -3.4); col((4.6, 3.4, 1.8), (.6, .6, 3.6)); col((-3.2, 2.2, 1.8), (.6, .6, 3.6)); col((-3.2, 2.2, .26), (1.7, 1.7, .52)); g = at(-3.2, -2.2)
     paint(.7, .72, .75)
     for s in (-1, 1): g.b((s * .78, 0, .26), (.14, 1.7, .52), 'terrazzo', .015); g.b((0, s * .78, .26), (1.43, .14, .52), 'terrazzo', .015)
@@ -369,10 +374,6 @@ def lobby():
     col((5.95, 3.42, .36), (2.05, .42, .72)); bag(7.35, -3.75, 0, .9); g = at(5.6, -2.85, .3); paint(.42, .46, .3); g.b((0, 0, .1), (.32, .18, .2), 'metal', .01); g.b((0, .12, .2), (.32, .02, .18), 'metal', rx=-.4)
     for i in range(26): paint(1.4, 1.1, .5); at(5.6 + R.gauss(0, .5), -2.7 + R.gauss(0, .35), R.random() * 6, .02).b((0, 0, 0), (.045, .009, .009), 'steel', skip='d')
     tape([(4.32, .95, -3.2), (4.1, .35, -2.7), (3.9, .02, -2.3)]); tape([(-1.15, 1.1, -6.6), (-1.7, .5, -6.35), (-2.0, .025, -5.9)]); tape([(4.6, 1.25, -3.1), (4.9, .5, -2.4), (5.1, .02, -1.9)])
-    # yellow lines on the floor where people were told to wait
-    paint(1.25, .98, .2)
-    for z in (-4.0, -3.1, -2.2, -1.3): O().b((2.9, -z, .014), (1.5, .05, .003), 'gloss', skip='d')
-    paint()
     # a sofa, a low table; walkers and bags left at the door
     s = at(-6.42, .2, E); paint(.34, .4, .46); s.b((0, 0, .26), (1.9, .8, .22), 'cloth', .03); s.b((0, .3, .6), (1.9, .2, .52), 'cloth', .05, rx=-.1); [s.b((k * .88, -.02, .46), (.16, .78, .3), 'cloth', .04) for k in (-1, 1)]; [s.b((k * .39, -.06, .42), (.76, .62, .14), 'cloth', .04, rz=k * .02) for k in (-1, 1)]; s.solid((0, 0, .42), (1.9, .84, .84)); rag(s.sub((.3, -.2, .49), .4), (.62, .3, .28), .7, .6); framed(-6.865, 1.95, .2, E, 1.05, .66, (108, 102, 56, 36), WALNUT, .035)
     walker(at(-1.75, -7.75, .2)); walker(at(-2.5, -7.8, -.1)); col((-2.12, 7.8, .45), (1.4, .6, .9)); q = at(-1.2, -1.0, .6, .27, 0, pi / 2); walker(q)
@@ -386,9 +387,21 @@ def lobby():
     for x in (-4.6, 6.4): heater(x, -8.18, S, 1.8)
     # boards and small things on the walls
     g = G(8.865, 5.6, 1.6, Wt); pic(8.862, 1.62, -5.6, Wt, .6, .8, (48, 16, 48, 64)); thermostat(8.87, 1.45, -1.35, Wt); plateon(8.87, 1.15, -4.75, Wt); plateon(-6.87, 1.15, -1.35, E); thermostat(-6.87, 1.5, -4.65, E); framed(8.862, 1.95, 6.3, Wt, 1.0, .64, (164, 102, 56, 36), WALNUT); paint(.85, .1, .08); G(8.86, 4.7, 1.4, Wt).b((0, -.03, 0), (.12, .05, .14), 'metal', .008); paint()
-    pic(-6.862, 1.6, 5.4, E, .5, .61, (108, 138, 28, 34)); pic(-6.862, 1.62, 6.0, E, .46, .56, (192, 138, 28, 34), 0, 0, .05)
     q = at(-6.45, 7.75); paint(.45, .47, .5); q.lathe((0, 0, 0), [(.2, 0), (.27, .5), (.24, .5), (.23, .44)], 'terrazzo', 12); paint(.4, .32, .26); q.lathe((0, 0, .43), [(.23, 0), (.01, .02)], 'earth', 10, caps=False); twig(q, .43, 1.5); q.solid((0, 0, .3), (.55, .55, .6))
-    splat(1.65, -.15, .42, sx=.7); splat(3.0, -1.9, .3, sx=1.8, rz=.9); splat(2.2, -1.0, .2, sx=2.4, rz=1.0); splat(4.0, -2.75, .26, sx=1.6, rz=.7); splat(-5.6, 4.6, .3); flush()
+    flush(); lobby_traces(); vending.build()
+
+def lobby_traces():
+    """What happened here: somebody dragged toward the open shaft, hands that caught at its frame, a barricade by the street doors thrust aside from outside."""
+    zone('z0')
+    trail([(-.2, -6.3), (.5, -4.6), (1.2, -2.6), (1.7, -.9), (1.65, .7)], .36)
+    for x, y, a, q in ((.62, 1.22, -.35, .32), (.5, .92, .2, .0), (2.72, 1.05, .5, .42)): handprint(wallm(x, y, 1.045 if x < 1 else 1.04, pi, a), 1.1, q, left=x > 1)
+    handprint(wallm(-6.872, 1.35, -1.45, E, .2), 1.1, .5); handprint(wallm(-6.872, 1.18, -1.2, E, -.4), 1.05, .2, left=True)
+    gouges(wallm(-6.872, 1.75, -4.52, E, .1), .65)
+    # what was stacked against the street doors, thrown inward: a table top flat on its face, its legs torn off, split boards, the chair that was under the handle
+    t = at(2.35, -6.05, .5, .03, .03); paint(.8, .72, .6); t.b((0, 0, 0), (1.5, .7, .035), 'wood', .008); paint(.3, .3, .32); [t.tube([(k * .55, -.25, .03), (k * .5, -.1, .1), (k * .2, .24, .05)], .013, 'metal', 4) for k in (-1, 1)]
+    for x, z, a, L in ((-.3, -6.6, .3, 1.1), (.15, -6.15, 1.9, .8), (1.6, -6.85, -.4, 1.3), (-.9, -5.9, -1.2, .6), (3.4, -6.3, 1.3, .9)):
+        paint(.75, .62, .48); at(x, z, a, .022 + R.random() * .012).b((0, 0, 0), (L, .11, .022), 'wood', jag=.008)
+    q = at(3.05, -5.35, 1.9, .24, 0, -pi / 2); chair(q, (.3, .12, .14)); flush()
 
 # ---------- the community room ----------
 def piano(x, z, rz):
@@ -413,7 +426,7 @@ def kitchen():
     for i, z in enumerate((-5.1, -5.4, -5.75)): q = at(x + .08, z, 0, 1.065); paint(.86, .84, .78); [q.lathe((0, 0, k * .022), [(.045, 0), (.08, .05)], 'gloss', 8, caps=False) for k in range(4 + i)]
     paint(.4, .5, .46); at(x + .1, -6.4, .1, 1.075).b((0, 0, 0), (.36, .48, .02), 'gloss', .006); paint(.4, .5, .46); at(x + .1, -6.38, -.2, 1.097).b((0, 0, 0), (.36, .48, .02), 'gloss', .006)
     # range with its hood, a steel fridge, shelves
-    r = at(-21.35, -5.2, E); paint(.5, .5, .52); r.b((0, 0, .46), (1.2, .66, .92), 'metal', .012); paint(*BLACK); r.b((0, -.335, .4), (1., .01, .45), 'glassdark', skip='k'); [r.lathe((a * .3, b * .17, .92), [(.11, 0), (.11, .02)], 'metal', 8) for a in (-1, 1) for b in (-1, 1)]; [r.lathe((-.45 + i * .18, -.34, .8), [(.025, 0), (.02, .03)], 'metal', 6, rx=pi / 2) for i in range(6)]; paint(.75, .76, .78); r.b((0, .02, 2.05), (1.5, .72, .34), 'metal', .03); r.b((0, .15, 2.7), (.5, .4, 1.1), 'metal'); paint(.3, .3, .32); r.lathe((-.3, .17, .94), [(.15, 0), (.15, .24)], 'metal', 10); r.lathe((.3, -.17, .94), [(.14, 0), (.16, .07)], 'metal', 10); paint(*WARM); r.b((0, -.1, 1.875), (.5, .12, .02), 'glow'); light(tuple(r.at(0, -.35, 1.75)), WARM, 1.3, r=.2)
+    r = at(-21.35, -5.2, E); paint(.5, .5, .52); r.b((0, 0, .46), (1.2, .66, .92), 'metal', .012); paint(*BLACK); r.b((0, -.335, .4), (1., .01, .45), 'glassdark', skip='k'); [r.lathe((a * .3, b * .17, .92), [(.11, 0), (.11, .02)], 'metal', 8) for a in (-1, 1) for b in (-1, 1)]; [r.lathe((-.45 + i * .18, -.34, .8), [(.025, 0), (.02, .03)], 'metal', 6, rx=pi / 2) for i in range(6)]; paint(.75, .76, .78); r.b((0, .02, 2.05), (1.5, .72, .34), 'metal', .03); r.b((0, .15, 2.7), (.5, .4, 1.1), 'metal'); paint(.3, .3, .32); r.lathe((-.3, .17, .94), [(.15, 0), (.15, .24)], 'metal', 10); r.lathe((.3, -.17, .94), [(.14, 0), (.16, .07)], 'metal', 10); paint(*WARM); r.b((0, -.1, 1.875), (.5, .12, .02), 'glow'); light(tuple(r.at(0, -.35, 1.75)), WARM, .3, r=.2)
     f = at(-21.3, -7.3, E); paint(.78, .8, .82); f.b((0, 0, 1.0), (.95, .75, 2.0), 'metal', .02); paint(.3, .3, .3); f.b((0, -.378, 1.25), (.93, .004, .015), 'metal'); paint(*STEEL); f.b((-.38, -.41, 1.5), (.025, .04, .4), 'metal'); f.b((-.38, -.41, 1.0), (.025, .04, .35), 'metal'); s = at(-21.45, -3.6, E); paint(.6, .62, .64)
     for y in (.3, .8, 1.3, 1.8): s.b((0, 0, y), (1.2, .42, .025), 'metal'); [carton(-21.45, -3.6 + R.uniform(-.1, .1) + k * .32, 1.57, .24, .3, R.uniform(.16, .3), y + .015, c=R.choice(((1.2, 1., .7), (.8, .5, .4), (.7, .8, .75)))) for k in (-1, 0, 1) if R.random() < .7]; paint(.6, .62, .64)
     for a in (-1, 1): [s.b((a * .58, b * .19, 1.), (.03, .03, 2.), 'metal') for b in (-1, 1)]
@@ -450,8 +463,8 @@ def community():
     duct((-18.6, 3.7), (-7.3, 3.7), 3.47, .5); duct((-9.8, -8), (-9.8, 3.4), 3.47); paint(.7, .2, .15); O().tube([(-17.4, 8, 3.42), (-17.4, -8, 3.42)], .03, 'metal', 6)
     for x in (-17, -13, -9.4):
         for z in (-5.6, -.3, 5.2): sprinkler(x, z, lo)
-    for x, z, rz, o, p, h in ((-14.4, -6.3, 0, 1, 2.0, 0), (-9.0, -5.1, 0, 0, 0, 0), (-16.2, .9, 0, 0, 0, 0), (-12.0, .9, 0, 1, 1.9, 0), (-17.4, 4.5, 0, 0, 0, 0), (-12.6, 4.5, 0, 0, 0, .4), (-8.4, 5.1, 0, 0, 0, 0), (-20.4, -.6, 0, 1, 1.2, 0), (-18.0, -4.5, 0, 0, 0, 0)): troffer(x, z, lo, rz, WHITE, p, bool(o), h)
-    exit_(-7.2, 2.62, -3, Wt); exit_(-20.6, 2.62, .85, N); flood(-7.13, 2.75, .2, Wt, 1.0); flush()
+    for x, z, rz, o, p, h in ((-14.4, -6.3, 0, 1, .75, 0), (-9.0, -5.1, 0, 0, 0, 0), (-16.2, .9, 0, 0, 0, 0), (-12.0, .9, 0, 0, 0, .3), (-17.4, 4.5, 0, 0, 0, 0), (-12.6, 4.5, 0, 0, 0, .4), (-8.4, 5.1, 0, 0, 0, 0), (-20.4, -.6, 0, 0, 0, 0), (-18.0, -4.5, 0, 0, 0, 0)): troffer(x, z, lo, rz, WHITE, p, bool(o), h)
+    exit_(-7.2, 2.62, -3, Wt); exit_(-20.6, 2.62, .85, N); flood(-7.13, 2.75, .2, Wt, .12); flush()
     kitchen(); aid(); t = water(-8.15, -7.45, 0, 4)
     q = at(-8.3, -7.45, .2, t); paint(.5, .54, .58); q.b((0, 0, .05), (.4, .3, .1), 'cloth', .02); carton(-9.35, -7.8, .3, .5, .4, .4)
     # the long tables, set for supper, then for lists of names
@@ -469,9 +482,12 @@ def community():
         for i, x in enumerate((-18.78, -17.78, -16.78)): cot(at(x, z, e), blankets[k], 1, R.random() < .8, k in (1, 5)); k += 1
     col((-17.8, -5.9, .28), (2.95, 4.4, .56)); suitcase(-18.28, 5.9, 1.4, (.34, .28, .26), .5, .36, .18); suitcase(-17.25, 3.9, .1, (.3, .38, .44), .44, .34, .16); rag(at(-16.05, 3.25, .5, .01), GRAY, 1.1, .8, 6)
     for x in (-8.7, -7.65): cot(at(x, 2.1, pi), blankets[k], 1, True, k == 7); k += 1
-    col((-8.17, -2.1, .28), (1.85, 1.95, .56)); q = at(-13.4, 3.55, 1.1, .36, 0, pi / 2); cot(q, GRAY, 0, False); col((-13.4, -3.55, .3), (1.9, .9, .6), .45); lantern_(-18.28, 4.1, 0, 1.2); lantern_(-8.17, 1.25, 0, 1.0)
+    col((-8.17, -2.1, .28), (1.85, 1.95, .56)); q = at(-13.4, 3.55, 1.1, .36, 0, pi / 2); cot(q, GRAY, 0, False); col((-13.4, -3.55, .3), (1.9, .9, .6), .45); lantern_(-18.28, 4.1, 0, .35); lantern_(-8.17, 1.25, 0, .25); lantern_(-11.6, .95, .76, .4); lantern_(-16.0, .75, .76, .15)
+    for x in (-18, -11): lampat(x, 2.0, -7.9, (.3, .5, 1.), .85, (0, -.45, 1), .25, .1)      # the night outside the boards
+    for x in (-14, -10): lampat(x, 2.4, 7.9, (.3, .5, 1.), .7, (0, -.55, -1), .3, .1)
+    handprint(wallm(-19.262, 1.3, 1.25, E, .15), 1.1, .35); gouges(wallm(-7.135, 1.8, -1.35, Wt, -.15), .55)
     # the small stage, its curtain and the piano
-    paint(1.1, .95, .8); g = at(-8.66, 6.35); g.b((0, 0, .1), (3.08, 3.7, .2), 'wood', .012, skip='d'); paint(.62, .22, .2); flat(-10.12, 4.58, -7.14, 8.12, .204, 'carpet', 1.2); col((-8.66, -6.35, .1), (3.08, 3.7, .2), k='floor'); piano(-7.45, 6.3, Wt); 
+    paint(1.1, .95, .8); g = at(-8.66, 6.35); g.b((0, 0, .1), (3.08, 3.7, .2), 'wood', .012, skip='d'); paint(.62, .22, .2); flat(-10.12, 4.58, -7.14, 8.12, .212, 'carpet', 1.2); col((-8.66, -6.35, .1), (3.08, 3.7, .2), k='floor'); piano(-7.45, 6.3, Wt); 
     paint(.56, .16, .16)
     for a, b in ((4.6, 5.35), (7.25, 8.1)): z = (a + b) / 2; c = G(-7.2, -z, .22, Wt); c.sheet(lambda u, v, L=b - a: ((u - .5) * L, -.06 - .045 * math.sin(u * L * 26), v * 2.85), 14, 2, 'cloth', False)
     paint(.7, .66, .5); O().tube([(-7.26, -4.5, 3.1), (-7.26, -8.15, 3.1)], .02, 'steel', 6, caps=True); l = at(-9.6, 7.6, .5 + pi, .2); paint(.75, .56, .42); l.b((0, 0, .55), (.5, .36, 1.1), 'wood', .012); l.b((0, 0, 1.14), (.58, .46, .04), 'wood', .01, rx=.25); l.solid((0, 0, .55), (.55, .42, 1.15)); chair(at(-9.4, 5.1, 2.2, .2), SEATS[1])
@@ -511,8 +527,8 @@ def island():
         paint(.86, .8, .72); g.b((x, -.26, .78), (1.3, .36, .05), 'gloss', .012); paint(*HONEY); g.b((x, -.22, .64), (1.2, .28, .22), 'wood', skip='u'); paint(*STEEL); [g.b((x + s * .3, -.37, .64), (.14, .02, .02), 'steel') for s in (-1, 1)]
         paint(.8, .78, .74); g.b((x, -.105, 1.54), (1.12, .05, 1.02), 'gloss', .01); paint(1.5, 1.6, 1.7); g.b((x, -.134, 1.54), (.84, .01, .74), 'glassdark', skip='k')
         for a, b in [(sx * .49, -.38 + j * .19) for sx in (-1, 1) for j in range(5)] + [(-.25 + .25 * j, .44) for j in range(3)]:
-            dead = R.random() < (.25 if i != 2 else .85); paint(.5, .48, .45) if dead else paint(1., .82, .58); g.lathe((x + a, -.13, 1.54 + b), [(.018, 0), (.036, .03), (.03, .055), (.004, .07)], 'gloss' if dead else 'glow', 7, rx=pi / 2)
-        if i != 2: light(tuple(g.at(x, -.42, 1.62)), (1., .74, .5), 1.7, r=.4)
+            dead = R.random() < (.2 if i == 0 else .92); paint(.5, .48, .45) if dead else paint(1., .82, .58); g.lathe((x + a, -.13, 1.54 + b), [(.018, 0), (.036, .03), (.03, .055), (.004, .07)], 'gloss' if dead else 'glow', 7, rx=pi / 2)
+        if i == 0: light(tuple(g.at(x, -.42, 1.62)), (1., .72, .46), 2.4, tuple(g.at(x, -1.42, .85) - g.at(x, -.42, 1.62)), .35, .4)
         t = g.sub((x, -.26, .806)); [bottle(t, R.uniform(-.55, .55), R.uniform(-.02, .12), R.uniform(.12, .22), R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6), (.8, .8, .8)))) for _ in range(5)]; paint(.35, .5, .6); t.lathe((-.3, -.06, 0), [(.035, 0), (.035, .15)], 'gloss', 7); paint(*BLACK); [t.b((-.3 + .012 * k, -.06, .16), (.008, .02, .1), 'metal', ry=.15 * k) for k in (-1, 0, 1)]; t.b((.25, -.08, .02), (.2, .035, .03), 'metal', .01, rz=.5)
         styling(cx - x + (0, .12, -.1)[i], z - 1.18, (pi + pi, pi + .6, pi - .5)[i] + (0 if i else 0))
     col((cx, 1.55, 1.15), (w, .2, 2.3)); col((cx, 2.32, .5), (w - .5, 1.4, 1.0)); paint()
@@ -526,8 +542,8 @@ def salon():
     paint(.36, .38, .42); flat(9.12, .3, 19.28, 8.2, .008, 'carpet', cut=[(9.12, .3, 10.47, 2.15)]); flat(19.28, .3, 21.7, .9, .013, 'carpet'); paint(*STEEL); O().b((16.08, -.3, .015), (11.22, .05, .012), 'steel', skip='d'); O().b((10.47, -1.22, .015), (.05, 1.86, .012), 'steel', skip='d'); O().b((9.8, -2.15, .015), (1.36, .05, .012), 'steel', skip='d')
     lo = 3.28; gone = ((10.5, -5.0), (11.1, -5.0), (18.3, 2.7), (18.3, 3.3), (17.7, 3.3), (13.5, 5.8), (19.5, -3.1)); hung(9.12, -8.2, 21.7, .88, lo, [q for q in gone if q[1] < 0], (1, .95, .92)); hung(9.12, .88, 19.28, 8.2, lo, [q for q in gone if q[1] > 0], (.96, .97, .97))
     duct((10.8, -8), (10.8, 8), 3.47); duct((18.2, -8), (18.2, 8), 3.47); paint(.7, .2, .15); O().tube([(13.7, 8, 3.42), (13.7, -8, 3.42)], .03, 'metal', 6); [sprinkler(x, z, lo) for x in (12, 16.5, 20) for z in (-5.6, -.2)]; [sprinkler(x, 5.2, lo) for x in (12, 17)]
-    for x, z, rz, o, p, h in ((12.6, -5.7, 0, 0, 0, 0), (16.8, -5.7, 0, 1, 1.5, 0), (20.4, -3.3, pi / 2, 0, 0, .3), (11.4, 3.3, 0, 0, 0, 0), (15.0, 3.3, 0, 1, 1.9, .22), (20.4, -.3, 0, 1, .9, 0)): troffer(x, z, lo, rz, WHITE if z < 0 else COOL, p, bool(o), h)
-    exit_(9.2, 2.62, -3, E); exit_(20.6, 2.62, .85, N); flood(9.13, 2.75, 3.0, E, .8, True); flush()
+    for x, z, rz, o, p, h in ((12.6, -5.7, 0, 0, 0, 0), (16.8, -5.7, 0, 0, 0, 0), (20.4, -3.3, pi / 2, 0, 0, .3), (11.4, 3.3, 0, 0, 0, 0), (15.0, 3.3, 0, 0, 0, .22), (20.4, -.3, 0, 0, 0, 0)): troffer(x, z, lo, rz, WHITE if z < 0 else COOL, p, bool(o), h)
+    exit_(9.2, 2.62, -3, E); exit_(20.6, 2.62, .85, N); flood(9.13, 2.75, 3.0, E, .45, True); flush()
     island(); [dryer(9.62, z, E, t, d) for z, t, d in ((-.42, 0, .0), (.55, .5, .02), (1.52, 0, .12))]; col((9.58, -.55, .75), (.92, 2.95, 1.5)); paint()
     # washing place between the windows
     g = at(15.0, -7.86, S); paint(*HONEY); g.b((0, 0, .4), (2.2, .6, .78), 'wood', skip='du'); paint(.8, .74, .68); g.b((0, 0, .81), (2.26, .66, .05), 'gloss', .012)
@@ -535,7 +551,7 @@ def salon():
         x = s_ * .55; paint(.92, .88, .82); g.lathe((x, -.12, .8), [(.2, 0), (.27, .1), (.28, .14), (.25, .14), (.16, .05), (.02, .04)], 'gloss', 14); paint(*STEEL); g.tube([(x, .18, .83), (x, .18, 1.05), (x, .08, 1.12), (x, -.02, 1.06)], .014, 'steel', 6); g.tube([(x + .1, .16, .84), (x + .16, .05, .98), (x + .2, -.16, .97)], .01, 'steel', 4)
         q = at(15 + x, -7.05, S); paint(.62, .24, .26); q.b((0, -.05, .4), (.52, .55, .13), 'leather', .04); q.b((0, .22, .72), (.5, .1, .55), 'leather', .04, rx=-.35); paint(*STEEL); q.b((0, -.05, .17), (.4, .42, .34), 'steel')
     paint(.9, .84, .74); [bottle(g.sub((0, .2, .835)), -.14 + i * .09, 0, .2, R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6)))) for i in range(4)]; g.solid((0, -.35, .5), (2.3, 1.35, 1.)); paint(*HONEY); g.b((0, .2, 1.62), (2.1, .24, .04), 'wood'); [bottle(g.sub((0, .18, 1.64)), -.95 + i * .13, 0, R.uniform(.14, .24), R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6), (.3, .24, .3)))) for i in range(15) if R.random() < .8]
-    pic(15, 2.45, -8.183, S, 1.9, .58, (0, 80, 72, 22)); can(14.3, -7.55, lo, WARM, 1.1, (.15, -.8, -.45), cone=.6); can(15.7, -7.55, lo, WARM, 1.1, (-.15, -.8, -.45), cone=.6)
+    pic(15, 2.45, -8.183, S, 1.9, .58, (0, 80, 72, 22)); can(14.3, -7.55, lo, WARM, .25, (.15, -.8, -.45), cone=.6); can(15.7, -7.55, lo, WARM, .25, (-.15, -.8, -.45), cone=.6)
     # the corner by the door: where one waited and paid
     g = at(9.95, -7.7, S); paint(*HONEY); g.b((0, 0, .5), (1.4, .5, 1.), 'wood', skip='du'); paint(.86, .8, .72); g.b((0, 0, 1.02), (1.48, .6, .045), 'gloss', .012); t = g.sub((0, 0, 1.045)); paint(.5, .44, .38); t.b((-.35, .02, .09), (.36, .36, .18), 'metal', .02); t.b((-.35, .12, .24), (.34, .12, .16), 'metal', .02, rx=-.3); papers(t.sub((.3, -.05, 0)), .3, .15, 3); g.solid((0, 0, .53), (1.4, .56, 1.06)); chair(at(9.45, -5.4, E), (.62, .24, .26), 'leather'); chair(at(9.45, -6.0, E - .1), (.62, .24, .26), 'leather'); col((9.42, 5.7, .4), (.55, 1.15, .8)); pic(9.137, 1.95, -5.7, E, .55, .73, (36, 102, 36, 48)); pic(10.4, 2.05, -8.183, S, .55, .73, (0, 102, 36, 48))
     # colors and curlers, in the far corner; a trolley knocked over
@@ -565,7 +581,11 @@ def salon():
     paint(.36, .38, .42); [g.b((x, -.14, .4), (.03, .3, .8), 'metal') for x in (-.5, .24)]; g.solid((-.13, -.15, .4), (.8, .34, .8)); pic(19.268, 1.75, 4.6, Wt, .5, .4, (96, 16, 56, 40)); framed(19.268, 1.9, 6.4, Wt, 1.05, .67, (164, 102, 56, 36), HONEY)
     for x in (12, 16): heater(x, 8.18, N, 2.5); blinds(x, 8.17, N, 2.6, side=.5 if x < 13 else 0)
     for x in (12.4, 17.6): heater(x, -8.18, S, 1.8)
-    burrow(15, -6, 0); debris(10.8, -5.0, 5); debris(18.2, 3.1, 7, .7); debris(13.7, 5.6, 4); splat(17.6, -2.9, .3, sx=1.6, rz=2.2); splat(18.6, -1.6, .26, sx=2., rz=2.4); splat(19.9, -.2, .22, sx=2., rz=2.6); splat(14.2, 4.4, .3); flush()
+    burrow(15, -6, 0); debris(10.8, -5.0, 5); debris(18.2, 3.1, 7, .7); debris(13.7, 5.6, 4); splat(14.2, 4.4, .3); flush()
+    for x in (12.4, 17.6): lampat(x, 2.0, -7.9, (.3, .5, 1.), .85, (0, -.45, 1), .25, .1)
+    for x in (12, 16): lampat(x, 2.4, 7.9, (.3, .5, 1.), .7, (0, -.55, -1), .3, .1)
+    for dx, y, a, q in ((-.3, 1.5, .25, .3), (-.12, 1.66, -.2, .1)): handprint(wallm(14.7 + dx, y, -1.698, pi, a), 1.0, q)
+    handprint(wallm(9.135, 1.2, -1.55, E, -.3), 1.1, .45)
 wx_ = lambda z: 8.2 - z
 def weight(g, r): paint(.2, .2, .21); [g.lathe((s * .085 - .03, 0, 0), [(r, 0), (r, .06)], 'metal', 6, False, ry=pi / 2) for s in (-1, 1)]; paint(*STEEL); g.lathe((-.07, 0, 0), [(.014, 0), (.014, .14)], 'steel', 5, caps=False, ry=pi / 2); paint()
 def tread(x, z, a=0):

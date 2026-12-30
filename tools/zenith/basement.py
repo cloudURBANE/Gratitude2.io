@@ -1,6 +1,7 @@
 """Under the tower. The residents' garage (z3), the old steam plant the tower was built over (z4), and the steam tunnels below both (z5).
 That night the caretaker got one car half started and the shuttle half loaded. y is NORTH here, the game's z = -y. h is always the height over the floor of the room."""
 from kit import *
+from doors import handprint, trail, wallm, gouges
 LIT = ('z3', 'z4', 'z5'); V = Vector; T_ = Matrix.Translation; RX = lambda a: Matrix.Rotation(a, 4, 'X'); RY = lambda a: Matrix.Rotation(a, 4, 'Y'); RZ = lambda a: Matrix.Rotation(a, 4, 'Z')
 F = [LOW]                                                                        # the floor we build on
 STEEL, DARK, BRASS, CREAM, GREEN, YELLOW = (.75, .77, .8), (.42, .42, .43), (1.25, .92, .42), (1.12, 1.04, .86), (.46, .60, .52), (1.25, .92, .22)
@@ -56,7 +57,7 @@ def gauge(p, ang, r, px, t=BRASS):
 def blot(x, y, h, rx, ry, m='floor', t=(.6, .6, .6), n=26, rough=.35, rz=0):
     """Something spilt: a flat shape with an uneven edge."""
     sd = R.random() * 90; Vs = [(0, 0, 0)] + [(rx * math.cos(a) * q, ry * math.sin(a) * q, 0) for i in range(n) for a in (i * 2 * pi / n,) for q in (1 + rough * 1.6 * noise.noise((math.cos(a) * 1.3 + sd, math.sin(a) * 1.3, sd)),)]
-    return mesh(Vs, [(0, i + 1, (i + 1) % n + 1) for i in range(n)], m, t, T_((x, y, F[0] + h)) @ RZ(rz), False)
+    return mesh(Vs, [(0, i + 1, (i + 1) % n + 1) for i in range(n)], m, t, T_((x, y, F[0] + max(h, .012))) @ RZ(rz), False)
 def mound(x, y, rx, ry, h, t=(.66, .68, .72), n=18):
     """Slush pushed aside: a low heap with an uneven edge that melts into the floor."""
     sd = R.random() * 90; Vs = [(0, 0, h)]
@@ -195,7 +196,7 @@ def garage():
     # bays, painted long ago
     for x in (4.0, 6.7, 9.4, 12.1, 14.8, 17.9):
         y = 8.1
-        while y > 3.2: L = R.uniform(.5, 1.5); L = min(L, y - 3.1); b(x, y - L / 2, .003, .1, L, .006, 'metal', (1.05, .95, .55)); y -= L + R.choice((.02, .02, .10, .24))
+        while y > 3.2: L = R.uniform(.5, 1.5); L = min(L, y - 3.1); b(x, y - L / 2, .012, .1, L, .006, 'metal', (1.05, .95, .55)); y -= L + R.choice((.02, .02, .10, .24))
     for i, x in enumerate((5.35, 8.05, 10.75, 13.45, 19.5)): sign('basement', facing((x, 8.17, z + 1.7), 0), .34, .34, (i * 16, 74, 16, 16)); b(x, 7.75, .07, 1.7, .16, .12, 'concrete', (1.0, .98, .9), bev=.03)
     for i in range(9): b(10.6 + i * .38, -4.4, .003, .2, 1.7, .006, 'metal', (1.05, .95, .55), rz=.6)                 # keep clear, before the door
     # the cars
@@ -266,7 +267,12 @@ def garage():
     # fire point by the stairs and the dead telephone
     b(19.38, -3.0, 1.35, .12, .5, .7, 'metal', red, bev=.012); b(19.315, -3.0, 1.35, .01, .4, .58, 'glassdark', (1.2, 1.2, 1.2))
     # light: cool tubes over the lane, one hangs by a chain, one is dead; exit signs; red over the boiler door
-    tube((12.1, 0, z + 3.33), 1.25, 0, COOL, 2.3); tube((6.7, .0, z + 3.33), 1.25, 0, COOL, 0, False); tube((17.4, 1.2, z + 3.33), 1.25, 0, COOL, 1.9); tube((8.0, 5.4, z + 3.33), 1.25, pi / 2, COOL, 0, False); tube((13.45, 5.4, z + 3.33), 1.25, pi / 2, COOL, 1.7); tube((12.0, -5.7, z + 3.3), 1.25, 0, COOL, 0, False); tube((19.8, 4.4, z + 3.33), 1.25, pi / 2, COOL, 1.3); tube((6.7, -5.6, z + 3.33), 1.25, 0, COOL, 1.5)
+    for p, rz, w in (((12.1, 0), 0, 2.4), ((6.7, -5.6), 0, 0), ((19.8, 4.4), pi / 2, 1.5), ((6.7, .0), 0, .8), ((17.4, 1.2), 0, 0), ((8.0, 5.4), pi / 2, 0), ((13.45, 5.4), pi / 2, 0), ((12.0, -5.7), 0, 0)):
+        tube((*p, z + 3.33), 1.25, rz, SODIUM, w, bool(w))                                                   # two sodium-tinted tubes are all that is left
+    # a work lamp put down on the floor beside the open hood, still burning: low, so everything throws a long shadow down the lane
+    b(11.75, 2.55, .09, .26, .12, .18, 'metal', (.75, .58, .1), bev=.02); b(11.615, 2.55, .11, .012, .1, .13, 'glow', (1.0, .86, .6)); light((11.45, 2.55, z + .2), (1., .8, .52), 2.6, (-1, -.28, .04), .4, .08); halo((11.55, 2.55, z + .13), (1., .8, .52), .5)
+    bulkhead((11.2, -8.17, z + 2.3), pi, True, (1., .14, .06), 1.2, .55)
+    handprint(wallm(2.135, LOW + 1.3, -2.6, pi / 2, .3), 1.1, .5); trail([(9.0, -3.0), (6.0, -3.2), (3.6, -3.0), (2.4, -3.0)], .32, y=LOW + .014)
     M = facing((15.0, -7.98, z + 2.55), pi); b(15.0, -8.1, 2.55, .56, .14, .26, 'metal', (.5, .5, .5)); sign('basement', T_((15.0, -8.025, z + 2.55)) @ RZ(pi) @ RX(pi / 2), .52, .22, (104, 76, 32, 14), 1.5); light((15.0, -7.7, z + 2.5), (.3, 1., .45), .5)
     bulkhead((2.15, -3.0, z + 2.85), pi / 2, True, (1., .16, .08), 1.1, .5); bulkhead((21.68, -7.6, z + 2.4), -pi / 2, True, (1., .72, .42), 1.0, 0)
     sign('basement', facing((2.135, -4.75, z + 1.75), pi / 2), .62, .37, (60, 0, 44, 26)); light((12, -7.4, z + 1.2), (.35, .5, .8), .6)
@@ -392,8 +398,8 @@ def plant():
     def pendant(x, y, h, on=True, w=1.7, c=AMB):
         paint(.2, .2, .2); run([(x, y, z + 3.6), (x, y, z + h + .22)], .012, 'metal', 5); paint(); lathe(T_((x, y, z + h)), [(.24, 0), (.21, .07), (.07, .16), (.05, .24)], 'metal', (.22, .32, .28), 14); lathe(T_((x, y, z + h)), [(.045, .06), (.06, -.0), (.035, -.06), (0, -.07)][::-1], 'glow' if on else 'glassdark', c if on else (.4, .4, .4), 8)
         if on: light((x, y, z + h - .14), c, w, r=.1); halo((x, y, z + h - .02), c, .8)
-    pendant(-16.6, .0, 2.65, True, 2.1); pendant(-11.2, -.2, 2.75, True, 1.3); pendant(-5.9, -3.9, 2.6, True, 1.9); pendant(-12.6, -5.4, 2.7, False); pendant(-.6, -5.6, 2.6, True, 1.2); pendant(-18.4, 3.4, 2.5, False)
-    tube((-13, 6.6, z + 3.45), 1.25, 0, COOL, 1.7); tube((-7.5, 6.6, z + 3.45), 1.25, 0, COOL, 0, False); bulkhead((-3.14, 6.35, z + 2.7), -pi / 2, True, (1., .15, .07), 1.0, .5) ; bulkhead((-21.68, 4.4, z + 2.4), pi / 2, True, AMB, 1.0, .4); bulkhead((-19.3, -8.18, z + 2.3), pi, True, AMB, 1.0, .4); bulkhead((1.86, -1.2, z + 2.6), -pi / 2, True, AMB, .9, .4)
+    pendant(-16.6, .0, 2.65, True, 1.7); pendant(-11.2, -.2, 2.75, False); pendant(-5.9, -3.9, 2.6, True, 1.2); pendant(-12.6, -5.4, 2.7, False); pendant(-.6, -5.6, 2.6, True, .8); pendant(-18.4, 3.4, 2.5, False)
+    tube((-13, 6.6, z + 3.45), 1.25, 0, COOL, 0, False); tube((-7.5, 6.6, z + 3.45), 1.25, 0, COOL, 0, False); bulkhead((-3.14, 6.35, z + 2.7), -pi / 2, True, (1., .15, .07), 1.0, .5) ; bulkhead((-21.68, 4.4, z + 2.4), pi / 2, True, (1., .15, .07), 1.3, .5); bulkhead((-19.3, -8.18, z + 2.3), pi, True, AMB, 1.0, .4); bulkhead((1.86, -1.2, z + 2.6), -pi / 2, True, AMB, .9, .4)
 
 # ---------- the steam tunnels ----------
 SP, CR = 2.38, 3.14                                                                 # where the vault springs from the wall, and its crown
@@ -443,6 +449,10 @@ def tunnels():
     for w, s, k in (('S', -6.3, 0), ('N', 10.0, 0), ('E', 2.0, 0)): p = at(w, s, k, False); valve(p, (1, 0, 0) if w in 'NS' else (0, 1, 0), dict(N=(0, -.55, 1), S=(0, .55, 1), E=(-.55, 0, 1))[w], .2, .22)
     for w, s in (('N', -11.4), ('S', -9.0), ('W', 1.1), ('E', -3.6), ('N', 7.9)): p = at(w, s, 0, False); a = dict(N=0, S=pi, W=pi / 2, E=-pi / 2)[w]; o = V((0, -.262, 0)); o.rotate(Matrix.Rotation(a, 3, 'Z')); sign('basement', facing(V(p) + o, a), 1.0, .18, (104, 42, 56, 10)); p = at(w, s + .5, 1, False); o = V((0, -.18, 0)); o.rotate(Matrix.Rotation(a, 3, 'Z')); sign('basement', facing(V(p) + o, a), .8, .15, (80, 142, 56, 12))
     station(z)
+    M = T_((-12.3, -5.15, z + .035)) @ RZ(2.9); mb(M, (0, 0, 0), (.22, .065, .065), 'metal', (.16, .16, .17), .012); mb(M, (.135, 0, 0), (.06, .095, .095), 'metal', (.2, .2, .21), .012); mb(M, (.168, 0, 0), (.006, .075, .075), 'glow', (1.3, 1.25, 1.1))
+    light(M @ V((.25, 0, .08)), (1., .93, .8), 1.7, M.to_3x3() @ V((1, 0, .12)), .72, .05); halo(M @ V((.2, 0, .02)), (1., .93, .8), .35)
+    trail([(-10.8, 4.9), (-12.6, 5.6), (-14.0, 6.6), (-14.0, 8.6)], .3, y=DEEP + .014)
+    handprint(wallm(-12.55, DEEP + 1.25, 6.97, 0, -.4), 1.1, .4); handprint(wallm(-7.02, DEEP + 1.2, 1.9, -pi / 2, .2), 1.05, .15, left=True)
     # cables on the inner walls
     for a, c in (((-16.9, 3.84), (-7.1, 3.84)), ((6.1, 3.84), (15.9, 3.84)), ((-7.16, -3.9), (-7.16, 3.9)), ((3.26, -3.9), (3.26, 3.9)), ((-3.9, -4.16), (3.0, -4.16)), ((6.1, -4.16), (15.9, -4.16)), ((15.84 + .32, -3.9), (16.16, 3.9))):
         a, c = (((a[0], a[1] + .32), (c[0], c[1] + .32)) if a[1] == 3.84 else (a, c)); a, c = (((a[0] + .32, a[1]), (c[0] + .32, c[1])) if a[0] == -7.16 else (a, c)); tray(a, c, 2.08); d = V(c) - V(a); n = int(d.length / 2.4)
@@ -462,7 +472,7 @@ def tunnels():
     for i in range(20): c = R.choice(((-16.3, -6.0), (-6.4, 3.0), (5.2, 2.6), (10.5, -4.4), (12.2, 4.5), (-13.0, 4.4), (17.6, -2.8), (-17.4, -2.0))); s = R.uniform(.03, .1); b(c[0] + R.uniform(-.5, .5), c[1] + R.uniform(-.3, .3), s * .3, s, s * 1.2, s * .7, 'brick' if c[0] < -12 and c[1] < 0 else 'concrete', (.8, .78, .75), rz=R.random() * 3)
     # lamps on the inner walls. Some are dead, two are the red of the emergency circuit
     A = (1., .68, .36)
-    for x, y, ang, on, c, w in ((-14.0, 4.0, pi, 1, A, 1.5), (-8.0, 4.0, pi, 0, A, 0), (-17.0, .6, -pi / 2, 1, A, 1.6), (-12.2, -4.03, 0, 1, A, 1.7), (-7.8, -4.03, 0, 0, A, 0), (-7.0, .0, pi / 2, 1, A, 1.4), (-4.0, -2.6, -pi / 2, 0, A, 0), (-2.0, -4.0, 0, 1, A, 1.4), (3.1, .6, pi / 2, 1, A, 1.4), (6.0, 3.0, -pi / 2, 0, A, 0), (9.0, -4.0, 0, 1, A, 1.5), (15.0, -4.0, 0, 0, A, 0), (16.0, 1.0, pi / 2, 1, A, 1.5), (13.0, 4.0, pi, 0, A, 0), (9.0, 4.0, pi, 1, A, 1.5), (-15.27, -8.4, pi / 2, 1, (1., .15, .07), 1.1), (16.0, -3.5, pi / 2, 1, (1., .15, .07), .8), (-17.0, -3.6, -pi / 2, 0, A, 0)): bulkhead((x, y, z + 1.98 if abs(x) != 15.27 else z + 1.9), ang, bool(on), c, w, .5)
+    for x, y, ang, on, c, w in ((-14.0, 4.0, pi, 1, A, 1.5), (-8.0, 4.0, pi, 0, A, 0), (-17.0, .6, -pi / 2, 0, A, 0), (-12.2, -4.03, 0, 1, A, 1.7), (-7.8, -4.03, 0, 0, A, 0), (-7.0, .0, pi / 2, 0, A, 0), (-4.0, -2.6, -pi / 2, 0, A, 0), (-2.0, -4.0, 0, 1, A, 1.4), (3.1, .6, pi / 2, 1, A, 1.4), (6.0, 3.0, -pi / 2, 0, A, 0), (9.0, -4.0, 0, 1, A, 1.5), (15.0, -4.0, 0, 0, A, 0), (16.0, 1.0, pi / 2, 1, A, 1.5), (13.0, 4.0, pi, 0, A, 0), (9.0, 4.0, pi, 1, A, 1.5), (-15.27, -8.4, pi / 2, 1, (1., .15, .07), 1.1), (16.0, -3.5, pi / 2, 1, (1., .15, .07), .8), (-17.0, -3.6, -pi / 2, 1, (1., .15, .07), .9)): bulkhead((x, y, z + 1.98 if abs(x) != 15.27 else z + 1.9), ang, bool(on), c, w * (.75 if c is A else 1), .5)
     b(4.55, 5.0, 3.12, 1.25, .16, .08, 'metal'); tube((4.4, 5.9, z + 3.2), 1.2, 0, COOL, 1.5)
 def station(z):
     """The valve station in its alcove, south of the second crossing: where the mains are joined, dropped and measured. x 2 to 7.1, y -8.7 to -7."""
