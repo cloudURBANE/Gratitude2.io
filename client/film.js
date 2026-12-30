@@ -2,7 +2,7 @@
 // While it runs <body> has the class "film": the 3D scene must not be drawn then, old phones cannot decode and render at once.
 import { opt } from './state.js';
 import { offline } from './offline.js';
-const URL_ = 'film/intro.mp4?v=1', POSTER = 'film/poster.jpg?v=1', STALL = 3000, RATIO = 16 / 9, KEEP = 0.74;      // KEEP: how much of the width a tall screen must still show
+const URL_ = '/film/intro.mp4?v=' + __FILM__.film, POSTER = '/film/poster.jpg?v=' + __FILM__.poster, STALL = 3000, RATIO = 16 / 9, KEEP = 0.74;      // KEEP: how much of the width a tall screen must still show
 let got = null;                                                // the download under way: { blob, part, stop, done }
 const thrifty = () => { const c = navigator.connection; return !!(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) || matchMedia('(prefers-reduced-motion: reduce)').matches; };
 
@@ -18,7 +18,6 @@ export function preloadFilm() {
     g.part = 1; return g.blob = new Blob(bits, { type: 'video/mp4' });
   })().catch(() => { g.dead = true; if (got === g) got = null; return null; }); return g;
 }
-export const HAS = true;
 export function dropFilm() { if (got) got.stop(); got = null; }
 
 // Call it inside a tap: that tap is what lets the phone play sound.

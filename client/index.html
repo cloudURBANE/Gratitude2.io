@@ -60,18 +60,23 @@
 <main id="menu">
   <p id="who" role="status"></p>
   <form id="form">
-    <div id="flag"><label for="name" class="sr">Your ninja name</label><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Write your name"></div>
+    <div id="flag"><b id="myName"></b><button id="notMe" type="button">Not you?</button></div>
     <div id="colors" role="group" aria-label="Scarf color"></div>
     <p id="msg" role="status"></p>
     <button id="go" aria-label="Play">{{PLAY}}<small id="goNote"></small></button>
     <div class="pair"><button id="cont" type="button" class="plank" hidden></button><button id="solo" type="button" class="plank"></button></div>
   </form>
+  <section id="hello" aria-label="Sign in">
+    <form id="hiName"><b>Who is playing?</b><p>Type your name once. The game remembers you from then on.</p><label for="name" class="sr">Your name</label><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Your name"><button id="hiGo" class="plank hot">That's me</button></form>
+    <div id="hiSame"><b id="sameName"></b><p>This name already plays on another phone. Is that you?</p><button id="sameYes" type="button" class="plank hot">Yes, that's me</button><button id="sameNo" type="button" class="plank">No, use another name</button></div>
+    <div id="hiRing"><b>Know when they play</b><p id="ringText" role="status"></p><button id="ringYes" type="button" class="plank hot">Turn on notifications</button><button id="ringNo" type="button" class="plank">Not now</button></div>
+  </section>
   <div id="side">
     <label class="chalky" for="easy"><input id="easy" type="checkbox"><span>Easy mode</span></label>
     <details id="roomRow"><summary class="chalky"><span id="roomText">Room code</span></summary><div class="slate"><label for="room">Everyone who types the same code plays together. Leave it empty for the main room.</label><input id="room" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="Room code"></div></details>
     <a id="map0" class="chalky maplink" href="frostbell/"><span>Map: Frostbell</span></a><!--/MAPS-->
+    <label id="bellRow" class="chalky" for="bell" hidden><input id="bell" type="checkbox"><span>Notifications</span></label>
     <button id="invite0" type="button" class="chalky"><span>Invite</span></button>
-    <button id="replay" type="button" class="chalky" hidden><span>Watch intro</span></button>
   </div>
 </main>
 <h1 id="title" aria-label="Ninjas vs Mega Dragons"><!--TITLE--></h1>

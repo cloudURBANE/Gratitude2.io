@@ -34,3 +34,13 @@ async function page(e, r, q) {
   };
   return Promise.race([fresh().catch(() => saved), new Promise(ok => setTimeout(ok, q.has('new') ? 9000 : 3000, saved))]);
 }
+
+// A friend or somebody from the family is playing. The words come from our own server (worker/friends.js)
+self.addEventListener('push', e => {
+  let m = {}; try { m = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(m.title || 'Ninjas vs Mega Dragons', { body: m.body || 'Somebody is playing. Tap to join.', tag: m.tag || 'play', renotify: true, icon: '/icon-180.png', badge: '/icon-180.png', data: m.url || '/' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const u = new URL(e.notification.data || '/', location.origin), to = u.origin === location.origin ? u.href : location.origin + '/';
+  e.waitUntil((async () => { const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0]; if (!c) return self.clients.openWindow(to); c.postMessage({ go: to }); return c.focus(); })());
+});

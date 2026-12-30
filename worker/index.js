@@ -3,8 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { brotliDecompressSync } from 'node:zlib';
 import site, { BUILD, MEDIA } from '../dist/site.js';
-import { Game, TICK, MAX_PLAYERS, kit } from '../shared/sim.js';
-import { iceRoom } from '../shared/frost.js';
+import { Friends } from './friends.js';
 
 const ROOM = /^[A-Z0-9]{1,12}$/;
 
@@ -53,9 +52,19 @@ async function who(url, env, rooms, at) {
   try { const body = { ...await rooms.get(rooms.idFromName(room)).peek() }; if (seen.size > 200) seen.clear(); seen.set(id, { at: now, body }); return Response.json(body, { headers }); } catch { return new Response('Later', { status: 503, headers }); }
 }
 
+// Signing in and notifications: who plays on this phone. Only our own pages may ask, and the answer comes from the one list all rooms share.
+const list = env => env.FRIENDS.get(env.FRIENDS.idFromName('all'));
+async function friends(req, url, env) {
+  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  if (URL.parse(req.headers.get('Origin') || '')?.host !== url.host) return new Response('Wrong origin', { status: 403 });
+  if (!(+req.headers.get('Content-Length') <= 2000)) return new Response('Too long', { status: 413 });
+  let m; try { m = await req.json(); } catch {} if (!m || typeof m !== 'object') return new Response('Bad request', { status: 400 });
+  try { const a = { ...await list(env).ask(m, url.origin) }; return Response.json(a, { status: a.status || 200, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }); } catch (e) { console.error('friends', e); return new Response('Later', { status: 503 }); }
+}
+
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url);
+    const url = new URL(req.url); if (url.pathname === '/friends') return friends(req, url, env);
     const at = /^\/(frost|zen)(?=\/)/.exec(url.pathname), rooms = !at ? env.ROOM : at[1] === 'zen' ? env.ZENITH : env.FROST, path = at ? url.pathname.slice(at[0].length) : url.pathname;
     if (path === '/who') return req.method === 'GET' ? who(url, env, rooms, url.pathname) : new Response('Method not allowed', { status: 405 });
     if (path !== '/ws') return page(req, url, env);
@@ -68,9 +77,19 @@ export default {
   },
 };
 
-// sim: the rules this room plays by, which know the map
+// The list of everyone who plays, and the notifications to their phones. One for the whole game.
+export class FriendList extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); ctx.blockConcurrencyWhile(async () => { this.list = await new Friends(ctx.storage).load(); }); }
+  ask(m, site) { return this.list.ask(m, site); }
+  playing(m) { return this.list.playing(m); }
+  left(key) { return this.list.left(key); }
+}
+
+// sim: the rules this room plays by, which know the map. They load when a room on that map opens, or the Worker takes longer to start than Cloudflare allows
 export class GameRoom extends DurableObject {
-  async rules() { return { Game }; }
+  async rules() { return { ...await import('../shared/sim.js'), ...await import('../shared/frost.js') }; }
+  map = '';
+  tell(f) { this.ctx.waitUntil((async () => f(list(this.env)))().catch(e => console.error('friends', e))); }      // a match never waits for the list, and never stops because of it
   constructor(ctx, env) {
     super(ctx, env);
     this.socks = new Map();     // player id -> { ws, key, n }
@@ -84,7 +103,7 @@ export class GameRoom extends DurableObject {
   fresh() { this.game = new this.sim.Game(); this.kits = new Map(); this.match = Date.now(); this.emptyAt = 0; this.saved = 0; this.fails = 0; this.left = false; }      // kits: reconnect key -> what they had
   persist() {
     const game = this.game.save(); if (!(game.wave > 0) || this.game.phase === 'over') return;
-    const kits = new Map(this.kits); for (const [id, s] of this.socks) { const p = this.game.players.get(id); if (s.key && p) kits.set(s.key, kit(p)); }
+    const kits = new Map(this.kits); for (const [id, s] of this.socks) { const p = this.game.players.get(id); if (s.key && p) kits.set(s.key, this.sim.kit(p)); }
     this.ctx.storage.put('match', { at: Date.now(), match: this.match, game, kits: [...kits] }).catch(e => console.error('save', e));
   }
   forget() { this.saved = 0; this.ctx.storage.delete('match').catch(() => {}); }
@@ -92,13 +111,13 @@ export class GameRoom extends DurableObject {
   async fetch(req) {
     const q = new URL(req.url).searchParams, key = (q.get('key') || '').slice(0, 40);
     if (!this.loop && this.emptyAt && Date.now() - this.emptyAt > HOLD) { this.fresh(); this.forget(); }
-    this.game.ice = !(this instanceof FrostRoom || this instanceof ZenithRoom) && iceRoom(q.get('room') || '');
+    this.game.ice = !(this instanceof FrostRoom || this instanceof ZenithRoom) && this.sim.iceRoom(q.get('room') || '');
     // A phone coming back from the lock screen replaces its own old connection.
     if (key) for (const [id, s] of this.socks) if (s.key === key) this.drop(id, 'Reconnected elsewhere');
     const [client, ws] = Object.values(new WebSocketPair());
     ws.accept();
-    if (this.socks.size >= MAX_PLAYERS) {
-      ws.send(JSON.stringify({ t: 'full', max: MAX_PLAYERS }));
+    if (this.socks.size >= this.sim.MAX_PLAYERS) {
+      ws.send(JSON.stringify({ t: 'full', max: this.sim.MAX_PLAYERS }));
       ws.close(4001, 'Room full');
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -111,12 +130,13 @@ export class GameRoom extends DurableObject {
     ws.addEventListener('message', ev => this.onMessage(id, ev.data));
     ws.addEventListener('close', ev => this.drop(id, '', ev.code === 1000));
     ws.addEventListener('error', () => this.drop(id));
-    if (!this.loop) { this.last = Date.now(); this.loop = setInterval(() => this.tick(), TICK * 1000); }
+    if (key) { const m = { key, name: q.get('name'), color: Number(q.get('color')), map: this.map, room: (q.get('room') || '').toUpperCase(), here: [...this.socks.values()].map(s => s.key).filter(Boolean), site: new URL(req.url).origin }; this.tell(l => l.playing(m)); }
+    if (!this.loop) { this.last = Date.now(); this.loop = setInterval(() => this.tick(), this.sim.TICK * 1000); }
     return new Response(null, { status: 101, webSocket: client });
   }
 
   // Names and round only. Changes nothing, so a look from the menu neither starts a match nor keeps one alive.
-  peek() { return { p: [...this.socks.keys()].map(id => this.game.players.get(id)?.name).filter(Boolean), w: this.socks.size ? this.game.wave : 0, max: MAX_PLAYERS }; }
+  peek() { return { p: [...this.socks.keys()].map(id => this.game.players.get(id)?.name).filter(Boolean), w: this.socks.size ? this.game.wave : 0, max: this.sim.MAX_PLAYERS }; }
 
   onMessage(id, data) {
     const s = this.socks.get(id);
@@ -132,14 +152,15 @@ export class GameRoom extends DurableObject {
     if (!s) return;
     this.socks.delete(id);
     const p = this.game.removePlayer(id);
-    if (s.key && p) { if (this.kits.size >= 64) this.kits.delete(this.kits.keys().next().value); this.kits.set(s.key, { ...kit(p), at: Date.now() }); }
+    if (s.key && p) { if (this.kits.size >= 64) this.kits.delete(this.kits.keys().next().value); this.kits.set(s.key, { ...this.sim.kit(p), at: Date.now() }); }
     try { s.ws.close(why ? 4000 : 1000, why); } catch {}
+    if (s.key) this.tell(l => l.left(s.key));
     this.emptyAt = Date.now(); this.left = !!left;
     this.say(this.game.roster());
   }
 
   tick() {
-    const now = Date.now(), dt = Math.min(0.15, (now - this.last) / 1000);
+    const { TICK } = this.sim, now = Date.now(), dt = Math.min(0.15, (now - this.last) / 1000);
     this.last = now;
     if (!this.socks.size) {      // hold the match briefly for a dropped signal, then sleep so an empty room costs nothing
       if (now - this.emptyAt > 25000) {
@@ -157,12 +178,11 @@ export class GameRoom extends DurableObject {
       if (this.game.time - (this.game.players.get(id)?.seen ?? 0) > 90) this.drop(id, 'Away too long');
     }
   }
-  rebuild() { const old = this.game; this.game = new this.sim.Game(undefined, old.ice); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, kit(p), p.easy); }
+  rebuild() { const old = this.game; this.game = new this.sim.Game(undefined, old.ice); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, this.sim.kit(p), p.easy); }
   say(msg) {
     const text = JSON.stringify(msg);
     for (const [id, s] of [...this.socks]) try { s.ws.send(text); } catch { this.drop(id); }
   }
 }
-// A map's rules measure its floors as they load. Loaded only by a room that needs them, or the Worker takes longer to start than Cloudflare allows.
-export class FrostRoom extends GameRoom { rules() { return import('../dist/frostbell-sim.js'); } }
-export class ZenithRoom extends GameRoom { rules() { return import('../dist/zenith-sim.js'); } }
+export class FrostRoom extends GameRoom { map = 'frostbell'; rules() { return import('../dist/frostbell-sim.js'); } }
+export class ZenithRoom extends GameRoom { map = 'zenith'; rules() { return import('../dist/zenith-sim.js'); } }
