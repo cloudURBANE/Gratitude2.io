@@ -327,6 +327,7 @@ void main(){
 #else
     amb=lm*clamp(max(.25,1.+1.6*dot(D,nw))/max(.25,1.+1.6*dot(D,Nw)),.45,1.9)*mix(1.,ao,.3); L0=mix(L0,lm,.35);
 #endif
+    amb+=vec3(.036,.046,.058)*(.8+.2*nw.y)*mix(.6,1.,ao)*(1.-smoothstep(.0,.11,dot(amb,vec3(.34))));      // eyes used to the dark: no corner sinks to black
   }
 #endif
 #if defined(GUN)&&!defined(LOW)
