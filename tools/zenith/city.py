@@ -33,11 +33,12 @@ def near():
     M = rise_(30, 122, 26.8, 42.5, 'asphalt', 0); rise_(30, 122, 24.2, 26.8, 'sidewalk', .03); rise_(30, 122, 42.5, 45.2, 'sidewalk', .03)
     for y in (42, 62, 84): z = up(y); pole_(28.3, y, z); light((28.3, y, z + 7.4), STREETLED, 11); halo((28.3, y, z + 7.5), STREETLED, 1.7); pole_(43.6, y + 9, z + 1); light((43.6, y + 9, z + 8.4), STREETLED, 10); halo((43.6, y + 9, z + 8.5), STREETLED, 1.7)
     car('sedan', 30.6, 38, up(38), pi / 2, (.50, .13, .12), rx=-.10, coll=False); car('sedan', 40.4, 52, up(52), -pi / 2, (.34, .38, .42), rx=.10, coll=False)
+    for y in range(45, 118, 5): [line(x, y, up(y) + .014, .11, 4.5, YELLOW, math.atan(.1)) for x in (34.5, 34.78)]
     pave(-70, 29.5, 23.6, 30.45, .02, 'sidewalk')      # the walk reaches the walls
     mural(); brown(); library(); corner()
 def up(y): return 0 if y < 31 else (y - 31) * .1      # how the avenue climbs beyond Superior Street
 def rise_(y0, y1, x0, x1, m, dz):
-    n = 12; V = [(x, y0 + (y1 - y0) * i / n, up(y0 + (y1 - y0) * i / n) + dz) for i in range(n + 1) for x in (x0, x1)]; me = bpy.data.meshes.new('r'); me.from_pydata(V, [], [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(n)]); me.update(); return add(me, m)
+    n = 12; V = [(x, y0 + (y1 - y0) * i / n, up(y0 + (y1 - y0) * i / n) + dz) for i in range(n + 1) for x in (x0, x1)]; me = bpy.data.meshes.new('r'); me.from_pydata(V, [], [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(n)]); me.update(); return add(me, m, Matrix(), .5 if m == 'asphalt' else .8)
 def pole_(x, y, z=0, h=7.6):
     paint(.20, .205, .215); cyl((x - 1.55, y, z), .105, .065, h + .1, 'metal', 8, snow=0); box((x - .98, y, z + h + .13), (1.2, .075, .07), 'metal', bev=0); box((x - .02, y, z + h + .12), (.78, .27, .075), 'metal', bev=0); paint(1.05, 1., .92); box((x + .03, y, z + h + .076), (.52, .17, .016), 'lamp', bev=0); paint()
 def ringed(cx, cz, r0, r1, n=40, a0=0, a1=2 * pi):

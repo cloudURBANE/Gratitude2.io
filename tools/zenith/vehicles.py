@@ -85,7 +85,7 @@ class Geo:
         """A block, its upper face drawn in by taper."""
         c, d = A(*c), A(*d) / 2; M = np.array(M.to_3x3()) if M else np.eye(3); q = [A(x * d[0] * (taper[0] if z > 0 else 1), y * d[1] * (taper[1] if z > 0 else 1), z * d[2]) for z in (-1, 1) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; q = [c + M @ p for p in q]; m = sum(q) / 8
         for f in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), *(((0, 1, 2, 3),) if bot else ())): V = [q[i] for i in f]; n = unit(np.cross(V[1] - V[0], V[2] - V[0])); n = n if n @ (sum(V) / 4 - m) > 0 else -n; s.add(key, V, [n] * 4, [(0, 1, 2, 3)], both)
-    def ribbon(s, key, P, N, w, lift=.0025, both=True):
+    def ribbon(s, key, P, N, w, lift=.0045, both=True):
         """A narrow band along a line on a sheet."""
         V, W = [], []
         for i, (p, n) in enumerate(zip(P, N)): t = unit(P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]); b = unit(np.cross(n, t)); V += [p + n * lift - b * w / 2, p + n * lift + b * w / 2]; W += [n, n]
@@ -104,8 +104,8 @@ class Body:
         t = np.gradient(s.C, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; s.Nm = np.stack([-t[:, 1] * -1, t[:, 0] * -1], 1); s.Nm *= np.sign((s.Nm * (s.C - A(0, 0) + 1e-6)).sum(1))[:, None]
     def ax(s, x): return float(np.interp(-x, -s.C[:, 0], s.len))      # the way along the outline to x
     def xy(s, a): return A(np.interp(a, s.len, s.C[:, 0]), np.interp(a, s.len, s.C[:, 1])), unit(A(np.interp(a, s.len, s.Nm[:, 0]), np.interp(a, s.len, s.Nm[:, 1])))
-    # Metal is never truly flat: a swell of three millimetres that the normals leave out. (The bake lights flat plates by a sheet of their own; a panel half on it would show as a patch.)
-    swell = staticmethod(lambda u, v: .0032 * math.sin(u * 23.7 + 1.) * math.sin(v * 29. + .5))
+    # Metal is never truly flat: a swell of a few millimetres that the normals leave out. (The bake lights flat plates by a sheet of their own; a panel half on it would show as a patch.)
+    swell = staticmethod(lambda u, v: .0048 * math.sin(u * 17. + 1.) * math.sin(v * 23. + .5))
     def P(s, a, z): n = s.xy(a)[1]; q = s.P0(a, z); d = s.swell(a, z); return A(q[0] - n[0] * d, max(q[1] - n[1] * d, 0), z)
     def P0(s, a, z):
         p, n = s.xy(a); lo, hi = s.D['sill'], s.T(p[0]); t = (z - lo) / (hi - lo); w = abs(n[0]) ** 1.6; o = s.side(min(max(t, 0), 1)) * (1 - w) + (s.nose if n[0] > 0 else s.tail)(min(max(t, 0), 1)) * w; q = p - n * o; return A(q[0], max(q[1], 0), z)
@@ -120,7 +120,7 @@ class Body:
     def r(s, x, y): return s.r0(x, y) - abs(s.swell(x, y))
     def r0(s, x, y): return s.R(x) - .055 * (abs(y) / (s.W * .68)) ** 2.6 - .008 * (abs(y) / s.W) ** 2      # the roof, falling off to its sides
     def rn(s, x, y): e = .012; return unit(A(s.r0(x - e, y) - s.r0(x + e, y), s.r0(x, y - e) - s.r0(x, y + e), 2 * e))
-    def cab(s, u, t): return s.cab0(u, t, s.swell(u * .55, t * .7))
+    def cab(s, u, t): return s.cab0(u, t, s.swell(u * .55, t * .7) + (-.013 * math.sin((u - 6) * pi) if 6 < u < 7 else 0))
     def cab0(s, u, t, d=0.):
         """u: 0 to 9, corner by corner from the middle of the windscreen back; t: 0 at the belt, 1 under the roof."""
         i = np.arange(len(s.k0)); f = np.linspace(0, 1, len(s.Lo)); a, b = (A(np.interp(np.interp(u, i, k), f, C[:, 0]), np.interp(np.interp(u, i, k), f, C[:, 1])) for k, C in ((s.k0, s.Lo), (s.k1, s.Up)))
@@ -151,7 +151,7 @@ def model(kind, near):
     """The car as sheets in its own frame: x forward, y left, z up, on its wheels at z 0."""
     D = KINDS[kind]; B = Body(D); G = Geo(); wr, Ra, sill = D['wr'], D['wr'] + D['arch'], D['sill']; B.mid = (D['cab'][0][0][0] + D['cab'][-1][0][0]) / 2; AT = B.AT; fine = 1 if near else 0; bed = D.get('bed')
     # ---- the flank ----
-    st = ([0, .16, .32, .46, .58, .69, .80, .92, 1.06, 1.24] if near else [0, .40, .70, 1.05]); xs = [B.xy(a)[0][0] for a in st]; A1 = B.ax(D['axles'][0]); A2 = B.ax(D['axles'][1]); mids = np.linspace(A1 + Ra + .05, A2 - Ra - .05, 7 if near else 3); cols = st + [float(m) for m in mids] + [AT - a for a in st[::-1]]
+    st = ([0, .16, .32, .46, .58, .69, .80, .92, 1.06, 1.24] if near else [0, .40, .70, 1.05]); xs = [B.xy(a)[0][0] for a in st]; A1 = B.ax(D['axles'][0]); A2 = B.ax(D['axles'][1]); mids = np.linspace(A1 + Ra + .05, A2 - Ra - .05, 9 if near else 3); cols = st + [float(m) for m in mids] + [AT - a for a in st[::-1]]
     na = 12 if near else 6; outer = []; lowa = lambda a: B.L(B.xy(a)[0][0])
     for A0, x0 in ((None, None),): pass
     def arch(x0): return [(B.ax(x0 + math.cos(pi * i / na) * Ra), wr + math.sin(pi * i / na) * Ra) for i in range(na + 1)]
@@ -193,7 +193,7 @@ def model(kind, near):
         v, t = cut(I, [], [], [], floor); vv = [B.P(a, z) - (B.N(a, z) * .5 + w * .5) * deep for a, z in v]
         for p, (a, _) in zip(vv, v): p[1] = 0 if a in (0, AT) else p[1]
         G.add(floor, vv, [B.N(a, z) for a, z in v], [x for y in t.values() for x in y]); return lambda a, z, d=0.: B.P(a, z) - (B.N(a, z) * .5 + w * .5) * (deep - d)
-    along = lambda L, w, k, lift=.0025: G.ribbon(k, [B.P(a, z) for a, z in L], [B.N(a, z) for a, z in L], w, lift)
+    along = lambda L, w, k, lift=.0045: G.ribbon(k, [B.P(a, z) for a, z in L], [B.N(a, z) for a, z in L], w, lift)
     def disc(key, c, n, r, seg, d=0.):
         n = unit(n); u = unit(np.cross(A(0, 0, 1), n)); v = np.cross(n, u); G.add(key, [c + n * d] + [c + u * math.cos(i * 2 * pi / seg) * r + v * math.sin(i * 2 * pi / seg) * r for i in range(seg)], [n] * (seg + 1), [(0, 1 + i, 1 + (i + 1) % seg) for i in range(seg)])
     def ringed(key, c, n, r0, r1, d, seg):      # a bowl or a rim: from r0 to r1, rising d
@@ -256,7 +256,7 @@ def model(kind, near):
     # ---- the cabin ----
     sub = {0: 2, 1: 3, 2: 2, 3: 4, 4: 1, 5: 4, 6: 3, 7: 2, 8: 2} if near else {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1, 8: 1}; hatchy = kind != 'sedan'; UU, KK = [], []; e = .10
     marks = [(0, 1.94, 'glass'), (1.94, 2.0, 'black'), (2.0, 2.78, 'paint'), (2.78, 3.0, 'black'), (3.0, 3.96, 'glass'), (3.96, 5.04, 'black'), (5.04, 5.94, 'glass'), (5.94, 6.06, 'black')] + ([(6.06, 6.93, 'paint'), (6.93, 7.0, 'black'), (7.0, 9, 'glass')] if kind != 'pickup' else [(6.06, 7.25, 'paint'), (7.25, 9, 'glass')])
-    if kind in ('suv', 'hatch', 'van'): marks[6:8] = [(5.04, 5.60, 'glass'), (5.60, 5.66, 'black'), (5.66, 5.93, 'glass'), (5.93, 6.03, 'black')]; marks[8] = (6.03, 6.93, 'paint')
+    if kind in ('suv', 'hatch', 'van'): marks[6:9] = [(5.04, 6., 'glass'), (6., 6.93, 'paint')]
     if not near: marks = [(0, 2., 'glass'), (2., 2.85, 'paint'), (2.85, 3.98, 'glass'), (3.98, 5.02, 'black'), (5.02, 6., 'glass'), (6., 7., 'paint'), (7., 9, 'glass')]
     for a, b, k in marks:
         n = max(1, round((b - a) * (2.4 if near else 1.))) if k != 'black' else 1
@@ -303,7 +303,8 @@ def model(kind, near):
             G.lathe('tyre', c, [(rr, 0), (r * .97, .004), (r, -.18)], seg); G.add('ink', [c + A(math.cos(i * 2 * pi / 10) * rr, -.03, math.sin(i * 2 * pi / 10) * rr) for i in range(10)], [A(0, 1, 0)] * 10, [tuple(range(10))]); a_ = [A(math.cos(b), 0, math.sin(b)) for b in np.linspace(0, 2 * pi, 21)]
             for i in range(5): b = i * 2 * pi / 5 + pi / 2; t = A(math.cos(b), 0, math.sin(b)); n = A(-t[2], 0, t[0]); G.add('rim', [c + n * .035, c - n * .035, c + t * rr - n * .05, c + t * rr + n * .05], [A(0, 1, 0)] * 4, [(0, 1, 2, 3)])
     # the floor of the car, dark, a hand above the road
-    zf = sill + .035; G.add('well', [A(B.xf - .25, 0, zf), A(B.xf - .25, B.W * .6, zf), A(D['axles'][0] + Ra, B.W * .68, zf), A(D['axles'][0] - Ra, B.W * .68, zf), A(D['axles'][0] - Ra, B.W * .93, zf), A(D['axles'][1] + Ra, B.W * .93, zf), A(D['axles'][1] + Ra, B.W * .68, zf), A(D['axles'][1] - Ra, B.W * .68, zf), A(B.xr + .2, B.W * .6, zf), A(B.xr + .2, 0, zf)], [A(0, 0, -1)] * 10, [tuple(range(10))])
+    zf = sill + .035; G.add('well', [A(B.xf - .25, 0, zf), A(B.xf - .25, B.W * .6, zf), A(D['axles'][0] + Ra, B.W * .68, zf), A(D['axles'][0] - Ra, B.W * .68, zf), A(D['axles'][0] - Ra, B.W * .93, zf), A(D['axles'][1] + Ra, B.W * .93, zf), A(D['axles'][1] + Ra, B.W * .68, zf), A(D['axles'][1] - Ra, B.W * .68, zf), A(B.xr + .25, B.W * .6, zf), A(B.xr + .25, 0, zf)], [A(0, 0, -1)] * 10, [tuple(range(10))])
+    for x, i in ((B.xf, 1), (B.xr, -1)): a, b = B.P(0 if i > 0 else AT, lowa(0 if i > 0 else AT)), B.P(.62 if i > 0 else AT - .62, lowa(.62 if i > 0 else AT - .62)); G.add('well', [a, b, A(x - i * .25, B.W * .6, zf), A(x - i * .25, 0, zf)], [A(0, 0, -1)] * 4, [(0, 1, 2, 3)])      # up to the lip of the bumper
     return G, B, D
 MODELS = {}
 # material, tint (None: the car's own paint), share of road salt
