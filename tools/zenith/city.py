@@ -6,6 +6,7 @@ from street import jersey, tree, bank, line, YELLOW
 from tower import text
 from vehicles import car, tiny
 SEA = -11.
+L0 = 45.6      # the bow of the library; its name is in signage.py
 def star(x, y, z, rgb=(1., .80, .55), p=1.): LAMPS.append(dict(k='star', p=[round(x, 1), round(y, 1), round(z, 1)], c=list(rgb), w=p))      # a lamp too far off to see anything but its light. p below 0: a red beacon that comes and goes
 def wins(x, y, z, count, rows, step, n, w=1.4, h=1.6, rise=3.2, kind=0, frame=True, snow=1):
     """Windows in a wall at (x, y, z), the middle of the first one. n: the way out (x, y). Each has a room behind it."""
@@ -83,7 +84,7 @@ def brown():
     paint(); [tree(x, 36.5, up(36.5), R.uniform(5, 6.4), 30 + i, False, 3) for i, x in enumerate((-20, -34))]
 def library():
     """Duluth Public Library, built long and low like an ore boat: grey metal over a dark glass ground floor, the roof in three steps, its bow to the avenue."""
-    G = (.60, .63, .66); L0, L1 = 45.6, 112; m, L = (L0 + L1) / 2, L1 - L0
+    G = (.60, .63, .66); L1 = 112; m, L = (L0 + L1) / 2, L1 - L0
     paint(.24, .25, .27); box((m + 2.5, -3, 0), (L - 6, 15, 9.2), 'concrete', bev=0)
     paint(*G); prof = [(-12.4, 3.9), (8.2, 3.9), (8.2, 10.4), (2.6, 10.4), (2.6, 12.), (-4.6, 12.), (-4.6, 13.4), (-13.4, 13.4), (-14.4, 6.2)]      # seen from the avenue: y, z
     F = Matrix.Translation((L0, 0, 0)) @ Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))); plate([[(-y, z) for y, z in prof]], .3, 'metal', F, 0, 0)
@@ -93,11 +94,13 @@ def library():
     for y in range(-13, 9, 2): hz = 13.4 if y < -4.6 else 12 if y < 2.6 else 10.4; box((L0 - .16, y, (3.9 + hz) / 2), (.03, .05, hz - 4), 'metal', bev=0, snow=0)
     for z in (6.2, 8.4): box((L0 - .16, -2.6, z), (.03, 21, .05), 'metal', bev=0, snow=0)
     for i in range(23): box((L0 + 2 + i * 3, 8.22, 7.2), (.05, .04, 6.3), 'metal', bev=0, snow=0)
-    wins(L1 - 3, 8.2, 6.2, 21, 1, 3., (0, 1), 2.8, 1.35, kind=1); wins(L0 - .15, 6.6, 6.5, 6, 1, 2.35, (-1, 0), 2.2, 1.2, kind=1); wins(L1 - 3, 2.6, 10.75, 21, 1, 3., (0, 1), 2.8, .9, kind=1); wins(L1 - 5, 4.55, .8, 13, 1, 4.6, (0, 1), 4.2, 2.6, kind=1); wins(L0 + .55 + 1.95, 3.2, .8, 3, 1, 4.4, (-1, 0), 4., 2.6, kind=1)
-    paint(1.3, 1.32, 1.34); text('Duluth Public Library', facing((L0 - .17, -8.6, 9.6), -pi / 2), .92, 'metal', .06, False)
+    wins(L1 - 3, 8.2, 6.2, 21, 1, 3., (0, 1), 2.8, 1.35, kind=1); wins(L0 - .15, 6.6, 6.5, 6, 1, 2.35, (-1, 0), 2.2, 1.2, kind=1); wins(L1 - 3, 2.6, 10.75, 21, 1, 3., (0, 1), 2.8, .9, kind=1); wins(L1 - 5, 4.55, .8, 12, 1, 4.6, (0, 1), 4.2, 2.6, kind=1); wins(51.1, -2.6, .8, 2, 1, 4.6, (-1, 0), 4., 2.6, kind=1)
     paint(.3, .3, .32); pave(45.2, -14.5, L1, 12.4, -.0, 'sidewalk')
     for x in (49, 57, 65): light((x, 9.6, 3.6), WHITE, 3, r=.2); paint(1., .96, .9); box((x, 7.6, 3.86), (1.2, .3, .04), 'lamp', bev=0)
-    paint(); [tree(x, 10.6, .02, 5.2, 50 + i, True, 3) for i, x in enumerate((50, 62, 74))]; [box((44.4, y, hill(y) - 2.), (2.6, 5, 4.), 'concrete', bev=0) for y in (-9, -4)]
+    paint(); [tree(x, 10.6, .02, 5.2, 50 + i, True, 3) for i, x in enumerate((50, 62, 74))]
+    # the forecourt ends in a wall over the avenue, which falls away to the lake beside it, with a railing on the edge
+    paint(.92, .93, .94); box((43.9, -3.05, -2.62), (2.8, 22.9, 5.2), 'concrete', bev=0, snow=0); paint(); pave(42.5, -14.5, 45.2, 8.4, 0, 'sidewalk'); box((42.62, -3.05, .06), (.26, 22.9, .16), 'concrete', bev=.02); paint(.22, .23, .24)
+    [pipe([(42.62, 8.2 - i * 1.6, .1), (42.62, 8.2 - i * 1.6, 1.12)], .024, 'metal', 6) for i in range(15)]; [pipe([(42.62, 8.2, z), (42.62, -14.2, z)], r, 'metal', 6) for z, r in ((1.12, .028), (.78, .012), (.46, .012))]; paint()
     bank(46, 12.2, 60, 12.1, 0, 1., .4); box((78, -10, -3.45), (71, 16, 6.8), 'concrete', bev=0)
 def corner():
     """Uphill at the crossing: brick shops with offices over them, left and right of the avenue as it climbs."""

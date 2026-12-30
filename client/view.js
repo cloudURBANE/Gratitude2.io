@@ -2,7 +2,7 @@ import { contactRadius } from './tower-effects.js';
 import { marker } from './tower-ui.js';
 // Puts the world on screen: static scenery, moving bodies, props that change, effects, and the frame itself.
 import * as THREE from 'three';
-import { A, U, load, lightAt, setLow, mesh, material, geo, depthOf, fixed, skyMesh, Shadow, LOW, bounds } from './gfx.js';
+import { A, U, load, fine, lightAt, setLow, mesh, material, geo, depthOf, fixed, skyMesh, Shadow, LOW, bounds } from './gfx.js';
 import { Zoo, Batch } from './creatures.js';
 import { Particles, Beams, GroundRing, Stains, Wonders, lit, canvas, SOFT, SMOKE, SPARK, SPECK } from './fx.js';
 import { Scenery } from './scenery.js';
@@ -60,6 +60,8 @@ export class View {
     if (Math.abs(next - this.res) > 0.04) { this.res = next; this.resize(); }
   }
   // Draws every object once into a few pixels behind the loading screen, so shaders, textures and buffers reach the graphics chip now and not in the first fight.
+  // Finer surfaces for computers, once the game is up (gfx.js)
+  fine() { return fine(t => this.r.initTexture(t)); }
   async warm() {
     const r = this.r, back = [], set = (o, k, v) => { if (o[k] !== v) { const was = o[k]; back.push(() => { o[k] = was; }); o[k] = v; } };
     for (const s of [this.scene, this.gunScene, this.sun.scene, this.dyn.scene]) s.traverse(q => { set(q, 'visible', true); set(q, 'frustumCulled', false); if (q.isInstancedMesh && !q.count) set(q, 'count', 1); if (q.geometry?.isInstancedBufferGeometry && !q.geometry.instanceCount) set(q.geometry, 'instanceCount', 1); });

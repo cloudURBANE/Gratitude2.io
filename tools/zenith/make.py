@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import kit, shell
 T0 = time.time(); D = os.path.dirname(os.path.abspath(__file__)); ONLY = os.environ.get('ONLY')
-MODS = [m for m in ('tower', 'lobby', 'basement', 'bowery', 'street', 'floor14', 'city') if os.path.exists(os.path.join(D, m + '.py'))]
+MODS = [m for m in ('tower', 'lobby', 'basement', 'bowery', 'street', 'floor14', 'city', 'signage') if os.path.exists(os.path.join(D, m + '.py'))]
 MODS = [__import__(m) for m in MODS if not ONLY or m in ONLY.split(',')]
 bpy.ops.wm.read_factory_settings(use_empty=True); shell.build({z for m in MODS for z in getattr(m, 'LIT', ())})        # LIT: the chunks a file brings its own lamps for
 for m in MODS: t = time.time(); R.seed(m.__name__); m.build(); print(m.__name__, f'{time.time() - t:.1f}s', len(PARTS), 'parts')

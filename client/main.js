@@ -240,7 +240,7 @@ async function boot() {
   try { await view.load(menu.progress, (session.get('back')?.n || 0) > 1 || session.get('lost') > 1); } catch (e) { window.bootFail?.(); throw e; }
   if (__WIRE__) hooks = new WireView(view); arms = new Arms(view); arms.setColor(menu.pickedColor()); inp = new Input($('play'), () => snd.unlock()); view.wonders.onLand = o => { const q = far(...o.p); snd.play('hammer', q, 0.6); cue('lodePull', far(...o.p)); jolt(q, 7, 0.35); }; view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); view.quality(opt.gfx); wire();
   menu.init({ view, on: { start, alone, landed() { inp.reset(); inp.pressed = {}; inp.enabled = playing && !paused; hintTurn(); }, round: () => latest ? latest.w + (latest.ph === 'wait' ? 1 : 0) : net?.game ? net.game.wave + 1 : 1 } });
-  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, menu, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; await view.warm(); menu.loaded(again); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); });
+  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, menu, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; await view.warm(); menu.loaded(again); if (opt.gfx !== 'low') view.fine(); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); });
   if (again) resume(back); else if (back && !back.solo) say('Your match may still be going. Press Play to jump back in.');
 }
 boot();

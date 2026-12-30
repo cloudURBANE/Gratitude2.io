@@ -73,7 +73,13 @@ export class Scenery extends Rooms {
     const p = view.stat.s_panes; if (p) { p.material = glass(); p.renderOrder = 3; this.pieces = this.pieces.filter(q => q.m !== p); }
     this.sky = new Horizon(m => this.on(m), view.stat);
     this.rides = [view.stat.s_car, view.stat.s_stage].map(m => { if (m) { m.matrixAutoUpdate = true; this.pieces = this.pieces.filter(q => q.m !== m); } return m; });
+    this.street = A.meta.lamps.filter(l => l.i >= 1.4 && l.p[1] < 30).map(l => ({ p: l.p, k: 0 }));
     this.cage = workLift(this, view); this.lamps = this.on(failing()); this.ballast = [ballast(), ballast()]; this.clock = performance.now(); if (this.rides[0]) { this.floor = indicator(); this.floor.position.set(0, 2.3, 1.436 - RIDES[0].z); this.rides[0].add(this.floor); }
+  }
+  // The eight street lamps nearest the eye gleam on wet ground and hang in the air (gfx.js, post.js). Each fades with distance, so none switches on in sight
+  shine(e, y) {
+    const L = this.street, out = y < -4.6 || y > 30 ? 0 : 1; for (const l of L) l.d = Math.hypot(l.p[0] - e.x, l.p[1] - e.y, l.p[2] - e.z); L.sort((a, b) => a.d - b.d); const edge = Math.min(48, L[8]?.d ?? 48);
+    U.uLp.value.forEach((v, i) => { const l = L[i]; if (l) v.set(...l.p, out * 11 * Math.min(1, Math.max(0, (edge - l.d) / 8))); else v.w = 0; });
   }
   // the failing lamps and the floor indicator
   lift(e) {
@@ -84,7 +90,7 @@ export class Scenery extends Rooms {
     if (this.floor) { const p = Math.min(1, Math.max(0, (s.t - 1) / 5)), k = p * p * (3 - 2 * p), up = s.end === 0; this.floor.show(s.t ? Math.round(up ? 1 + 13 * k : 14 - 13 * k) : s.end ? 14 : 1, s.t ? up ? 1 : -1 : 0); }
   }
   frame() {
-    super.frame(); const e = this.v.cam.position, y = e.y - 1.6; this.watch(e,U.uT.value); this.lift(e); this.rides.forEach((m, i) => { if (!m) return; const q = RIDES[i], s = rides.S[i], h = rideY(i, s.end, s.t); m.position.set(q.x, h, q.z); m.visible = Math.abs(h - y) < (q.closed ? 6 : 60) && Math.hypot(e.x - q.x, e.z - q.z) < 60; }); this.cage(e, y);
+    super.frame(); const e = this.v.cam.position, y = e.y - 1.6; this.watch(e,U.uT.value); this.shine(e, y); this.lift(e); this.rides.forEach((m, i) => { if (!m) return; const q = RIDES[i], s = rides.S[i], h = rideY(i, s.end, s.t); m.position.set(q.x, h, q.z); m.visible = Math.abs(h - y) < (q.closed ? 6 : 60) && Math.hypot(e.x - q.x, e.z - q.z) < 60; }); this.cage(e, y);
     this.snow.geometry.setDrawRange(0, LOW ? 220 : 700); this.zone = zoneOf(e.x, e.z, y); this.snow.visible = this.zone !== 5 && this.zone !== 6; this.sky.show(this.snow.visible);
   }
 }

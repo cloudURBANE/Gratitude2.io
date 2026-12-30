@@ -19,12 +19,15 @@ const SHADE = `void main(){ float z=far(u); if(z>42.){ gl_FragColor=vec4(1.,1.,0
   for(int i=0;i<10;i++){ float k=(float(i)+.5)/10., g=t+float(i)*2.39996; vec2 q=u+vec2(cos(g),sin(g))*as*r*k; vec3 v=at(q,far(q))-p; float dd=dot(v,v), f=max(0.,1.-dd/(R*R)); s+=f*f*max(0.,dot(v,n)-.012*z-.01)/(sqrt(dd)+.03); }
   float o=clamp(1.-s*.1*2.6,0.,1.); gl_FragColor=vec4(mix(o,1.,smoothstep(24.,42.,z)),log2(z+1.)*.18,0.,1.); }`;
 // Light in the air: walk from the eye to whatever is seen and add up the dust the sun or moon reaches, so roof holes, doorways and gaps between buildings throw real beams
-const AIR = `float dust(vec3 p){ ${__SCHOOL__
+const AIR = `${__ZENITH__ ? 'uniform vec4 uLp[8]; ' : ''}float dust(vec3 p){ ${__SCHOOL__
   ? 'float yard=step(abs(p.x),22.)*step(-15.6,p.z)*step(p.z,18.)*step(-1.,p.y); return mix(.03,.0035,yard);'
   : 'float room=step(abs(p.x),7.75)*step(abs(p.z-14.),5.75)*step(p.y,3.27); return mix(.0009*exp(-max(p.y,0.)*.12),.085,room);'} }
 void main(){ float z=far(u); vec3 d=mat3(camW)*vec3((u*2.-1.)*tan2,-1.); float len=length(d); d/=len; float run=min(z*len,30.)/24., t=run*ign(gl_FragCoord.xy), s=0.;
   for(int i=0;i<24;i++){ vec3 p=uEye+d*t, c=(uShM*vec4(p,1.)).xyz*.5+.5; float lit=all(greaterThan(c,vec3(0.)))&&all(lessThan(c,vec3(1.)))?texture(uSh,c):1.; s+=lit*dust(p)*run; t+=run; }
-  float g=max(dot(d,uSun),0.); s*=.45+1.6*g*g*g*g; gl_FragColor=vec4(1.-exp(-s),log2(z+1.)*.18,0.,1.); }`;
+  float lamp=0.;
+  ${__ZENITH__ ? `float L=min(z*len,90.); for(int i=0;i<8;i++){ vec4 lp=uLp[i]; if(lp.w<=0.) continue; vec3 o=uEye-lp.xyz; float b=dot(o,d), h=sqrt(max(dot(o,o)-b*b,0.)+.12), q=clamp(-b,0.,L); vec3 p=o+d*q; float down=smoothstep(-.25,.75,-p.y/max(length(p),.3)); lamp+=lp.w*(atan((L+b)/h)-atan(b/h))/h*(.04+.96*down*down); }      // street lamps in frozen air: the light a ray gathers from a lamp has a closed form, and the depth of the picture cuts it off behind walls
+  lamp*=.0024;` : ''}
+  float g=max(dot(d,uSun),0.); s*=.45+1.6*g*g*g*g; gl_FragColor=vec4(1.-exp(-s),log2(z+1.)*.18,1.-exp(-lamp),1.); }`;
 // Glow comes only from what is truly bright: flames, lamps, the moon on ice
 const PICK = `void main(){ vec3 c=vec3(0.); float w=0.; for(int i=0;i<4;i++){ vec3 q=raw(textureLod(tC,u+px*vec2(i<2?-1.:1.,i%2==0?-1.:1.),0.).rgb); float l=max(q.r,max(q.g,q.b)), k=1./(1.+l*.25); c+=q*smoothstep(1.3,3.2,l)*k; w+=k; } gl_FragColor=vec4(c/w,1.); }`;
 const SOFT = `uniform vec2 dir; void main(){ gl_FragColor=vec4(textureLod(tB,u,0.).rgb*.227+(textureLod(tB,u+dir*1.385,0.).rgb+textureLod(tB,u-dir*1.385,0.).rgb)*.316+(textureLod(tB,u+dir*3.231,0.).rgb+textureLod(tB,u-dir*3.231,0.).rgb)*.07,1.); }`;
@@ -46,15 +49,15 @@ void main(){ vec2 bent=gB.w>.01?clamp(u+swim(u),.002,.998):u; vec2 u=bent; vec4 
   if(hit>.01){ vec2 e=m*dot(m,m)*hit*.05; c.r=max(0.,c.r+textureLod(tC,u+e,0.).r-c0.r); c.b=max(0.,c.b+textureLod(tC,u-e,0.).b-c0.b); }
   float vig=1.-dot(m,m)*.42; c.rgb=raw(c.rgb/vig);
   if(c.a<.985){ vec4 r=mirror(u,z); float k=min(1.,r.a*(1.-c.a)*1.2); c.rgb=c.rgb*(1.-k*.7)+r.rgb*k; }
-  l=max(c.r,max(c.g,c.b)); c.rgb*=mix(vec3(1.),mix(vec3(o*.92,o*.96,o),vec3(1.),o),1.-smoothstep(.9,2.5,l)); float air=0., aw=1e-4; for(int i=0;i<8;i++){ float g=float(i)*2.39996+1.; vec2 q=textureLod(tF,u+px*vec2(cos(g),sin(g))*(2.+float(i)*.9),0.).rg; float k=exp(-abs(q.g-zz)*25.); aw+=k; air+=q.r*k; }
-  c.rgb+=uSunC*(air/aw)*${__SCHOOL__ ? '.3' : '.55'}; c.rgb+=textureLod(tB,u,0.).rgb*.05+textureLod(tE,u,0.).rgb*.075; c.rgb=dev(c.rgb); c.rgb=mix(c.rgb,c.rgb*c.rgb*(3.-2.*c.rgb),${__SCHOOL__ ? '.05' : '.15'})*vig; l=dot(c.rgb,vec3(.3,.59,.11));
+  l=max(c.r,max(c.g,c.b)); c.rgb*=mix(vec3(1.),mix(vec3(o*.92,o*.96,o),vec3(1.),o),1.-smoothstep(.9,2.5,l)); float air=0., aw=1e-4, glow=0.; for(int i=0;i<8;i++){ float g=float(i)*2.39996+1.; vec3 q=textureLod(tF,u+px*vec2(cos(g),sin(g))*(2.+float(i)*.9),0.).rgb; float k=exp(-abs(q.g-zz)*25.); aw+=k; air+=q.r*k; glow+=q.b*k; }
+  c.rgb+=uSunC*(air/aw)*${__SCHOOL__ ? '.3' : '.55'}; ${__ZENITH__ ? 'c.rgb+=vec3(1.,.86,.68)*(glow/aw);' : ''} c.rgb+=textureLod(tB,u,0.).rgb*.05+textureLod(tE,u,0.).rgb*.075; c.rgb=dev(c.rgb); c.rgb=mix(c.rgb,c.rgb*c.rgb*(3.-2.*c.rgb),${__ZENITH__ ? '.24' : __SCHOOL__ ? '.05' : '.15'})*vig; l=dot(c.rgb,vec3(.3,.59,.11));
   float g=fract(sin(dot(gl_FragCoord.xy+fract(uT*7.13)*vec2(311.,173.),vec2(12.9898,78.233)))*43758.5453)-.5; c.rgb+=g*.026*(1.-l*.7);
   gl_FragColor=vec4(c.rgb,1.); }`;
 export class Post {
   constructor(r) {
     // Every see-through thing leaves the alpha of the picture alone: solid surfaces keep in it how wet they are
     const gl = r.getContext(), own = gl.blendFuncSeparate.bind(gl); gl.blendFuncSeparate = (a, b) => own(a, b, gl.ZERO, gl.ONE);
-    const u = this.u = { gA: FRONT.a, gB: FRONT.b, gC: FRONT.c, tF: { value: null }, camW: { value: new THREE.Matrix4() }, uSh: U.uSh, uShM: U.uShM, uEye: U.uEye, uSun: U.uSun, uSunC: U.uSunC, tC: { value: null }, tD: { value: null }, tA: { value: null }, tB: { value: null }, tE: { value: null }, dir: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() }, tan2: { value: new THREE.Vector2() }, uT: U.uT, hit: { value: 0 }, blur: { value: 0 }, toPrev: { value: new THREE.Matrix4() }, view: { value: new THREE.Matrix4() }, proj: { value: null } };
+    const u = this.u = { gA: FRONT.a, gB: FRONT.b, gC: FRONT.c, ...(U.uLp ? { uLp: U.uLp } : {}), tF: { value: null }, camW: { value: new THREE.Matrix4() }, uSh: U.uSh, uShM: U.uShM, uEye: U.uEye, uSun: U.uSun, uSunC: U.uSunC, tC: { value: null }, tD: { value: null }, tA: { value: null }, tB: { value: null }, tE: { value: null }, dir: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() }, tan2: { value: new THREE.Vector2() }, uT: U.uT, hit: { value: 0 }, blur: { value: 0 }, toPrev: { value: new THREE.Matrix4() }, view: { value: new THREE.Matrix4() }, proj: { value: null } };
     const m = f => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: HEAD + f }); this.shade = m(SHADE); this.air = m(AIR); this.pick = m(PICK); this.soft = m(SOFT); this.mix = m(MIX);
     this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix); this.q.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.was = new THREE.Matrix4(); this.last = -1; this.still = matchMedia('(prefers-reduced-motion: reduce)');
   }

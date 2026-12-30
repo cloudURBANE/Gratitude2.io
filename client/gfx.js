@@ -5,6 +5,12 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from '../node_modules/meshoptimizer/meshopt_decoder_reference.js';   // plain JavaScript: works where WebAssembly is blocked
 
 THREE.ColorManagement.enabled = false;
+// The close-up sheet: the surfaces one stands next to, twice as fine and with height, fetched after the start and only by computers (a phone has neither the memory nor the pixels).
+// [surface, depth of its relief in metres], in the order the sheet was drawn: FINE in tools/zenith/tex.py, MAP in tools/fine.py
+const HI = __ZENITH__ ? [[18, .013], [27, .012], [19, .022], [21, .016], [2, .004], [3, .014], [12, .012], [22, 0], [28, .012], [29, 0], [25, .0035], [7, .004]]
+  : __SCHOOL__ ? [[2, .03], [3, .014], [4, .009], [5, .006], [7, .005], [12, .004], [18, .016], [21, .009]]
+  : [[0, .014], [1, .012], [2, .045], [3, .022], [4, .012], [5, .008], [6, 0], [7, .003], [19, .006], [21, .04]];
+export let FINE = false;
 const LAYERS = __ZENITH__ ? 32 : 24, COLS = 4, CELL = 512;
 export const A = { mesh: {}, meta: null };
 const inline = () => window.ASSETS;                          // the single-file build carries its assets with it
@@ -33,7 +39,7 @@ const slant = (P, h) => { const o = new Int16Array(h.n * 2), r = 3.4 / 8 * h.s *
 const rest = () => new Promise(r => setTimeout(r));
 
 export async function load(progress, size, upload) {
-  let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (9 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky', ...(__ZENITH__ ? ['lightmap'] : __SCHOOL__ ? [] : ['ground'])].map(s => s + '.webp');
+  let n = 0; const step = (w = 1) => { window.beat?.(); progress((n += w) / (10 + LAYERS)); }, names = ['albedo', 'nx', 'ny', 'rough', 'metal', 'light', 'sky', ...(__ZENITH__ ? ['lightmap', 'signs'] : __SCHOOL__ ? [] : ['ground'])].map(s => s + '.webp');
   const [bin, ...files] = await Promise.all(['world.bin', ...names].map(q => bytes(q, step)));
   const len = new DataView(bin).getUint32(0, true), M = A.meta = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, len))), body = 4 + len;
   for (const [name, h] of Object.entries(M.mesh)) {
@@ -66,9 +72,24 @@ export async function load(progress, size, upload) {
   const vol = d => { const t = new THREE.Data3DTexture(d, V.nx, V.nz, V.ny); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uVol.value = vol(a); U.uDir.value = vol(b); A.vol = a;
   U.uVo.value.set(V.x0 - V.step / 2, V.z0 - V.step / 2, V.y0 - V.stepY / 2); U.uVs.value.set(1 / (V.nx * V.step), 1 / (V.nz * V.step), 1 / (V.ny * V.stepY)); U.uSun.value.set(...M.sun); U.uSunC.value.set(...M.sunc);
   lm.close(); pixels.c.width = pixels.c.height = 0; pixels.c = null; const im = await image(files[6]), sc = document.createElement('canvas'); sc.width = im.width; sc.height = im.height; sc.getContext('2d').drawImage(im, 0, 0); im.close(); const sky = new THREE.CanvasTexture(sc); sky.wrapS = THREE.RepeatWrapping; sky.minFilter = THREE.LinearMipmapLinearFilter; sky.generateMipmaps = true; sky.needsUpdate = true; sky.onUpdate = () => { sc.width = sc.height = 0; }; U.uSky.value = sky; A.light = V;
+  FINE = size === 512 && !inline() && matchMedia('(pointer: fine)').matches && !((navigator.deviceMemory || 8) < 8);
+  // The signs, a sheet of their own: lettering needs four times the pixels of a wall. On small phones it is halved
+  if (__ZENITH__) { const im = await image(files[8]), k = size < 384 ? 0.5 : 1, c = document.createElement('canvas'); files[8] = null; c.width = im.width * k; c.height = im.height * k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); im.close(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 0; t.onUpdate = null; }; upload(t); U.uSign.value = t; await rest(); }
   if (__ZENITH__) { const lm = await image(files[7]), k = size < 384 ? 0.5 : 1, c = document.createElement('canvas'); c.width = lm.width * k; c.height = lm.height * k; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(lm, 0, 0, c.width, c.height); lm.close(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.onUpdate = () => { c.width = c.height = 0; }; U.uLm.value = t; }
   if (__SCHOOL__) return; const gm = await image(files[7]), gr = document.createElement('canvas'); gr.width = gm.width; gr.height = gm.height; gr.getContext('2d').drawImage(gm, 0, 0); gm.close(); const mk = new THREE.CanvasTexture(gr); mk.flipY = false; mk.premultiplyAlpha = false; mk.onUpdate = () => { gr.width = gr.height = 0; }; U.uMask.value = mk;
 }
+// The close-up sheet comes while the game already runs, one picture at a time, and fades in. If it does not come, nothing is missing but detail
+export async function fine(upload) {
+  if (!FINE || U.uHi.value) return; const Q = 1024, px = Q * Q * 4, sheet = async name => image(await grab(__SCHOOL__ ? `${name}?v=${__TAGS__[name]}` : `bunker/${name}?v=${__FINE__[name]}`));
+  const stack = async list => {
+    const to = new Uint8Array(px * HI.length).fill(255);
+    for (const [name, c] of list) { const im = await sheet(name); for (let l = 0; l < HI.length; l++) { const d = pixels(im, l % COLS * Q, (l / COLS | 0) * Q, Q, Q), o = l * px; hem(d, Q); if (c < 0) tone(HI[l][0], d); if (c < 0) for (let i = 0; i < px; i += 4) { to[o + i] = d[i]; to[o + i + 1] = d[i + 1]; to[o + i + 2] = d[i + 2]; } else for (let i = 0; i < px; i += 4) to[o + i + c] = d[i]; await rest(); } im.close(); }
+    const t = new THREE.DataArrayTexture(to, Q, Q, HI.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; upload(t); await rest(); return t;
+  };
+  try { const a = await stack([['hi_albedo.webp', -1], ['hi_h.webp', 3]]), b = await stack([['hi_nx.webp', 0], ['hi_ny.webp', 1], ['hi_rough.webp', 2]]); U.uAlbH.value = a; U.uNrmH.value = b; for (let i = 1; i <= 20; i++) { U.uHi.value = i / 20; await new Promise(f => setTimeout(f, 40)); } } catch (e) { console.warn('No close-up sheet: ' + e.message); }
+  if (pixels.c) { pixels.c.width = pixels.c.height = 0; pixels.c = null; }
+}
+const blank = () => { const t = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return t; };
 // Average light at a spot, used for eye adaptation and dust colour
 export function lightAt(x, y, z) { const V = A.light; if (V.fold) y = y > V.fold[0] ? y - V.fold[1] : Math.min(y, V.fold[2]); const i = Math.round((x - V.x0) / V.step), j = Math.round((z - V.z0) / V.step), k = Math.min(V.ny - 1, Math.max(0, Math.round((y - V.y0) / V.stepY))); if (i < 0 || j < 0 || i >= V.nx || j >= V.nz) return [0.4, 0.35, 0.3]; const q = (i + V.nx * (j + V.nz * k)) * 4; return [0, 1, 2].map(m => (A.vol[q + m] / 255) ** 2 * V.max); }
 
@@ -76,6 +97,8 @@ const v3 = () => ({ value: new THREE.Vector3() });
 export const U = {
   uAlb: { value: null }, uNrm: { value: null }, uVol: { value: null }, uDir: { value: null }, uSky: { value: null }, uVo: v3(), uVs: v3(), uSun: v3(), uSunC: v3(), uEye: v3(), uT: { value: 0 }, uExp: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShD: { value: null }, uShDM: { value: new THREE.Matrix4() }, uFlash: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkyRot: { value: 0 },
+  ...(__ZENITH__ ? { uSign: { value: null }, uLp: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) } } : {}),      // the signs; the street lamps nearest the eye, w: how strong
+  uAlbH: { value: blank() }, uNrmH: { value: blank() }, uHi: { value: 0 },      // the close-up sheet and how far it has faded in
   uMask: { value: null }, uLm: { value: null }, uFine: { value: 1 }, uLamp: { value: new THREE.Vector4(-1.5, 2.5, 14.6, 0) },      // ground mask; fine detail on or off; the schoolroom lamp and how far it has flickered
 };
 const FOG = __SCHOOL__ ? `
@@ -88,7 +111,7 @@ vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.45,.43,.44)+vec3(.2
 vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-10.,0.)*.0074*exp(-max(uEye.y+r.y*d*.5,0.)*.075)); return mix(c,haze(r),f); }      // dust hangs low, glows toward the sun and turns blue-grey away from it
 `;
 export const COMMON = `
-vec3 film(vec3 c){ c=c*uExp*1.12; float p=max(c.r,max(c.g,c.b)); c=mix(c,vec3(p),smoothstep(1.2,9.,p)*.55); c=c*(c*6.2+.5)/(c*(c*6.2+1.7)+.06); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.06); c+=vec3(-.014,.002,.022)*(1.-l)*(1.-l)*smoothstep(0.,.25,l+.08)+vec3(.016,.006,-.014)*l; vec2 q=gl_FragCoord.xy/uRes-.5; return c*(1.-dot(q,q)*.42); }      // soft toe and shoulder, highlights bleach, shadows lean cool
+vec3 film(vec3 c){ c=c*uExp*${__ZENITH__ ? '1.3' : '1.12'}; float p=max(c.r,max(c.g,c.b)); c=mix(c,vec3(p),smoothstep(1.2,9.,p)*.55); c=c*(c*6.2+.5)/(c*(c*6.2+1.7)+.06); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.06); c+=vec3(-.014,.002,.022)*(1.-l)*(1.-l)*smoothstep(0.,.25,l+.08)+vec3(.016,.006,-.014)*l; vec2 q=gl_FragCoord.xy/uRes-.5; return c*(1.-dot(q,q)*.42); }      // soft toe and shoulder, highlights bleach, shadows lean cool
 vec2 skyUV(vec3 d){ return vec2(atan(d.z,d.x)*.1591549+uSkyRot, 1.-min(.998,acos(clamp(d.y,-1.,1.))/1.8151424)); }${FOG}`;
 const VERT = `
 attribute vec4 aCol; attribute float aAO;
@@ -146,6 +169,14 @@ const FRAG = `
 precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
 uniform sampler2DArray uAlb,uNrm; uniform sampler3D uVol,uDir; uniform sampler2D uSky; uniform sampler2DShadow uSh,uShD; uniform mat4 uShM,uShDM;
 uniform vec3 uVo,uVs,uSun,uSunC,uEye; uniform vec4 uFlash; uniform vec2 uRes; uniform float uExp,uT,uSkyRot,uFine; uniform sampler2D uMask; uniform vec4 uLamp;
+#if defined(ZENITH)&&!defined(SKIN)&&!defined(GUN)
+uniform sampler2D uSign; uniform vec4 uLp[8];
+#endif
+#if defined(CLOSE)&&!defined(LOW)
+uniform sampler2DArray uAlbH,uNrmH; uniform float uHi;
+// where a surface lies in the close-up sheet, and how deep its relief is in metres
+vec2 fineOf(float l){ return ${HI.map(([l, d], i) => `l==${l}.?vec2(${i}.,${d.toFixed(4)}):`).join('')}vec2(-1.,0.); }
+#endif
 #ifdef SCHOOL
 varying float vS;
 #endif
@@ -179,12 +210,36 @@ void main(){
 #endif
   float dist=length(V); V/=dist; vec3 N=normalize(vN); float flag=vFlag;
   vec4 t=texture(uAlb,vec3(vUv,vL)); vec3 m=texture(uNrm,vec3(vUv,vL)).xyz; vec3 tint=vTint.rgb; float ao=vTint.a;
+#if defined(ZENITH)&&!defined(SKIN)&&!defined(GUN)
+  if(vL==31.){ vec2 h=vec2(1.,.5); vec4 q=textureGrad(uSign,vec2(vUv.x,vUv.y*.5+.5),dFdx(vUv)*h,dFdy(vUv)*h); if(q.a<.5) discard; t=vec4(q.rgb,0.); m=vec3(.5,.5,.42); }      // lettering. Where old paint has gone the wall itself shows
+#endif
+#if defined(CLOSE)&&!defined(LOW)
+  vec2 slide=vec2(0.), fi=fineOf(vL);
+  if(fi.x>=0.&&uHi>0.&&flag<.5&&dist<60.){
+    vec2 gx=dFdx(vUv),gy=dFdy(vUv),uv=vUv; float near=smoothstep(13.,5.,dist), deep=1.;
+    if(near>0.&&fi.y>0.){      // the eye looks into the joints: walk down its ray until it meets the surface
+      vec3 p1=dFdx(vW),p2=dFdy(vW),c2=cross(p2,N),c1=cross(N,p1); float det=dot(p1,c2); if(abs(det)>1e-12){
+        float nv0=max(dot(N,V),.2); vec3 go=-(V-N*dot(N,V))/nv0*fi.y*near; vec2 du=vec2(dot(c2*gx.x+c1*gy.x,go),dot(c2*gx.y+c1*gy.y,go))/det;
+        float n=mix(14.,7.,nv0), st=1./n, z=0., h=1.-textureGrad(uAlbH,vec3(uv,fi.x),gx,gy).a, was=h, zw=0.; for(int i=0;i<14;i++){ if(z>=h) break; was=h; zw=z; z+=st; h=1.-textureGrad(uAlbH,vec3(uv+du*z,fi.x),gx,gy).a; }
+        float a=z-h,b=was-zw; float zz=mix(z,zw,a/max(a+b,1e-4)); slide=du*zz; uv+=slide; deep=1.-zz; }
+    }
+    vec4 f=textureGrad(uAlbH,vec3(uv,fi.x),gx,gy); vec3 fm=textureGrad(uNrmH,vec3(uv,fi.x),gx,gy).xyz;
+#ifdef ZENITH
+    if(vL==18.||vL==19.||vL==7.){      // the same scan again, turned and shifted, in patches: no eye finds the repeat
+      mat2 rt=mat2(.788,.616,-.616,.788); float k=smoothstep(.44,.56,texture(uAlb,vec3(vW.xz*.031+.2,7.)).g*.5+texture(uAlb,vec3(vW.xz*.013,2.)).g*.55+(f.a-.5)*.12); vec2 q=rt*uv*.83+.37; mat2 g2=.83*rt; vec4 f2=textureGrad(uAlbH,vec3(q,fi.x),g2*gx,g2*gy); vec3 m2=textureGrad(uNrmH,vec3(q,fi.x),g2*gx,g2*gy).xyz; m2.xy=(m2.xy-.5)*rt+.5; f=mix(f,f2,k); fm=mix(fm,m2,k); }
+#endif
+    t.rgb=mix(t.rgb,f.rgb*mix(1.,mix(.62,1.06,smoothstep(0.,.8,deep)),near*step(.001,fi.y)),uHi); fm.xy=.5+(fm.xy-.5)*(1.+.35*near); m=mix(m,fm,uHi);
+  }
+#endif
 #ifdef GROUND
   vec4 t1=texture(uAlb,vec3(vUv*1.13+.3,1.)); 
 #ifdef LOW
   vec3 m1=m;
 #else
   vec3 m1=texture(uNrm,vec3(vUv*1.13+.3,1.)).xyz;
+#ifdef CLOSE
+  if(uHi>0.&&dist<60.){ vec2 q=(vUv+slide)*1.13+.3, gx=dFdx(vUv)*1.13, gy=dFdy(vUv)*1.13; t1.rgb=mix(t1.rgb,textureGrad(uAlbH,vec3(q,1.),gx,gy).rgb,uHi); m1=mix(m1,textureGrad(uNrmH,vec3(q,1.),gx,gy).xyz,uHi); }
+#endif
 #endif
   float hz=(t.g-t1.g)*1.6; float g=smoothstep(.35,.65,vTint.r+hz*.5); vec4 big=texture(uAlb,vec3(vUv*.13,0.)); t=mix(t,t1,g)*(.86+big.g*.66); m=mix(m,m1,g); tint=vec3(vTint.g);
   vec3 k=texture(uMask,(vW.xz-vec2(-23.,-28.))/vec2(62.,56.)).rgb; float ds=smoothstep(.36,.68,k.g*.92+(.36-t.g)*1.5+(big.g-.27)*.9);      // blown sand lies in the low places first
@@ -212,8 +267,8 @@ void main(){
       t.rgb*=vec3(1.54,1.06,.91)*(.55+1.35*clot);
       m.z=.67-.4*smoothstep(.23,.56,clot);
     }
-    // Paint above the chair rails weathers at the ceiling and along the kick line.
-    if(vL==29. && abs(N.y)<.25){
+    // Paint above the chair rails weathers at the ceiling and along the kick line, inside the tower only: the mural across the street has no ceiling.
+    if(vL==29. && abs(N.y)<.25 && abs(vW.x)<22.6 && abs(vW.z)<9.){
       float h=vW.y-(vW.y>35.?36.2:0.), ceiling=vW.y>35.?2.62:3.28;
       if(h>=0. && h<ceiling){
         float wall=vW.x+vW.z;
@@ -240,7 +295,11 @@ void main(){
 #endif
       // broad patches of wear, so no two repeats of a texture match
 #ifndef LOW
-    if(uFine>.5&&vL!=19.&&vL!=8.&&vL<30.5){ vec3 q=vec3(vUv*4.3+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(15.,2.,dist); t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.45*f; m.xy+=(texture(uNrm,q).xy-.5)*.7*f; }      // a second, finer grain close up
+    if(uFine>.5&&vL!=19.&&vL!=8.&&vL<30.5){ vec3 q=vec3(vUv*4.3+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(15.,2.,dist);
+#if defined(CLOSE)&&!defined(LOW)
+      f*=1.-.55*uHi;
+#endif
+ t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.45*f; m.xy+=(texture(uNrm,q).xy-.5)*.7*f; }      // a second, finer grain close up
 #endif
     float ds=vL==19.?1.:smoothstep(.34,.6,vS*up*1.05+(vS>.02?(t.g-.42)*.35+(s1.g-.37)*1.3:0.)); if(ds>0.){ vec3 q=vec3(vW.xz*.23+vW.y*.11,19.); vec3 sn=texture(uAlb,q).rgb; float big=texture(uAlb,vec3(vW.xz*.043,19.)).g; t.rgb=mix(t.rgb*tint,sn*vec3(.86,.9,.95)*(.7+big*.36),ds); tint=vec3(1.); t.a*=1.-ds; m.z=mix(m.z,.82,ds);
 #ifndef LOW
@@ -257,7 +316,11 @@ void main(){
     t.rgb*=mix(.74+s1.g*.85,1.,room*.4);      // broad patches of wear, so no two repeats of a texture match
     float n1=(s1.g-.3)*1.6+(t.g-.36)*.7, ds=mix((1.-up)*smoothstep(.62,.04,h*(1.5+room*3.)+n1*.55)*.85, mix(smoothstep(.28,.75,.42+n1)*.62*(1.-room*.8), smoothstep(.3,.72,k.g+(.4-t.g)*.8),on), up)*(vL>13.5?.35:1.);      // sand banks up against walls and settles on ledges
     t.rgb=mix(t.rgb*(1.-k.b*on*.45),vec3(.72,.585,.44)*(.8+s1.g*.55),ds); m.xy=mix(m.xy,vec2(.5),ds*.7); m.z=mix(m.z,.96,ds)-k.b*on*.25; t.a*=1.-ds; ao*=mix(1.,k.r,on)*(1.-.42*exp(-h*7.)*(1.-up));
-    if(uFine>.5&&(vL<4.5||vL==7.||vL==21.)){ vec3 q=vec3(vUv*(vL==2.?6.3:4.1)+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(vL==2.?48.:17.,3.,dist); t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.5*f*(1.-ds); m.xy+=(texture(uNrm,q).xy-.5)*.75*f; }      // a second, finer grain close up
+    if(uFine>.5&&(vL<4.5||vL==7.||vL==21.)){ vec3 q=vec3(vUv*(vL==2.?6.3:4.1)+.37,vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(vL==2.?48.:17.,3.,dist);
+#ifdef CLOSE
+      f*=1.-.55*uHi;
+#endif
+ t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.5*f*(1.-ds); m.xy+=(texture(uNrm,q).xy-.5)*.75*f; }      // a second, finer grain close up
     if(vL==2.||vL==21.){ float side=1.-smoothstep(.55,.9,abs(N.y)), warp=textureLod(uAlb,vec3(vW.xz*.019,2.),5.5).g, h=vW.y+warp*2.6+vW.x*.035, a=fwidth(h);
       float b=sin(h*2.1)*.5+sin(h*5.3+1.7)*.3*smoothstep(.9,.25,a)+sin(h*12.7+.4)*.22*smoothstep(.4,.1,a), cut=smoothstep(.16,.02,abs(fract(h*.47+warp*.6)-.5))*smoothstep(.6,.15,a);
       float tl=dot(tint,vec3(.3,.59,.11)); tint=mix(tint,vec3(tl)*vec3(1.16,.96,.8),.45*side); vec3 big=mix(texture(uAlb,vec3(vW.xy*.11,21.)).rgb,texture(uAlb,vec3(vW.zy*.11+.5,21.)).rgb,smoothstep(.3,.7,abs(N.x)/(abs(N.x)+abs(N.z)+1e-3))); t.rgb*=mix(vec3(1.),mix(vec3(.66,.55,.52),vec3(1.28,1.17,1.02),smoothstep(-.5,.55,b))*(.62+big.g*.95)*(1.-.4*cut),side*(1.-ds)); m.y+=cos(h*5.3+1.7)*.1*side*smoothstep(.9,.25,a); }      // the rock was laid down in beds, and cut back unevenly
@@ -438,6 +501,12 @@ void main(){
 #endif
         // glints from lamps and windows, out of the baked light's direction
 #endif
+#if defined(ZENITH)&&!defined(SKIN)&&!defined(GUN)&&!defined(LOW)
+  // Street lamps on wet asphalt, ice and car paint: their light on the ground is baked, their gleam moves with the eye
+  if(flag<1.5&&wp.y<30.){ float a=max(al,.035), a2=a*a, open=smoothstep(.01,.16,dot(amb,vec3(.34))); vec3 g=vec3(0.);
+    for(int i=0;i<8;i++){ vec4 lp=uLp[i]; if(lp.w<=0.) continue; vec3 l=lp.xyz-wp; float d2=dot(l,l); l*=inversesqrt(d2); float nl=dot(nw,l); if(nl<=0.||l.y<.03) continue; vec3 h=normalize(l+Vw); float nh2=max(dot(nw,h),0.), dd=nh2*nh2*(a2-1.)+1.; vec3 fr=F0+(1.-F0)*pow(1.-max(dot(h,Vw),0.),5.); g+=fr*min(a2/(dd*dd),60.)*.25/max(.12,mix(nv,1.,a)*mix(nl,1.,a))*nl*lp.w/(d2+1.5); }
+    c+=min(g,vec3(3.))*vec3(1.,.87,.70)*open*ao*mix(.3,1.,smoothstep(.2,.8,N.y)); }
+#endif
 #ifdef SCHOOL
 #if !defined(SKIN)&&!defined(GUN)&&defined(ZENITH)
   // Broken reflections of the real ceiling fixtures in the waxed entry floor.
@@ -519,7 +588,7 @@ export let LOW = false; const lib = []; export function setLow(v) { if (LOW === 
 export function bounds(o) { const B = new THREE.Box3(); o.updateMatrix(); o.traverse(m => { const g = m.geometry, f = g?.fit; if (!f) return; if (!g.real) { if (g.boundingBox) g.real = g.boundingBox.clone(); else { const k = new THREE.Box3().setFromBufferAttribute(g.attributes.position), c = new THREE.Vector3(f.x, f.y, f.z); k.min.multiplyScalar(f.w).add(c); k.max.multiplyScalar(f.w).add(c); g.real = k; } } if (m !== o) m.updateMatrix(); B.union(m === o ? g.real : g.real.clone().applyMatrix4(m.matrix)); }); return B; }
 export function geo(name) { const g = A.mesh[name]; if (!g.attributes.aAO) { const src = g.attributes.normal, ib = new THREE.InterleavedBuffer(src.array, 4), pb = new THREE.InterleavedBuffer(g.attributes.position.array, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aAO', new THREE.InterleavedBufferAttribute(ib, 1, 3, true)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(pb, 3, 0, true)); if (__SCHOOL__) g.setAttribute('aSnow', new THREE.InterleavedBufferAttribute(pb, 1, 3, true)); } return g; }
 export function material(name, defines = {}, extra = {}, depth = false) {
-  const g = A.mesh[name], m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: depth ? DEPTH : FRAG, defines: { ...defines, ...(__SCHOOL__ ? { SCHOOL: '' } : {}), ...(__ZENITH__ ? { ZENITH: '', FOLD: `vec3(${(A.light.fold || [999, 0, 999]).map(v => v.toFixed(2))})` } : {}), ...(g.attributes.aLm ? { LM: '' } : {}), ...(LOW ? { LOW: '' } : {}) }, uniforms: { ...U, uFit: { value: g.fit }, uUS: { value: g.us }, ...extra } }); if (!depth) lib.push(m); return m;
+  const g = A.mesh[name], m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: depth ? DEPTH : FRAG, defines: { ...defines, ...(__SCHOOL__ ? { SCHOOL: '' } : {}), ...(__ZENITH__ ? { ZENITH: '', FOLD: `vec3(${(A.light.fold || [999, 0, 999]).map(v => v.toFixed(2))})` } : {}), ...(g.attributes.aLm ? { LM: '' } : {}), ...(FINE && (!__ZENITH__ || g.attributes.aLm) && !('SKIN' in defines) && !('GUN' in defines) ? { CLOSE: '' } : {}), ...(LOW ? { LOW: '' } : {}) }, uniforms: { ...U, uFit: { value: g.fit }, uUS: { value: g.us }, ...extra } }); if (!depth) lib.push(m); return m;
 }
 export const mesh = (name, defines, extra) => { const m = new THREE.Mesh(geo(name), material(name, defines, extra)); return m; };
 export const fixed = m => { m.updateMatrix(); m.matrixAutoUpdate = false; return m; };
