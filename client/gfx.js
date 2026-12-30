@@ -81,7 +81,7 @@ export const U = {
 const FOG = __SCHOOL__ ? `
 vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; return c*c*vec3(.98,1.,1.06); }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.058,.076,.112)+vec3(.05,.062,.08)*s*s+vec3(.12,.14,.17)*pow(s,9.); }
-vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-9.,0.)*${__ZENITH__ ? '.00175' : '.0085'}*exp(-max(uEye.y+r.y*d*.5,0.)*.03)); return mix(c,haze(r),f); }
+vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-9.,0.)*${__ZENITH__ ? '.0013' : '.0085'}*exp(-max(uEye.y+r.y*d*.5,0.)*.03)); return mix(c,haze(r),f); }
 ` : `
 vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; c*=c; float l=dot(c,vec3(.3,.59,.11)); return max(mix(vec3(l),c,1.12),0.)*vec3(1.04,.98,.93)*.92; }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.45,.43,.44)+vec3(.24,.12,.02)*s*s+vec3(.85,.52,.26)*pow(s,9.); }
@@ -348,6 +348,7 @@ void main(){
 #else
     amb=lm*clamp(max(.25,1.+1.6*dot(D,nw))/max(.25,1.+1.6*dot(D,Nw)),.45,1.9)*mix(1.,ao,.3); L0=mix(L0,lm,.35);
 #endif
+    amb+=vec3(.036,.046,.058)*(.8+.2*nw.y)*mix(.6,1.,ao)*(1.-smoothstep(.0,.11,dot(amb,vec3(.34))));      // eyes used to the dark: no corner sinks to black
   }
 #endif
 #if defined(GUN)&&!defined(LOW)
@@ -370,7 +371,13 @@ void main(){
   vec3 env=mix(skyC(R,rough*8.),room,ins)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
   vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.)*(1.-rough*.45)+F0*pt*.6;
 #if !defined(LOW)&&!defined(GUN)&&!defined(SKIN)
-  vec3 Hb=normalize(Vw+normalize(D+vec3(0.,.001,0.))); float hb=max(dot(nw,Hb),0.), db=hb*hb*(a2q-1.)+1.; c+=F0*L0*length(D)*min(a2q/(db*db),9.)*1.1*ao;      // glints from lamps and windows, out of the baked light's direction
+  vec3 Hb=normalize(Vw+normalize(D+vec3(0.,.001,0.))); float hb=max(dot(nw,Hb),0.), db=hb*hb*(a2q-1.)+1.; 
+#ifdef ZENITH
+  c+=F0*min(L0,vec3(.8))*length(D)*min(a2q/(db*db),6.)*.8*ao*(1.-step(FOLD.z,wp.y)*step(wp.y,FOLD.x));      // between the two parts of the grid the tower's wall knows no direction
+#else
+  c+=F0*L0*length(D)*min(a2q/(db*db),9.)*1.1*ao;
+#endif
+        // glints from lamps and windows, out of the baked light's direction
 #endif
 #ifdef SCHOOL
 #if !defined(SKIN)&&!defined(GUN)&&defined(ZENITH)

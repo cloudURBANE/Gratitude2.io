@@ -223,12 +223,12 @@ export class Game {
     }
     if (kind === 'door') { const d = DOORS[i]; if (d && !d.late && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; if (!this.box.st && !this.zoneOpen(BOXES[this.box.at].zone)) this.moveBox(); this.ev('O!', i, p.id); } }
     else if (kind === 'wall') {
-      const w = WALLBUYS[i]; if (!w || !near(p, w, 3)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
+      const w = WALLBUYS[i]; if (!w || !near(p, w, 3) || !this.zoneOpen(w.zone)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
       if (own) { if (pay(own.up ? 2500 : Math.round(GUNS[g].price / 2), 'ammo')) this.ev('M', p.id, g); } else if (pay(GUNS[g].price, 'gun')) this.give(p, g, slot);
-    } else if (kind === 'perk') { const s = SHRINES[i]; if (!s || !near(p, s, 3)) return; const q = PERKS[s.perk], cost = q.solo && this.crowd() === 1 ? q.solo : q.cost; if (!this.has(p, s.perk) && pay(cost, 'perk')) { p.perks |= 1 << s.perk; if (s.perk === 0) p.hp = 230; if (s.perk === 3 && this.crowd() === 1) p.lives++; this.ev('S', p.id, s.perk); } }
+    } else if (kind === 'perk') { const s = SHRINES[i]; if (!s || !near(p, s, 3) || !this.zoneOpen(s.zone)) return; const q = PERKS[s.perk], cost = q.solo && this.crowd() === 1 ? q.solo : q.cost; if (!this.has(p, s.perk) && pay(cost, 'perk')) { p.perks |= 1 << s.perk; if (s.perk === 0) p.hp = 230; if (s.perk === 3 && this.crowd() === 1) p.lives++; this.ev('S', p.id, s.perk); } }
     else if (kind === 'forge') { if (!near(p, FORGE_AT, 3.4)) return; const own = p.guns.find(q => q.g === slot); if (own && !own.up && pay(FORGE.cost, 'forge')) { own.up = 1; this.ev('F', p.id, slot); } }
     else if (kind === 'box') {
-      const b = this.box; if (!near(p, BOXES[b.at], 3)) return;
+      const b = this.box; if (!near(p, BOXES[b.at], 3) || !this.zoneOpen(BOXES[b.at].zone)) return;          // nothing is sold through the wall of a room still shut
       if (b.st === 0) { if (!pay(950, 'box')) return; b.st = 1; b.t = 3.6; b.pid = p.id; b.uses++; const pool = []; GUNS.forEach((g, k) => { if (g.box && !p.guns.some(q => q.g === k)) for (let n = 0; n < g.box; n++) pool.push(k); }); b.gun = b.uses > 3 && this.rand() < 0.22 ? -1 : pool[(this.rand() * pool.length) | 0]; this.ev('T', 1, p.id); }
       else if (b.st === 2 && b.pid === p.id) { this.give(p, b.gun, slot); b.st = 0; b.t = 0; this.ev('T', 0, p.id); }
     } else if (kind === 'board') {
@@ -482,11 +482,8 @@ export class Game {
     });
     this.zones = this.zones.filter(o => { if ((o.t -= dt) > 0) return true; for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < o.r && Math.abs(p.y - o.y) < 3.5) this.hurt(p, o.dmg, o.x, o.z, o.k || 'storm'); this.ev(o.k === 'ice' ? 'FS' : 'B', o.x, o.y, o.z); return false; });
     this.rings = this.rings.filter(o => { o.r += 11 * dt; for (const p of this.live()) { const d = Math.hypot(p.x - o.x, p.z - o.z); if (!o.hit.includes(p.id) && Math.abs(d - o.r) < 0.75) { if (p.y < (o.y || 0) + 0.45 && zoneOf(p.x, p.z, p.y) === zoneOf(o.x, o.z, o.y || 0)) this.hurt(p, o.dmg, o.x, o.z, 'slam'); o.hit.push(p.id); } } return o.r < o.max; });
-    if (!this.drops.length) return;
-    // A nuke picked up here can itself create a drop. Keep it for the next tick.
-    const drops = this.drops; this.drops = [];
-    const left = drops.filter(o => { for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7 && Math.abs(p.y - o.y) < 2.5) { this.power(p, o.k); return false; } return (o.t -= dt) > 0; });
-    this.drops.push(...left);
+    const got = []; this.drops = this.drops.filter(o => { for (const p of this.live()) if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7 && Math.abs(p.y - o.y) < 2.5) { got.push([p, o.k]); return false; } return (o.t -= dt) > 0; });
+    for (const [p, k] of got) this.power(p, k);          // after the list is made: a nuke may leave a drop of its own
   }
 
   roster() { return { t: 'who', p: [...this.players.values()].map(p => [p.id, p.name, p.color]) }; }

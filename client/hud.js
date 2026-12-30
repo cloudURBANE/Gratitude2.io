@@ -4,7 +4,7 @@ import { wire as line } from './wire.js';
 import { me, gun, held, has, store, armed } from './state.js';
 import { GUNS, GUN, FORGE, PERKS, POWER, magOf, nameOf, forgeNote } from '../shared/guns.js';
 import { ELEMENTS, isHuge } from '../shared/sim.js';
-import { DOORS, WINDOWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, BOARDS, RIDES, clamp } from '../shared/world.js';
+import { DOORS, WINDOWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, BOARDS, RIDES, clamp, zoneOpen } from '../shared/world.js';
 import { offer } from './rides.js';
 import { plan } from './plans.js';
 import { NINJA, ELEMENT } from './palette.js';
@@ -82,13 +82,13 @@ export function usable(view, latest, solo) {
   const near = (o, d) => Math.hypot(me.x - o.x, me.z - o.z) < d && (!__SCHOOL__ || Math.abs(me.y - (o.f || 0)) < 2), slot = gun.slots[gun.at], m = latest.m; let r = null;
   WINDOWS.forEach((w, i) => { if (+me.boards[i] < BOARDS && near({ x: w.inn[0], z: w.inn[1], f: w.f }, 1.7)) r = { label: 'Hold to rebuild', msg: ['u', 'board', i], hold: true }; });
   DOORS.forEach((d, i) => { if (!(me.open >> i & 1) && near(d, 2.7)) r = d.gate !== undefined ? r : d.sw ? { label: 'Turn on the power', note: 'Starts the elevator', msg: ['u', 'door', i] } : d.late ? { label: 'Barred from outside', note: 'Gives way at round 10' } : { label: 'Open ' + d.name, cost: d.cost, msg: ['u', 'door', i] }; });
-  WALLBUYS.forEach((w, i) => { const g = GUN[w.gun]; if (near(w, 2.3) && (__SCHOOL__ || me.y < 2)) r = gun.slots.includes(g) ? { label: nameOf(g, gun.up[g]) + ' ammo', cost: gun.up[g] ? 2500 : Math.round(GUNS[g].price / 2), msg: ['u', 'wall', i] } : { label: GUNS[g].name, cost: GUNS[g].price, msg: ['u', 'wall', i, slot] }; });
-  SHRINES.forEach((s, i) => { const p = PERKS[s.perk]; if (!has(s.perk) && near(s, 2.3)) r = { label: p.name, note: p.note, cost: p.solo && solo ? p.solo : p.cost, msg: ['u', 'perk', i] }; });
-  if (near(BOXES[m[2]], 2.5)) r = m[3] === 0 ? { label: 'Mystery box', cost: 950, msg: ['u', 'box', 0, slot] } : m[3] === 2 && m[4] === me.id ? { label: 'Take ' + GUNS[m[5]].name, msg: ['u', 'box', 0, slot] } : r;
+  WALLBUYS.forEach((w, i) => { const g = GUN[w.gun]; if (near(w, 2.3) && zoneOpen(w.zone, me.open) && (__SCHOOL__ || me.y < 2)) r = gun.slots.includes(g) ? { label: nameOf(g, gun.up[g]) + ' ammo', cost: gun.up[g] ? 2500 : Math.round(GUNS[g].price / 2), msg: ['u', 'wall', i] } : { label: GUNS[g].name, cost: GUNS[g].price, msg: ['u', 'wall', i, slot] }; });
+  SHRINES.forEach((s, i) => { const p = PERKS[s.perk]; if (!has(s.perk) && near(s, 2.3) && zoneOpen(s.zone, me.open)) r = { label: p.name, note: p.note, cost: p.solo && solo ? p.solo : p.cost, msg: ['u', 'perk', i] }; });
+  if (near(BOXES[m[2]], 2.5) && zoneOpen(BOXES[m[2]].zone, me.open)) r = m[3] === 0 ? { label: 'Mystery box', cost: 950, msg: ['u', 'box', 0, slot] } : m[3] === 2 && m[4] === me.id ? { label: 'Take ' + GUNS[m[5]].name, msg: ['u', 'box', 0, slot] } : r;
   if (near(FORGE_AT, 3) && !me.death) r = gun.up[slot] ? { label: 'Already forged' } : { label: 'Forge ' + GUNS[slot].name, note: forgeNote(slot), cost: FORGE.cost, msg: ['u', 'forge', 0, slot] };
   if (RIDES.length) r = offer(near, me.open) || r;
   if (m[6] && !m[7] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: 'Man the turret', msg: ['u', 'turret'] };
-  if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Truck turret' : 'Tower turret', note: 'Unlocks at round 10' };
+  if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Street turret' : 'Tower turret', note: 'Unlocks at round 10' };
   if (__ZENITH__ && me.watch) {
     if (r?.msg?.[1] === 'ride' && !r.msg[2] && me.watch.stage===3) r={label:'Lockdown',note:'Use the stairs'};
     if (r?.msg?.[1] === 'door' && r.msg[2]===6 && me.watch.stage===10) r={label:'Sealed'};

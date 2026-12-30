@@ -16,8 +16,6 @@ Building footprints and street alignments © [OpenStreetMap contributors](https:
 | Parking ramp | [167029783](https://www.openstreetmap.org/way/167029783) |
 | Depot and train shed | [1245663010](https://www.openstreetmap.org/way/1245663010), [1245663009](https://www.openstreetmap.org/way/1245663009) |
 
-For approximate placement near the tower, convert longitude and latitude to east and north offsets in metres with E = 76300 × (lon + 92.106022) and N = 111200 × (lat − 46.780614). Rotate to the game axes with x = 0.667 E + 0.745 N − 3 and z = 0.745 E − 0.667 N. The [Aerial Lift Bridge](https://en.wikipedia.org/wiki/Aerial_Lift_Bridge) sits roughly one kilometre away. The [library](https://en.wikipedia.org/wiki/Duluth_Public_Library) and [depot](https://en.wikipedia.org/wiki/Duluth_Depot) photographs informed the profiles.
+## In-game scale
 
-## Limits
-
-The game retains the original playable boundaries and approach to Sixth Avenue, 3.2 m tower setback, combat routes and interior layouts. The apartment interiors, buried Bowery, hillside skyline, weather, road furniture and window lighting are artistic reconstructions. The surrounding buildings use the existing low-detail lighting proxies in city.py. The visible elevations and character meshes are added by tools/zenith.mjs during packing.
+The photo-based street, tower and harbor come from the detailed city build in `street.py`, `tower.py` and `city.py`. The footprint references above are for comparison. The city compresses distances for visibility and play. The [Aerial Lift Bridge](https://en.wikipedia.org/wiki/Aerial_Lift_Bridge) is at game coordinates (62, 522). The Last Watch raises its original deck and navigation lights together. The interiors and quest are fictional.

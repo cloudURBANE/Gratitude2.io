@@ -32,7 +32,7 @@ for o in PARTS:
             below = (p[:, :, 2].min(1) < -.4) & (p[:, :, 2].max(1) <= .001)
             q[below, 2] = np.minimum(q[below, 2], -.5)
         for i, lo, hi in RV[::-1]: k = ((q > lo) & (q < hi)).all(1); ck[k] = i
-        room = np.isin(ck, [i for i, c in enumerate(CH) if c[0] == 'z' and c != 'z10']); s = np.where(room[:, None], 0, s)          # it only snows in the open
+        room = np.isin(ck, [i for i, c in enumerate(CH) if c[0] == 'z' and c != 'z10']); s = np.where(room[:, None] & (p.reshape(-1, 3, 3)[:, :, 2].min(1) < 39.19)[:, None], 0, s)          # it only snows in the open, and on the roof
         mt[room & np.isin(mt, [MI['siding'], MI['block']]) & ~np.isin(ck, [CH.index('z3'), CH.index('z4')])] = MI['drywall']      # the inner face of an outside wall is plastered
     else: s = s * 0
     tt = np.array(np.broadcast_to(np.array(o['tint'][:], np.float32), (n, 3)))

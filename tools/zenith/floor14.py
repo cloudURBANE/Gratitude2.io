@@ -5,6 +5,7 @@ from kit import *
 import importlib.util as _u
 _s = _u.spec_from_file_location('school_east', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/rooms_east.py')); _m = _u.module_from_spec(_s); _s.loader.exec_module(_m)
 from kit import *                                                                # the city's light() again, after the school's file
+from doors import handprint, trail, wallm, gouges
 bk, hit, rod, lathe, grid_, emit, vary, sheet, beam, M0, FL, RZ = [getattr(_m, n) for n in 'bk hit rod lathe grid_ emit vary sheet beam M0 FL RZ'.split()]
 class at(_m.at):
     def __init__(s, x, y, z=0, rz=0, rx=0, ry=0): s.a = (x, y, z, rz, rx, ry)      # M0 starts at this floor, so z is always counted from it
@@ -13,7 +14,7 @@ OAK, WAL, PINE, CHAR, WHT, BLK, PAPER, MAPLE, BASE = (1.28, 1.12, .92), (.92, .7
 # room: x0, y0, x1, y1, walls, floor material and tint, ceiling tint
 FLATS = dict(
     engineer=(-21.8, 1.1, -11, 11.6, (.84, .90, .92), 'carpet', (.92, .95, 1.0), 1.05), widow=(-11, 1.1, 0, 11.6, (1.04, .95, .88), 'carpet', (1.12, .98, .94), 1.05), piano=(0, 1.1, 11, 8.4, (.90, .93, .82), 'wood', (1.2, .98, .78), 1.), watch=(11, 1.1, 21.8, 8.4, (.94, .88, .77), 'carpet', (.92, .88, .82), .95),
-    burnt=(-21.8, -8.4, -11, -1.1, (.46, .42, .39), 'floor', (.46, .43, .41), .34), paint=(-11, -8.4, -3, -1.1, (.94, .80, .54), 'concrete', (.86, .84, .80), 1.02), behind=(-3, -8.4, 3.4, -5.5, (.94, .80, .54), 'concrete', (.74, .72, .70), .75), family=(3.4, -8.4, 11, -1.1, (1.02, .97, .87), 'carpet', (.95, .93, .88), 1.05), sick=(11, -8.4, 19.4, -1.1, (.88, .95, .92), 'carpet', (.88, .94, .92), 1.05),
+    burnt=(-21.8, -8.4, -11, -1.1, (.46, .42, .39), 'floor', (.46, .43, .41), .34), paint=(-11, -8.4, -3, -1.1, (.94, .80, .54), 'concrete', (.86, .84, .80), 1.02), behind=(-3, -8.4, 3.4, -5.5, (.94, .80, .54), 'concrete', (.74, .72, .70), .75), family=(3.4, -11.6, 11, -1.1, (1.02, .97, .87), 'carpet', (.95, .93, .88), 1.05), sick=(11, -11.6, 19.4, -1.1, (.88, .95, .92), 'carpet', (.88, .94, .92), 1.05), nook=(19.4, -11.6, 21.8, -8.3, (.88, .95, .92), 'carpet', (.88, .94, .92), 1.05),
     hall=(-21.8, -1.1, 21.8, 1.1, (1.0, .97, .88), 'carpet', (.52, .74, .58), .95), stairs=(19.4, -8.4, 21.8, -1.1, (.72, .74, .74), None, None, None))
 PX = dict(exit=(120, 0, 30, 14), shaft=(150, 0, 42, 20), lake=(0, 20, 56, 40), city=(56, 20, 64, 56), static=(120, 20, 32, 24), baro=(152, 20, 16, 16), clock=(168, 20, 16, 16), rose=(120, 44, 32, 32), crochet=(152, 36, 40, 24), boat=(0, 96, 48, 20), radio=(48, 96, 48, 20), heard=(96, 96, 40, 44), notice=(136, 96, 34, 44), music=(170, 96, 22, 28), march=(0, 116, 26, 32), hose=(26, 116, 40, 10), oxygen=(66, 116, 30, 12), quilt=(26, 128, 40, 20), water=(96, 142, 30, 12), beans=(128, 142, 30, 12), battery=(160, 142, 30, 12), group0=(128, 76, 24, 18), group1=(152, 76, 24, 18), **{f'face{i}': (i * 16, 76, 16, 20) for i in range(8)}, **{str(1401 + i): (i % 6 * 20, i // 6 * 10, 20, 10) for i in range(12)})
 
@@ -42,10 +43,10 @@ def lamp(x, y, z, on=1., shade=(1., .80, .52), base=(.5, .4, .3), h=.42, rgb=WAR
     with at(x, y, z, rx=1.45 if fallen else 0):
         lathe(0, 0, 0, ((0, .075), (.02, .07), (.05, .03), (h * .3, .055), (h * .55, .018), (h * .7, .012)), 'gloss', base, 7); q = (.78, .60, .37)
         lathe(0, 0, h * .55, ((0, .15), (h * .5, .095)), 'glow' if on else 'cloth', q if on else (.7, .66, .56), 10, top=False); lathe(0, 0, h * .555, ((h * .5, .092), (0, .147)), 'cloth', (.9, .8, .6), 10, top=False)
-        if on: p = M0[-1] @ Vector((0, 0, h * 1.22)); light(p, rgb, on, r=.12)
+        if on: p = M0[-1] @ Vector((0, 0, h * 1.22)); light(p, rgb, on * .7, r=.12)
 def floorlamp(x, y, on=1., rgb=WARM):
     lathe(x, y, 0, ((0, .15), (.025, .14), (.04, .015), (1.32, .012)), 'metal', (.5, .42, .3), 8); lathe(x, y, 1.3, ((0, .2), (.26, .12)), 'glow' if on else 'cloth', (.78, .60, .37) if on else (.7, .66, .56), 10, top=False); lathe(x, y, 1.3, ((.259, .118), (0, .197)), 'cloth', (.9, .8, .6), 10, top=False)
-    if on: light(M0[-1] @ Vector((x, y, 1.68)), rgb, on, r=.12)
+    if on: light(M0[-1] @ Vector((x, y, 1.68)), rgb, on * .7, r=.12)
 def leaf(x, z=0, w=.92, h=2.05, c=OAK, n=None, frame=True, knob=1):
     """A closed door on a wall: frame, leaf, two sunk panels, knob."""
     with at(x, 0, z):
@@ -213,6 +214,8 @@ def repaint():
             q = f.calc_center_median() + f.normal * .12; r = 'rest'
             if HIGH < q.z < HIGH + H and abs(f.normal.z) < .5: r = next((k for k, v in FLATS.items() if v[0] < q.x < v[2] and v[1] < q.y < v[3]), 'shaft' if -3 < q.x < 3.4 and -5.5 < q.y < -1.1 else 'rest')
             elif z == 'z9': continue
+            c = f.calc_center_median()
+            if (r != 'rest' or m == 'drywall') and (abs(c.x) > 21.76 or abs(c.y) > 11.43): continue      # wall ends beyond the rooms: the shell already has them, and two there flicker
             S.setdefault(r, []).append([v.co.copy() for v in f.verts])
         for r, fs in S.items():
             V = [v for f in fs for v in f]; F = []; i = 0
@@ -228,7 +231,7 @@ HOLE = [(8.55, -.35), (8.75, -.8), (9.3, -.72), (9.75, -.98), (10.3, -.8), (10.7
 def surfaces():
     for n, (x0, y0, x1, y1, w, m, c, ce) in FLATS.items():
         if n == 'stairs': ground(19.5, -2.2, 21.7, -1.1, 'concrete', (.8, .8, .8)); ground(19.4, -8.25, 21.75, -5.75, 'concrete', (.8, .8, .8), H + .1, up=False); continue
-        a = .0; x0, x1 = max(x0, -21.75), min(x1, 21.75); y0, y1 = max(y0, -8.25), min(y1, 11.42 if x1 < 1 and y0 > 1 else 8.25)
+        a = .0; x0, x1 = max(x0, -21.75), min(x1, 21.75); y0, y1 = max(y0, -11.42 if x0 > 3 else -8.25), min(y1, 11.42 if x1 < 1 and y0 > 1 else 8.25)
         if n == 'hall': ground(x0, y0, x1, y1, m, c); ground(x0, y0, 8.4, y1, 'ceiling', (1.02, .98, .9), H, 4., False); ground(11.2, y0, x1, y1, 'ceiling', (1.02, .98, .9), H, 4., False); sheet([[(x, -y) for x, y in rect(8.4, -1.1, 11.2, 1.1)], [(x, -y) for x, y in HOLE]], 'ceiling', (.9, .84, .76), Matrix.Translation((0, 0, H)) @ Matrix.Rotation(pi, 4, 'X'), 0, 1.2); continue
         k = {'engineer': (1.1, 2.9), 'widow': (1.1, 2.9), 'piano': None, 'watch': (1.1, 2.9), 'family': (-2.9, -1.1)}.get(n)        # vinyl in front of the kitchenette
         if k: ground(x0, k[0], x1, k[1], 'wood', (1.25, 1.12, .96)); ground(x0, k[1] if k[0] > 0 else y0, x1, y1 if k[0] > 0 else k[0], m, c); bk((x0 + x1) / 2, k[1] if k[0] > 0 else k[0], 0, x1 - x0, .04, .008, 'metal', (1., .85, .55))
@@ -236,8 +239,8 @@ def surfaces():
         ground(x0, y0, x1, y1, 'drywall', (ce, ce * .985, ce * .95), H, 4., False)
         # skirting
         for (ax, ay, bx_, by_) in ((x0, y0, x1, y0), (x0, y1, x1, y1), (x0, y0, x0, y1), (x1, y0, x1, y1)):
-            if n in ('burnt', 'behind'): break
-            cut_ = [(-20.25, -18.75), (-13.25, -11.75), (-8.25, -6.75), (-6.25, -4.75), (1.75, 3.25), (7.45, 8.95), (12.75, 14.25)] if ay == by_ and abs(ay) < 2 else [(-7.65, -6.05)] if abs(ax - 3.4) < .1 else [(-8.4, -5.5)] if abs(ax + 3) < .1 else [(4.7, 6.7), (-7., -5.)]
+            if n in ('burnt', 'behind', 'nook'): break
+            cut_ = [(-20.25, -18.75), (-13.25, -11.75), (-8.25, -6.75), (-6.25, -4.75), (1.75, 3.25), (7.45, 8.95), (12.75, 14.25)] if ay == by_ and abs(ay) < 2 else [(-7.65, -6.05)] if abs(ax - 3.4) < .1 else [(-8.4, -5.5)] if abs(ax + 3) < .1 else [(-11.5, -8.3)] if abs(ax - 19.4) < .1 else [(4.7, 6.7), (-7., -5.)]
             horiz = ay == by_; L0, L1 = (ax, bx_) if horiz else (ay, by_); e = L0; o = (.095 if abs(ay) < 2 else .06) if horiz else (.095 if abs(ax) < 21 else .06); o = o if (horiz and ay == y0) or (not horiz and ax == x0) else -o
             for c0, c1 in sorted(cut_) + [(L1, L1)]:
                 if c1 < L0 or c0 > L1 + .01: continue
@@ -265,18 +268,18 @@ def corridor():
             for x, q, n in shut:
                 if q == s: leaf(x * s, n=n)
     # lamps on the wall: a glass bowl on a brass arm. Some still burn
-    for x, s, on in ((-16.6, 1, .7), (-10.4, -1, 0), (-3.6, 1, 0), (4.2, -1, .8), (6.6, 1, 0), (15.6, -1, .75), (18.6, 1, 0)):
+    for x, s, on in ((-16.6, 1, .45), (-10.4, -1, 0), (-3.6, 1, 0), (4.2, -1, 0), (6.6, 1, 0), (15.6, -1, .5), (18.6, 1, 0)):
         with at(x, s * 1.02, 1.78, N_ if s > 0 else S_, ry=0 if on else R.choice((0, .5))):
             bk(0, -.012, -.08, .09, .024, .17, 'metal', (1., .8, .48), ch=.005, bot=True); rod((0, -.02, 0), (0, -.1, .0), .012, 'metal', (1., .8, .48), 5); lathe(0, -.11, -.02, ((0, .03), (.03, .075), (.14, .095)), 'glow' if on else 'gloss', (.84, .64, .40) if on else (.55, .53, .5), 9)
             on and light(M0[-1] @ Vector((0, -.17, .24)), WARM, on, r=.1)
-    for x, on in ((-19.2, 0), (-13.2, .9), (-7.2, 0), (0, 1.), (6.0, 0), (15.6, 0)):
+    for x, on in ((-19.2, 0), (-13.2, 0), (-7.2, 0), (0, .45), (6.0, 0), (15.6, 0)):
         c = (1.02, .99, .90) if on else (.75, .75, .72); bk(x, 0, H - .018, .62, .62, .02, 'metal', (1.2, 1.2, 1.15), bot=True); emit([(x - .28, -.28, H - .03), (x + .28, -.28, H - .03), (x + .28, .28, H - .03), (x - .28, .28, H - .03)], [(3, 2, 1, 0)], 'glow' if on else 'gloss', c); on and light((x, 0, HIGH + H - .16), WHITE, on, r=.25)
     # emergency lamps: a box with two heads
     for x, s, on in ((-8.9, 1, 1), (11.9, -1, 1)):
         with at(x, s * 1.02, 2.22, N_ if s > 0 else S_):
             bk(0, -.05, 0, .3, .1, .16, 'metal', (1.3, 1.28, 1.2), bot=True)
             for k in (-1, 1): lathe(k * .09, -.1, .06, ((0, .03), (.06, .05)), 'glow' if on else 'glassdark', (.95, .95, .9), 8, M=Matrix.Rotation(pi / 2 + .5, 4, 'X'))
-            on and light(M0[-1] @ Vector((0, -.35, -.02)), (.92, .97, 1.), .8, (0, -s * .55, -.8), .25)
+            on and light(M0[-1] @ Vector((0, -.35, -.02)), (.92, .97, 1.), .4, (0, -s * .55, -.8), .25)
     with at(19.0, 0): bk(0, 0, H - .06, .04, .3, .06, 'metal', bot=True); bk(0, 0, H - .28, .045, .5, .22, 'metal', (.4, .42, .42), bot=True); pic('exit', -.026, 0, H - .17, .45, .2, E_, shine=1.35); pic('exit', .026, 0, H - .17, .45, .2, W_, shine=1.35); light(M0[-1] @ Vector((-.4, 0, H - .35)), (.25, 1., .5), .16)
     with at(20.6, -1.07, H - .33, S_): bk(0, -.025, 0, .5, .05, .22, 'metal', (.4, .42, .42), bot=True); pic('exit', 0, -.058, .11, .45, .2, shine=1.35); light(M0[-1] @ Vector((0, -.5, -.05)), (.25, 1., .5), .2)
     # the lift, and the shaft beside it whose car fell: an old gate drawn across, a warning tied on
@@ -323,7 +326,7 @@ def corridor():
     for s, x in ((1, 10.55), (-1, 9.9)):                                                                      # scorched: soot licking up the wall, thinner toward its edge
         with at(x, s * 1.02, .92, N_ if s > 0 else S_):
             for k, (w, h, c) in enumerate(((1.5, 1.69, (.80, .76, .69)), (1.15, 1.45, (.62, .58, .53)), (.75, 1.1, (.45, .42, .38)))):
-                n = 13; e = [(-w + 2 * w * i / n, max(.02, h * (1 - abs(2 * i / n - 1) ** 1.6) * R.uniform(.62, 1.) + .02)) for i in range(n + 1)]; top = 1.69; y = -.002 - k * .0015
+                n = 13; e = [(-w + 2 * w * i / n, max(.02, h * (1 - abs(2 * i / n - 1) ** 1.6) * R.uniform(.62, 1.) + .02)) for i in range(n + 1)]; top = 1.69; y = -.01 - k * .009
                 for (a, u), (b, v) in zip(e, e[1:]): emit([(a, y, top - u), (b, y, top - v), (b, y, top), (a, y, top)], [(0, 1, 2, 3)], 'drywall', c)
 
 # ---------- the homes ----------
@@ -332,7 +335,7 @@ def engineer():
     with at(-14.9, 1.18, rz=S_): kitchen(0, 3.1); pic('march', -1.2, -.68, 1.35, .2, .25)
     bath(-13.2, 1.16, -11.05, 3.3, S_, .3, FLATS['engineer'][4], OAK)
     with at(0, 11.4):
-        window(-19, drop=.22); window(-14.2, drop=.45, tilt=.03)
+        window(-19.4, .95, drop=.22, heat=False); window(-16.05, 2., drop=.45, tilt=.03); window(-12.7, .95, drop=.3, heat=False)
     # his boat, a metre and a half long, in a glass case on the long cabinet
     with at(-21.72, 3.7, rz=W_):
         chest(2.0, .48, .74, 2, 3, WAL); z = .74; bk(0, -.24, z, 1.9, .4, .05, 'wood', (.4, .3, .24), bot=False)
@@ -361,7 +364,7 @@ def widow():
     P = FLATS['widow'][4]
     with at(-4.3, 1.18, rz=S_): kitchen(0, 3.2)
     bath(-2.25, 1.16, -.05, 3.4, S_, .3, P)
-    with at(0, 11.4): window(-8, cur=(1.1, .66, .60)); window(-3.2, cur=(1.1, .66, .60))
+    with at(0, 11.4): window(-9.35, 2., cur=(1.1, .66, .60)); window(-6., .95, cur=(1.1, .66, .60), heat=False); window(-2.65, 2., cur=(1.1, .66, .60))
     with at(-5.6, 11.4): chest(.95, .46, .5, 1, 2, WAL)
     with at(-5.6, 11.32, .5): tv(.72); rod((-.05, -.2, .52), (-.32, -.2, .85), .005, 'metal', None, 3); rod((.05, -.2, .52), (.28, -.2, .88), .005, 'metal', None, 3)
     with at(-5.75, 7.85, rz=S_):
@@ -397,7 +400,7 @@ def piano():
     P = FLATS['piano'][4]
     with at(5.9, 1.18, rz=S_): kitchen(0, 2.9, fridge=-1)
     bath(8.75, 1.16, 10.95, 3.3, S_, .3, P, OAK)
-    with at(0, 8.2): window(3.2, cur=(.42, .46, .36)); window(8, cur=(.42, .46, .36), drop=.5, tilt=-.04)
+    with at(0, 8.2): window(2.65, .95, cur=(.42, .46, .36), heat=False); window(6., 2., cur=(.42, .46, .36)); window(9.35, .95, cur=(.42, .46, .36), drop=.5, tilt=-.04, heat=False)
     with at(.09, 5.35, rz=W_):                                                                              # the upright
         c = (.34, .22, .17); bk(0, -.3, .06, 1.5, .5, .62, 'gloss', c); bk(0, -.18, .68, 1.5, .34, .62, 'gloss', c, bot=False); bk(0, -.19, 1.3, 1.56, .4, .035, 'gloss', c, bot=True); bk(0, -.52, .66, 1.5, .3, .05, 'gloss', c, bot=True); [bk(s * .715, -.5, 0, .07, .28, .82, 'gloss', c) for s in (-1, 1)]; [bk(s * .715, -.6, .1, .07, .07, .56, 'gloss', c) for s in (-1, 1)]
         bk(0, -.57, .71, 1.34, .15, .02, 'bone', (1.2, 1.15, 1.)); 
@@ -419,7 +422,7 @@ def piano():
     for i in range(7): a = i * .9; L = R.uniform(.5, .95); p = Vector((10.35, 7.55, .24)); t = Vector((math.cos(a) * .3, math.sin(a) * .25, L)); q = p + t; e = q + Vector((math.cos(a) * .22, math.sin(a) * .2, -.16)); w = Vector((-math.sin(a), math.cos(a), 0)) * .035; emit([p, q - w, e, q + w], [(0, 1, 2, 3), (3, 2, 1, 0)], 'cloth', (.44, .40, .22))
     with at(2.9, 7.3, rz=.4): [rod((0, 0, .5), (math.cos(i * 2.1) * .26, math.sin(i * 2.1) * .26, 0), .009, 'metal', BLK, 3) for i in range(3)]; rod((0, 0, .5), (0, 0, 1.1), .01, 'metal', BLK, 4); bk(0, -.03, 1.05, .46, .012, .32, 'metal', BLK, rx=-.3, bot=True); pic('music', 0, -.05, 1.22, .22, .28, rx=.3)
 def rug(x, y, w, h, c, edge, rz=0):
-    with at(x, y, rz=rz): ground(-w / 2, -h / 2, w / 2, h / 2, 'cloth', edge, .007, 9.); ground(-w / 2 + .12, -h / 2 + .12, w / 2 - .12, h / 2 - .12, 'cloth', c, .010, 9.); ground(-w / 2 + .3, -h / 2 + .3, w / 2 - .3, h / 2 - .3, 'cloth', tuple(v * .8 for v in c), .013, 9.)
+    with at(x, y, rz=rz): ground(-w / 2, -h / 2, w / 2, h / 2, 'cloth', edge, .008, 9.); ground(-w / 2 + .12, -h / 2 + .12, w / 2 - .12, h / 2 - .12, 'cloth', c, .017, 9.); ground(-w / 2 + .3, -h / 2 + .3, w / 2 - .3, h / 2 - .3, 'cloth', tuple(v * .8 for v in c), .026, 9.)
 def dome(x, y, on=0, askew=0):
     """The landlord's ceiling light: a glass bowl in a brass ring. None of them burn any more."""
     with at(x, y, H, rx=pi + askew): lathe(0, 0, 0, ((0, .17), (.03, .17), (.035, .15), (.09, .11), (.11, .03)), 'gloss', (1.15, 1.1, .98), 10)
@@ -438,7 +441,7 @@ def watch():
     P = FLATS['watch'][4]
     with at(16.9, 1.18, rz=S_): kitchen(0, 2.9, rag=.4)
     bath(19.6, 1.16, 21.75, 3.3, S_, .3, P, OAK)
-    with at(0, 8.2): window(14.2, drop=.3, tilt=.05); window(19, drop=.12)
+    with at(0, 8.2): window(12.7, 2., drop=.3, tilt=.05); window(16.05, .95, drop=.2, heat=False); window(19.4, 2., drop=.12)
     # the door he shut: the dresser thrown back, the mattress ripped, boards still on the frame
     with at(14.95, 2.55, rz=S_ - .7, ry=0): chest(1.25, .5, 1.0, 3, 2, (.70, .5, .36), pulled=((2, 0), (1, 1), (0, 0)))
     with at(12.03, 1.26, .02, rz=S_, rx=-.10): bk(0, -.12, 0, 1.15, .2, 1.9, 'cloth', (1.02, .96, .84), ch=.05); [bk(0, -.224, .25 + i * .4, 1.1, .004, .03, 'cloth', (.5, .55, .7)) for i in range(4)]; [emit([(-.3 + i * .16, -.23, 1.5), (-.28 + i * .16 + .03, -.232, 1.), (-.1 + i * .16, -.23, .55)], [(0, 1, 2)], 'cloth', (.2, .16, .14)) for i in range(4)]; hit(0, -.15, 0, 1.15, .34, 1.9)
@@ -479,13 +482,13 @@ def burnt():
     for i in range(7): x = -20.6 + i * 1.45; bk(x, -4.7, H - .14, .045, 6.9, .16, 'wood', vary(CHAR, .3), jit=.015, bot=True)
     beam((-18.2, -2.2, H - .1), (-17.2, -3.5, .16), .06, .16, 'wood', CHAR, .02); [rod((x, y, H - .02), (x + .1, y + .05, H - l), .008, 'iron', BLK, 3) for x, y, l in ((-17., -5.2, .5), (-13.8, -3.6, .35), (-19.6, -3.2, .42))]
     # the blown window: twisted frame, glass teeth, the drift
-    with at(-19, -8.2, rz=S_):
-        sill(0, 2.6, CHAR); heater(0, 2.2); [bk(x, .05, .78 + h / 2 - h / 2, .02, .05, h, 'metal', (.4, .4, .42), ry=a, bot=True) for x, h, a in ((-.5, 1.4, .5), (.35, .8, -.3))]
-        for x, z, w, h in ((-1.2, .8, .3, .5), (-.8, .8, .35, .25), (.7, .8, .3, .32), (1.15, .8, .25, .7), (1.2, 2.3, .3, -.4), (-1.1, 2.3, .4, -.3), (.1, 2.3, .4, -.22)): emit([(x - w / 2, .15, z), (x + w / 2, .15, z), (x + w * R.uniform(-.3, .4), .15, z + h)], [(0, 1, 2), (2, 1, 0)], 'ice', (.8, .9, 1.))
-        f = lambda u, v: ((.5 - u) * 2.9 * (1.1 - .1 * v) + .1 * math.sin(v * 7), .2 - v * (1.35 + .5 * math.sin(u * 5 + 1) * math.sin(u * 3)), max(.006, (.82 if v < .12 else .80 * (1 - v) ** 1.7 * (.75 + .25 * math.sin(u * 7 + 2) + .1 * math.sin(u * 17))) * min(1, 6 * u + .15, 6 * (1 - u) + .15)) - (.02 if v > .99 else 0)); grid_(f, 14, 7, 'snow', (.93, .96, 1.))
-        curtain(0, 2.6, 1, (.24, .2, .2), .3, 1.1); curtain(0, 2.6, 0, None)
+    with at(-19.4, -8.2, rz=S_):
+        sill(0, 2., CHAR); heater(0, 1.8); [bk(x, .05, .78 + h / 2 - h / 2, .02, .05, h, 'metal', (.4, .4, .42), ry=a, bot=True) for x, h, a in ((-.5, 1.4, .5), (.35, .8, -.3))]
+        for x, z, w, h in ((-.85, .8, .3, .5), (-.5, .8, .3, .25), (.45, .8, .3, .32), (.87, .8, .22, .7), (.8, 2.3, .3, -.4), (-.75, 2.3, .4, -.3), (.1, 2.3, .4, -.22)): emit([(x - w / 2, .15, z), (x + w / 2, .15, z), (x + w * R.uniform(-.3, .4), .15, z + h)], [(0, 1, 2), (2, 1, 0)], 'ice', (.8, .9, 1.))
+        f = lambda u, v: ((.5 - u) * 2.2 * (1.1 - .1 * v) + .1 * math.sin(v * 7), .2 - v * (1.35 + .5 * math.sin(u * 5 + 1) * math.sin(u * 3)), max(.006, (.82 if v < .12 else .80 * (1 - v) ** 1.7 * (.75 + .25 * math.sin(u * 7 + 2) + .1 * math.sin(u * 17))) * min(1, 6 * u + .15, 6 * (1 - u) + .15)) - (.02 if v > .99 else 0)); grid_(f, 14, 7, 'snow', (.93, .96, 1.))
+        curtain(0, 2., 1, (.24, .2, .2), .3, 1.1); curtain(0, 2., 0, None)
     blot(-17.7, -6.9, .8, 'snow', (.70, .75, .84), .012, 26, 1.5, .4); blot(-19.7, -6.0, .5, 'snow', (.70, .75, .84), .010, 22, 1.3, 1.); blot(-15.6, -6.9, .8, 'water', (.5, .5, .55), .008, 12, 1.4, .1); blot(-14., -3.7, .7, 'water', (.5, .5, .55), .008, 12, 1.3, .5)
-    with at(-14.0, -8.18, rz=S_): window(.2, drop=0); blind(.2, 2.5, .3, .09, (.34, .32, .3)); 
+    with at(-12.7, -8.18, rz=S_): window(0, 2., drop=0); blind(0, 1.9, .3, .09, (.34, .32, .3)); window(3.35, .95, drop=0, heat=False)
     with at(-14.3, -7.75, rz=S_): sofa(1.9, (.17, .15, .15), 3, bare=True); [cushion(x, -.5, .33, .4, .4, .1, (.22, .19, .18)) for x in (-.5,)]
     with at(-21.72, -2.7, rz=W_): shelf(.9, 1.7, 5, CHAR, .4)
     with at(-18.4, -4.1, rz=.6, rx=-1.5, z=.24): chair(CHAR)
@@ -505,7 +508,7 @@ def fresh():
     """1406. The last one died in January. It was to be let again by the first."""
     NEW = (1.12, 1.12, 1.08); O = FLATS['paint'][4]
     with at(-9.1, -1.18): kitchen(0, 3.3, fridge=0)
-    with at(0, -8.2, rz=S_): window(8.6, drop=0)
+    with at(0, -8.2, rz=S_): window(6., 2., drop=0); window(9.35, .95, drop=0, heat=False)
     # new paint over the old: rolled on in strips, not yet finished
     def rolled(L, x0=0, hole=None):
         x = 0; top = [];
@@ -540,7 +543,7 @@ def family():
     """1408 and 1410. A bed by the wall, somebody always sitting beside it, and all of them on the wall."""
     P = FLATS['family'][4]
     with at(5.35, -1.18): kitchen(0, 3.0); pic('march', -1.1, -.68, 1.35, .2, .25)
-    with at(0, -8.2, rz=S_): window(-5.2, 1.6, (.62, .66, .74), .2); window(-8.6, cur=(.62, .66, .74), drop=.35)
+    with at(0, -11.4, rz=S_): window(-6., .95, (.62, .66, .74), .2, heat=False); window(-9.35, 2., cur=(.62, .66, .74), drop=.35)
     # the wall of photographs
     with at(3.52, -4.2, rz=W_):
         L = [('group0', -.55, 1.62, .74, .55), ('face0', .1, 1.75, .3, .38), ('face1', .1, 1.28, .26, .32), ('face2', -1.18, 1.8, .26, .33), ('face3', -1.18, 1.36, .3, .38), ('group1', .68, 1.72, .56, .42), ('face4', .48, 1.27, .22, .28), ('face5', .86, 1.27, .26, .32), ('face6', -.72, 1.13, .22, .27), ('face7', -.36, 1.13, .22, .27), ('face1', -.8, 2.12, .22, .26), ('face5', -.35, 2.13, .2, .25), ('face0', .1, 2.18, .22, .27), ('face3', 1.2, 1.78, .24, .3), ('face6', 1.22, 1.32, .24, .3)]
@@ -551,6 +554,11 @@ def family():
     with at(7.05, -3.4): table(0, 0, .45, .45, .55, WAL); bk(.05, .05, .55, .16, .22, .035, 'leather', (.2, .14, .12)); lathe(-.12, -.08, .55, ((0, .035), (.1, .038)), 'gloss', (1., 1.1, 1.2), 7, top=False)
     with at(10.9, -3.05, rz=E_): shelf(.9, 1.4, 4, WAL, .7); framed('face4', 0, 1.75, .3, .38, OAK)
     with at(10.1, -7.6, rz=-2.3): chair(OAK, (.5, .55, .6), True)
+    # the table by the window, laid for the next meal: the long end of the room that looks to the lake
+    with at(7.4, -9.6, rz=.08): table(0, 0, 1.5, .85, .74, WAL); [lathe(x, y, .74, ((0, .11), (.012, .125)), 'gloss', (1.25, 1.22, 1.12), 12) for x, y in ((-.45, -.2), (.4, .2), (.42, -.22))]; lathe(-.05, .05, .74, ((0, .04), (.16, .06), (.2, .035)), 'gloss', (.7, .8, .9), 9); hit(0, 0, 0, 1.5, .85, .74)
+    for x, y, a in ((6.95, -10.45, .1), (7.9, -10.5, -.15), (7.0, -8.75, pi + .2)):
+        with at(x, y, rz=a): chair(OAK, (.5, .55, .6))
+    light((7.4, -9.6, HIGH + 2.1), WARM, 1.1, r=.15); rod((7.4, -9.6, H), (7.4, -9.6, 1.95), .008, 'iron', BLK, 4); lathe(7.4, -9.6, 1.72, ((0, .2), (.2, .07)), 'glow', (.80, .62, .38), 12, top=False)
     papers(8.6, -4.6, 1.2, 4, (.95, .92, .85))
     # the bed
     P = FLATS['sick'][4]
@@ -568,20 +576,34 @@ def family():
         for i, (x, a) in enumerate(((-.68, .45), (0, -.45), (.68, .4))):
             with at(x, 0, rz=a): [bk(s * .36, 0, .1, .03, .03, 1.65, 'metal', (1., 1., 1.02), bot=True) for s in (-1, 1)]; [bk(0, 0, z, .7, .025, .03, 'metal', (1., 1., 1.02), bot=True) for z in (.14, 1.7)]; emit([(-.34, 0, .17), (.34, 0, .17), (.34, 0, 1.7), (-.34, 0, 1.7)], [(0, 1, 2, 3), (3, 2, 1, 0)], 'cloth', (.70, .88, .84))
         hit(0, 0, 0, 2., .4, 1.75)
-    with at(16.6, -8.18, rz=S_): chest(1.1, .46, .85, 3, 2, (.8, .6, .44), pulled=((2, 1),)); framed('group1', -.1, 1.45, .5, .37); [bk(-.3 + i * .2, -.2, .85, .16, .12, .06 + i * .03, 'cloth', (1.2, 1.2, 1.18)) for i in range(2)]
-    with at(0, -8.2, rz=S_): window(-14.2, cur=(.66, .80, .78), drop=.25)
+    with at(14.15, -11.38, rz=S_): chest(1.1, .46, .85, 3, 2, (.8, .6, .44), pulled=((2, 1),)); framed('group1', -.1, 1.45, .5, .37); [bk(-.3 + i * .2, -.2, .85, .16, .12, .06 + i * .03, 'cloth', (1.2, 1.2, 1.18)) for i in range(2)]
+    with at(0, -11.4, rz=S_): window(-12.7, .95, cur=(.66, .80, .78), drop=.25, heat=False); window(-16.05, 2., cur=(.66, .80, .78), drop=.25); window(-19.4, .95, cur=(.66, .80, .78), drop=.3, heat=False)
+    with at(18.6, -11.36, rz=S_): shelf(.9, 1.5, 4, WAL, .6)
+    rug(16.2, -8.6, 2.4, 1.7, (.44, .48, .46), (.70, .68, .56))
     # a wheelchair turned toward the window
-    with at(14.6, -7.0, rz=S_ - .35):
+    with at(16.0, -9.9, rz=S_ - .2):
         for s in (-1, 1): T = Matrix.Rotation(pi / 2, 4, 'Y'); lathe(s * .3 - .012, .1, .3, ((0, .28), (0, .3), (.025, .3), (.025, .28)), 'iron', BLK, 16, M=T, top=False); [rod((s * .3, .1 + math.cos(i * pi / 4) * .28, .3 + math.sin(i * pi / 4) * .28), (s * .3, .1 - math.cos(i * pi / 4) * .28, .3 - math.sin(i * pi / 4) * .28), .004, 'steel', None, 3) for i in range(4)]; rod((s * .25, .2, .2), (s * .25, .24, .95), .013, 'steel', None, 5); rod((s * .25, -.3, .65), (s * .25, .22, .65), .013, 'leather', BLK, 5); rod((s * .25, -.3, .65), (s * .22, -.42, .1), .012, 'steel', None, 5); lathe(s * .25 - .012, -.3, .08, ((0, .07), (.025, .07)), 'iron', BLK, 8, M=T); bk(s * .14, -.46, .1, .16, .16, .015, 'metal', BLK, rx=.2, bot=True); rod((s * .25, .24, .95), (s * .25, .36, .95), .016, 'leather', BLK, 5)
         bk(0, -.03, .47, .47, .44, .035, 'leather', (.24, .28, .36), bot=True); bk(0, .21, .5, .47, .025, .42, 'leather', (.24, .28, .36), bot=True); f = lambda u, v: (-.26 + u * .5, -.32 + v * .5, .52 + .02 * math.sin(u * 9) - (.3 if v < .01 else 0)); grid_(f, 5, 3, 'cloth', (.52, .30, .28)); hit(0, 0, 0, .64, .75, .9)
     with at(15.95, -1.18): leaf(0, w=1.5, c=WHT, frame=True); bk(0, -.04, .02, .01, .01, 2., 'wood', BLK)
     with at(17.9, -2.4, rz=2.2): chair(OAK, (.5, .55, .6), True)
     with at(12., -1.19): framed('lake', .1, 1.55, .5, .36, OAK); switch(.72)
+def dusk():
+    """The last cold light of the day through the windows: the other half of every room's one warm lamp."""
+    for x, y, s in ((-19.3, 11.2, -1), (-14.0, 11.2, -1), (-7.3, 11.2, -1), (5.4, 8.0, -1), (17.5, 8.0, -1), (-17.5, -8.0, 1), (-7.3, -8.0, 1), (7.3, -11.2, 1), (17.5, -11.2, 1)):
+        light((x, y, HIGH + 1.75), (.38, .55, 1.), 1.3, (0, s, -.42), .35, .15)
+def traces():
+    """Along the hall: a flat forced from inside, outward, and hands along the wall on the way to the stairs."""
+    zone('z9')
+    for x, h, q, a in ((-3.9, 1.35, .5, .4), (-3.55, 1.1, .25, -.2), (17.6, 1.3, .4, .15), (18.1, 1.0, .1, -.5)): handprint(wallm(x, HIGH + h, -1.002, 0, a), 1.1, q, left=x < -3.7)
+    for i in range(11):      # the leaf of 1403 burst outward: its splinters lie fanned across the carpet, its chain torn from the frame
+        a = R.uniform(-1.1, 1.1); d = R.uniform(.12, .85); paint(.85, .62, .44); box((-14.5 + math.sin(a) * d * 1.2, 1.0 - math.cos(a) * d, HIGH + .02 + R.random() * .02), (R.uniform(.12, .5), R.uniform(.012, .04), .014), 'wood', a + R.uniform(-.5, .5), bev=0, snow=0)
+    paint(); gouges(wallm(-13.85, HIGH + 1.5, -1.002, 0, -.2), .6); trail([(-14.5, -.7), (-13.6, .1), (-11.6, .35)], .26, y=HIGH + .0075)
 def build():
     zone('z9'); FL[0] = HIGH; M0[:] = [Matrix.Translation((0, 0, HIGH))]; repaint(); surfaces()
     # M0 carries the floor, so inside at() z counts from it
     corridor(); engineer(); widow(); piano(); watch(); burnt(); fresh(); family()
     for x, y0, y1 in ((-11, 4.75, 6.65), (11, 4.75, 6.65), (-11, -6.95, -5.05), (11, -6.95, -5.05), (3.4, -7.6, -6.1)): breach(x, y0, y1)
     for x, y in ((-17, 5), (7, 5), (-15, -5), (12, -5)): zone('z9'); burrow(x, y, HIGH + .004)
+    dusk(); traces()
     pane = [o for o in PARTS if o['zone'] == 'panes' and (lambda c: abs(c.x + 19) < .5 and c.y < -8 and c.z > 30)(sum((v.co for v in o.data.vertices), Vector()) / len(o.data.vertices))]; PARTS[:] = [o for o in PARTS if o not in pane]
     M0[:] = [Matrix()]; FL[0] = 0.; paint()

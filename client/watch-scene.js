@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { me } from './state.js';
 import { kit } from './audio.js';
-import { SHRINES } from '../shared/world.js';
+import { bridgeHeight } from './horizon.js';
 import { stations, available } from '../shared/watch.js';
 
 // Bake the small, stationary storytelling props into a single draw per floor.
@@ -80,20 +80,6 @@ export function watchScene(scene) {
   box(10.027,-2.95,8,.005,.14,.009,0x151618,0,.6);
   batch(-4);
   // Lift road deck and truss move together between the stationary towers.
-  // Low breakwaters and the two navigation lights at the entrance.
-  for(const side of [-1,1]){
-    box(536+side*204,-4,869,275,5,30,0x778391);
-    box(536+side*69,0,865,7,13,7,0xc4c6c2);
-    box(536+side*69,8,865,5,3,5,side<0?0xff8659:0xa5ffe3);
-  }
-  batch(null);
-  box(536,0,867,125,1.6,10,0x788997);
-  for(let i=-6;i<6;i++){
-    const x=536+(i+.5)*10.33,y=11.5-i*i*.12;
-    box(x,y,867,10.6,1.75,2,0x81929c);
-    box(x,y/2,867,1.1,Math.hypot(y,10),1.4,0x81929c,(i%2?1:-1)*Math.atan(10/y));
-  }
-  const span=batch(null);
   const canvas=document.createElement('canvas'); canvas.width=canvas.height=96;
   const ctx=canvas.getContext('2d'), grad=ctx.createRadialGradient(48,48,0,48,48,48);
   for(const [n,a] of [[0,1],[.08,1],[.18,.46],[.5,.12],[1,0]]) grad.addColorStop(n,'rgba(255,255,255,'+a+')');
@@ -119,7 +105,8 @@ export function watchScene(scene) {
     return m;
   });
   const steam=[0,1].map(i=>glow(3.55+2*i,-7,7.3,0xd4dbde,1));
-  const machines=SHRINES.map(q=>glow(q.x+.47*Math.sin(q.rot),q.f+1.7,q.z+.47*Math.cos(q.rot),0xff381a,2.8));
+  // The three west wall cabinets are separate from the perk shrines.
+  const machines=[5.06,6,6.94].map(z=>glow(-5.96,1.45,z,0xff381a,2));
   const ring=new T.Mesh(new T.RingGeometry(3.53,3.6,64),new T.MeshBasicMaterial({color:0xffc369,transparent:true,depthWrite:false}));
   ring.rotation.x=-Math.PI/2; ring.position.set(10.6,39.24,4.6); scene.add(ring);
   let next=0,intensity=.4,last=0;
@@ -128,7 +115,7 @@ export function watchScene(scene) {
     const w=me.watch,s=w?.stage??0;
     paper.visible=Math.abs(eye.y-1.5)<2 && eye.distanceTo(paper.position)<14;
     for(const [m,y] of batches) m.visible=y===null||Math.abs(eye.y-y-1.6)<2.2;
-    span.position.y=s>=8?37:s===7?w.hold*37/60:0;
+    bridgeHeight.value=s>=8?37:s===7?w.hold*37/60:0;
     intensity=s===7?(w.lit?1:Math.max(.26,intensity-dt*.22)):.4;
     shaft.visible=s===7; shaft.material.uniforms.k.value=intensity*.4;
     for(const m of exits){

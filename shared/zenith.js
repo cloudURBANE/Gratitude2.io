@@ -65,7 +65,7 @@ export const BOXES = [
   { x: -14.8, z: -2.6, f: 0, rot: 0, zone: COMMUNITY }, { x: -9, z: 9.6, f: LOW, rot: 0, zone: LOT }, { x: 14, z: 29.2, f: DEEP, rot: Math.PI, zone: BOWERY }, { x: -20.8, z: 5, f: HIGH, rot: Math.PI / 2, zone: FLOOR14 }, { x: -27, z: -27.6, f: 0, rot: 0, zone: STREET },
 ];
 export const FORGE_AT = { x: -8, z: 28.4, f: DEEP };
-export const TURRET_AT = { x: 15, y: 1.45, z: -20, yaw: Math.PI };
+export const TURRET_AT = { x: 15, y: 0, z: -20, yaw: Math.PI };
 export const SPAWN = { x: 1, y: 0, z: -5.5, yaw: Math.PI };
 export const START = LOBBY, LEVELS = true;
 
@@ -99,7 +99,7 @@ export const outside = (x, z, y) => { const q = zoneOf(x, z, y); return q === ST
 
 /* ---------- what dragons need to know (sky.js) ---------- */
 export const HOLE = { x: 1, z: 20, y: DEEP, zone: BOWERY };      // where the lot fell in: the only way a dragon can get at someone below
-const TALL = [[-23, 1, -12.7, 9.5, 43], [0, 24, -9.5, 9.5, 43], [-60, 60, -60, -29, 15], [42.5, 60, -29, 10, 15], [-60, -30.5, -29, 32, 9]];      // the tower, the far side of the street, the library, the block to the west
+const TALL = [[-28, 1, -12.7, 9.5, 46], [0, 28, -9.5, 12.7, 46], [-60, 60, -60, -29, 15], [42.5, 60, -29, 10, 15], [-60, -30.5, -29, 32, 9]];      // the tower, the far side of the street, the library, the block to the west
 export const tall = (x, z) => { let h = 0; for (const [x0, x1, z0, z1, y] of TALL) if (x > x0 - 0.75 && x < x1 + 0.75 && z > z0 - 0.75 && z < z1 + 0.75) h = Math.max(h, y); return h; };
 // The height of the ground where a dragon may land, or false
 export const padAt = (x, z) => z > -26 && z < -13 && x > -26 && x < 38 ? 0 : z > 13 && z < 29 && x > -24 && x < 38 && Math.hypot(x - HOLE.x, z - HOLE.z) > 7 ? LOW : false;

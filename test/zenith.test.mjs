@@ -65,14 +65,13 @@ test('a continuous two-player run clears both boss waves and starts round 21', (
 });
 test('Gateway cladding packs with finite bounds and leaves the swing stage and apartment windows open', async () => {
   const { Mesh, pack } = await import('../tools/bake/lib.mjs'), { facade } = await import('../tools/zenith/facade.mjs');
-  const m = new Mesh(); facade(m);
+  const m = new Mesh(), win = new Mesh(); facade(m, win); assert.ok(win.t.length > 600);
   const h = pack({ tower: m }).head.tower;
   assert.ok(h.i > 0 && [...h.c, h.r, h.s, h.us].every(Number.isFinite));
   const { Box3, Vector3, Triangle } = await import('three');
   const openings = [
     [22, W.TOP + .5, W.RIDES[1].z, .3, .9, 2.3],
-    ...[-19, -14.2, -8, -3.2, 3.2, 8, 14.2, 19].map(x => [x, W.HIGH + 1.55, x < 0 ? -11.7 : -8.5, 2.55, 1.55, .3]),
-    ...[-19, -14.2, -8.6, 5.2, 8.6, 14.2].map(x => [x, W.HIGH + 1.55, 8.5, x === 5.2 ? 1.55 : 2.55, 1.55, .3]),
+    ...[-1, 1].flatMap(s => [0, 1, 2, 3, 4, 5].flatMap(i => { const x = s * (2.65 + 3.35 * i), wide = d => (i % 2 === 0) === d ? 1.95 : .9; return [[x, W.HIGH + 1.55, s < 0 ? -11.7 : -8.5, wide(s < 0), 1.55, .3], ...(i ? [[x, W.HIGH + 1.55, s < 0 ? 8.5 : 11.7, wide(s > 0), 1.55, .3]] : [])]; })),
     [-22, W.HIGH + 1.55, 0, .3, 1.55, 1.45],
   ].map(([x, y, z, w, h, d]) => new Box3().setFromCenterAndSize(new Vector3(x, y, z), new Vector3(w, h, d)));
   const p = m.v.map(v => new Vector3(...v.p));
@@ -82,16 +81,12 @@ test('Gateway cladding packs with finite bounds and leaves the swing stage and a
   }
 });
 
-test('the Duluth backdrop has valid surfaces and the bridge sits across the harbor', async () => {
-  const { downtown } = await import('../tools/zenith/duluth.mjs');
-  const w = {};
-  downtown(w);
-  for (const mesh of [w.city, w.far]) {
-    assert.ok(mesh.tris > 0);
-    assert.ok(mesh.v.every(v => [...v.p, ...v.n, ...v.uv].every(Number.isFinite)));
-    assert.ok(mesh.t.every(i => i >= 0 && i < mesh.v.length));
-  }
-  for (const x of [474, 598]) assert.ok(w.far.v.some(v => Math.abs(v.p[0] - x) < 7 && v.p[1] > 59 && Math.abs(v.p[2] - 867) < 2));
+test('packed Zenith keeps the detailed streets, window layer and harbor bridge', async () => {
+  const { readWorld, unpack } = await import('../tools/bake/world.mjs');
+  const world = readWorld(new URL('../maps/zenith/world.bin', import.meta.url));
+  for (const k of ['s_win', 's_street', 's_lot', 's_far']) assert.ok(world.meta.mesh[k]?.i > 0, k);
+  const far = unpack(world, 's_far');
+  for (const x of [5,119]) assert.ok(far.v.some(v => Math.abs(v.p[0]-x)<7 && v.p[1]>49 && Math.abs(v.p[2]-522)<8));
 });
 
 test('packed city characters keep their animation rigs and distant meshes', async () => {
@@ -185,4 +180,19 @@ test('A downed or absent teammate cannot keep the light on',()=>{
   g.removePlayer(a.id); g.step(TICK); assert.equal(g.watch.hold,38);
   Object.assign(b,{x:10.6,y:39.2,z:4.6}); g.step(TICK);
   assert.ok(g.watch.hold>38);
+});
+
+test('the baker looks from the city\'s own standing places: nothing it loads first brings another map\'s walls along', async () => {
+  // The rules keep one list of solids, so whatever imports shared/world.js adds the bunker to it. tools/zenith.mjs did, through the altar's
+  // maker, lost three places in four and threw away walls and ceilings that players then saw through.
+  const { readFileSync } = await import('node:fs'), { execFileSync } = await import('node:child_process');
+  const url = f => new URL(f, new URL('../tools/', import.meta.url)).href, first = [...readFileSync(new URL(url('zenith.mjs')), 'utf8').matchAll(/^import [^'\n]*'(\.[^']+)'/gm)].map(m => url(m[1]));
+  const count = list => execFileSync(process.execPath, ['--input-type=module', '-e', `for (const m of ${JSON.stringify(list)}) await import(m); console.log((await import(${JSON.stringify(url('../shared/zenith.js'))})).paths().count)`]).toString();
+  assert.ok(first.length > 2); assert.equal(count(first), count([]));
+});
+
+test('nothing is sold through the wall of a room still shut', () => {
+  for (const [kind, list] of [['wall', W.WALLBUYS], ['perk', W.SHRINES]]) list.forEach((o, i) => { for (const open of [0, ALL]) {
+    const g = new Game(W.rng(3)), p = g.addPlayer(1, 'a', 0); g.open = open; p.pts = 1e5; Object.assign(p, { x: o.x, y: o.f, z: o.z }); g.use(p, kind, i, 1);
+    assert.equal(p.pts < 1e5, W.zoneOpen(o.zone, open), kind + i + ' ' + open); if (open) assert.ok(p.pts < 1e5, 'not for sale at all: ' + kind + i); } });
 });

@@ -6,7 +6,7 @@ _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/kit.py'
 from stonekit import *
 # material: metres one scan covers. What each one looks like is tools/zenith/tex.py, how it takes light is MAT in tools/zenith.mjs
 SCALES = dict(concrete=3.2, block=2.4, siding=2.4, asphalt=5., snow=4., brick=2.2, metal=2., brownstone=3., carpet=.9, tile=2., ceiling=2.4, sidewalk=3.6, gravel=2.6, drywall=3., terrazzo=1.1, floor=4., lino=2.4,
-  plaster=3.2, wood=1.6, rust=2., cloth=.6, leather=.6, bone=.8, steel=.6, earth=2.6, iron=1.5, ice=2., lamp=1., glassdark=1.2, gloss=1., water=12., pane=1., sign=1., glow=1.)
+  plaster=3.2, wood=1.6, rust=2., cloth=.6, leather=.6, bone=.8, steel=.6, earth=2.6, iron=1.5, ice=2., lamp=1., glassdark=1.2, gloss=1., water=12., pane=1., sign=1., glow=1., win=1., flood=1.)
 base.MATERIALS = MATERIALS = tuple(SCALES); base.SCALE.clear(); base.SCALE.update(SCALES)
 LOW, DEEP, HIGH, TOP = -4., -8.4, 36.2, 39.2                                   # the same heights as shared/zenith.js
 
@@ -17,7 +17,7 @@ def light(p, rgb=(1., .8, .55), power=1., d=None, cone=0., r=0.):
     """A lamp the baker lights the place with. 1 is a bare 60 W bulb at arm's length, a fluorescent tube about 2, a street light 10. d and cone: a direction and the cosine of the half angle, for a spot."""
     LAMPS.append(dict(k='fire', p=[round(v, 3) for v in p], c=list(rgb), w=power, **(dict(d=list(d), cone=cone) if d else {}), **(dict(r=r) if r else {})))
 def halo(p, rgb=(1., .72, .4), size=1.): LAMPS.append(dict(k='halo', p=[round(v, 3) for v in p], c=list(rgb), w=size))      # the soft glow round a lamp in the cold air, drawn by the game
-WARM, WHITE, COOL, SODIUM = (1., .74, .46), (1., .93, .82), (.8, .93, 1.), (1., .58, .22)
+WARM, WHITE, COOL, SODIUM, STREETLED = (1., .74, .46), (1., .93, .82), (.8, .93, 1.), (1., .58, .22), (1., .87, .70)      # the city changed its street lights to white ones
 def quad(M, w, h, m, uv=(0, 0, 1, 1), snow=0):
     """A flat picture, w by h, facing +z of M, lower left of the picture first. uv: x0, y0, x1, y1 in the cell of its material, y down like in the picture file."""
     me = bpy.data.meshes.new('q'); me.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [], [(0, 1, 2, 3)]); u = me.uv_layers.new(name='uv'); a, b, c, d = uv
@@ -40,6 +40,21 @@ def door(W, x, w, h=2.3, y=0, frame='metal', depth=.05):
     if frame:
         for k in (-1, 1): W.bx(x + k * (w / 2 + .02), y + h / 2, -W.t / 2, .1, h, W.t + depth * 2, frame, snow=0, bev=.008)
         W.bx(x, y + h + .03, -W.t / 2, w + .14, .1, W.t + depth * 2, frame, snow=0, bev=.008)
+def _build(W, m='ashlar', outer=None, coll=True, snow=1.):
+    """As the stone kit builds a wall, but a doorway down to the floor is a notch in the outline. As a hole reaching below the wall it left stray faces under the floor,
+    lying in the wall of the storey below, and the two flickered."""
+    notch, holes = [], []
+    for h in W.holes:
+        xs, ys = sorted({q[0] for q in h}), sorted({q[1] for q in h})
+        (notch if len(h) == 4 and len(xs) == 2 and len(ys) == 2 and ys[0] < .01 and ys[1] < W.H - .01 else holes).append(h)
+    if outer is None:
+        o = [(0, 0)]
+        for x0, x1, y1 in sorted((max(.002, min(q[0] for q in h)), min(W.L - .002, max(q[0] for q in h)), max(q[1] for q in h)) for h in notch): o += [(x0, 0), (x0, y1), (x1, y1), (x1, 0)]
+        outer = o + [(W.L, 0), (W.L, W.H), (0, W.H)]
+    else: holes = W.holes
+    plate([outer] + holes, W.t, m, W.T(-W.t / 2), 0, snow)
+    if coll: W.solid()
+Wall.build = _build
 def glaze(W, x, y, w, h, cols=1, rows=1, frame='metal', open=True, bar=.06, pane=True, solid=True):
     """A window with thin metal bars: a hole, the frame, and glass you see through (chunk panes). open: bullets and sight pass, bodies do not."""
     W.holes.append(rect(x - w / 2, y, x + w / 2, y + h)); d = -W.t / 2
