@@ -219,20 +219,34 @@ float lies(float s){
 #if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
 bool open_(){ return abs(vW.x)>22.6||abs(vW.z)>9.; }
 // Behind the glass of the four cars one can walk up to. No geometry: the eye's ray is followed through the cabin to the seats, the dashboard, the wheel, or out by the far window
-bool slab_(vec3 p,vec3 id,vec3 c,vec3 h,inout float t,inout float sh){ vec3 a=(c-p)*id, b=abs(id)*h, n=a-b, f=a+b; float t0=max(n.x,max(n.y,n.z)), t1=min(f.x,min(f.y,f.z)); if(t0>t1||t0<0.||t0>t) return false; vec3 q=abs(p-c+(t0)/id); float r=min(.07,min(h.y,h.z)*.7); if(length(max(q.yz-h.yz+r,0.))>r+.002) return false; t=t0;      // upholstery has round corners
-  sh=t0==n.y?1.:t0==n.x?.62:.42; return true; }
+// Seats are upholstery, so their shapes are round: the ray walks towards the nearest surface. One half is the mirror image of the other
+float pad_(vec3 p,vec3 h,float r){ vec3 q=abs(p)-h+r; return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r; }
+float seats_(vec3 p,out float m){ m=0.; vec3 a=vec3(p.x,p.y,abs(p.z)-.37), b=a-vec3(-.33,.52,0.); b.x+=b.y*.22; float side=smoothstep(.10,.23,abs(a.z));
+  float d=pad_(b-vec3(side*.035,.30,0.),vec3(.075+.02*side,.33,.235-.03*smoothstep(.3,.62,b.y)),.07);      // the front backs lean, with bolsters at their sides
+  d=min(d,pad_(a-vec3(-.02,.45-.012*(1.-side),0.),vec3(.27,.085,.245),.06)); d=min(d,pad_(a-vec3(-.50,1.245,0.),vec3(.05,.085,.13),.045));
+  vec2 k=vec2(length(vec2(a.x+.485,abs(a.z)-.055))-.007,abs(a.y-1.15)-.07); float rod=max(k.x,k.y); if(rod<d){ d=rod; m=1.; }
+  b=p-vec3(-1.20,.72,0.); b.x+=b.y*.20; d=min(d,pad_(b,vec3(.10,.33,.66),.08)); d=min(d,pad_(vec3(p.x+1.32,p.y-1.12,abs(p.z)-.36),vec3(.045,.065,.125),.04)); d=min(d,pad_(p-vec3(-.95,.44,0.),vec3(.27,.10,.66),.07)); if(d<.004) m=0.;
+  float dash=pad_(p-vec3(.90,.80-.05*smoothstep(.75,.62,p.x),0.),vec3(.24,.14,.76),.07); dash=min(dash,pad_(p-vec3(.66,.945,-.37),vec3(.10,.035,.17),.03)); if(dash<d){ d=dash; m=2.; }      // the hood over the dials
+  vec3 w=p-vec3(.50,.93,-.37); w.xy=mat2(.92,.39,-.39,.92)*w.xy; float ring=length(vec2(length(w.yz)-.178,w.x))-.014; ring=min(ring,pad_(w,vec3(.02,.05,.065),.02)); ring=min(ring,pad_(w,vec3(.008,.014,.172),.008)); if(ring<d){ d=ring; m=2.; }
+  return d; }
 vec4 cabin(vec3 wp,vec3 d){      // rgb: how light what is met is; a: 1 where the ray goes out again
   vec4 car=wp.y<-1.5?(wp.x<0.?vec4(-13.,26.,1.,.36):vec4(28.4,22.,-1.,.22)):(wp.x<0.?vec4(-16.,-14.9,-1.,0.):vec4(16.,-23.,1.,.22)); vec3 p=vec3((wp.x-car.x)*car.z,wp.y+(wp.y<-1.5?4.:0.),(wp.z-car.y)*car.z);
   if(abs(p.x)>3.||abs(p.z)>1.2) return vec4(0.);
-  d.xz*=car.z; p.y-=car.w; d+=vec3(1e-4); vec3 id=1./d; float t=9., sh=0.; vec3 col=vec3(0.);
-  vec3 e=max((vec3(1.02,1.36,.80)-p)*id,(vec3(-1.75,.25,-.80)-p)*id); float te=max(.02,min(e.x,min(e.y,e.z))); t=te; vec3 q=p+d*te; bool hit=false;
-  for(int i=-1;i<2;i+=2){ float k=float(i);
-    hit=slab_(p,id,vec3(-.36,.80,.37*k),vec3(.085,.34,.235),t,sh)||hit; hit=slab_(p,id,vec3(-.43,1.21,.37*k),vec3(.045,.085,.125),t,sh)||hit; hit=slab_(p,id,vec3(-1.30,1.09,.36*k),vec3(.05,.07,.12),t,sh)||hit; hit=slab_(p,id,vec3(-.05,.44,.37*k),vec3(.27,.09,.24),t,sh)||hit; }
-  hit=slab_(p,id,vec3(-1.24,.72,0.),vec3(.10,.32,.66),t,sh)||hit; hit=slab_(p,id,vec3(.88,.76,0.),vec3(.20,.15,.74),t,sh)||hit;
-  float tw=(.52-p.x)*id.x; if(tw>0.&&tw<t){ vec2 w=(p+d*tw).yz-vec2(.94,-.37); float rr=length(w); if(abs(rr-.175)<.015||(rr<.175&&abs(w.x+.01)<.014)||rr<.045) return vec4(vec3(.05),0.); }
-  if(hit){ vec3 h=p+d*t; float seam=smoothstep(.012,.0,abs(fract(h.z*8.)-.5)*.12); return vec4(vec3(.115,.108,.10)*sh*(1.-.35*seam)*smoothstep(.45,1.3,h.y),0.); }
+  d.xz*=car.z; p.y-=car.w; d+=vec3(1e-4); vec3 id=1./d;
+  vec3 e=max((vec3(1.02,1.36,.80)-p)*id,(vec3(-1.75,.25,-.80)-p)*id); float te=max(.02,min(e.x,min(e.y,e.z))), t=.02, m=0., g; vec3 q=p+d*te;
+  for(int i=0;i<30;i++){ g=seats_(p+d*t,m); if(g<.003||t>te) break; t+=max(g*.94,.004); }
+  if(t<te&&g<.02){ vec3 h=p+d*t; vec2 o=vec2(.006,0.); float z; vec3 n=normalize(vec3(seats_(h+o.xyy,z)-g,seats_(h+o.yxy,z)-g,seats_(h+o.yyx,z)-g)); float under=clamp(seats_(h+n*.09,z)/.09,0.,1.);      // light falls in from above and through the side windows; it does not reach where two cushions meet
+    float seam=m<.5?smoothstep(.10,.03,abs(fract(h.z*7.4)-.5))*.30:0.; vec3 c=m<.5?vec3(.120,.112,.104):m<1.5?vec3(.30):vec3(.060,.060,.062); return vec4(c*(.30+.62*max(n.y,0.)+.30*abs(n.z))*(.35+.65*under)*(1.-seam)*smoothstep(.30,1.15,h.y),0.); }
   if(te==e.y) return vec4(d.y>0.?vec3(.045,.043,.04):vec3(.008),0.);      // the lining of the roof, or the floor
-  bool post=te==e.z&&(abs(q.x+.16)<.055||q.x<-1.45||q.x>.85+(.94-q.y)*1.2); return q.y<.97||post?vec4(vec3(.028),0.):vec4(vec3(0.),1.); }
+  bool post=te==e.z&&(abs(q.x+.16)<.055||q.x<-1.45||q.x>.85+(.94-q.y)*1.2); return q.y<.97||post?vec4(vec3(.028)*(.6+.5*smoothstep(.7,.97,q.y)),0.):vec4(vec3(0.),1.); }
+// What a ray meets that leaves a car: the housefronts on both sides of the street or the lot, dark walls with some windows lit, and only above them the sky
+vec3 across(vec3 wp,vec3 Rs,float rough,float lum,vec3 env){
+    float str=step(wp.z,-9.), wall=Rs.z>0.?(str>.5?-8.5:32.6):(str>.5?-30.4:8.5), far=(wall-wp.z)/(abs(Rs.z)<.02?(Rs.z<0.?-.02:.02):Rs.z); vec3 hit=wp+Rs*far; float up=hit.y-(wp.y<-1.5?-4.:0.), tower=step(abs(hit.x),22.)*step(abs(wall),9.), hall=step(-13.,hit.x)*step(hit.x,23.4)*step(wall,-20.);
+    float town=str*(1.-tower)*step(25.,abs(hit.x)), tall=tower*36.+hall*6.9+town*mix(9.,15.,hash(vec2(floor(hit.x/17.),3.))), soft=.3+rough*far*.35, on=smoothstep(soft,-soft,up-tall)*step(0.,up);
+    vec2 cell=vec2(hit.x/3.1,up/2.8), id=floor(cell), f=abs(fract(cell)-.5); float w=.03+rough*.4, win=smoothstep(.30+w,.30-w,f.x)*smoothstep(.27+w,.27-w,f.y)*(1.-hall)*step(1.,id.y)*smoothstep(1.,.35,max(fwidth(cell.x),fwidth(cell.y)))*smoothstep(.2,.55,abs(Rs.z)), lit=step(.72,hash(id+wall)), low=exp(-max(0.,up-1.)*.16);
+    vec3 face=mix(mix(vec3(.045,.032,.026),vec3(.14,.155,.18),tower),vec3(.035,.045,.047),hall)*(.25+1.1*low)+str*tower*vec3(.50,.47,.40)*smoothstep(3.4,1.6,abs(hit.x))*smoothstep(3.6,2.8,up);
+    face=mix(face,mix(vec3(.012,.018,.03),vec3(.72,.50,.25),lit),win); env=mix(env,face,on*.94);
+    return Rs.y<0.&&up<0.?vec3(.05,.047,.043)*(.4+min(1.2,lum*3.)):env; }
 #endif
 #if defined(ZENITH)&&!defined(GUN)&&!defined(SKIN)
 // What stands in the street or the lot, cars above all: road salt from the sills up, spray behind the wheels, a dry film on the glass where no wiper reaches
@@ -607,16 +621,11 @@ void main(){
   // A car mirrors the street it stands in: the ray is followed to the housefronts on both sides, dark walls with some windows lit, and only above them the sky
   if(flag==1.&&vL==11.&&(abs(wp.x)>22.6||abs(wp.z)>9.)&&wp.y<2.4){
     vec3 Rs=reflect(-Vw,normalize(mix(Nw,nw,.12)));      // lacquer and glass are smooth, whatever dust lies on them
-    float str=step(wp.z,-9.), wall=Rs.z>0.?(str>.5?-8.5:32.6):(str>.5?-30.4:8.5), far=(wall-wp.z)/(abs(Rs.z)<.02?(Rs.z<0.?-.02:.02):Rs.z); vec3 hit=wp+Rs*far; float up=hit.y-(wp.y<-1.5?-4.:0.), tower=step(abs(hit.x),22.)*step(abs(wall),9.), hall=step(-13.,hit.x)*step(hit.x,23.4)*step(wall,-20.);
-    float town=str*(1.-tower)*step(25.,abs(hit.x)), tall=tower*36.+hall*6.9+town*mix(9.,15.,hash(vec2(floor(hit.x/17.),3.))), soft=.3+rough*far*.35, on=smoothstep(soft,-soft,up-tall)*step(0.,up);
-    vec2 cell=vec2(hit.x/3.1,up/2.8), id=floor(cell), f=abs(fract(cell)-.5); float w=.03+rough*.4, win=smoothstep(.30+w,.30-w,f.x)*smoothstep(.27+w,.27-w,f.y)*(1.-hall)*step(1.,id.y)*smoothstep(1.,.35,max(fwidth(cell.x),fwidth(cell.y)))*smoothstep(.2,.55,abs(Rs.z)), lit=step(.72,hash(id+wall)), low=exp(-max(0.,up-1.)*.16);
-    vec3 face=mix(mix(vec3(.045,.032,.026),vec3(.14,.155,.18),tower),vec3(.035,.045,.047),hall)*(.25+1.1*low)+str*tower*vec3(.50,.47,.40)*smoothstep(3.4,1.6,abs(hit.x))*smoothstep(3.6,2.8,up);
-    face=mix(face,mix(vec3(.012,.018,.03),vec3(.72,.50,.25),lit),win); env=mix(env,face,on*.94);
-    if(Rs.y<0.&&up<0.) env=vec3(.05,.047,.043)*(.4+min(1.2,lum*3.)); env*=.55+.45*ao; }
+    env=across(wp,Rs,rough,lum,env); env*=.55+.45*ao; }
 #endif
   vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.)*(1.-rough*.45)+F0*pt*.6;
 #if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
-  if(flag==1.&&vL==11.&&abs(vTint.r-.088)<.012&&abs(vTint.b-.168)<.012&&dist<14.&&wp.y<2.4){ vec4 in_=cabin(wp,-Vw); float clear=smoothstep(.62,.12,rough)*smoothstep(14.,9.,dist); vec3 lamp_=max(amb,vec3(.05))*.55, out_=(Vw.y<-.03?skyC(-Vw,4.)*.5:vec3(.15,.155,.165)*lamp_*1.2+vec3(.008));
+  if(flag==1.&&vL==11.&&abs(vTint.r-.088)<.012&&abs(vTint.b-.168)<.012&&dist<14.&&wp.y<2.4){ vec4 in_=cabin(wp,-Vw); float clear=smoothstep(.62,.12,rough)*smoothstep(14.,9.,dist); vec3 lamp_=max(amb,vec3(.05))*.55, out_=vec3(0.); if(in_.a>0.) out_=across(wp,-Vw,.25,lum,skyC(-Vw,3.))*.62;      // tinted glass on both sides
     c=mix(c,Fe*env+(1.-Fe)*(in_.rgb*lamp_*1.5+in_.a*out_),clear); }
 #endif
 #if !defined(LOW)&&!defined(GUN)&&!defined(SKIN)
