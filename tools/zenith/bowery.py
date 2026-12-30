@@ -122,7 +122,7 @@ def tripod(x, y, rz, w=3., tilt=.5, rgb=(1., .86, .66)):
         bk(0, 0, .8, .035, .035, 1.0, 'metal', (.6, .6, .6))
         with at(0, -.02, 1.86, 0, tilt - .5):
             for s in (-1, 1): bk(s * .17, 0, -.12, .29, .12, .22, 'metal', (.75, .58, .1), bev=.02); bk(s * .17, -.066, -.09, .24, .012, .16, 'glow', (.95, .84, .66), skip='dkulr')
-        c = math.cos(tilt - .5); s = math.sin(tilt - .5); d = T[-1].to_3x3() @ Vector((0, -c, -s - .12)); lamp(0, -.3, 1.8, rgb, w, d=d, cone=.35); hit(0, 0, 0, .4, .4, 2.0)
+        c = math.cos(tilt - .5); s = math.sin(tilt - .5); d = T[-1].to_3x3() @ Vector((0, -c, -s - .12)); lamp(0, -.3, 1.8, rgb, w, d=d, cone=.72); hit(0, 0, 0, .4, .4, 2.0)
     return world(x, y, .05)
 def prop(x, y, h=None, wood=True, wedge=True):
     """A post under the fill: a baulk with a head tree, or a steel jack."""
@@ -177,7 +177,7 @@ def ground():
         rope([(-4.5, y, .02), (-3.2, y - .02, .06), (-2.4, y - .1, .42 if y < -19 else .1), (-1.6, y - .3, .95 if y < -19 else .1)], .04, 'steel', (.62, .5, .44), 5); rope([(6.2, y, .02), (4.6, y, .03), (3.6, y + .08, .1)], .04, 'steel', (.62, .5, .44), 5)
     for x, y, a, b in ((-22, -20.3, 1.5, 23), (22.9, -20.3, 1.5, 23), (.5, -31.8, 46, 1.4)): hit(x, y, 0, a, b, 4)      # solid ground behind the walls
     hit(6.6, -10.4, 0, 17.9, 1.1, 4)      # behind the fronts of the north side
-    bk(-14, -9.55, 2.95, 3.0, .3, 1.0, 'brownstone', skip='u')      # over the tunnel door
+    bk(-14, -9.66, 2.36, 3.0, .24, 1.72, 'brownstone', skip='')
     # raised walks of brick with granite kerbs
     for x0, y0, x1, y1, kerb in ((-12.6, -17.8, -2.4, -16, 's'), (-2.4, -13.5, 15.6, -11.6, 's'), (-4.3, -27.6, 6.4, -25.9, 'n')):
         flat([rect(x0, y0, x1, y1)], .12, 'brick', (.92, .82, .78), .12); hit((x0 + x1) / 2, (y0 + y1) / 2, 0, x1 - x0, y1 - y0, .12, 'floor'); y = y0 if kerb == 's' else y1; n = int((x1 - x0) / 1.5)
@@ -205,13 +205,14 @@ def fill():
         bk(x, (ya + yb) / 2, 3.42, .28, ya - yb + .9, .28, 'wood', OLD, bev=.03, skip='')
     for y in (-16.45, -23.9): bk(1.1, y, 3.68, 9.9, .22, .2, 'wood', DARK, bev=.03, skip='')
     for x, y in ((-16.6, -18.4), (-16.6, -25.2), (10.6, -17.2), (10.8, -25.6)): prop(x, y); bk(x, y, roofline(x, y) - .06, 1.7, .22, .2, 'wood', OLD, rz=R.uniform(-.3, .3), bev=.03, skip='')
-    for x, y in ((-10.9, -18.3), (7.6, -24.4), (-1.2, -24.9), (16.6, -18.2), (11.9, -27.2)): prop(x, y, wood=False)
+    for x, y in ((-10.9, -18.3), (7.6, -24.4), (-1.2, -24.9), (16.6, -18.2)): prop(x, y, wood=False)
     for a, b in (((-20.9, -17.0, 3.55), (-12, -17.35, 3.6)), ((6.2, -14.4, 3.62), (21.9, -14.9, 3.45)), ((6.4, -28.3, 3.5), (20.4, -27.9, 3.62)), ((-15.8, -31, 3.5), (-15.4, -18, 3.62))): beam(a, b, .24, .26, 'wood', DARK, bev=.03)
     beam((8.2, -21.8, 3.7), (11.8, -22.8, 1.9), .2, .22, 'wood', DARK, jit=.02); beam((-12.4, -27.6, 3.7), (-15.8, -29.6, .5), .2, .22, 'wood', DARK, jit=.02)                 # broken, hanging from the fill
     # roots and rebar out of the earth, an old gas main and a water pipe hung on straps
     for i in range(18):
         x, y = R.uniform(-20, 21), R.uniform(-30, -10.5)
         if not hole(x, y): continue
+        if x > 13 and -24 < y < -19: continue
         z = roofline(x, y); l = R.uniform(.25, .95); dx, dy = R.uniform(-.2, .2), R.uniform(-.2, .2); rope([(x, y, z + .1), (x + dx, y + dy, z - l * .4), (x + dx * .4, y + dy * 1.8, z - l)], R.uniform(.006, .016), 'wood', (.6, .5, .42), 3)
     rope([(-20.9, -15.1, 3.2), (-15.4, -15.3, 3.2), (-12.2, -15.4, 3.18)], .085, 'rust', (.8, .78, .76), 8); rope([(6.6, -13.9, 3.3), (13., -13.9, 3.28), (13.6, -13.9, 3.1), (13.9, -13.9, 2.2)], .06, 'rust', (.9, .85, .8), 7); rope([(21.8, -13.9, 3.3), (15.2, -13.9, 3.28), (14.8, -13.9, 3.2)], .06, 'rust', (.9, .85, .8), 7)
     for x, y in ((-19, -15.17), (-14, -15.33), (8.5, -13.9), (12, -13.9), (18, -13.9)): bk(x, y, 3.12, .04, .22, .7, 'iron', IRON, skip='du')
@@ -219,11 +220,13 @@ def collapse():
     """The lot came down here: asphalt in slabs, the snow that lay on it and a lamp mast of the parking lot."""
     zone('lot'); H = lambda x, y: (lambda r: .88 * (1 - r ** 1.7) + .10 * nz(x, y, 1.1, 4) * min(1, 3 * max(0, 1.05 - r)) - .5 * max(0, r - .95))(math.hypot((x - 1) / 3.2, (y + 20) / 2.95))
     for sx, sy, h in ((4.9, 4.5, .27), (3.7, 3.3, .54), (2.3, 2.0, .8)): hit(1, -20, 0, sx, sy, h, 'floor')
-    sheet(-2.4, -23.1, 4.4, -16.9, 23, 21, H, 'earth', (.8, .8, .84), keep=lambda x, y: math.hypot((x - 1) / 3.35, (y + 20) / 3.1) < 1); sheet(-1.5, -22.4, 3.5, -17.6, 17, 16, lambda x, y: H(x, y) + .03 + .16 * (nz(x, y, .8, 11) + .1) + .05 * nz(x, y, 2.3, 6) - .22 * max(0, math.hypot((x - 1.2) / 2.4, (y + 20.1) / 2.2) - .62), 'snow', (.66, .7, .78), keep=lambda x, y: math.hypot((x - 1.2) / 2.4, (y + 20.1) / 2.2) < 1.0 and nz(x, y, .8, 11) > -.32)
+    sheet(-2.4, -23.1, 4.4, -16.9, 23, 21, H, 'earth', (.8, .8, .84), keep=lambda x, y: math.hypot((x - 1) / 3.35, (y + 20) / 3.1) < 1); sheet(-1.5, -22.4, 3.5, -17.6, 17, 16, lambda x, y: H(x, y) + .03 + .16 * (nz(x, y, .8, 11) + .1) + .05 * nz(x, y, 2.3, 6) - .22 * max(0, math.hypot((x - 1.2) / 2.4, (y + 20.1) / 2.2) - .62), 'gravel', (.41,.42,.44), keep=lambda x, y: math.hypot((x - 1.2) / 2.4, (y + 20.1) / 2.2) < 1.0 and nz(x, y, .8, 11) > -.32)
     for i, (x, y, w, d, a) in enumerate(((.1, -19.1, 1.9, 1.3, .3), (2.2, -20.9, 1.7, 1.4, -.5), (1.6, -18.5, 1.3, 1.0, 1.2), (-.6, -21.1, 1.5, 1.2, 2.0), (3.3, -19.3, 1.2, 1.0, .7), (.8, -22., 1.2, .8, .1), (-1.6, -19.6, 1.0, .9, 1.7), (3.4, -21.9, .9, .8, .2), (-1.3, -17.9, .9, .7, .8))):
         gx, gy = (H(x + .3, y) - H(x - .3, y)) / .6, (H(x, y + .3) - H(x, y - .3)) / .6; k = 7; P = [(math.cos(q * 2 * pi / k) * w / 2 * R.uniform(.75, 1.1), math.sin(q * 2 * pi / k) * d / 2 * R.uniform(.75, 1.1)) for q in range(k)]; n = Vector((-gx * .9 + R.uniform(-.09, .09), -gy * .9 + R.uniform(-.09, .09), 1)).normalized(); M = T[-1] @ Matrix.Translation((x, y, H(x, y) + .06)) @ n.to_track_quat('Z', 'Y').to_matrix().to_4x4() @ Matrix.Rotation(a, 4, 'Z')
         paint(.95, .97, 1.02); plate([P], .13, 'asphalt', M, .015, .3 if i % 3 else .75); paint()
     fallen(1, -20, 3.3, 3.0, 16, 'asphalt', .24, (1, 1, 1.05), .02); fallen(1, -20, 3.4, 3.1, 8, 'concrete', .16, (.8, .8, .82), .02)
+    for x,y,a in ((1,-19.2,.24),(.4,-20.1,-.4),(1.9,-20.8,.47)):
+        bk(x,y,H(x,y)-.07,1.65,.16,.17,'wood',OLD,rz=a,jit=.025,skip='')
     # one great slab on edge against the others: the thing one circles
     paint(.95, .97, 1.02); plate([[(-1.1, 0), (1.0, 0), (1.15, .9), (.5, 1.45), (-.35, 1.3), (-1.2, .75)]], .2, 'asphalt', T[-1] @ Matrix.Translation((2.9, -18.1, .0)) @ Matrix.Rotation(-.62, 4, 'Z') @ Matrix.Rotation(pi / 2 - .34, 4, 'X'), .02, .5); paint(); hit(2.95, -18.0, 0, 2.1, .6, 1.3, rz=-.62)
     # slabs still hanging from the edge by their mesh, rebar bent down
@@ -236,10 +239,7 @@ def collapse():
     for i in range(16):
         e = i * pi / 8 + R.uniform(-.1, .1); c, q = math.cos(e), math.sin(e); f = 1 / max(abs(c) / 3.35, abs(q) / 3.15); x, y = 1 + c * f, -20 + q * f; w = R.uniform(.6, 1.05); P = [(math.cos(k * 1.047) * w * R.uniform(.7, 1.1), math.sin(k * 1.047) * w * .7 * R.uniform(.7, 1.1)) for k in range(6)]
         paint(.95, .97, 1.02); plate([P], .1, 'asphalt', T[-1] @ Matrix.Translation((x, y, LOW - DEEP - .015 + R.uniform(0, .025))) @ Matrix.Rotation(R.uniform(.02, .07), 4, (q, -c, 0)) @ Matrix.Rotation(e + pi / 2, 4, 'Z'), 0, .15); paint()
-    # the mast: it went down head first with the slab it stood on, and leans out of the hole
-    a, b = Vector((2.5, -21.6, .3)), Vector((-1.75, -18.5, 5.9)); n = 6; rope([a.lerp(b, i / n) for i in range(n + 1)], .075, 'metal', (.5, .52, .55), 8); d = (b - a).normalized()
-    with at(*a): bk(0, 0, -.25, .55, .55, .5, 'concrete', (.95, .95, .95), .5, .3, .5, bev=.03, skip='')
-    q = b + d * .1; rope([b, b + Vector((-.35, .25, .12)), b + Vector((-.95, .7, .1))], .04, 'metal', (.5, .52, .55), 6); bk(q.x - 1.15, q.y + .82, q.z - .12, .62, .28, .14, 'metal', (.5, .52, .55), rz=-.62, bev=.03, skip=''); hit(2.2, -21.38, 0, .5, .5, 1.6); zone('z6')
+    zone('z6')
 
 # ---------- the north side ----------
 def saloon():
@@ -435,12 +435,6 @@ def works():
         show(-.25, .02, .785, 1.0, .67, (0, 86, 64, 43), (1.2, 1.2, 1.2), Matrix.Rotation(-pi / 2, 4, 'X') @ Matrix.Rotation(.08, 4, 'Z')); [bk(x, y, .78, .12, .06, .05, 'steel', (.6, .6, .6), rz=x) for x, y in ((-.72, .28), (.2, -.26))]; lathe(.55, .15, .78, ((0, .04), (.09, .045)), 'metal', (.5, .55, .5), 8); lathe(.72, -.2, .78, ((0, .15), (.02, .15), (.03, .12), (.1, .11), (.15, .06), (.16, 0)), 'metal', (.95, .82, .3), 10, True, False); rope([(.3, .3, .8), (.8, .34, .8)], .03, 'drywall', (.9, .9, .86), 6)
     # total station on its legs, knocked aside
     with at(9.9, -16.6): [beam((math.cos(q * 2.09) * .45, math.sin(q * 2.09) * .45, 0), (0, 0, 1.3), .05, .03, 'wood', (1.2, 1., .6)) for q in range(3)]; bk(0, 0, 1.3, .2, .2, .03, 'metal', (.5, .5, .5)); bk(0, 0, 1.33, .18, .14, .26, 'metal', (.75, .72, .62), bev=.03); lathe(0, -.12, 1.47, ((0, .035), (.1, .04)), 'glassdark', (1, 1, 1), 8, M=Matrix.Rotation(pi / 2, 4, 'X')); hit(0, 0, 0, .3, .3, 1.5)
-    # their grid: stakes, string and tags over the ground where the fill had run deepest
-    g = [(15.4 + i * 1.5, -25.0 - j * 1.4) for j in range(3) for i in range(4)]
-    for x, y in g: bk(x, y, 0, .045, .045, .42, 'wood', (1.25, 1.1, .85), rx=R.uniform(-.08, .08), ry=R.uniform(-.08, .08)); bk(x, y, .33, .05, .05, .07, 'cloth', ORANGE, skip='')
-    for j in range(3): y = -25.0 - j * 1.4; rope([(15.4, y, .3), (19.9, y, .3)], .004, 'cloth', (1.2, 1.2, 1.1), 3)
-    for i in range(4): x = 15.4 + i * 1.5; rope([(x, -25., .3), (x, -27.8, .3)], .004, 'cloth', (1.2, 1.2, 1.1), 3)
-    for x, y in ((-17.4, -20.6), (-14.8, -24.6), (6.4, -20.2), (11.9, -19.4), (7.6, -25.4), (-19.5, -25.4)): bk(x, y, 0, .04, .02, .95, 'wood', (1.25, 1.1, .85), rx=R.uniform(-.1, .1), ry=R.uniform(-.1, .1)); bk(x + .06, y, .74, .16, .012, .09, 'cloth', ORANGE, skip='', ry=.4)
     # stock: baulks, jacks, crates, a drum of cable
     with at(19.8, -16.0, 0, pi / 2): [bk(R.uniform(-.1, .1), -.3 + (i % 3) * .28 + (.14 if i > 2 else 0), .02 + .24 * (i // 3), 2.8, .24, .23, 'wood', OLD if i % 2 else OAK, bev=.02) for i in range(5)]; hit(0, 0, 0, 2.9, .9, .5)
     with at(11.4, -28.9 + .1, 0, .2): lathe(0, 0, .03, ((0, .42), (.05, .42)), 'wood', OAK, 12, False); lathe(0, 0, .08, ((0, .26), (.38, .26)), 'leather', (.7, .7, .7), 10); lathe(0, 0, .46, ((0, .42), (.05, .42)), 'wood', OAK, 12, False); hit(0, 0, 0, .75, .75, .52)
@@ -481,5 +475,5 @@ def build():
     with at(0, 0, DEEP):
         ground(); fill(); collapse(); saloon(); lodging(); loans(); barber(); smithy(); tobacco(); livery(); wagon(); works(); ends(); pits()
         gaslamp(-2.9, -17.35, .12, .04, .5); gaslamp(-12.1, -17.35, .12, -.09, 2.); gaslamp(4.6, -13.1, .12, .05, 1.); gaslamp(6.0, -26.4, .12, .10, 2.5)
-        light(world(1, -20, 4.9), (.42, .62, 1.), 13, d=(0, 0, -1), cone=.72)      # the night through the hole
+        light(world(1, -20, 4.9), (.48, .55, .68), 4.6, d=(0, 0, -1), cone=.72)      # the night through the hole
     flush()

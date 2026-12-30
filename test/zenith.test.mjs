@@ -213,3 +213,43 @@ test('the detailed sedan, pickup and both SUVs survive packing', async () => {
     }
   }
 });
+
+test('Tower debrief waits indefinitely for all players, cancels on late join and counts down once',()=>{
+  const g=new Game(W.rng(77));
+  g.addPlayer(1,'Alex',0); g.addPlayer(2,'Bill',1);
+  g.phase='over'; g.wave=9;
+  const tick=n=>{for(let i=0;i<n;i++) g.step(.1);};
+  tick(600); assert.equal(g.phase,'over');
+  g.message(1,['again']); tick(100); assert.equal(g.phase,'over'); assert.equal(g.timer,0);
+  g.message(2,['again']); tick(20); assert.equal(g.snapshot(0).tm,3);
+  g.addPlayer(3,'Chris',2); tick(40); assert.equal(g.timer,0);
+  g.removePlayer(3); tick(49); assert.equal(g.phase,'over');
+  tick(1); assert.equal(g.phase,'wait'); assert.equal(g.wave,0);
+  assert.deepEqual(g.snapshot(0).stats[1],[0,false]);
+});
+
+test('Tower solo remains on the result and Play again starts a fresh watch',()=>{
+  const g=new Game(W.rng(1)); g.solo=true; g.addPlayer(1,'Al',0);
+  g.phase='over'; g.watch.stage=11; g.wave=4; g.step(30);
+  assert.equal(g.watch.stage,11); g.message(1,['again']); assert.equal(g.watch.stage,0);
+  assert.equal(g.phase,'wait');
+});
+
+test('A completed rescue credits one revive to the helper, not the patient or a self revive',()=>{
+  const g=new Game(W.rng(5)), a=g.addPlayer(1,'Al',0), b=g.addPlayer(2,'Sam',1);
+  a.down=12;
+  for(let i=0;i<33;i++) g.step(.1);
+  assert.equal(a.down,0); assert.deepEqual(g.snapshot(0).stats,{1:[0,false],2:[1,false]});
+  g.raise(b,1);assert.equal(a.revives,0);
+});
+
+test('Interceptor keeps clear of the machine room and resumes flight outside the ramp',()=>{
+  const {protectFlight}=W.RIDES[0].watch;
+  for (const size of [1,2.3,2.5]) {
+    const e={x:0,z:3,y:38,vy:-3,vx:0,vz:0};
+    protectFlight(e,size,.05);assert.ok(e.y>45+size && e.vy>=0);
+    e.x=36; e.z=17;
+    for(let i=0;i<25;i++) protectFlight(e,size,.05);
+    assert.ok(e.vx<0 && e.vz<0 && e.vy>0);
+  }
+});

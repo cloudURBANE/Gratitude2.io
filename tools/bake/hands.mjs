@@ -2,7 +2,7 @@
 //   handR  holds any grip, finger on the trigger     handC  the support hand folded over handR on a handgun     handL  palm up under a handguard or a magazine
 import { Mesh, L, TEAM, sculpt, noise3, fbm } from './lib.mjs';
 const MM = 0.001, GLOVE = { layer: L.cloth, tint: [0.62, 0.63, 0.7] }, PAD = { layer: L.scales, tint: [0.46, 0.47, 0.54] }, WRAP = { layer: L.cloth, tint: [0.62, 0.6, 0.6] }, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-export function hand(kind) {
+export function hand(kind, winter=false) {
   const P = [], s = kind === 'L' || kind === 'C' ? -1 : 1, V = (v, m) => [v[0] * (m ? s : 1) * MM, v[1] * MM, v[2] * MM], flip = kind === 'L', joints = [];
   const c = (a, b, ra, rb, o = {}) => P.push({ a: V(a, flip), b: V(b, flip), ra: ra * MM, rb: rb * MM, ...GLOVE, ...o, k: (o.k ?? 4) * MM }), e = (at, r, rot, o = {}) => P.push({ c: V(at, flip), r: r.map(v => v * MM), rot, ...GLOVE, ...o, k: (o.k ?? 6) * MM });
   // a finger through its joints: each bone narrows at the middle, each joint swells, the tip is a soft pad
@@ -26,16 +26,16 @@ export function hand(kind) {
     finger([[24, -34, 14], [40, -16, -8], [38, 12, -28]], [13, 11, 8.5], 6); c([12, -38, 28], [48, -72, 96], 24, 22, { k: 18 }); arm([48, -72, 96], [172, -222, 360]);
   }
   function arm(a, b) {
-    const at = u => a.map((v, i) => v + (b[i] - v) * u); c(at(0), at(0.1), 23, 26, { k: 8 }); c(at(0.075), at(0.105), 31.5, 32.5, { flag: TEAM, tint: [1, 1, 1], layer: L.cloth, k: 1.5 }); c(at(0.1), at(1), 27, 45, { ...WRAP, k: 2, arm: true });
+    const at = u => a.map((v, i) => v + (b[i] - v) * u); c(at(0), at(0.1), 23, 26, { k: 8 }); c(at(0.075), at(0.105), 31.5, 32.5, { flag: TEAM, tint: [1, 1, 1], layer: L.cloth, k: 1.5 }); c(at(0.1), at(1), winter ? 35 : 27, winter ? 56 : 45, { ...WRAP, k: 2, arm: true });
     const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d); wrap = { a: V(a, flip), d: d.map((v, i) => v / l * (flip && !i ? s : 1)), l: l * MM };
   }
   var wrap;
   // cloth bands wound up the forearm, each one overlapping the last; creases where the glove bends
   const along = (x, y, z) => (x - wrap.a[0]) * wrap.d[0] + (y - wrap.a[1]) * wrap.d[1] + (z - wrap.a[2]) * wrap.d[2], band = (x, y, z) => { const u = along(x, y, z), g = Math.atan2(y - wrap.a[1] - wrap.d[1] * u, x - wrap.a[0] - wrap.d[0] * u) / 6.28319, q = u / 0.027 + g; return [u, q - Math.floor(q)]; };
-  const detail = (x, y, z) => { const [u, f] = band(x, y, z); if (u > 0.036) return (0.0030 * Math.pow(f, 0.6) - 0.0030 * clamp((f - 0.93) / 0.07)) + noise3(x * 130, y * 130, z * 130) * 0.0007; let k = noise3(x * 90, y * 90, z * 90) * 0.0005; for (const [p, r] of joints) { const d = Math.hypot(x - p[0], y - p[1], z - p[2]); if (d < r * 1.7) k -= 0.0007 * Math.cos((x - p[0] + y - p[1] + z - p[2]) * 1500) ** 2 * (1 - d / (r * 1.7)); } return k; };
+  const detail = (x, y, z) => { const [u, f] = band(x, y, z); if (winter && u>.036) return .0022*Math.sin(80*u+noise3(x*16,y*16,z*16)*4); if (u > 0.036) return (0.0030 * Math.pow(f, 0.6) - 0.0030 * clamp((f - 0.93) / 0.07)) + noise3(x * 130, y * 130, z * 130) * 0.0007; let k = noise3(x * 90, y * 90, z * 90) * 0.0005; for (const [p, r] of joints) { const d = Math.hypot(x - p[0], y - p[1], z - p[2]); if (d < r * 1.7) k -= 0.0007 * Math.cos((x - p[0] + y - p[1] + z - p[2]) * 1500) ** 2 * (1 - d / (r * 1.7)); } return k; };
   // glove, armour and cuff are carved one by one, so each keeps a clean edge where they overlap
-  const cut = (list, tris, cell, det) => sculpt(list, { cell, tris, pad: 0.02, uv: 'box', detail: det, color: (p, n, q, ao) => { const [u, f] = band(...p), w = u > 0.04 && !q.flag ? 0.45 + 0.55 * clamp(f * 2.2) - 0.35 * clamp((f - 0.9) / 0.1) : 1, dirt = 0.86 + 0.3 * fbm(p[0] * 40, p[1] * 40, p[2] * 40, 3); return q.tint.map(t => t * w * dirt * (0.3 + 0.7 * ao)); } }), is = l => P.filter(p => (p.flag ? 2 : p.layer === L.scales ? 1 : 0) === l), m = new Mesh();
-  m.add(cut(is(0), kind === 'L' ? 1700 : 2100, 0.0026, detail)); m.add(cut(is(1), 420, 0.0014)); m.add(cut(is(2), 130, 0.0026, (x, y, z) => noise3(x * 60, y * 60, z * 60) * 0.0012));
+  const cut = (list, tris, cell, det) => sculpt(list, { cell, tris, pad: 0.02, uv: 'box', detail: det, color: (p, n, q, ao) => { const [u, f] = band(...p), w = !winter && u > 0.04 && !q.flag ? 0.45 + 0.55 * clamp(f * 2.2) - 0.35 * clamp((f - 0.9) / 0.1) : 1, dirt = 0.86 + 0.3 * fbm(p[0] * 40, p[1] * 40, p[2] * 40, 3); return q.tint.map(t => t * w * dirt * (0.3 + 0.7 * ao)); } }), is = l => P.filter(p => (p.flag ? 2 : p.layer === L.scales ? 1 : 0) === l), m = new Mesh();
+  m.add(cut(is(0), winter ? 3150 : kind === 'L' ? 1700 : 2100, winter?.0021:.0026, detail)); m.add(cut(is(1), 420, 0.0014)); m.add(cut(is(2), 130, 0.0026, (x, y, z) => noise3(x * 60, y * 60, z * 60) * 0.0012));
   for (const v of m.v) { const k = v.layer === L.leather ? 4.5 : v.layer === L.scales ? 2.6 : v.flag || Math.hypot(...v.p) > 0.115 ? 3 : 5.5; v.uv = v.uv.map(q => q * k); }                       // the scans are of furniture; a glove needs a finer weave
   return m;
 }

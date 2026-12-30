@@ -47,10 +47,19 @@ static int spots(const char *grid, const char *file) {
 #pragma omp parallel for schedule(dynamic, 256)
   for (size_t i = 0; i < ns; i++) { float *q = Q + i * 6, s[3] = {0}, skin = .012f; if (q[3] + q[4] + q[5] == 0) continue; V N = {q[3], q[4], q[5]}, p = {q[0] + N.x * skin, q[1] + N.y * skin, q[2] + N.z * skin}, T = fabsf(N.y) > .9f ? (V){1, 0, 0} : (V){0, 1, 0}, B = {N.y * T.z - N.z * T.y, N.z * T.x - N.x * T.z, N.x * T.y - N.y * T.x}; float bl = 1 / sqrtf(B.x * B.x + B.y * B.y + B.z * B.z); B = (V){B.x * bl, B.y * bl, B.z * bl}; T = (V){B.y * N.z - B.z * N.y, B.z * N.x - B.x * N.z, B.x * N.y - B.y * N.x};
     uint32_t rs = hs(i * 5 + 11); float spin = rn(&rs) * 6.283f, off = rn(&rs); int back = 0;
+#ifdef VOLUME_BOUNCE
+    // Reuse the full three-pass irradiance grid for indirect light. Still
+    // resolve direct lights and their shadows at every surface texel.
+    int cell=at(p.x+.31f*N.x,p.y+.31f*N.y,p.z+.31f*N.z);
+    for(int m=0;m<3;m++) s[m]=prev[cell*3+m]*.68f;
+    #define SHADOW_SAMPLES(d) 3
+#else
     for (int r = 0; r < rays; r++) { float u = (r + off) / rays, a = r * 2.39996f + spin, c = sqrtf(u), h = sqrtf(1 - u); V d = {(T.x * cosf(a) + B.x * sinf(a)) * c + N.x * h, (T.y * cosf(a) + B.y * sinf(a)) * c + N.y * h, (T.z * cosf(a) + B.z * sinf(a)) * c + N.z * h}; Hit t; float l[3] = {0};
       if (cast(p, d, 90, 0, 0, 0, &t)) { if (t.back) { if (t.t < .6f) back++; continue; } shine(p, d, t, prev, &rs, S, l); } else { float y = d.y < 0 ? 0 : d.y, gl = powf(1 - y, 3); for (int m = 0; m < 3; m++) l[m] = d.y < -.05f ? skyc[m] * .3f : skyc[m] * (.75f + .6f * gl); } for (int m = 0; m < 3; m++) s[m] += l[m]; }
     for (int m = 0; m < 3; m++) s[m] /= rays;
-    for (int e = 0; e < nl; e++) { float *l = L + e * 11; if (fabsf(l[0] - p.x) > l[6] || fabsf(l[2] - p.z) > l[6]) continue; V u; float dd, kk = power(l, p, &u, &dd), c2 = u.x * N.x + u.y * N.y + u.z * N.z; if (kk <= 0 || c2 <= -.1f) continue; int hit = 0, K2 = dd < 9 ? 10 : 5; float sum = 0; for (int r = 0; r < K2; r++) { float w = .16f; V to = {l[0] + (rn(&rs) - .5f) * w * 2, l[1] + (rn(&rs) - .5f) * w, l[2] + (rn(&rs) - .5f) * w * 2}, d = {to.x - p.x, to.y - p.y, to.z - p.z}; float r2 = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z), cc = (d.x * N.x + d.y * N.y + d.z * N.z) / r2; if (cc <= 0) continue; d = (V){d.x / r2, d.y / r2, d.z / r2}; Hit t; if (cast(p, d, r2 > .45f ? r2 - .4f : .05f, 1, 1, 0, &t)) hit++; else sum += cc; } for (int m = 0; m < 3; m++) s[m] += l[3 + m] * kk * sum / K2; }
+    #define SHADOW_SAMPLES(d) ((d)<9 ? 10 : 5)
+#endif
+    for (int e = 0; e < nl; e++) { float *l = L + e * 11; if (fabsf(l[0] - p.x) > l[6] || fabsf(l[2] - p.z) > l[6]) continue; V u; float dd, kk = power(l, p, &u, &dd), c2 = u.x * N.x + u.y * N.y + u.z * N.z; if (kk <= 0 || c2 <= -.1f) continue; int hit = 0, K2 = SHADOW_SAMPLES(dd); float sum = 0; for (int r = 0; r < K2; r++) { float w = .16f; V to = {l[0] + (rn(&rs) - .5f) * w * 2, l[1] + (rn(&rs) - .5f) * w, l[2] + (rn(&rs) - .5f) * w * 2}, d = {to.x - p.x, to.y - p.y, to.z - p.z}; float r2 = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z), cc = (d.x * N.x + d.y * N.y + d.z * N.z) / r2; if (cc <= 0) continue; d = (V){d.x / r2, d.y / r2, d.z / r2}; Hit t; if (cast(p, d, r2 > .45f ? r2 - .4f : .05f, 1, 1, 0, &t)) hit++; else sum += cc; } for (int m = 0; m < 3; m++) s[m] += l[3 + m] * kk * sum / K2; }
     memcpy(R + i * 4, s, 12); R[i * 4 + 3] = back < rays / 4 ? 1 : 0;
 #pragma omp atomic
     done++; if (done % 400000 == 0) fprintf(stderr, "%d%% ", (int)(done * 100 / ns)); }

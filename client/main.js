@@ -25,7 +25,8 @@ import { GUNS, GUN, PERKS, POWER, forgeNote } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, solids, clamp, lerp, angDiff, LOWEST, RIDES } from '../shared/world.js';
 import { heard } from './rides.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
-const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON', frost: 'Elder Ice Dragon' };
+import { threats, debrief } from './tower-ui.js';
+const NICE = __ZENITH__ ? threats : { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON', frost: 'Elder Ice Dragon' };
 const SOLO_ONLY = !!window.SOLO_ONLY;
 
 let view, arms, inp;
@@ -41,7 +42,7 @@ function onNet(m) {
   else if (m.t === 'who') { roster = new Map(m.p.map(p => [p[0], p])); for (const id of [...view.ninjas.keys()]) if (id > 0 && !roster.has(id)) view.dropNinja(id); for (const p of m.p) if (p[0] !== me.id && !view.ninjas.has(p[0])) { view.ninja(...p); feed([[p[1], css(NINJA[p[2]])], [' joined']]); } hud.clearBoard(); }
   else if (m.t === 's') onSnap(m);
   else if (m.t === 'lost') { if (!latest && (!navigator.onLine || (offline() && m.tries > 1))) { leave(); alone(true); return; } lost(m.tries > 4 ? 'Still trying. Check your Wi-Fi.' : 'Reconnecting', m.tries > 1 || !navigator.onLine); if (!latest && m.tries >= 3) { leave(); say('Could not reach the game server. You can still play solo.'); } }
-  else if (m.t === 'full') { leave(); say(`That room is full (${m.max} ninjas).`); }
+  else if (m.t === 'full') { leave(); say(`That room is full (${m.max} players).`); }
   else if (m.t === 'bye') { leave(); say('You left the match, or opened it somewhere else.'); }
 }
 let wave = -1, told = false;
@@ -50,17 +51,20 @@ function outfit() {
   Object.assign(gun, { slots: [GUN.pistol], up: {}, at: 0, want: -1, ammo: {}, next: 0, reload: 0, swap: 0, ads: 0, run: 0, bloom: 0, blade: 0, spin: 0, queued: false, knife: false }); Object.assign(rec, { p: 0, y: 0, gp: 0, gy: 0 }); fx.shake = 0;
   Object.assign(me, { pts: 500, perks: 0, death: 0, turret: false, down: 0, fall: 0, open: 0, mask: 0, slow: 0, run: 0, eyeOff: 0, land: 0, sway: 0, pace: 1 }); told = false;
 }
-function report(a) { told = true; text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`); text('overBest', 'Best on this phone: round ' + hud.best(a)); if (__ZENITH__) {
-    const w=latest.watch, won=w?.stage===11;
-    $('over').querySelector('.school').textContent=won?'Watch completed':'Zenith City';
-    $('grades').style.display = won ? 'none' : '';
-    if(won) {
-      text('overWave','Survived');
-      text('overBest', 'Round '+a+' · '+Math.floor(w.elapsed/60)+':'+String(w.elapsed%60).padStart(2,'0'));
-    }
+function report(a) {
+  told=true;
+  const best=hud.best(a);
+  if (__ZENITH__) {
+    const r=debrief(latest.watch,a,best);
+    $('over').querySelector('.school').textContent=r.title;
+    $('grades').style.display='none';
+    text('overWave',r.outcome); text('overBest',r.record); text('remark',r.quest);
+    return;
   }
-  const p = latest.pm.get(me.id); menu.report(a, p ? [p[8], p[9], p[19]] : [0, 0, 0]);
-  if (__ZENITH__ && latest.watch?.stage===11) $('remark').textContent='The ship made the dock. Your watch is over.';
+  text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`);
+  text('overBest','Best on this device: Round '+best);
+  const p=latest.pm.get(me.id);
+  menu.report(a,p?[p[8],p[9],p[19]]:[0,0,0]);
 }
 function onSnap(m) {
   if (!net) return; const o = net.solo ? 0 : m.T - performance.now(); clockOff = clockOff === null || o > clockOff ? o : clockOff + (o - clockOff) * 0.02;
@@ -79,20 +83,25 @@ function onSnap(m) {
   for (const q of [...view.enemies.values()]) if (q.id > 0 && !m.em.has(q.id)) view.gone(q);
   if (m.w !== wave) { wave = m.w; hud.round(m.w); } if (p && inp.touch && !menu.diving() && !$('chalk').classList.contains('on')) offerPreset(me.hp < me.maxHp);
   tog('downed', 'on', me.down > 0 && m.ph !== 'over'); if (me.down) { text('downText', net.solo || m.p.length < 2 ? `Back up in ${Math.ceil(me.down)}. Self revives left: ${Math.max(0, me.lives)}` : me.rev > 0 ? 'Getting revived' : `A teammate can revive you. Respawn in ${Math.ceil(me.down)}`); sty('revfill', 'transform', `scaleX(${me.rev})`); }
-  const over = m.ph === 'over'; tog('over', 'on', over); if (over && !told) report(m.w); if (over) text('overTimer', `New match in ${Math.ceil(m.tm)}`);
-  let hurt = null; if (!me.down) for (const q of m.p) if (q[0] !== me.id && q[11] > 0 && Math.hypot(q[1] - me.x, q[3] - me.z) < 2.4) hurt = q; tog('reviving', 'on', !!hurt); if (hurt) { text('revName', 'Reviving ' + (roster.get(hurt[0])?.[1] || 'ninja')); sty('revbar', 'transform', `scaleX(${hurt[12]})`); }
+  const over = m.ph === 'over'; tog('over', 'on', over); if (over && !told) report(m.w); if (over && __ZENITH__) {
+    const ready=m.stats?.[me.id]?.[1], total=Object.values(m.stats||{}).filter(q=>q[1]).length;
+    $('again').disabled=!!ready;
+    text('again',net.solo?'Play again':ready?'Ready ✓':'Ready');
+    text('overTimer',net.solo?'':m.tm>0?'New match in '+Math.ceil(m.tm):total+' / '+m.p.length+' ready');
+  } else if (over) text('overTimer', `New match in ${Math.ceil(m.tm)}`);
+  let hurt = null; if (!me.down) for (const q of m.p) if (q[0] !== me.id && q[11] > 0 && Math.hypot(q[1] - me.x, q[3] - me.z) < 2.4) hurt = q; tog('reviving', 'on', !!hurt); if (hurt) { text('revName', 'Reviving ' + (roster.get(hurt[0])?.[1] || 'survivor')); sty('revbar', 'transform', `scaleX(${hurt[12]})`); }
   snd.setWeak(p && !me.down && m.ph !== 'over' ? clamp(1 - me.hp / me.maxHp / 0.4, 0, 1) : 0); snd.setHeat(m.ph === 'fight' ? (view.enemies.size > 9 ? 1 : view.enemies.size > 3 ? 0.7 : 0.4) : 0.15);
 }
 const far = (x, y, z) => { const dx = x - me.x, dz = z - me.z, l = Math.hypot(dx, dz); snd.from(l < 0.5 ? 0 : (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / l * 0.75); return Math.hypot(dx, y - me.y, dz); }, jolt = (d, r, k = 0.8) => { fx.shake = Math.max(fx.shake, clamp(k * (1.1 - d / r), 0, k)); };
 function event(v) {
-  const [t, a, b, c, d, e, f, g, h, k] = v, nm = id => roster.get(id)?.[1] || 'Ninja', col = id => css(NINJA[roster.get(id)?.[2] || 0]), mine = a === me.id;
+  const [t, a, b, c, d, e, f, g, h, k] = v, nm = id => roster.get(id)?.[1] || (__ZENITH__?'Survivor':'Ninja'), col = id => css(NINJA[roster.get(id)?.[2] || 0]), mine = a === me.id;
   if (__ZENITH__ && t === 'watch') signal(a, banner);
   else if (__ZENITH__ && t === 'vent') signal(12, () => {});
   else if (__ZENITH__ && t === 'landing' && mine) {
     Object.assign(me, { x:b, y:c, z:d, vx:0, vy:0, vz:0, good:[b,c,d], yaw:c===-4?Math.PI:0 });
     view.snap=true; snd.play('clack');
   }
-  else if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : ' slayed '], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); if (b >= FIRST_DRAGON) snd.play('roar', far(e, f, g)); else voice(n, 'die', far(e, f, g)); if (isHuge(n)) banner(NICE[n] === NICE.frost ? 'Elder Ice Dragon down' : 'Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
+  else if (t === 'K') { if (c === me.id) tips.did$('kill'); const n = KINDS[b]; view.kill(a, d, k); if (b >= FIRST_DRAGON) feed([[nm(c), col(c)], [d ? ' headshot ' : (__ZENITH__?' brought down ':' slayed ')], [NICE[n], '#f1c27a']]); if (c === me.id) hud.pop('hit', d ? 'dead head' : 'dead'), snd.play('kill'); if (b >= FIRST_DRAGON) snd.play('roar', far(e, f, g)); else voice(n, 'die', far(e, f, g)); if (isHuge(n)) banner(__ZENITH__ ? NICE[n]+' down' : NICE[n] === NICE.frost ? 'Elder Ice Dragon down' : 'Mega Dragon slain', nm(c) + ' got the last hit', 'gold'); }
   else if (t === 'P') { view.shot(a, b, c, d, e, f, g, h); if (b === 3) toss(far(c, d, e)); else snd.play('whoosh', far(c, d, e)); }
   else if (t === 'X') { view.shots.delete(a); view.boom(b, c, d, e); const q = far(c, d, e); if (b === 3) shatter(q); if (b === 0 || b === 2) { snd.play('boom', q); jolt(q, 14); } }
   else if (t === 'E') { view.explode(a, b, c); const q = far(a, b, c); snd.play('boom', q); jolt(q, 12, 0.6); }
@@ -107,7 +116,7 @@ function event(v) {
   else if (t === 'N') { if (mine) snd.play('down'); else feed([[nm(a), col(a)], [' is down, go help']]); }
   else if (t === 'U') { if (mine) { snd.play('up'); if (b && me.y < (__SCHOOL__ ? LOWEST + 1 : -5)) spawnMe(); } }
   else if (t === 'V') { feed([[nm(a), col(a)], [' revived '], [nm(b), col(b)]]); }
-  else if (t === 'W') { snd.play(b === 1 || b === 3 ? 'boss' : 'gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b === 3) banner('Elder Ice Dragon', __ZENITH__ ? 'It has come in off the lake' : __SCHOOL__ ? 'It is waiting in the yard' : 'Watch the ground', 'power'); else if (b) banner('Mega Dragon', 'Every element. Aim for the head.', 'red'); else if (a === 1) banner(...(__ZENITH__ ? ['Hold the tower', 'Rebuild windows, earn points, open the doors'] : __SCHOOL__ ? ['Hold the school', 'Rebuild windows, earn points, open the doors'] : ['Hold the bunker', 'Rebuild windows, earn points, open the gates'])); }
+  else if (t === 'W') { snd.play(b === 1 || b === 3 ? 'boss' : 'gong'); hud.best(a); if (b === 2) banner('Robot swarm', 'Small, fast and everywhere. Keep moving.', 'red'); else if (b === 3) banner(NICE.frost, __ZENITH__ ? 'It has come in off the lake' : __SCHOOL__ ? 'It is waiting in the yard' : 'Watch the ground', 'power'); else if (b) banner(NICE.mega, __ZENITH__ ? 'Stay clear of the searchlight' : 'Every element. Aim for the head.', 'red'); else if (a === 1) banner(...(__ZENITH__ ? ['Hold the tower', 'Rebuild windows, earn points, open the doors'] : __SCHOOL__ ? ['Hold the school', 'Rebuild windows, earn points, open the doors'] : ['Hold the bunker', 'Rebuild windows, earn points, open the gates'])); }
   else if (t === 'C') snd.play('clear');
   else if (t === '10') { banner('Round 10', __ZENITH__ ? 'Death Machine for everyone. The turret on Superior Street is live.' : __SCHOOL__ ? 'The great doors are down. Death Machine for everyone.' : 'Death Machine for everyone. The tower turret is live.', 'red'); sting('death'); }
   else if (t === 'O') { report(a); snd.play('over'); }
@@ -191,7 +200,7 @@ const lost = (t, way) => { text('lostText', t); $('lost').classList.add('on'); $
 let slowT = 0;
 function alone(quiet) { start(true, store.get(SAVE)?.game?.wave > 0, quiet); feed([['No internet. Playing solo.', '#f1c27a']]); const mine = net, room = menu.room() || 'DOJO', t = setInterval(async () => { if (net !== mine) clearInterval(t); else if (navigator.onLine && await peek(room) && net === mine) { clearInterval(t); banner('Internet is back', 'Leave the match to play with friends', 'gold'); } }, 10000); }
 function start(solo, cont, quiet) {
-  if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = myName() || 'Ninja ' + (10 + Math.random() * 89 | 0);
+  if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = myName() || (__ZENITH__?'Survivor ':'Ninja ') + (10 + Math.random() * 89 | 0);
   me.color = color; arms.setColor(color); outfit(); gun.shots = arms.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; tips.reset();
   playing = true; paused = false; inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
@@ -212,7 +221,7 @@ function wire() {
   $('upright').onclick = () => { upright = true; hintTurn(); }; const fit = () => { view.resize(); hintTurn(); }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => { session.set('bye', document.hidden ? 1 : 0); if (!document.hidden) { last = performance.now(); net?.wake(); if (playing) { snd.unlock(); awake(); } } else { inp.reset(); if (playing && net?.solo) openMenu(true); } });
   // Safari takes the graphics away when memory runs out. Start afresh, but do not go round in circles.
-  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); if (gone) return; const n = (session.get('lost') || 0) + 1; session.set('lost', n); if (n > 4) { session.set('lost', 0); if (playing) leave(); menu.hide(); body.classList.remove('ready', 'show3d', 'logo2'); window.bootStop('This phone ran out of graphics memory. Close other tabs and apps, then try again.'); } else comeBack(); });
+  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); if (gone) return; const n = (session.get('lost') || 0) + 1; session.set('lost', n); if (n > 4) { session.set('lost', 0); if (playing) leave(); menu.hide(); body.classList.remove('ready', 'show3d', 'logo2'); window.bootStop('This device ran out of graphics memory. Close other tabs and apps, then try again.'); } else comeBack(); });
   addEventListener('pagehide', e => { session.set('bye', 1); if (!e.persisted) { gone = true; view.r.forceContextLoss(); } }); addEventListener('pageshow', () => session.set('bye', 0));      // hand the memory back at once, or a reload needs room for two games
 }
 async function boot() {

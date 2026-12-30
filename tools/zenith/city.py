@@ -161,7 +161,15 @@ def hillside():
     for i in range(220): x, y = R.gauss(0, 620), 105 + 470 * R.random() ** .7; pine(x, y, ground_h(x, y) - .5, R.uniform(6, 13), 2 if y < 200 else 1)
     # the masts on the ridge, each with its red lamps
     for x, h in ((-330, 190), (-262, 240), (-214, 210), (-120, 260), (-60, 180), (60, 225)):
-        y = 520 + (x % 7) * 9; z = ground_h(x, y); paint(.5, .5, .52); cyl((x, y, z), .9, .5, h * .62, 'metal', 4); [star(x, y, z + h * .62 * f, (1., .09, .04), -1.6) for f in (1, .66, .33)]
+        y = 520 + (x % 7) * 9; z = ground_h(x, y); paint(.5, .5, .52); height = h*.62
+        def point(k,j):
+            r = 4.3 - 3.85*j/10
+            return (x+r*math.cos(k*2*pi/3),y+r*math.sin(k*2*pi/3),z+height*j/10)
+        for k in range(3):
+            pipe([point(k,0),point(k,10)],.32,'metal',4)
+            for j in range(10):
+                pipe([point(k+j%2,j),point(k+1-j%2,j+1)],.17,'metal',3)
+        [star(x, y, z + h * .62 * f, (1., .09, .04), -1.6) for f in (1, .66, .33)]
     x, y = -560, 330; z = ground_h(x, y); paint(.62, .56, .5); cyl((x, y, z), 5.5, 4.8, 21, 'brownstone', 8, False); star(x, y, z + 23.5, (.15, 1., .45), 3.4)      # Enger Tower and its green light
 def downtown():
     BR, CR, GR, DK = (.80, .56, .46), (1.04, .98, .84), (.78, .80, .82), (.42, .48, .52)

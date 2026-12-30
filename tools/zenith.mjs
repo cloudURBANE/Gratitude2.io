@@ -1,3 +1,4 @@
+// Pass volume to reuse bounced light from the high-resolution grid for the surface sheet.
 // Builds Zenith City for the game: streets and rooms from tools/zenith (Blender's Python), then what can be seen from where, contact shade and light.
 //   node tools/zenith.mjs [quick] [draft]   needs: pip install bpy, and a C compiler. quick keeps the last light, draft makes a coarse one in about a minute. Players never run this.
 // Writes maps/zenith/{world.bin,light.webp,lightmap.webp} and shared/zenith-solid.js. The surfaces and the sky are tools/zenith/tex.py. WORK: a folder for what is half done
@@ -43,7 +44,7 @@ const corner = new Map(), VX = [], who = new Int32Array(n * 3); for (let i = 0; 
 const nv = VX.length / 6, nw = seenAt.length, cells = VOL.nx * VOL.ny * VOL.nz, bin = tmp + '/baked', nc = chunks.length, fb = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
 const scene = rays => Buffer.concat([fb(Int32Array.from([nb, lamps.length, nv, nw, VOL.nx, VOL.ny, VOL.nz, rays, nc, +process.env.SIGHT || (draft ? 700 : 5000), D0, LOWER | Math.round(GAP * 10) << 8])), fb(Float32Array.from([VOL.x0, VOL.y0, VOL.z0, VOL.step, VOL.stepY, ...SUN, ...SUNC, ...SKY])), fb(sub(P, 9)), fb(sub(alb, 3)), fb(sub(em, 3)), fb(Int32Array.from(kept0, t => chunk[t])), fb(Float32Array.from(lamps.flat())), fb(Float32Array.from(VX)), fb(Float32Array.from(seenAt.flat()))]);
 if (!quick) {
-  execFileSync('cc', ['-O3', '-march=native', '-ffast-math', '-fopenmp', root + 'tools/school/light.c', '-o', tmp + '/light', '-lm'], { stdio: 'ignore' }); writeFileSync(tmp + '/scene', scene(draft ? 40 : 160));
+  execFileSync('cc', ['-O3', ...(process.argv.includes('volume') ? ['-DVOLUME_BOUNCE'] : []), '-march=native', '-ffast-math', '-fopenmp', root + 'tools/school/light.c', '-o', tmp + '/light', '-lm'], { stdio: 'ignore' }); writeFileSync(tmp + '/scene', scene(draft ? 40 : 160));
   log('baking', nb, 'triangles', lamps.length, 'lamps', nw, 'places'); execFileSync(tmp + '/light', [tmp + '/scene', bin], { stdio: 'inherit' }); console.log(); log('air');
 }
 const B = readFileSync(bin), size = nv * 4 + nb + nw * nc * 16 + cells * 24; if (B.length !== size) throw new Error('The rooms have changed since the last light: run without quick'); let o = 0; const cut = (T, k) => { const w = T.BYTES_PER_ELEMENT, a = new T(B.buffer.slice(B.byteOffset + o, B.byteOffset + o + k * w)); o += k * w; return a; }, ao = cut(Float32Array, nv), vis0 = cut(Uint8Array, nb), see = cut(Int32Array, nw * nc * 4), col = cut(Float32Array, cells * 3), dir = cut(Float32Array, cells * 3);
@@ -132,18 +133,31 @@ log('places', Object.keys(table).length, 'mean pieces', (Object.values(table).re
 /* ---------- pack ---------- */
 for (const i of H.proxies) vis[i] = 0;
 const w = Object.fromEntries(chunks.map(c => [c, new Mesh()])); let kept = 0; for (let i = 0; i < n; i++) {
-  if (!vis[i] && chunk[i] < D0) continue; kept++; const mt = nm(i), [layer, , fl = 0] = MAT[mt], flag = lit(i) ? 3 : mt === 'win' ? 2 : fl, m = mt === 'win' ? w.win ||= new Mesh() : w[chunks[chunk[i]]], TT = [0, 1, 2].map(k => TI[i * 3 + k] * (mt === 'glassdark' ? [0.16, 0.19, 0.24][k] : mt === 'ice' ? [0.34, 0.42, 0.5][k] : mt === 'water' ? .2 : 1));
-  m.t.push(...[0, 1, 2].map(k => { const a = i * 9 + k * 3, b = m.vert([P[a], P[a + 1], P[a + 2]], [N[a], N[a + 1], N[a + 2]], [UV[i * 6 + k * 2], UV[i * 6 + k * 2 + 1]], TT, layer, { flag, ao: flag === 3 ? 1 : 0.1 + 0.9 * ao[who[i * 3 + k]] }); m.v[b].s = mt === 'snow' ? 1 : Math.min(1, SN[i * 3 + k]); if (mt === 'win') { m.v[b].layer = Math.round(TI[i * 3]); m.v[b].tint = [SN[i * 3] * 97 % 1.98, TT[1], TT[2]]; m.v[b].ao = 1; } if (lm[i * 6] >= 0) m.v[b].l = [lm[i * 6 + k * 2], lm[i * 6 + k * 2 + 1]]; return b; }));
+  if (!vis[i] && chunk[i] < D0) continue;
+  // The apartment snow drift blocks exterior light during baking only.
+  if (chunks[chunk[i]] === 'z9' && nm(i) === 'snow') continue;
+  kept++; const mt = nm(i), [layer, , fl = 0] = MAT[mt], flag = lit(i) ? 3 : mt === 'win' ? 2 : fl, m = mt === 'win' ? w.win ||= new Mesh() : w[chunks[chunk[i]]], TT = [0, 1, 2].map(k => TI[i * 3 + k] * (mt === 'glassdark' ? [0.16, 0.19, 0.24][k] : mt === 'ice' ? [0.34, 0.42, 0.5][k] : mt === 'water' ? .2 : 1));
+  m.t.push(...[0, 1, 2].map(k => { const a = i * 9 + k * 3, b = m.vert([P[a], P[a + 1], P[a + 2]], [N[a], N[a + 1], N[a + 2]], [UV[i * 6 + k * 2], UV[i * 6 + k * 2 + 1] * (mt === 'siding' && chunks[chunk[i]] === 'z10' ? 2 : 1)], TT, layer, { flag, ao: flag === 3 ? 1 : 0.1 + 0.9 * ao[who[i * 3 + k]] }); m.v[b].s = mt === 'snow' ? 1 : Math.min(1, SN[i * 3 + k]); if (mt === 'win') { m.v[b].layer = Math.round(TI[i * 3]); m.v[b].tint = [SN[i * 3] * 97 % 1.98, TT[1], TT[2]]; m.v[b].ao = 1; } if (lm[i * 6] >= 0) m.v[b].l = [lm[i * 6 + k * 2], lm[i * 6 + k * 2 + 1]]; return b; }));
 }
 // The skin of the tower lies a hand's width before its walls and takes the light that falls on them
 { const walls = charts.filter(c => chunks[chunk[c.T[0]]] === 'tower' && Math.abs(c.F[1]) < .1 && (c.w - 3) * (c.h - 3) / c.r / c.r > 1.5).map(c => { const i = c.T[0] * 9; return { ...c, D: c.F[0] * P[i] + c.F[1] * P[i + 1] + c.F[2] * P[i + 2] }; });
   const sheet = (p, q) => { let best = null, bd = 1; for (const c of walls) { if (c.F[0] * q[0] + c.F[2] * q[2] < .98) continue; const d = Math.abs(c.F[0] * p[0] + c.F[1] * p[1] + c.F[2] * p[2] - c.D); if (d > .4) continue; const u = (p[0] * c.U[0] + p[1] * c.U[1] + p[2] * c.U[2] - c.a0) * c.r + 1.5, v = (p[0] * c.W[0] + p[1] * c.W[1] + p[2] * c.W[2] - c.b0) * c.r + 1.5, U = Math.min(c.w - 1.5, Math.max(1.5, u)), Q = Math.min(c.h - 1.5, Math.max(1.5, v)), out = d + Math.hypot(u - U, v - Q) / c.r * 2; if (out < bd) { bd = out; best = [(c.x + U) / SIDE, (c.y + Q) / SIDE]; } } return best; };
   w.win ||= new Mesh(); facade(w.tower, w.win, sheet); }
 for (const m of Object.values(w)) if (m.v.some(v => v.l)) for (const v of m.v) v.l ||= [0, 0];
-// The altar's maker is loaded here and not at the top: with it comes shared/world.js, which puts the bunker's walls into the same list of solids as the city's.
-// Loaded first, the places to look from were worked out with both maps standing in one another, and whole walls and ceilings were thrown away as never seen.
-const { altar } = await import('./bake/scene.mjs');
-{ const q = new Mesh(); SHRINES.forEach((s, i) => { altar(q, { x: s.x, z: s.z, rot: s.rot || 0, perk: s.perk ?? i }); const z = zoneOf(s.x, s.z, s.f), m = w[z === 7 ? 'street' : 'z' + z]; for (let a = 0; a < q.t.length; a++) m.t.push(m.v.push({ ...q.v[q.t[a]], l: [0, 0], p: q.v[q.t[a]].p.map((v, e) => e === 1 ? v + s.f : v) }) - 1); q.v.length = q.t.length = 0; }); }      // the four altars
+// Supply lockers at the four existing upgrade stations.
+for (const s of SHRINES) {
+  const z = zoneOf(s.x,s.z,s.f), target = w[z===7?'street':'z'+z];
+  const q=new Mesh(), turn=s.rot||0;
+  const part=(x,y,d,a,b,c,layer,tint)=>q.box(a,b,c,layer,tint,
+    [s.x+x*Math.cos(turn)+d*Math.sin(turn),s.f+y,s.z+d*Math.cos(turn)-x*Math.sin(turn)],
+    [0,turn,0],{tile:.65,bevel:Math.min(.012,c/4)});
+  part(0,.72,0,.73,1.44,.54,22,[.45,.49,.46]);
+  part(0,.74,.27,.65,1.27,.048,6,[.52,.56,.49]);
+  part(.24,.76,.317,.042,.24,.054,11,[.78,.76,.69]);
+  part(0,1.22,.299,.47,.14,.016,4,[1,.95,.79]);
+  for(let i=0;i<5;i++) part(0,.26+i*.048,.297,.48,.023,.032,22,[.22,.23,.24]);
+  for (const index of q.t) target.t.push(target.v.push({...q.v[index],l:[0,0]})-1);
+}
 log('kept', kept, 'of', n, 'triangles');
 for (const [k, m] of Object.entries(w)) {
   if (!m.t.length) delete w[k];

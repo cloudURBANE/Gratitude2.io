@@ -79,9 +79,9 @@ export const U = {
   uMask: { value: null }, uLm: { value: null }, uFine: { value: 1 }, uLamp: { value: new THREE.Vector4(-1.5, 2.5, 14.6, 0) },      // ground mask; fine detail on or off; the schoolroom lamp and how far it has flickered
 };
 const FOG = __SCHOOL__ ? `
-vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; return c*c*vec3(.98,1.,1.06); }
+vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; return c*c*${__ZENITH__ ? 'vec3(.49,.54,.57)' : 'vec3(.98,1.,1.06)'}; }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.058,.076,.112)+vec3(.05,.062,.08)*s*s+vec3(.12,.14,.17)*pow(s,9.); }
-vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-9.,0.)*${__ZENITH__ ? '.0013' : '.0085'}*exp(-max(uEye.y+r.y*d*.5,0.)*.03)); return mix(c,haze(r),f); }
+vec3 fogged(vec3 c,vec3 w){ vec3 r=w-uEye; float d=length(r); r/=d; float f=1.-exp(-max(d-9.,0.)*${__ZENITH__ ? '.0036' : '.0085'}*exp(-max(uEye.y+r.y*d*.5,0.)*.03)); return mix(c,haze(r),f); }
 ` : `
 vec3 skyC(vec3 d,float lod){ vec3 c=textureLod(uSky,skyUV(d),lod).rgb; c*=c; float l=dot(c,vec3(.3,.59,.11)); return max(mix(vec3(l),c,1.12),0.)*vec3(1.04,.98,.93)*.92; }
 vec3 haze(vec3 r){ float s=max(dot(r,uSun),0.); return vec3(.45,.43,.44)+vec3(.24,.12,.02)*s*s+vec3(.85,.52,.26)*pow(s,9.); }
@@ -157,7 +157,10 @@ varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,
 flat varying vec4 vC0,vC1,vC2,vC3; varying float vPh;
 #endif
 #ifdef GUN
-uniform mat4 uG2W; uniform vec3 uForge; varying vec3 vO;
+uniform mat4 uG2W; varying vec3 vO;
+#ifdef WEAPON
+uniform vec3 uForge;
+#endif
 float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z); }
 #endif
@@ -238,7 +241,7 @@ void main(){
 #endif
 #ifdef SKIN
   
-#ifdef SCHOOL
+#if defined(SCHOOL) && !defined(ZENITH)
   if(flag==4.) tint=mix(vec3(dot(tint,vec3(.3,.59,.11))),tint,.45)*.8;      // hats, ties and brass have faded with the rest
 #endif
   float glow=0.; vec3 c0=mix(vC0.rgb,vC1.rgb,smoothstep(.2,.8,tint.r)); c0=mix(c0,vC2.rgb,smoothstep(.25,.75,tint.b)*(1.-tint.r)); tint=flag==4.?tint:vL==13.?vec3(tint.g)*mix(vec3(.55,.5,.45),vec3(1.05),tint.r):vL==17.?vec3(1.):c0*tint.g;
@@ -303,6 +306,18 @@ void main(){
     alb*=.72+g0*.75; rough=clamp(rough+(.4-g0)*.35,.08,1.);      // thumb marks and old oil
     worn=smoothstep(90.,520.,edge)*smoothstep(.12,.42,g0); alb=mix(alb,vec3(.3,.31,.33),worn*.55); metal=mix(metal,.9,worn*.8); rough=mix(rough,.26,worn*.7);      // handling has polished the finish off the edges
   }
+#endif
+#if defined(WEAPON) && defined(ZENITH)
+  float temper=step(.01,uForge.z);
+#ifdef ROTARY
+  if (vL==11.) { metal=.88; rough=.32+.21*texture(uAlb,vec3(vUv*1.7,11.)).r; }
+#endif
+  float line=abs(fract(vO.z*84.+.15*sin(vO.y*160.))-.5);
+  float etch=(1.-smoothstep(.018,.05+fwidth(line),line))*smoothstep(.65,.95,sin(vO.z*28.));
+  float grain=texture(uAlb,vec3(vUv*3.,11.)).g;
+  alb=mix(alb,mix(vec3(.022,.034,.053),vec3(.111,.079,.065),grain)*(.72+.52*worn),temper);
+  rough=mix(rough,.29+.23*grain,temper);
+  metal=mix(metal,.88,temper);
 #endif
   vec3 s=vec3(m.xy*2.-1.,0.); s.z=sqrt(max(0.05,1.-dot(s.xy,s.xy)));
   vec3 dp1=dFdx(vW),dp2=dFdy(vW); vec2 d1=dFdx(vUv),d2=dFdy(vUv); d1.y=-d1.y; d2.y=-d2.y; vec3 a2=cross(dp2,N),a1=cross(N,dp1); vec3 T=a2*d1.x+a1*d2.x,B=a2*d1.y+a1*d2.y; float iv=inversesqrt(max(1e-20,max(dot(T,T),dot(B,B))));
@@ -381,6 +396,13 @@ void main(){
 #endif
 #ifdef SCHOOL
 #if !defined(SKIN)&&!defined(GUN)&&defined(ZENITH)
+  if(flag==1. && vL==11. && abs(nw.y)<.8){
+    vec2 pane=vec2(wp.x+wp.z,wp.y);
+    float filmGrain=texture(uAlb,vec3(pane*vec2(2.7,.61),7.)).g;
+    float ice=smoothstep(.47,.78,filmGrain);
+    c+=vec3(.024,.034,.045)*(.24+ice)*(.18+.82*pow(1.-nv,2.));
+    c+=vec3(.013,.019,.024)*ice;
+  }
   if(flag==3.&&(vL==11.||vL==13.)) c=vTint.rgb*vTint.rgb*1.4;
   else if(flag==3.) c=(vL<.5?vec3(2.4):t.rgb*t.rgb*2.6)*vTint.rgb*vTint.rgb;      // electric light: tubes, bulbs, lit signs and windows. It does not flicker
 #elif !defined(SKIN)&&!defined(GUN)
@@ -407,6 +429,7 @@ void main(){
   // Broad highlights from the room lights on bone and oiled armor.
   if(flag!=1. && flag<4.5){
     float fuzz=vL==8.?.24:.055;
+    if (flag==4.) c+=vec3(.025,.032,.039)*sqrt(max(dif,vec3(0.)))*ao;
     c+=sqrt(max(dif,vec3(0.)))*amb*rim*fuzz;
 #ifndef LOW
     vec3 key=normalize(D+vec3(.001,.04,0.));
@@ -419,7 +442,9 @@ void main(){
   if(flag==6.) c+=mix(vC3.rgb*vC3.rgb,vec3(.5),.25)*uSunC*max(0.,-gn)*(.02+.035*vTint.r)*(.5+t.g);
   c+=vec3(1.,.42,.25)*vC0.a*(.05+rim*.4);
 #endif
-#ifdef GUN
+#if defined(WEAPON) && defined(ZENITH)
+  c+=temper*vec3(.36,.085,.018)*etch*(.64+.12*sin(uT*1.7));
+#elif defined(WEAPON)
   c+=uForge*(pow(1.-nv,2.5)*.8+.05)*(.6+.4*sin(uT*3.+vUv.y*20.+vUv.x*9.));
 #endif
 #if defined(GUN)&&!defined(LOW)

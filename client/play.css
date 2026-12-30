@@ -91,3 +91,18 @@ body:not(.touch) #pads>#use.on{display:grid;left:50%!important;right:auto!import
 @media(prefers-reduced-motion:reduce){#banner.show{animation-name:fade}#round.flash,#pads>#use.shake,.pw.on{animation:none}#powerBig.go{animation-name:fade}}
 #cross.wire::after{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;box-sizing:border-box;border:1.5px solid rgba(214,232,246,.85);border-radius:50%;clip-path:polygon(0 0,30% 0,50% 50%,70% 0,100% 0,100% 30%,50% 50%,100% 70%,100% 100%,70% 100%,50% 50%,30% 100%,0 100%,0 70%,50% 50%,0 30%)}
 #pads>#wireB:not(.on){color:rgba(255,255,255,.4);border-color:rgba(255,255,255,.16)}
+.zenith #useText{white-space:normal;overflow-wrap:anywhere}
+.zenith #pads>#use{grid-template-columns:minmax(0,1fr) auto;gap:.28em;padding-left:.75em}
+.zenith #pads>#use>span{min-width:0}
+.zenith #hit.dead{stroke:#bd987d;animation:hit .23s ease-out}
+.zenith #hurt{background:radial-gradient(ellipse,transparent 43%,#44080030 65%,#380500bd 100%)}
+.zenith #feed div{background:#0f1316c9;border-radius:12px;padding:2px 7px;filter:saturate(.35)}
+.zenith #reviving{top:57%;padding:6px 12px;background:#11181bd9;border-radius:12px}
+.zenith #powerBig{display:none}
+.zenith #powers .pw{width:32px;height:32px}
+.zenith #banner{top:calc(var(--st) + 21%);margin:auto;width:46%;max-width:480px}
+.zenith #banner b{font-size:clamp(15px,4.5vh,28px);line-height:1.04}
+.zenith #banner span{font-size:clamp(10px,2.55vh,16px);line-height:1.14}
+.zenith.tall #banner{width:80%;top:calc(var(--st) + 29%)}
+.zenith.tab #tl,.zenith.tab #gear{top:calc(12px + var(--st))}
+.allyEdge{position:absolute;width:19px;height:18px;clip-path:polygon(0 0,100% 50%,0 100%,29% 50%);background:#e1c79a;pointer-events:none}

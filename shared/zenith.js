@@ -62,7 +62,7 @@ export const SHRINES = [
   { perk: 3, x: 8.35, z: 3.4, f: 0, rot: -Math.PI / 2, zone: LOBBY }, { perk: 1, x: 9.65, z: 5.2, f: 0, rot: Math.PI / 2, zone: SALON }, { perk: 2, x: 24.6, z: -10.2, f: 0, rot: Math.PI, zone: STREET }, { perk: 0, x: -21.35, z: -2, f: LOW, rot: Math.PI / 2, zone: BOILER },
 ];
 export const BOXES = [
-  { x: -14.8, z: -2.6, f: 0, rot: 0, zone: COMMUNITY }, { x: -9, z: 9.6, f: LOW, rot: 0, zone: LOT }, { x: 14, z: 29.2, f: DEEP, rot: Math.PI, zone: BOWERY }, { x: -20.8, z: 5, f: HIGH, rot: Math.PI / 2, zone: FLOOR14 }, { x: -27, z: -27.6, f: 0, rot: 0, zone: STREET },
+  { x: -14.8, z: -2.6, f: 0, rot: 0, zone: COMMUNITY }, { x: -9, z: 9.6, f: LOW, rot: 0, zone: LOT }, { x: 14, z: 28.75, f: DEEP, rot: Math.PI, zone: BOWERY }, { x: -20.8, z: 5, f: HIGH, rot: Math.PI / 2, zone: FLOOR14 }, { x: -27, z: -27.6, f: 0, rot: 0, zone: STREET },
 ];
 export const FORGE_AT = { x: -8, z: 28.4, f: DEEP };
 export const TURRET_AT = { x: 15, y: 0, z: -20, yaw: Math.PI };

@@ -1,3 +1,4 @@
+import { pickupHeight, pickupScale } from './tower-effects.js';
 // Power-ups: what lies on the ground, how it is picked up, and the show each one puts on.
 // Cost: one draw per kind on the ground, one for all rings, pillars, glows and name tags, and short-lived extras for a pick-up.
 import * as THREE from 'three';
@@ -95,21 +96,22 @@ export class PowerUps {
     if (id === 'nuke') this.boom(q); else if (id === 'ammo') this.shower(mine ? 1 : 0.6); else if (id === 'double') { this.glow([1, 0.72, 0.16], 0.75); this.coins(h, mine); } else if (id === 'insta') { this.slash = 0; this.glow([0.95, 0.03, 0.06], 1.25); cam.shake = max(cam.shake, 0.3); } else if (mine) { this.glow([0.35, 0.72, 1], 0.9); cam.shake = max(cam.shake, 0.35); }
   }
   glow(c, k) { const e = this.edge; e[0] = c[0]; e[1] = c[1]; e[2] = c[2]; e[3] = k; }
-  shower(k) { const n = (LOW ? 16 : 44) * k | 0; this.bits = Array.from({ length: n }, () => { const z = -0.42 - R() * 0.75; return { kind: 0, t: -R() * 0.75, x: (R() * 2 - 1) * -z * 0.95, y: -z * 0.62, z, vx: (R() - 0.5) * 0.25, vy: -0.15 - R() * 0.4, a: R() * 6, b: R() * 6, wa: 5 + R() * 12, wb: (R() - 0.5) * 12, s: 1.15 }; }); this.glow(COL[0], 0.8); }
+  shower(k) { if (__ZENITH__) return; const n = (LOW ? 16 : 44) * k | 0; this.bits = Array.from({ length: n }, () => { const z = -0.42 - R() * 0.75; return { kind: 0, t: -R() * 0.75, x: (R() * 2 - 1) * -z * 0.95, y: -z * 0.62, z, vx: (R() - 0.5) * 0.25, vy: -0.15 - R() * 0.4, a: R() * 6, b: R() * 6, wa: 5 + R() * 12, wb: (R() - 0.5) * 12, s: 1.15 }; }); this.glow(COL[0], 0.8); }
   coins(el, mine) { const n = LOW ? 12 : mine ? 30 : 18, H = window.innerHeight, W = window.innerWidth, r = el?.getBoundingClientRect(), t = Math.tan(this.v.gunCam.fov * PI / 360), z = -0.62, X = ((r ? r.left + r.width / 2 : W * 0.2) / W * 2 - 1) * t * W / H * -z, Y = (1 - (r ? r.top + r.height / 2 : H * 0.9) / H * 2) * t * -z; this.home = el; this.bits = Array.from({ length: n }, (_, i) => { const a = R() * 6.283, s = 0.1 + R() * 0.26; return { kind: 1, t: -i * 0.022, d: 0.75 + R() * 0.3, x0: (R() - 0.5) * 0.1, y0: -0.1, x1: cos(a) * s * 1.7, y1: 0.06 + sin(a) * s, X, Y, z, a: R() * 6, b: R() * 6, wa: 9 + R() * 9, wb: 3 }; }); }
-  boom(q) { const c = this.v.cam, a = c.rotation.y; this.white = 1; this.glow([1, 0.4, 0.06], 1.5); const left = this.nuke?.fall || []; for (const b of left) b.doom = 0; this.nuke = { x: q.x, y: q.y, z: q.z, t: 0, fresh: true, fall: left }; this.v.light(q.x, q.y + 1.5, q.z, 16); this.v.marks.mark(q.x, q.y + 0.02, q.z, [0, 1, 0], 6, 1, 1); const b = this.cloud; b.position.set(c.position.x - sin(a) * 120, 4, c.position.z - cos(a) * 120); b.rotation.y = a; }
+  boom(q) { const c = this.v.cam, a = c.rotation.y; this.white = __ZENITH__ ? .15 : 1; this.glow([1, 0.4, 0.06], 1.5); const left = this.nuke?.fall || []; for (const b of left) b.doom = 0; this.nuke = { x: q.x, y: q.y, z: q.z, t: 0, fresh: true, fall: left }; this.v.light(q.x, q.y + 1.5, q.z, 16); this.v.marks.mark(q.x, q.y + 0.02, q.z, [0, 1, 0], 6, 1, 1); const b = this.cloud; b.position.set(c.position.x - sin(a) * 120, 4, c.position.z - cos(a) * 120); b.rotation.y = a; }
   // Kills that come with a nuke wait until the wave has reached that body
   doom(e) { const n = this.nuke; if (!n?.fresh) return false; e.doom = 0.1 + min(1.4, hypot(e.x - n.x, e.z - n.z) / WAVE); n.fall.push(e); return true; }
 
   /* ----- one frame ----- */
   place(set, q, x, y, z, yaw, s, flash) { const p = POSE[IDS[q.k]]; Qt.setFromEuler(E.set(0, yaw, 0)); for (const pre of p[0]) { const i = set.count; if (i >= set.instanceMatrix.count) return; M.compose(P.set(x, y, z), Qt, S3.set(s, s, s)).multiply(pre); set.setMatrixAt(i, M); set.setColorAt(i, C.setRGB(flash, this.motor, 1)); set.count = i + 1; } }
-  mark(x, y, z, frac, c, a, k, b, s, up, n) { const i = this.na; if (i >= AURAS) return; this.na++; this.iP.setXYZW(i, x, y, z, frac); this.iC.setXYZW(i, c[0], c[1], c[2], a); this.iK.setXYZW(i, k, b, s, up); this.iN.setXY(i, n ? n[0] : 0, n ? n[1] : 0); }
+  mark(x, y, z, frac, c, a, k, b, s, up, n) { const i = this.na; if (i >= AURAS) return; this.na++; this.iP.setXYZW(i, x, y, z, frac); this.iC.setXYZW(i, c[0], c[1], c[2], __ZENITH__ ? a*.23 : a); this.iK.setXYZW(i, k, b, s, up); this.iN.setXY(i, n ? n[0] : 0, n ? n[1] : 0); }
   frame(dt, t) {
     const v = this.v, e = v.cam.position, fx = v.fx; for (const s of this.sets) s.count = 0; this.na = 0; this.t = t; this.motor = (this.motor + dt * 7) % 6.2832;
     for (const q of this.items.values()) {
-      q.left -= dt; q.age += dt; q.spin += dt * 1.25; q.flash = max(0, q.flash - dt * 4); const d = hypot(e.x - q.x, e.z - q.z), s = 1 + clamp((d - 5) / 15, 0, 1) * 0.85, a = q.age, c = COL[q.k];
+      q.left -= dt; q.age += dt; q.spin += dt * 1.25; q.flash = max(0, q.flash - dt * 4); const d = hypot(e.x - q.x, e.z - q.z), s = __ZENITH__ ? pickupScale(d) : 1 + clamp((d - 5) / 15, 0, 1) * 0.85, a = q.age, c = COL[q.k];
       // drop in: fall, two bounces, then float up to hand height
       let h = 0.75, land0 = 0; if (a < 1.5) { const T = 0.42; h = a < T ? 0.36 + 6 * (1 - (a / T) ** 2) : a < 0.8 ? 0.36 + 0.75 * (1 - ((a - 0.61) / 0.19) ** 2) : a < 1 ? 0.36 + 0.2 * (1 - ((a - 0.9) / 0.1) ** 2) : 0.36 + 0.39 * ease((a - 1) / 0.5); land0 = a < T ? 0 : a < 0.8 ? 1 : a < 1 ? 2 : 3; if (q.hop < land0) { q.hop = land0; if (land0 === 1) { q.flash = 0.9; v.dustAt(q.x, q.y + 0.05, q.z, LOW ? 5 : 12, 1.1); fx.burst(q.x, q.y + 0.2, q.z, 12, 5, c, 0.12, 0.6, { grav: 7, kind: SPARK }); } land(IDS[q.k], hypot(d, e.y - q.y), land0); } }
+      if (__ZENITH__) { h=pickupHeight(h); if (!s) continue; }
       const lobes = POSE[IDS[q.k]][1], face = Math.atan2(e.x - q.x, e.z - q.z), w = q.spin, yaw = face + w - (lobes === 1 ? 0.88 * sin(w) : 0.42 * sin(2 * w)), bob = a > 1.5 ? sin(t * 2.2 + q.id) * 0.05 : 0;
       // last seconds: blinks faster and faster
       const on = q.left > 6 || sin(q.left * q.left * -0.42 + q.left * 14) > -0.35 || q.left < 0.05, k = min(1, a * 4) * (on ? 1 : 0.35); if (on) this.place(this.sets[q.k], q, q.x, q.y + h * s + bob, q.z, yaw, s * (a < 0.42 ? 1 : 1 + q.flash * 0.12), q.flash * 0.5 + (q.left < 6 ? 0.12 : 0));
@@ -117,6 +119,7 @@ export class PowerUps {
     }
     if (this.bursts.length) this.bursts = this.bursts.filter(b => { b.t += dt / 0.6; if (b.t >= 1) return false; this.mark(b.x, b.y, b.z, 1, b.c, clamp(hypot(e.x - b.x, e.z - b.z) / 3.5, 0.45, 1), -1, max(0.01, 1 - (1 - b.t) ** 2.2), b.s, 0, null); return true; });
     // the object itself swells, then dives into whoever took it; the minigun lands in their hands
+    if (__ZENITH__) this.fly.length=0;
     if (this.fly.length) this.fly = this.fly.filter(q => { const gun = IDS[q.k] === 'death'; q.t += dt; const T = gun ? 0.42 : 0.3, u = q.t / T; if (u >= 1) return false; const g = ease((u - 0.25) / 0.75), pop = 1 + 0.35 * sin(min(1, u * 3) * PI / 2) - g * (gun ? 0.75 : 1.3); F.set(gun ? 0.22 : 0, gun ? -0.24 : -0.35, -0.7).applyQuaternion(v.cam.quaternion); const n = q.to, X = q.mine || !n ? e.x + F.x : n.x, Y = q.mine || !n ? e.y + F.y : n.y + 1.1, Z = q.mine || !n ? e.z + F.z : n.z; this.place(this.sets[q.k], q, lerp(q.x, X, g), lerp(q.y + sin(u * PI) * 0.35, Y, g), lerp(q.z, Z, g), Math.atan2(e.x - q.x, e.z - q.z) + u * (gun ? 6.283 : 7), max(0.05, pop), max(0, 0.9 - u * 2)); return true; });
     for (const s of this.sets) { s.visible = s.count > 0; if (s.count) s.instanceMatrix.needsUpdate = s.instanceColor.needsUpdate = true; } this.aura.visible = this.na > 0; this.aura.geometry.instanceCount = this.na; if (this.na) this.iP.needsUpdate = this.iC.needsUpdate = this.iK.needsUpdate = this.iN.needsUpdate = true;
     this.nova(dt, e); this.screen(dt, t);
@@ -128,9 +131,9 @@ export class PowerUps {
     const c = this.cloud, u = n.t / 5.5; c.visible = !LOW && u < 1; if (c.visible) { const g = 1 - exp(-n.t * 1.5); c.scale.set(92 * (0.45 + g * 0.55), 94 * g, 1); const q = c.material.uniforms; q.k.value = min(1, n.t * 5) * ease((1 - u) * 2.6); q.h.value = exp(-n.t * 0.75) * 1.5; } if (u >= 1 && !n.fall.length && k <= 0) this.nuke = null;
   }
   screen(dt, t) {
-    const E4 = this.edge; E4[3] *= exp(-2.1 * dt); let a = E4[3], r = E4[0], g = E4[1], b = E4[2]; const i = this.insta, red = i > 0 ? (0.25 + 0.06 * sin(t * 3.2)) * (i < 6 ? 0.45 + 0.55 * abs(sin(t * 5)) : 1) : 0; if (red > a) { r = 0.9; g = 0.02; b = 0.04; a = red; } this.frameM.visible = a > 0.02 && this.white < 0.45; this.rimU.c.value.set(r, g, b, min(1, a));
+    const E4 = this.edge; E4[3] *= exp(-2.1 * dt); let a = E4[3], r = E4[0], g = E4[1], b = E4[2]; const i = __ZENITH__ ? 0 : this.insta, red = i > 0 ? (0.25 + 0.06 * sin(t * 3.2)) * (i < 6 ? 0.45 + 0.55 * abs(sin(t * 5)) : 1) : 0; if (red > a) { r = 0.9; g = 0.02; b = 0.04; a = red; } this.frameM.visible = !__ZENITH__ && a > 0.02 && this.white < 0.45; this.rimU.c.value.set(r, g, b, min(1, a));
     this.white = max(0, this.white - dt * (this.white > 0.75 ? 1.6 : 1.05)); this.flashM.visible = this.white > 0.01; if (this.white > 0) { const w = this.white, k = min(1, w * w * 1.9); this.flashU.c.value.set(1, 0.72 + 0.28 * w, 0.4 + 0.6 * w, k); }
-    this.slash += dt; this.cutM.visible = this.slash < 0.9; this.cutU.t.value = this.slash;
+    this.slash += dt; this.cutM.visible = !__ZENITH__ && this.slash < 0.9; this.cutU.t.value = this.slash;
     const B = this.brass, G = this.gold; B.count = G.count = 0; let came = false; if (this.bits.length) this.bits = this.bits.filter(q => {
       q.t += dt; if (q.t < 0) return true; q.a += q.wa * dt; q.b += q.wb * dt; Qt.setFromEuler(E.set(q.a, q.b, q.a * 0.6)); let x, y, z = q.z, s = q.s || 1; if (q.kind === 0) { q.vy -= 2.3 * dt; q.x += q.vx * dt; q.y += q.vy * dt; x = q.x; y = q.y; if (y < z * 0.75) return false; } else { const u = q.t / q.d; if (u >= 1) { came = true; return false; } const o = 1 - (1 - min(1, u * 2.2)) ** 3, h = ease((u - 0.4) / 0.6); x = lerp(q.x0 + (q.x1 - q.x0) * o, q.X, h); y = lerp(q.y0 + (q.y1 - q.y0) * o - u * 0.04, q.Y, h); s = 1.25 - h * 0.6; }
       const m = q.kind ? G : B, i = m.count++; M.compose(P.set(x, y, z), Qt, S3.set(s, s, s)); m.setMatrixAt(i, M); m.setColorAt(i, C.setRGB(0, 0, 1)); return true;

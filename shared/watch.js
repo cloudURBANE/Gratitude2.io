@@ -118,3 +118,20 @@ export function tickWatch(g,dt) {
     if((w.timer-=dt)<=0) stay(g,players[0]);
   }
 }
+
+// Keep the hull clear of the stair head and the taller lift machinery even
+// during a dive. The outer freeway is scenery beyond the playable apron.
+export function protectFlight(e,size,dt) {
+  const pad = size*1.55;
+  const above=(x0,x1,z0,z1)=>e.x>x0-pad && e.x<x1+pad && e.z>z0-pad && e.z<z1+pad;
+  const roof=above(-6.2,6.2,1.35,8.2)?45.2:above(19,22,1,8.5)?42.2:above(-22,22,-8.5,8.5)?40.4:0;
+  if (roof && e.y<roof+pad) { e.y=roof+pad; e.vy=Math.max(0,e.vy); }
+  if (Math.abs(e.x)>31 || Math.abs(e.z)>30) {
+    e.stalled=Math.hypot(e.vx,e.vz)<.6?(e.stalled||0)+dt:0;
+    if(e.stalled>.75) {
+      e.yaw=Math.atan2(e.x,e.z); e.mode='orbit'; e.t=1.5;
+      e.vx=-Math.sin(e.yaw)*5; e.vz=-Math.cos(e.yaw)*5; e.vy=5;
+      e.stalled=0;
+    }
+  } else e.stalled=0;
+}

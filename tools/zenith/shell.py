@@ -42,6 +42,14 @@ def core(z, H):
     for x in (-3, .2, 3.4): inner((x, -5.5), (x, -1.2), z, H).build('drywall')
     if z < 9: inner((-3, -4.25), (.2, -4.25), z, H).build('metal')
     else: inner((-3, -4.25), (.2, -4.25), z, H).build('metal')
+def handrail(start,end):
+    a,b = Vector(start),Vector(end)
+    paint(.39,.36,.34)
+    for i in range(5):
+        foot=a.lerp(b,i/4)
+        pipe([foot-Vector((0,0,.17)),foot+Vector((0,0,.94))],.025,'metal',6)
+    for h in (.49,.94): pipe([p+Vector((0,0,h)) for p in (a,b)],.032,'steel',8)
+    paint()
 def low():
     """Four metres down: the garage and the boiler room, level with the lot."""
     zone('tower'); H = 3.6
@@ -54,6 +62,10 @@ def low():
     W = inner((-3, 4.13), (-3, 6.67), LOW, H); door(W, 1.27, 2.2, 2.3); W.build('block')
     for y in (4.13, 6.67): inner((-3, y), (2, y), LOW, H).build('block'); inner((2, y), (3.4, y), LOW, H).build('block')
     inner((3.45, 4.13), (3.45, 6.67), LOW, H).build('block'); stairs((-2, 5.4), (3.1, 5.4), 2.2, LOW, DEEP, 'concrete')
+    for side in (-1,1):
+        handrail((-2,5.4+side*1.03,LOW),(3.1,5.4+side*1.03,DEEP))
+        handrail((20.6+side*.94,-1.9,0),(20.6+side*.94,-7,LOW))
+    for p in ((20.6,-7.42,LOW+2.4),(3,5.4,DEEP+2.35)): light(p,WHITE,.52,r=.3)
     # the stairwell between the tunnel's ceiling and this floor: without these one looked out past them into nothing
     zone('z5'); c = DEEP + 3.2; h = LOW - .4 - c
     for a, b in (((-2.1, 6.67), (3.45, 6.67)), ((-2.1, 4.13), (3.45, 4.13)), ((-2.1, 4.13), (-2.1, 6.67)), ((3.45, 4.13), (3.45, 6.67))): inner(a, b, c, h).build('concrete')
@@ -67,10 +79,15 @@ def tunnels():
     box((.5, 4.06, z + H / 2), (5.2, .12, H), 'concrete', bev=0, snow=0)
     slab(-21, -9.6, -2, 8, z + H + .3, 'concrete', .3); slab(3.4, -9.6, 20, 8, z + H + .3, 'concrete', .3); slab(-2, -9.6, 3.4, 4.2, z + H + .3, 'concrete', .3)
     W = WALLS['w_bowery'] = inner((-15.3, -9.2), (-12.7, -9.2), z, H); door(W, 1.3, 2.5, 2.4); W.build('brownstone')
+    # A continuous lintel bridges the two ceiling heights on the tunnel side.
+    box((-14, -9.43, z + 3.18), (2.82, .42, 1.64), 'brownstone', bev=0, snow=0)
 def bowery():
     """Under the lot: the cavern where the old Bowery was filled in and built over. The lot has fallen through at one place."""
     zone('z6'); z = DEEP; slab(-21.1, -31.1, 22, -9.6, z, 'earth', .5)
     for a, b in (((-21.15, -31), (-21.15, -9.6)), ((22, -9.6), (22, -31)), ((22, -31), (-21, -31)), ((-21, -9.6), (-15.3, -9.6)), ((-12.7, -9.6), (22, -9.6))): inner(a, b, z, 4.0, .3).build('brownstone')
+    # Extend the retaining wall into the earth bed, behind the sloping fill.
+    box((-15, -31.13, z + 2), (13, .28, 4.45), 'brownstone', bev=0, snow=0)
+    box((-21.31, -21, z + 2), (.32, 21, 4.45), 'brick', bev=0, snow=0)
     # the cellar stairs, from the bowery up to a hut on the lot
     stairs((18.9, -21.6), (13.8, -21.6), 2.0, LOW, z, 'brownstone', solid=True)
     zone('lot')
@@ -139,6 +156,10 @@ def roof_():
     for x in (-6.08, 6.08): box((x, -4.75, z + 5.74), (.1, 6.8, .34), 'metal', bev=0)
     paint()
     W = inner((19.4, -8.2), (19.4, -1.2), z, 2.7); W.F, W.o; door(W, 1.75, 1.6, 2.2); W.build('siding'); inner((21.7, -1.2), (19.4, -1.2), z, 2.7).build('siding'); slab(19.2, -8.4, 22, -1, z + 2.85, 'gravel', .2)
+    for center, size in (((21.88, -4.76, z+1.3), (.32, 7.22, 2.84)), ((20.59, -8.35, z+1.3), (2.8, .32, 2.84))):
+        box(center, size, 'siding', bev=0, snow=0)
+    for y in (-6.7,-4.9,-3.1):
+        box((21.69,y,z+1.35),(.08,.08,2.7),'metal',bev=0,snow=0)
     # the swing stage hangs at the east wall; its way in is the gap in the parapet
 def edge():
     """What only stops bodies: the ends of the streets, and the sky over them."""

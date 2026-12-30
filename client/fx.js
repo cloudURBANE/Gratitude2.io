@@ -1,3 +1,4 @@
+import { pulseReach } from './tower-effects.js';
 // Smoke, sparks, tracers, warning rings and marks: everything that is not solid.
 import * as THREE from 'three';
 import { terrain, ground, raycast, clamp, outside } from '../shared/world.js';
@@ -52,7 +53,22 @@ export class Beams {                                         // tracers and ligh
 }
 export class GroundRing {                                    // hugs the ground: lightning warnings and shockwaves
   constructor(scene, col, fill) { this.N = 40; const g = new THREE.BufferGeometry(), idx = [], N = this.N, c = []; this.p = new THREE.BufferAttribute(new Float32Array(N * 6), 3); for (let i = 0; i < N; i++) { const n = (i + 1) % N; idx.push(i * 2, i * 2 + 1, n * 2, n * 2, i * 2 + 1, n * 2 + 1); c.push(...col, fill ? 0.14 : 0, ...col, 0.95); } g.setAttribute('position', this.p); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); g.setIndex(idx); this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false; scene.add(this.mesh); this.on = false; }
-  set(x, y, z, r0, r1, lift = 0.12) { const P = this.p.array; for (let i = 0; i < this.N; i++) { const a = i / this.N * 6.283, c = Math.cos(a), s = Math.sin(a);[r0, r1].forEach((r, k) => { const px = x + c * r, pz = z + s * r; P.set([px, Math.max(terrain(px, pz), y === null ? -99 : y) + lift, pz], (i * 2 + k) * 3); }); } this.p.needsUpdate = true; }
+  set(x, y, z, r0, r1, lift = 0.12) {
+    const clip = __ZENITH__ && y !== null;
+    const P = this.p.array;
+    for (let i = 0; i < this.N; i++) {
+      const a = i / this.N * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      const limit = clip ? pulseReach(x, y, z, c, s, r1, this.mask || 0, raycast) : Infinity;
+      for (let k = 0; k < 2; k++) {
+        const reach = Math.min(k ? r1 : r0, limit);
+        const px = x + c * reach, pz = z + s * reach, index = (i * 2 + k) * 3;
+        P[index] = px;
+        P[index + 1] = (clip ? y : Math.max(terrain(px, pz), y ?? -99)) + lift;
+        P[index + 2] = pz;
+      }
+    }
+    this.p.needsUpdate = true;
+  }
 }
 // Dark stains that multiply what is under them: contact shadows, bullet holes, scorch.
 const O = new THREE.Object3D(), Z = new THREE.Vector3(0, 0, 1), NV = new THREE.Vector3();

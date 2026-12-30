@@ -17,6 +17,9 @@ def pair(F, w, h, m='metal', tint=(.5, .55, .6), glass=0, bar=True):
             for k in (-1, 1): bx(F, (c, h * .5, k * .027), (w - .3, h - .34, .006), m, .003)
             paint(.6, .6, .62)
             for k in (-1, 1): bx(F, (c, .16, k * .031), (w - .06, .26, .004), 'steel', 0)
+        paint(.52,.5,.46)
+        for height in (.24,h/2,h-.24):
+            bx(F,(s*(w-.025),height,0),(.04,.115,.085),'steel')
         paint(.8, .8, .82)
         for k in (-1, 1):
             if bar: bx(F, (c, 1.0, k * .075), (w - .22, .045, .03), 'steel', .01); [bx(F, (c + q * (w / 2 - .16), 1.0, k * .05), (.05, .07, .05), 'steel') for q in (-1, 1)]

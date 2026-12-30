@@ -76,15 +76,19 @@ export function sculptFrost() { if (A.mesh.frost) return; A.meta.rigs.frost = A.
 /* ---------- its cold, and the ice it raises ---------- */
 const SKIN = [[0.1, 0.165, 0.25], [0.38, 0.47, 0.56], [0.05, 0.09, 0.155], [0.3, 0.72, 1]], CHIP = [0.4, 0.62, 0.78], MIST = [0.62, 0.72, 0.82];
 export class Frost {
-  constructor(view, Batch) { this.v = view; this.up = []; this.ice = new Batch('icebreak', 12, view.scene, view.dyn.scene); }
+  constructor(view, Batch) { this.v = view; this.up = []; this.ice = __ZENITH__ ? null : new Batch('icebreak', 12, view.scene, view.dyn.scene); }
   clear() { this.up.length = 0; }
   spike(x, y, z) {
+    if (__ZENITH__) {
+      this.v.fx.burst(x,y+.15,z,LOW?4:9,.65,lit(MIST,x,y+.6,z),.48,.8,{kind:SMOKE,glow:0,drag:3,alpha:.46});
+      return;
+    }
     const f = this.v.fx, q = [...this.v.enemies.values()].find(e => e.k === 'frost'), yaw = q ? Math.atan2(x - q.x, z - q.z) : R() * TAU; if (this.up.length > 11) this.up.shift(); this.up.push({ x, y, z, t: 0, yaw: yaw + (R() - 0.5) * 0.5, s: 0.82 + R() * 0.3 });
     f.burst(x, y + 0.4, z, LOW ? 6 : 16, 6.5, lit(CHIP, x, y + 1, z), 0.09, 0.8, { grav: 14, kind: SPARK, glow: 0 }); f.burst(x, y + 0.25, z, LOW ? 3 : 6, 2, lit(MIST, x, y + 1, z), 0.9, 1.1, { grow: 1.5, alpha: 0.35, kind: SMOKE, glow: 0, drag: 2.4 });
   }
   frame(dt) {
-    const B = this.ice, v = this.v; B.begin();
-    this.up = this.up.filter(q => { q.t += dt; const u = min(1, q.t / 0.11), rise = u < 1 ? u * u * (3 - 2 * u) : 1, gone = clamp((q.t - 1.1) / 0.7, 0, 1), y = q.y - (1 - rise) * 2.2 - gone * gone * 2.2, r = B.row(SKIN[0], SKIN[1], SKIN[2], SKIN[3], 0, 0.7, 0); if (r >= 0) B.bone(r, 0, [q.x, y, q.z], [q.x, y + q.s, q.z], [sin(q.yaw), 0, cos(q.yaw)], q.s); return q.t < 1.8; }); B.end();
+    const B = this.ice, v = this.v; B?.begin();
+    this.up = this.up.filter(q => { q.t += dt; const u = min(1, q.t / 0.11), rise = u < 1 ? u * u * (3 - 2 * u) : 1, gone = clamp((q.t - 1.1) / 0.7, 0, 1), y = q.y - (1 - rise) * 2.2 - gone * gone * 2.2, r = B.row(SKIN[0], SKIN[1], SKIN[2], SKIN[3], 0, 0.7, 0); if (r >= 0) B.bone(r, 0, [q.x, y, q.z], [q.x, y + q.s, q.z], [sin(q.yaw), 0, cos(q.yaw)], q.s); return q.t < 1.8; }); B?.end();
     // cold air rolls off the wings and out of the jaws, and sinks
     for (const q of v.enemies.values()) if (q.k === 'frost' && q.P) { if (R() < dt * (LOW ? 5 : 14)) { const w = q.P.wing[R() * 2 | 0], p = w.t[R() * 3 | 0], u = 0.4 + R() * 0.6, x = lerp(w.w[0], p[0], u), y = lerp(w.w[1], p[1], u), z = lerp(w.w[2], p[2], u); v.fx.add(x, y, z, 0, -0.7, 0, lit(MIST, x, y, z), 0.9, 1.8, { glow: 0, grow: 1.4, alpha: 0.13, kind: SMOKE, drag: 1 }); } if (R() < dt * (LOW ? 3 : 8)) { const h = q.P.head; v.fx.add(h[0], h[1] - 0.3, h[2], 0, -0.9, 0, lit(MIST, ...h), 0.4, 1.3, { glow: 0, grow: 1.1, alpha: 0.2, kind: SMOKE, drag: 1.5 }); } }
   }

@@ -1,3 +1,4 @@
+import { promptBand } from './tower-ui.js';
 // Where the controls sit and what a finger lands on. Sizes are in points, not percentages, because thumbs do not grow with the screen.
 // Phones: a fan round the bottom corner. iPads: the same fan raised to where the hands hold the sides.
 import { opt, saveOpt } from './state.js';
@@ -29,10 +30,24 @@ function place() {
   const T = SETS[G.tab ? 'tab' : G.tall ? 'tall' : 'wide'], base = G.tab ? Math.max(214, h * 0.35) : 0, room = h - st - sb, S = Math.min(opt.size, G.tab ? (room - base - 90) / 136 : G.tall ? Math.min((h / 2 - sb - 15) / 316, (w - 136) / 176) : Math.min((room - (h < 300 ? 84 : 54)) / 226, (h / 2 - sb - 15) / 138)), mine = custom(), near = opt.lefty ? sl : sr, away = opt.lefty ? sr : sl;
   G.R = (G.tab ? 50 : 52) * clamp(S, 0.9, 1.2); const flip = x => opt.lefty ? w - x : x; G.rest = [flip(away + T.rest[0]), h - sb - base - T.rest[1]];
   for (const id of IDS) {
-    const [x, y, size] = T[id], c = mine[id] || [0, 0, 1], d = size * S * c[2], r = d / 2, far = id === 'fire2' || (id === 'card' && G.tall && !G.tab); let u = x * S + c[0], v = base + y * S + c[1]; u = clamp(u, PILL[id] ? 6 : r + 6, w - near - away - r - 6) + (far ? away : near); v = clamp(v, r + 6, h - st - sb - r - 6) + sb;
+    const [x, y, size] = T[id], c = mine[id] || [0, 0, 1], d = size * S * c[2], r = d / 2, far = id === 'fire2' || (id === 'card' && G.tall && !G.tab); let u = x * S + c[0], v = base + y * S + c[1]; if (__ZENITH__ && G.tall && !G.tab && id==='blade') v-=10; u = clamp(u, PILL[id] ? 6 : r + 6, w - near - away - r - 6) + (far ? away : near); v = clamp(v, r + 6, h - st - sb - r - 6) + sb;
     const e = EL[id], side = opt.lefty !== far ? 'left' : 'right'; sty(e, side === 'left' ? 'right' : 'left', 'auto'); sty(e, side, (PILL[id] ? u : u - r) + 'px'); sty(e, 'bottom', v - r + 'px'); sty(e, 'height', d + 'px'); if (PILL[id]) sty(e, 'font-size', 16 * S * c[2] * (G.tall && !G.tab ? (id === 'card' ? 0.86 : 0.94) : 1) + 'px'); else sty(e, 'width', d + 'px');
     G.at[id] = { x: far ? w - flip(w - u) : flip(w - u), y: h - v, r };
   }
+  if (__ZENITH__ && !G.editing) {
+    const controls=['fire','aim','jump','blade',...(opt.fire2?['fire2']:[])].map(id=>G.at[id]);
+    controls.push({x:G.rest[0],y:G.rest[1],r:43});
+    const card=G.at.card;
+    // The reload and swap buttons share a variable-width card.
+    const extent=G.tab?282:G.tall?210:245;
+    const cx=card.x+(card.x<w/2?1:-1)*extent/2;
+    const band=promptBand(w,h,sb,[...controls,{x:cx,y:card.y,r:card.r,half:extent/2}],opt.lefty);
+    const {x,y,width,height}=band;
+    sty('use','left',(x-width/2)+'px');sty('use','right','auto');
+    sty('use','bottom',(h-y-height/2)+'px');sty('use','width',width+'px');
+    sty('use','height',height+'px');sty('use','font-size',Math.min(16,width/15,height/3.1)+'px');
+    G.at.use={x,y,r:height/2};
+  } else if (__ZENITH__) sty('use','width','auto');
   sty('stick', '--R', G.R + 'px'); sty('stick', '--rx', G.rest[0] + 'px'); sty('stick', '--ry', G.rest[1] + 'px');
   body.classList.toggle('tab', G.tab); body.classList.toggle('tall', G.tall); body.classList.toggle('lefty', !!opt.lefty); body.classList.toggle('two', !!opt.fire2);
 }

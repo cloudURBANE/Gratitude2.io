@@ -26,7 +26,9 @@ def turned(M, prof, n, rgb, lid=False):
     me = bpy.data.meshes.new('b'); me.from_pydata(V, [], F); me.update(); paint(*rgb); add(me, 'gloss', M, 0); paint()
 def bottle(M, rgb, h=.25, r=.044):
     """Four sides drawn in to a neck, and a screw cap: 26 triangles."""
-    turned(M, ((r, 0), (r, h * .68), (r * .45, h * .87)), 4, rgb); turned(M, ((r * .55, h * .86), (r * .55, h)), 4, (1.35, 1.35, 1.4), True)
+    turned(M, ((r, 0), (r, h * .68), (r * .45, h * .87)), 8, rgb)
+    turned(M, ((r*1.035,h*.2),(r*1.035,h*.48)),8,(.78,.73,.59))
+    turned(M, ((r * .55, h * .86), (r * .55, h)), 4, (1.35, 1.35, 1.4), True)
 def can(M, rgb, h=.17, r=.033):
     """Five sides and a silver lid: 18 triangles."""
     turned(M, ((r, 0), (r, h * .9)), 5, rgb); turned(M, ((r, h * .9), (r * .84, h)), 5, (1.25, 1.27, 1.3), True)
@@ -95,6 +97,6 @@ def machine(z, name, sub, case, trim, lit, drink, label, live):
 def build():
     zone('z0')
     machine(ZS[0], 'KESTREL', 'COLA', (.5, .17, .16), (.2, .14, .13), (.62, .17, .11), (.34, .17, .10), (1.3, .5, .25), True)
-    machine(ZS[1], 'RIDGELINE', 'ISOTONIC', (.26, .28, .3), (.14, .15, .16), (.34, .30, .16), (1.25, .95, .25), (.3, .3, .32), False)
+    machine(ZS[1], 'RIDGELINE', 'ISOTONIC', (.26, .28, .3), (.14, .15, .16), (.34, .30, .16), (1.25, .95, .25), (.3, .3, .32), True)
     machine(ZS[2], 'BASALT', 'SPRING WATER', (.2, .34, .5), (.14, .2, .28), (.12, .34, .66), (.62, .85, 1.05), (.2, .42, .85), True)
     z0, z1 = ZS[0] - W / 2, ZS[-1] + W / 2; col((X, -(z0 + z1) / 2, H / 2), (D + .06, z1 - z0, H))

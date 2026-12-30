@@ -30,7 +30,7 @@ def car():
     STEEL_, DARK_, RAIL = (.82, .84, .86), (.3, .31, .33), (1.3, 1.3, 1.34)
     b((X, Y, -.06), (2.6, 2.8, .12), 'lino', (.34, .33, .33))                                            # rubber floor, and where thousands stood and turned it is gray
     for dx, dy, sx, sy in ((0, .7, 1.1, .9), (.05, .1, .8, .5), (-.3, -.5, .45, .35)): b((X + dx, Y + dy, .0015 + sy * .001), (sx, sy, .002), 'lino', (.52, .5, .48))
-    b((X, Y, 2.43), (2.6, 2.8, .12), 'metal', (.5, .51, .53))
+    b((X, Y, 2.43), (2.72, 2.94, .12), 'metal', (.5, .51, .53))
     for x, s in ((-2.79, 1), (-.21, -1)):
         b((x, Y, 1.2), (.08, 2.8, 2.4), 'steel', STEEL_)
         for y in (-3.45, -2.05): b((x + s * .044, y, 1.3), (.008, .02, 2.1), 'steel', DARK_)             # the seams between the panels
@@ -45,7 +45,8 @@ def car():
     paint()
     # the front: returns either side of the door and the header over it
     for x, w in ((-2.57, .42), (-.43, .42)): b((x, -1.385, 1.2), (w, .05, 2.4), 'steel', STEEL_)
-    b((X, -1.385, 2.31), (1.72, .05, .18), 'steel', STEEL_)
+    b((X, -1.385, 2.31), (1.82, .06, .22), 'steel', STEEL_)
+    b((X, -1.48, 2.365), (2.58, .15, .06), 'metal', DARK_)
     b((X, -1.42, 2.3), (.56, .02, .17), 'glassdark', (.5, .5, .55))                                        # the floor indicator: the game draws its figures
     b((X, -1.5, .008), (1.8, .16, .016), 'steel', RAIL)                                                   # the sill
     # the button panel on the right return

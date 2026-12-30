@@ -16,10 +16,31 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 let bad = 0;
 try {
   const p = await (await b.newContext({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true })).newPage(); p.on('pageerror', e => { bad++; console.log('page error', e.message); });
+  p.on('console', m => {
+    if (m.type() === 'error' && /shader|webgl/i.test(m.text())) { bad++; console.log(m.text()); }
+  });
   await p.addInitScript(() => { Element.prototype.requestFullscreen = undefined; localStorage.setItem('nvd.opt', JSON.stringify({ preset: 'standard', gfx: 'low', sound: false })); });
-  await p.goto(`http://127.0.0.1:${srv.address().port}/${process.env.MAP ? process.env.MAP + '/' : ''}`); await p.waitForFunction(() => window.__game, null, { timeout: 60000, polling: 200 });
+  await p.goto(`http://127.0.0.1:${srv.address().port}/${process.env.MAP ? process.env.MAP + '/' : ''}`); await p.waitForFunction(() => window.__game, null, { timeout: 150000, polling: 200 });
   await p.evaluate(() => { __game.start(true); }); await p.waitForFunction(() => __game.latest && __game.arms, null, { polling: 200 }); await p.waitForTimeout(1200);
   await p.evaluate(() => {
+    if (document.body.classList.contains('zenith')) {
+      const { arms } = __game;
+      const hands = [arms.R, arms.L, arms.C, arms.bh];
+      const before = hands.map(m => m.material.id);
+      for (const [name, gun] of Object.entries(arms.g)) {
+        for (const part of [gun.body, gun.s, gun.m].filter(Boolean)) {
+          const mat = part.material;
+          if (!('WEAPON' in mat.defines) || !mat.uniforms.uForge) throw Error('Missing forge material on ' + name);
+          const original = mat.uniforms.uForge.value.clone();
+          mat.uniforms.uForge.value.set(.25,.9,1.6);
+          hands.forEach(({material}, i) => {
+            if (material.id !== before[i] || material.uniforms.uForge || 'WEAPON' in material.defines)
+              throw Error(name + ' changed the material on hand ' + i);
+          });
+          mat.uniforms.uForge.value.copy(original);
+        }
+      }
+    }
     window.requestAnimationFrame = () => 0; const $ = id => document.getElementById(id), T = (id, t) => { $(id).textContent = t; };
     window.fill = lefty => {
       Object.assign(__game.opt, { lefty, fire2: true }); $('turn').classList.remove('on'); T('round', '38'); T('left', document.body.classList.contains('zenith') ? 'Captain’s salute' : 'Next in 12'); $('pts').textContent = '128450'; T('gunname', 'Storm Caller +'); T('gunnext', 'Storm Caller'); T('ammo', '225'); T('mag', ' / 630'); $('ammoBox').classList.remove('solo');
@@ -40,6 +61,16 @@ try {
       for (const a of round) for (const c of [...round, ...pills]) if (a !== c && c.id !== 'gear' && gap(a, c) < 24) for (let t = 0; t <= 1; t += 0.05) { const x = a.x + (Math.max(c.l, Math.min(c.r, a.x)) * !c.round + c.x * !!c.round - a.x) * t, y = a.y + ((c.round ? c.y : Math.max(c.t, Math.min(c.b, a.y))) - a.y) * t; if (!hit(x, y)) { err.push(`crack between ${a.id} and ${c.id}`); break; } }
       for (const q of round) if (hit(q.x, q.y) !== document.getElementById(q.id).dataset.b) err.push(`${q.id} does not answer in its middle`);
       for (const [t, n] of [['Forge Storm Caller', 'Double damage, bigger magazine'], ['Phoenix', 'Revive faster, extra self revive when solo'], ['Wind Step', 'Move faster, quicker into a run']]) { $('useText').textContent = t; $('useNote').textContent = n; const o = box('use'), q = $('use').firstElementChild.getBoundingClientRect(), z = $('useNote').getBoundingClientRect(); if (q.top < o.t - 0.5 || Math.max(q.bottom, z.bottom) > o.b + 0.5) err.push(`the note of ${t} spills out of its pill`); } $('useText').textContent = 'Forge Storm Caller'; $('useNote').textContent = 'Double damage, bigger magazine';
+      if (document.body.classList.contains('zenith')) {
+        for (const title of ['Max Ammo','Insta Kill','Hold the tower']) {
+          $('bigtext').textContent = title;
+          $('smalltext').textContent = 'Round 38';
+          const banner = box('banner');
+          if (banner.b > H / 2 - 14) err.push(title + ' reaches the reticle');
+          for (const c of [round[0],round[1],box('reloadB')])
+            if (gap(banner,c) < 0) err.push(title + ' overlaps ' + c.id);
+        }
+      }
       return err;
     };
 
