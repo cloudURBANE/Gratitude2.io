@@ -90,14 +90,27 @@ def brown():
     wins(X - 9, Y - .3, 1.3, 4, 1, 6, (0, -1), 4.4, 2., kind=2)
     for i, (x, k, c) in enumerate(((-54, 'suv', (.7, .71, .72)), (-49.6, 'hatch', (.3, .1, .1)), (-41, 'sedan', (.62, .63, .65)), (-32.6, 'suv', (.16, .2, .3)), (-24, 'pickup', (.35, .36, .38)))): car(k, x, 41.6, up(41.6) + .02, pi / 2 + R.uniform(-.05, .05), c, rx=-.09, coll=False, near=k in ('pickup', 'suv') and x > -40)
     # the bank of blasted rock along the walk
-    hb = lambda x, y: up(y) + .95 * math.sin(min(1, max(0, (y - 30.2) / 2.9)) * pi / 2) * (1 - max(0, y - 34.4) / 3.4) * (.86 + .3 * noise.noise((x * .3, y * .5, 2))); nx, ny = 44, 7; X = [-68 + 54.6 * i / nx for i in range(nx + 1)]; Y = [30.1, 30.9, 31.8, 32.8, 33.8, 34.8, 36.2, 37.8]; paint(.8, .78, .78); mesh([(x, y, hb(x, y) + .02 - (.1 if y in (30.1, 37.8) else 0)) for x in X for y in Y], [(i * 8 + j, i * 8 + 8 + j, i * 8 + 9 + j, i * 8 + 1 + j) for i in range(nx) for j in range(ny)], 'gravel', .8, True)
+    hb = lambda x, y: up(y) + .95 * math.sin(min(1, max(0, (y - 30.2) / 2.9)) * pi / 2) * (1 - max(0, y - 34.4) / 3.4) * (.86 + .3 * noise.noise((x * .3, y * .5, 2))); ROCKS = []
     Q = random.Random(41)      # worn boulders, sunk to the middle and blown half clear, so each one reads whole against the white
     for i in range(130):
         s = R.uniform(.24, .66) * (1.35 if i % 9 == 0 else 1); x, y = R.uniform(-67, -14.5), R.uniform(30.3, 34.9); [R.gauss(0, 1) for _ in range(42)]; [R.random() for _ in range(14)]; g = R.uniform(.50, .78); a = R.random() * 6
         if i % 2: continue
-        s *= 1.25; bm = bmesh.new(); w = Vector((Q.uniform(.5, .74), Q.uniform(.42, .56), Q.uniform(.36, .52))) * s
-        for k in range(44): v = Vector((Q.gauss(0, 1), Q.gauss(0, 1), Q.gauss(0, 1))).normalized(); v *= .86 + .3 * noise.noise(v * 1.5 + Vector((i, 0, 0))); bm.verts.new((v.x * w.x, v.y * w.y, v.z * w.z))
-        q = bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=list({g_ for g_ in q['geom_interior'] + q['geom_unused'] if isinstance(g_, bmesh.types.BMVert)}), context='VERTS'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); paint(g * .93, g * .97, g * 1.03); add(frombm(bm), 'concrete', Matrix.Translation((x, min(y, 34.6), hb(x, min(y, 34.6)) + w.z * .12)) @ Matrix.Rotation(a, 4, 'Z'), .42, True)
+        s *= 1.25; y = min(y, 34.6); w = Vector((Q.uniform(.5, .74), Q.uniform(.42, .56), Q.uniform(.36, .52))) * s; off = Vector((i * 3.7, i * 1.3, 5)); fine = x > -37 and w.x > .22; floor = hb(x, y)
+        # broken out of the hill along a dozen planes, then worn: the nearest planes share the edge between them, so it is round
+        cuts = [(Vector((Q.gauss(0, 1), Q.gauss(0, 1), Q.gauss(0, 1) + .25)).normalized(), Q.uniform(.74, .98)) for _ in range(13)]; bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4 if fine and x > -29 and y < 32.6 and w.x > .4 else 3 if fine else 2, radius=1)
+        for q in bm.verts:
+            v = q.co.normalized(); t = sum(max(0, v @ n / d) ** 14 for n, d in cuts); r = min(1.18, t ** (-1 / 14) if t > 1e-6 else 1.18); r *= 1 + .07 * noise.noise(v * 2.3 + off) + .035 * noise.noise(v * 6 + off) + (.016 * noise.noise(v * 15 + off) if fine else 0); q.co = Vector((v.x * w.x, v.y * w.y, v.z * w.z)) * r
+        M = Matrix.Translation((x, y, floor - w.z * .02)) @ Matrix.Rotation(a, 4, 'Z'); paint(g * .93, g * .97, g * 1.03); add(frombm(bm), 'concrete', M, .62, True)
+        ROCKS.append((x, y, a, w, i))
+    # the snow over the bank, and blown against the foot of every boulder, higher on the side the wind left alone: one sheet, so no drift has an edge
+    def drift(x, y):
+        d = 0
+        for rx, ry, a, w, i in ROCKS:
+            if abs(x - rx) > 2.2 or abs(y - ry) > 2.2: continue
+            c, s_ = math.cos(a), math.sin(a); u, v = ((x - rx) * c + (y - ry) * s_) / w.x, ((y - ry) * c - (x - rx) * s_) / w.y; q = math.hypot(u, v); lee = .66 + .34 * math.cos(math.atan2(y - ry, x - rx) - 2.2); t = max(0, 1 - max(0, q - .75) / 1.6); d = max(d, w.z * .46 * lee * t * t * (3 - 2 * t))
+        return d
+    X = [-68 + i for i in range(32)] + [-36 + 22.6 * i / 70 for i in range(71)]; Y = [30.1 + 7.7 * j / 22 for j in range(23)]; ny = len(Y); paint(.8, .78, .78)
+    mesh([(x, y, hb(x, y) + .02 + drift(x, y) - (.1 if j in (0, ny - 1) else 0)) for x in X for j, y in enumerate(Y)], [(i * ny + j, i * ny + ny + j, i * ny + ny + 1 + j, i * ny + 1 + j) for i in range(len(X) - 1) for j in range(ny - 1)], 'gravel', .8, True)
     paint(); [tree(x, 36.5, up(36.5), R.uniform(5, 6.4), 30 + i, False, 3) for i, x in enumerate((-20, -34))]
 def library():
     """Duluth Public Library, built long and low like an ore boat: grey metal over a dark glass ground floor, the roof in three steps, its bow to the avenue."""
