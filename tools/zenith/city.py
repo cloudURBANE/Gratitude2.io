@@ -34,7 +34,7 @@ def near():
     car('sedan', 52, 14.9, 0, 0, (.75, .76, .77), coll=False); car('van', 66, 23.1, 0, pi, (.20, .24, .30), coll=False); car('sedan', -38, 23., 0, pi + .05, (.24, .25, .27), coll=False); car('suv', 82, 14.9, 0, .02, (.62, .62, .60), coll=False)
     M = rise_(30, 122, 26.8, 42.5, 'asphalt', 0); rise_(30, 122, 24.2, 26.8, 'sidewalk', .03); rise_(30, 122, 42.5, 45.2, 'sidewalk', .03)
     for y in (42, 62, 84): z = up(y); pole_(28.3, y, z); light((28.3, y, z + 7.4), STREETLED, 24, (0, 0, -1), STREETCUT); halo((28.3, y, z + 7.5), STREETLED, 1.7); pole_(43.6, y + 9, z + 1); light((43.6, y + 9, z + 8.4), STREETLED, 22, (0, 0, -1), STREETCUT); halo((43.6, y + 9, z + 8.5), STREETLED, 1.7)
-    car('sedan', 30.6, 38, up(38), pi / 2, (.50, .13, .12), rx=-.10, coll=False); car('sedan', 40.4, 52, up(52), -pi / 2, (.34, .38, .42), rx=.10, coll=False)
+    car('sedan', 30.6, 38, up(38), pi / 2, (.50, .13, .12), rx=-.10, coll=False, near=True); car('sedan', 40.4, 52, up(52), -pi / 2, (.34, .38, .42), rx=.10, coll=False, near=True)
     for y in range(45, 118, 5): [line(x, y, up(y) + .014, .11, 4.5, YELLOW, math.atan(.1)) for x in (34.5, 34.78)]
     pave(-70, 29.5, 23.6, 30.45, .02, 'sidewalk')      # the walk reaches the walls
     mural(); brown(); library(); corner()
@@ -88,7 +88,7 @@ def brown():
     for i, c in enumerate((-11.6, -8.4, -4.2, -1., 3.2, 6.4, 10.6)): wins(X + c, Y, 5.4, 1, 13, 1, (0, -1), 1.9 if i % 2 == 0 else 1.2, 1.35, 2.76, frame=(1.2, 1.2, 1.18))
     for i in range(5): wins(X + 13.42 + 4.4, Y + 3 + i * 2.6, 5.4, 1, 13, 1, (1, 0), 1., 1.3, 2.76)
     wins(X - 9, Y - .3, 1.3, 4, 1, 6, (0, -1), 4.4, 2., kind=2)
-    for i, (x, k, c) in enumerate(((-54, 'suv', (.7, .71, .72)), (-49.6, 'hatch', (.3, .1, .1)), (-41, 'sedan', (.62, .63, .65)), (-32.6, 'suv', (.16, .2, .3)), (-24, 'pickup', (.35, .36, .38)))): car(k, x, 41.6, up(41.6) + .02, pi / 2 + R.uniform(-.05, .05), c, rx=-.09, coll=False)
+    for i, (x, k, c) in enumerate(((-54, 'suv', (.7, .71, .72)), (-49.6, 'hatch', (.3, .1, .1)), (-41, 'sedan', (.62, .63, .65)), (-32.6, 'suv', (.16, .2, .3)), (-24, 'pickup', (.35, .36, .38)))): car(k, x, 41.6, up(41.6) + .02, pi / 2 + R.uniform(-.05, .05), c, rx=-.09, coll=False, near=k in ('pickup', 'suv') and x > -40)
     # the bank of blasted rock along the walk
     hb = lambda x, y: up(y) + .95 * math.sin(min(1, max(0, (y - 30.2) / 2.9)) * pi / 2) * (1 - max(0, y - 34.4) / 3.4) * (.86 + .3 * noise.noise((x * .3, y * .5, 2))); nx, ny = 44, 7; X = [-68 + 54.6 * i / nx for i in range(nx + 1)]; Y = [30.1, 30.9, 31.8, 32.8, 33.8, 34.8, 36.2, 37.8]; paint(.8, .78, .78); mesh([(x, y, hb(x, y) + .02 - (.1 if y in (30.1, 37.8) else 0)) for x in X for y in Y], [(i * 8 + j, i * 8 + 8 + j, i * 8 + 9 + j, i * 8 + 1 + j) for i in range(nx) for j in range(ny)], 'gravel', .8, True)
     Q = random.Random(41)      # worn boulders, sunk to the middle and blown half clear, so each one reads whole against the white
