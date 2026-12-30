@@ -42,6 +42,8 @@ test('The top tier and the plainest lighting never go together, and every state 
 test('Hidden walls are not painted: depth goes down first, from the same formula, and leaves out what has holes', () => {
   const gfx = readFileSync(new URL('../client/gfx.js', import.meta.url), 'utf8'), vert = gfx.slice(gfx.indexOf('const VERT = `'), gfx.indexOf('`;', gfx.indexOf('const VERT = `')));
   assert.match(vert, /^const VERT = `\s*invariant gl_Position;/); assert.match(vert, /#ifdef PRE\s+if\(vL==29\.\|\|vL==31\.\) gl_Position=vec4\(2\.,2\.,2\.,1\.\);[^#]*#endif\s*\}\s*$/);
+  // a piece that gets another shader later (the far city: its bridge lifts, its spruces have holes) must not have its old shape laid down in front of it
+  const veiled = new RegExp(view.match(/material\.transparent && !\/(_\([^/]*\)\$)\/\.test\(n\)/)[1]); for (const f of ['horizon', 'zenith', 'rooms', 'scenery']) for (const [, n] of readFileSync(new URL(`../client/${f}.js`, import.meta.url), 'utf8').matchAll(/= (?:view\.)?stat\.(s_\w+); if \(\w+\) \{ \w+\.material = /g)) assert.match(n, veiled, n + ' has a shader of its own');
   assert.match(gfx, /m\.colorWrite = false;.*q\.renderOrder = -1/); assert.match(view, /this\.veils = parts\.filter\(n => !this\.stat\[n\]\.material\.transparent/);
   // every hole cut in a wall or floor of Zenith City belongs to a layer the veil leaves out
   for (const line of gfx.split('\n').filter(l => /discard;/.test(l) && !/vC2|vPh/.test(l))) assert.ok(/vL==(29|31)\./.test(line) || /w>\.27|clot<\.26/.test(line), 'a new hole the veil does not know: ' + line.trim().slice(0, 90));
