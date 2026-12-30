@@ -146,21 +146,21 @@ test('Drops stay below the eye and disappear before reaching the near plane',()=
     for (const h of [.36,.75,2.4,6.36])assert.ok(pickupHeight(h)*scale<.70);
   }
 });
-test('No triangles tether either sleeve to the hip when reaching for a weapon',()=>{
-  for(const name of ['ninja']){
-    const h=world.meta.mesh[name], first=3;
-    const [bi,bl]=h.B,[wi,wl]=h.W;
-    const b=world.body.subarray(bi,bi+bl),weights=world.body.subarray(wi,wi+wl);
-    const {t}=unpack(world,name), groups=new Set();
+// Bones: 0 pelvis, 1 chest, 2 head, 3-5 right arm, 6-8 left arm, 9-14 legs. Cloth may join chest and upper arm at the shoulder seam and nowhere else.
+test('No triangles tether either sleeve to the hip, the head or the other arm when reaching for a weapon',()=>{
+  const files=['../assets/world.bin','../maps/frostbell/world.bin','../maps/zenith/world.bin'];
+  for(const file of files){
+    const w=readWorld(new URL(file,import.meta.url).pathname), h=w.meta.mesh.ninja, [bi,bl]=h.B, [wi,wl]=h.W;
+    const b=w.body.subarray(bi,bi+bl), weights=w.body.subarray(wi,wi+wl), {t}=unpack(w,'ninja'), seen=new Set();
     for(let i=0;i<t.length;i+=3) {
-      const parts=new Set();
-      for(const id of t.slice(i,i+3))for(let k=4*id;k<4*id+3;k++)if(weights[k]){
-        const group=b[k]<first||b[k]>=first+6?0:b[k]<first+3?1:2;
-        parts.add(group);groups.add(group);
-      }
-      assert.equal(parts.size,1,name+' face '+i/3);
+      const on=new Set(); for(const id of t.slice(i,i+3))for(let k=4*id;k<4*id+3;k++)if(weights[k]){on.add(b[k]);seen.add(b[k]);}
+      const arms=[...on].filter(k=>k>2&&k<9); if(!arms.length)continue;
+      assert.equal(new Set(arms.map(k=>k<6)).size,1,file+' face '+i/3+' joins the two arms');
+      const rest=[...on].filter(k=>k<3||k>8); if(!rest.length)continue;
+      assert.deepEqual(rest,[1],file+' face '+i/3+' ties an arm to bone '+rest);
+      assert.ok(arms.every(k=>k===3||k===6),file+' face '+i/3+' ties a forearm to the chest');
     }
-    assert.equal(groups.size,3);
+    for(const k of [0,1,2,3,4,5,6,7,8])assert.ok(seen.has(k),file+' has no bone '+k);
   }
 });
 test('The packed lobby has no upright meal cards, and supply lockers stand at the counter',()=>{

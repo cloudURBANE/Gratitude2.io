@@ -268,7 +268,8 @@ void main(){
     t.rgb=mix(t.rgb*tint,vec3(.48,.54,.6),dust*.23); tint=vec3(1.);
   }
 #elif defined(SCHOOL)
-  if(flag<.5){ float g0=texture(uAlb,vec3(vUv*2.3+.3,19.)).g, g1=texture(uAlb,vec3(vUv*.9+.1,7.)).g, fr=smoothstep(.25,.95,N.y*.62+(g0-.6)*1.5+(g1-.37)*1.6+.1); if(vL==13.){ tint*=vec3(.8,.9,1.)*(.62+g1*.55); fr=max(fr*.8,smoothstep(.42,.2,t.g)*.35); } else tint*=.8+g1*.5; t.rgb=mix(t.rgb*tint,vec3(.5,.58,.66)*(.55+g0*.6),fr*.72); tint=vec3(1.); rough=mix(rough,.78,fr); }      // weeks in the snow: bone gone grey, hoarfrost on shoulders and skulls and in every hollow
+  if(vL==13.&&flag<.5){ float g0=texture(uAlb,vec3(vUv*2.3+.3,19.)).g, g1=texture(uAlb,vec3(vUv*.9+.1,7.)).g, fr=max(smoothstep(.25,.95,N.y*.62+(g0-.6)*1.5+(g1-.37)*1.6+.1)*.8,smoothstep(.42,.2,t.g)*.35); tint*=vec3(.8,.9,1.)*(.62+g1*.55); t.rgb=mix(t.rgb*tint,vec3(.5,.58,.66)*(.55+g0*.6),fr*.72); tint=vec3(1.); rough=mix(rough,.78,fr); }
+  else if(flag<.5||flag==4.&&(vL==8.||vL==9.)){ float g=(textureLod(uAlb,vec3(vUv*.31+.1,8.),4.).g-.5)*3., fr=smoothstep(.55,1.2,N.y+g); t.rgb=mix(t.rgb*tint*(.88+g*.35),vec3(.42,.49,.56),fr*.5); tint=vec3(1.); rough=mix(rough,.86,fr); }      // weeks in the snow: bone gone grey, hoarfrost on shoulders and skulls and in every hollow
 #endif
   // The elder ice dragon. 5: clear ice, dark inside, frosted where it grows out of the hide. 6: wing skin, veined, rimed at the hem. 7: hide, with frost settled on what faces up
   float rime=0.; if(flag>4.5){ vec3 k0=texture(uAlb,vec3(vUv*.43+.2,1.)).rgb; float k1=texture(uAlb,vec3(vUv*1.7,0.)).g, tip=vTint.g; metal=0.;

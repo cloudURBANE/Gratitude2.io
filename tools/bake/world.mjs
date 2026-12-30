@@ -24,7 +24,7 @@ export function writeWorld(path, meta, fresh, old, drop = []) {
     h.n = n; h.I = put(ME.encodeIndexBuffer(new Uint8Array(sz === 2 ? new Uint16Array(I32).buffer : I32.buffer), h.i, sz)); h.c = h.c.map(v => +v.toFixed(5)); h.s = +h.s.toFixed(6); h.us = +h.us.toFixed(5); mesh[name] = h;
   }
   meta.mesh = mesh; const js = Buffer.from(JSON.stringify(meta)), len = Buffer.alloc(4); len.writeUInt32LE(js.length); const file = Buffer.concat([len, js, ...out]); writeFileSync(path, file);
-  return brotliCompressSync(file).length >> 10;
+  return process.env.QUICK ? '?' : brotliCompressSync(file).length >> 10;
 }
 // A packed mesh back as an editable one, in metres
 export function unpack({ meta, body }, name) {

@@ -1,6 +1,6 @@
 // Creature sculpts. Front is -z, up is +y, metres. Each returns { mesh, bones }: a bone is a segment a->b with an up hint,
 // and the game poses creatures simply by moving those segment ends about.
-import { Mesh, sculpt, mirror, L, GLOW, TEAM, V, fbm, noise3, xform, gltf } from './lib.mjs';
+import { Mesh, sculpt, mirror, L, GLOW, TEAM, V, fbm, noise3 } from './lib.mjs';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const chain = (pts, up, o = {}) => { let at = 0; return pts.slice(0, -1).map((p, i) => { const q = { a: p.slice(0, 3), b: pts[i + 1].slice(0, 3), up, at, ...o }; at += V.len(V.sub(q.b, q.a)); return q; }); };
 const caps = (pts, first, o = {}) => pts.slice(0, -1).map((p, i) => ({ a: p.slice(0, 3), b: pts[i + 1].slice(0, 3), ra: p[3], rb: pts[i + 1][3], bone: first + i, k: 0.08, ...o }));
@@ -45,37 +45,6 @@ export function dragon() {
   for (let i = 0; i < 26; i++) { const z = -3.2 + i * 0.32; let k = 0; while (k < 9 && z > sp[k + 1][2]) k++; const t = clamp((z - sp[k][2]) / (sp[k + 1][2] - sp[k][2])), p = V.mix(sp[k], sp[k + 1], t), r = sp[k][3] + (sp[k + 1][3] - sp[k][3]) * t, y = p[1] + r * 0.93 + (k === 3 ? 0.04 : 0), h = 0.12 + r * 0.42; claw(m, [[0, y, z], [0, y + h * 0.7, z + h * 0.45], [0, y + h, z + h * 1.15]], 0.045 + r * 0.09, k, L.bone, horn, 5); }
   for (const s of [1, -1]) claw(m, [[0, 0.17, 5.1], [s * 0.42, 0.18, 5.5], [s * 0.12, 0.2, 6.3]], 0.1, 9, L.bone, horn, 5);
   sphere(m, [0, 1.0, -4.05], [0.13, 0.07, 0.45], 11, L.steel, [1, 1, 1], GLOW, 8, 5);
-  return { mesh: m, bones };
-}
-
-/* ---------- ninja: 15 bones ---------- */
-// A hand hangs so close to the hip that one skin over everything welds the two together, and the weld stretches when the hand reaches for a gun. Here each sleeve is carved by itself.
-function sleeved(parts, opts, first) {
-  const of = p => p.bone < first || p.bone >= first + 6 ? 0 : p.bone < first + 3 ? 1 : 2, m = sculpt(parts.filter(p => !of(p)), { ...opts, tris: Math.round(opts.tris * 0.68) });
-  for (const k of [1, 2]) m.add(sculpt(parts.filter(p => of(p) === k), { ...opts, pad: 0.05, cell: opts.cell * 0.85, tris: Math.round(opts.tris * 0.16) }));
-  return m;
-}
-export function ninja(dir, kit) {
-  const bones = [{ a: [0, 0.96, 0], b: [0, 1.14, 0], up: [0, 0, -1], wrap: 1 }, { a: [0, 1.14, 0], b: [0, 1.46, 0.01], up: [0, 0, -1], wrap: 1.1 }, { a: [0, 1.52, 0], b: [0, 1.76, -0.01], up: [0, 0, -1], wrap: 0.6 }];
-  const arm = s => [{ a: [s * 0.185, 1.42, 0.01], b: [s * 0.225, 1.15, 0.03], up: [0, 0, 1], wrap: 0.4 }, { a: [s * 0.225, 1.15, 0.03], b: [s * 0.225, 0.9, -0.03], up: [0, 0, 1], wrap: 0.35 }, { a: [s * 0.225, 0.9, -0.03], b: [s * 0.215, 0.79, -0.06], up: [0, 0, 1], wrap: 0.3 }], leg = s => [{ a: [s * 0.095, 0.93, 0], b: [s * 0.105, 0.5, -0.01], up: [0, 0, 1], wrap: 0.6 }, { a: [s * 0.105, 0.5, -0.01], b: [s * 0.105, 0.09, 0.03], up: [0, 0, 1], wrap: 0.5 }, { a: [s * 0.105, 0.09, 0.03], b: [s * 0.115, 0.04, -0.17], up: [0, 1, 0], wrap: 0.4 }];
-  bones.push(...arm(1), ...arm(-1), ...leg(1), ...leg(-1)); const C = { layer: L.cloth }, D = { layer: L.leather, tint: [0, 1, 0] };
-  const S = mirror([
-    { c: [0, 0.97, 0.005], r: [0.165, 0.12, 0.12], bone: 0, k: 0.07 }, { a: [0, 1.0, 0], b: [0, 1.2, 0], ra: 0.135, rb: 0.135, bone: 0, k: 0.08 }, { c: [0, 1.31, 0.005], r: [0.178, 0.17, 0.118], bone: 1, k: 0.09 }, { c: [0.08, 1.36, -0.07], r: [0.09, 0.075, 0.05], bone: 1, k: 0.05, lr: true }, { a: [0.05, 1.46, 0.02], b: [0.17, 1.43, 0.01], ra: 0.055, rb: 0.065, bone: 1, k: 0.07, lr: true }, { a: [0, 1.42, 0.01], b: [0, 1.56, 0], ra: 0.08, rb: 0.062, bone: 1, k: 0.05 },
-    { c: [0, 1.665, 0.0], r: [0.088, 0.115, 0.105], bone: 2, k: 0.04 }, { c: [0, 1.6, -0.045], r: [0.062, 0.06, 0.06], bone: 2, k: 0.03 }, { c: [0, 1.545, 0], r: [0.1, 0.045, 0.095], bone: 2, k: 0.04 }, { c: [0, 1.69, 0.03], r: [0.098, 0.105, 0.1], bone: 2, k: 0.03 }, { a: [0.035, 1.66, -0.1], b: [-0.035, 1.66, -0.1], ra: 0.021, rb: 0.021, bone: 2, k: 0.01, cut: true }, { a: [0, 1.625, -0.1], b: [0, 1.605, -0.105], ra: 0.016, rb: 0.018, bone: 2, k: 0.02 },
-    { c: [0.195, 1.425, 0.01], r: [0.072, 0.075, 0.072], bone: 3, k: 0.05, lr: 3 }, { a: [0.19, 1.41, 0.01], b: [0.225, 1.16, 0.03], ra: 0.062, rb: 0.052, bone: 3, k: 0.04, lr: 3 }, { a: [0.225, 1.15, 0.03], b: [0.225, 0.91, -0.03], ra: 0.051, rb: 0.035, bone: 4, k: 0.03, lr: 3 }, { a: [0.226, 1.1, 0.02], b: [0.226, 0.94, -0.02], ra: 0.051, rb: 0.041, bone: 4, k: 0.01, lr: 3, ...D },
-    { c: [0.222, 0.865, -0.04], r: [0.024, 0.048, 0.04], bone: 5, k: 0.02, lr: 3, ...D }, ...[0, 1, 2, 3].map(i => ({ a: [0.222, 0.835, -0.075 + i * 0.022], b: [0.196, 0.795, -0.078 + i * 0.021], ra: 0.0125, rb: 0.0105, bone: 5, k: 0.007, lr: 3, ...D })), { a: [0.21, 0.88, -0.075], b: [0.19, 0.84, -0.1], ra: 0.013, rb: 0.011, bone: 5, k: 0.01, lr: 3, ...D },
-    { a: [0.095, 0.92, 0], b: [0.105, 0.52, -0.01], ra: 0.098, rb: 0.075, bone: 9, k: 0.05, lr: 3 }, { c: [0.107, 0.56, 0.0], r: [0.083, 0.09, 0.085], bone: 9, k: 0.04, lr: 3 }, { a: [0.105, 0.5, -0.01], b: [0.105, 0.12, 0.03], ra: 0.066, rb: 0.044, bone: 10, k: 0.02, lr: 3, ...D }, { c: [0.106, 0.36, 0.03], r: [0.056, 0.12, 0.062], bone: 10, k: 0.03, lr: 3, ...D }, ...[0, 1, 2].map(i => ({ a: [0.06, 0.42 - i * 0.1, 0.0 + i * 0.012], b: [0.155, 0.4 - i * 0.1, 0.02 + i * 0.01], ra: 0.05 - i * 0.004, rb: 0.03, bone: 10, k: 0.004, lr: 3, ...D })),
-    { a: [0.105, 0.07, 0.045], b: [0.113, 0.045, -0.13], ra: 0.05, rb: 0.038, bone: 11, k: 0.03, lr: 3, ...D },
-  ].map(p => ({ ...C, ...p })));
-  const m = (kit ? sleeved : sculpt)(S, { cell: kit ? .0105 : .0135, tris: kit ? 3550 : 2600, bones, soft: 0.025, detail: (x, y, z, d) => { const fold = Math.sin(y * 46 + noise3(x * 9, y * 9, z * 9) * 5 + x * 22) * 0.0045, limb = y > 1.5 ? 0.35 : y < 0.5 ? 0.15 : 1; return fold * limb; }, color: (p, n, q, ao) => q.layer === L.leather ? [0, 0.5 + 0.5 * ao, 1] : [0, 0.4 + 0.6 * ao, clamp(fbm(p[0] * 9, p[1] * 9, p[2] * 9, 2) + 0.2)] }, 3);
-  sphere(m, [0, 1.662, -0.078], [0.058, 0.022, 0.028], 2, L.leather, [1, 1, 0]); for (const s of [1, -1]) sphere(m, [s * 0.03, 1.664, -0.1], [0.012, 0.0085, 0.009], 2, L.steel, [0, 0.12, 0]);
-  const ring = (y, rx, rz, h, bone, z0 = 0, tilt = 0) => { const pts = Array.from({ length: 15 }, (_, i) => { const a = i / 14 * 6.28319; return [Math.cos(a) * rx, y + Math.sin(a) * tilt, z0 + Math.sin(a) * rz]; }), id = pts.map((p, i) => { const n = V.norm([p[0] / rx, 0, (p[2] - z0) / rz]); return [-1, 1].map(k => m.vert(V.add(p, [0, k * h / 2, 0]), V.norm(V.add(n, [0, k * 0.35, 0])), [i * 0.12, k * 0.06], [1, 1, 0], L.cloth, { flag: TEAM, b: [bone, 0, 0], w: [1, 0, 0] })); }); for (let i = 0; i < 14; i++) { const [a, b] = id[i], [c, d] = id[i + 1]; m.tri(a, b, d); m.tri(a, d, c); } };
-  ring(1.02, 0.163, 0.14, 0.075, 0); ring(1.055, 0.16, 0.137, 0.03, 0); ring(1.715, 0.104, 0.112, 0.034, 2, 0.018, 0.012);
-  const ribbon = (pts, w, b) => { const id = pts.map((p, i) => [-1, 1].map(k => [m.vert(V.add(p, [k * w / 2, 0, 0]), [0, 0.2, 1], [i * 0.2, k * 0.05], [1, 1, 0], L.cloth, { flag: TEAM, b: [b, 0, 0], w: [1, 0, 0] }), m.vert(V.add(p, [k * w / 2, 0, 0]), [0, -0.2, -1], [i * 0.2, k * 0.05], [1, 1, 0], L.cloth, { flag: TEAM, b: [b, 0, 0], w: [1, 0, 0] })])); for (let i = 0; i < pts.length - 1; i++) { const a = id[i], c = id[i + 1]; m.tri(a[0][0], a[1][0], c[1][0]); m.tri(a[0][0], c[1][0], c[0][0]); m.tri(a[0][1], c[1][1], a[1][1]); m.tri(a[0][1], c[0][1], c[1][1]); } };
-  ribbon([[0.02, 1.71, 0.125], [0.05, 1.64, 0.2], [0.08, 1.54, 0.235], [0.1, 1.42, 0.25]], 0.04, 2); ribbon([[-0.02, 1.71, 0.125], [-0.03, 1.62, 0.19], [-0.02, 1.5, 0.21]], 0.035, 2); ribbon([[0.09, 0.99, -0.145], [0.1, 0.86, -0.155], [0.105, 0.72, -0.15]], 0.06, 0);
-  if (kit) { kit(m); return { mesh: m, bones }; }
-  for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const q = new Mesh(); sphere(q, [s * (0.212 + i * 0.008), 1.445 - i * 0.034, 0.01], [0.086 - i * 0.005, 0.04, 0.083 - i * 0.005], s > 0 ? 3 : 6, L.leather, [0, 0.85, 1], 0, 10, 5); m.add(q); }
-  const k = gltf(dir, 'antique_katana_01', /./, { antique_katana_01: L.katana }, 420, xform([-0.17, 1.42, 0.165], [0, 0, 2.5], 0.92)); m.add(k, null, { bone: 1, tint: [0, 1, 0] }); for (const v of m.v) if (v.layer === L.katana) v.tint = [0, 1, 1];
   return { mesh: m, bones };
 }
 

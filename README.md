@@ -54,6 +54,7 @@ Pause has three ways to shoot (Easy, Standard, Pro), a left-handed layout and "M
 ```
 npm install
 npm test          # rules
+npm run check     # rules, build, every map played in a real browser, layouts: before every push
 npm run dev       # http://localhost:8787
 npm run deploy    # needs a Cloudflare login
 ```
@@ -78,7 +79,7 @@ Agents working on this game must read `.claude/skills/game-quality/SKILL.md` fir
 
 Phones with room to spare also get `client/post.js`: sunlight and moonlight hanging in the air (walked through the sun shadow map), shade in corners, rippled reflections on wet floors, sharpening, blur when the view swings, grain, and a jolt when hit. Add `?fps` to the address to see speed, sharpness and whether it is on (`full`).
 
-Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the scans, `node tools/layout-check.mjs` checks the controls on every screen size.
+Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the scans, `node tools/layout-check.mjs` checks the controls on every screen size, `node tools/smoke.mjs` plays every map in a real browser, and `node tools/cast.mjs out.png` lines up all the characters.
 
 ## Credits
 

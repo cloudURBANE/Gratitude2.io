@@ -1,7 +1,8 @@
 // Models that are built from code alone, by name. patch.mjs rebuilds any of them without the scans.
 // Each entry returns { meshes: { name: Mesh }, rig?: bones, gun?: grip data, meta?: extra header fields }.
 import { dragon } from './creatures.mjs';
-import { tweed, chalk, coach, marrow, sharpener, globe, femur, gear } from './staff.mjs';
+import { ninja } from './ninja.mjs';
+import { master, matron, trainer, marrow, sharpener, globe, femur, gear } from './staff.mjs';
 import { guns } from './guns.mjs';
 import { guns2, NEW } from './guns2.mjs';
 import { POWERUPS } from './powerups.mjs';
@@ -13,7 +14,7 @@ export const body = (name, f) => async () => { const c = f(); c.mesh.lod = c.lod
 const gun = (id, from = id => guns(null, id)[id]) => async () => { const { g, s, m, l, ...rest } = from(id); return { meshes: { [id]: g, ...(s && { [id + '_s']: s }), ...(m && { [id + '_m']: m }), ...(l && { [id + '_l']: l }) }, gun: rest }; };
 export const MODELS = {
   cage: async () => (await import('../zenith/cage.mjs')).cage(),      // Zenith City's work lift
-  dragon: body('dragon', dragon), teacher: body('teacher', tweed), teacher2: body('teacher2', chalk), sub: body('sub', coach), principal: body('principal', marrow), bot: body('bot', sharpener), globe: async () => ({ meshes: { globe: globe() } }), femur: async () => ({ meshes: { femur: femur() } }), gear: async () => ({ meshes: { gear: gear() } }),
+  dragon: body('dragon', dragon), ninja: body('ninja', ninja), teacher: body('teacher', master), teacher2: body('teacher2', matron), sub: body('sub', trainer), principal: body('principal', marrow), bot: body('bot', sharpener), globe: async () => ({ meshes: { globe: globe() } }), femur: async () => ({ meshes: { femur: femur() } }), gear: async () => ({ meshes: { gear: gear() } }),
   hands: async () => ({ meshes: { handR: hand('R'), handC: hand('C'), handL: hand('L') } }),
   box: async () => ({ meshes: { chest: crate(), lid: lid(), boxlock: Object.assign(lock(), { fine: true }) } }),
   shell: async () => ({ meshes: { shell: Object.assign(shell(undefined, false, 9), { fine: true }) } }),

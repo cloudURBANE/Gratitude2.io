@@ -1,6 +1,4 @@
-import { ninja } from '../bake/creatures.mjs';
-import { body, MODELS } from '../bake/models.mjs';
-import { armor } from './armor.mjs';
+import { MODELS } from '../bake/models.mjs';
 // Tiny display details can remain as lighting proxies. Drop complete faces
 // before mobile simplification so struts cannot collapse into long streaks.
 function omitFaces(mesh, omit) {
@@ -18,10 +16,9 @@ export async function cast(meshes, rigs) {
     ((Math.abs(r-.7)<.01 && Math.abs(g-.5)<.01)||Math.abs(r-1.05)<.01||Math.abs(r-1.1)<.01));
   if(cafe) omitFaces(cafe,({layer,p:[x,y,z]})=>
     layer===31 && x< -11 && x> -13 && y<1.2 && Math.abs(z-.52)<.2);
-  // The same dead, dragons, katana and gloves as on every map. Only the ninja wears more: lacquered plate over the cloth, for the cold.
+  // The same dead, ninja, dragons, katana and gloves as on every map.
   for (const name of ['teacher','teacher2','sub','principal','ninja']) {
-    const build = name === 'ninja' ? body(name, () => ninja(null, armor)) : MODELS[name];
-    const model = await build();
+    const model = await MODELS[name]();
     Object.assign(meshes, model.meshes);
     rigs[name] = model.rig;
   }
