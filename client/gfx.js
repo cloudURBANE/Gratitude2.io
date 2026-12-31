@@ -323,6 +323,9 @@ void main(){
   float rp=dot(vW.xz,vec2(7.,4.3))+sin(vW.x*1.3+vW.z*.7)*1.4+sin(vW.z*2.1-vW.x*.6)*.8, rf=ds*smoothstep(26.,5.,dist); m.xy=mix(m.xy,vec2(.5)+vec2(.42,-.26)*cos(rp)*.42*smoothstep(.35,.9,ds),rf*.75); t.rgb*=1.+sin(rp)*.045*rf;
 #endif
 #endif
+#if defined(ZENITH)&&defined(RICH)&&!defined(SKIN)&&!defined(GUN)
+  float wax=0.;
+#endif
 #if defined(SCHOOL)&&!defined(SKIN)&&!defined(GUN)
   if(flag<.5){ float up=smoothstep(.12,.7,N.y); 
 #ifdef ZENITH
@@ -359,6 +362,10 @@ void main(){
     if(vL==30.){
       t.rgb=mix(vec3(.39,.395,.395),t.rgb,.52);
       m.xy=mix(vec2(.5),m.xy,.45);
+#ifdef RICH
+      float walked=smoothstep(.27,.50,texture(uAlb,vec3(vW.xz*.13+.4,7.)).g*.7+texture(uAlb,vec3(vW.xz*.61,2.)).g*.4);      // the wax holds along the edges and is worn dull where people walk
+      if(N.y>.9&&vW.y<.05){ wax=mix(.66,.2,walked); m.z=mix(m.z*.8,m.z*1.05,walked); t.rgb*=mix(1.02,.90,walked); }
+#endif
     }
     // Dried drag marks use dark red plaster decals in the city bake.
     if(vL==29. && N.y>.9 && tint.r<.32 && tint.r>2.*tint.g){
@@ -379,6 +386,12 @@ void main(){
         float stain=(1.-smoothstep(.0,.10+.75*damp*damp+.25*s1.g,edge))*(.35+.5*damp);      // damp that has crept in: wide soft tongues, not hairs
         t.rgb*=mix(vec3(1.),vec3(.57,.49,.40),stain);
         t.rgb*=.78+.22*smoothstep(0.,.18,edge);
+#ifdef RICH
+        // Forty years of paint on plaster: never quite flat, a dull sheen, knocked and rubbed where carts and shoulders pass
+        vec2 pw=vec2(wall,h); float near=smoothstep(11.,3.,dist), knock=texture(uAlb,vec3(pw*vec2(.83,1.9)+.21,11.)).g, rub=texture(uAlb,vec3(pw*vec2(.31,1.1)+.6,2.)).g, belt=exp(-pow((h-1.12)*2.6,2.))+.8*exp(-h*3.2);
+        m.xy+=(texture(uNrm,vec3(pw*.21+.13,7.)).xy-.5)*.55+(texture(uNrm,vec3(pw*1.7,29.)).xy-.5)*.45*near;
+        float mark=belt*smoothstep(.40,.62,rub)*.5; t.rgb*=mix(vec3(1.),vec3(.70,.66,.60),mark); m.z=clamp(.50+(s1.g-.36)*.5+mark*.3+(knock-.4)*.2,.32,.9);
+#endif
         if(vW.y>35. && abs(vW.z)<1.16){
           float stripe=abs(h-2.24);
           t.rgb*=mix(vec3(.38,.52,.53),vec3(1.),smoothstep(.046,.055,stripe));
@@ -464,6 +477,10 @@ void main(){
   }
 #endif
   float metal=t.a, rough=clamp(m.z,.05,1.), wet=0.; if(vL==9.) rough=.5+rough*.5;
+#if defined(ZENITH)&&defined(RICH)&&!defined(SKIN)&&!defined(GUN)
+  wet=wax;      // the waxed floor of the lobby mirrors the room, faintly and only at a low angle (post.js)
+#endif
+
 #if defined(SCHOOL)&&!defined(SKIN)&&!defined(GUN)&&!defined(LOW)
   if(flag<.5&&(vL==7.||vL==18.)&&N.y>.9){ float g1=texture(uAlb,vec3(vW.xz*.057+vW.y*.13,19.)).g, g2=texture(uAlb,vec3(vW.xz*.021+.4,7.)).g, g3=texture(uAlb,vec3(vW.xz*.31,2.)).g; float low=(g1-.6)*1.3+(g2-.37)*2.4+(g3-.4)*.22+(.4-t.g)*.16+.5, dry=1.-smoothstep(.05,.3,vS);
 #ifdef ZENITH
@@ -646,6 +663,10 @@ void main(){
   bool roofed=abs(wp.x)<21.95&&abs(wp.z)<8.35&&(wp.y<3.7||wp.y>36.1&&wp.y<39.1)||wp.y<-4.45; if(roofed) ins=1.;
 #ifndef LOW
   if(roofed) room*=max(.25,1.+1.2*dot(D,R));
+#ifdef RICH
+  // Steel and brass show the room they are in: the baked light where the reflected ray goes, under the ceiling, instead of the light on the spot itself
+  if(roofed&&metal>.3&&rough<.75){ float top_=wp.y>30.?38.7:wp.y>-.2?3.1:99., run_=min(R.y>.02?(top_-wp.y)/R.y:9.,2.6); vec3 rq=wp+Nw*.15+R*run_; if(rq.y>FOLD.x) rq.y-=FOLD.y; else rq.y=min(rq.y,FOLD.z); vec3 far_=texture(uVol,((rq-uVo.xzy)*uVs.xzy).xzy).rgb; room=mix(room,max(far_*5.,L0*.35)*.95,smoothstep(.75,.55,rough)); }
+#endif
 #endif
 #endif
   vec3 env=mix(skyC(R,rough*8.),room,ins)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);

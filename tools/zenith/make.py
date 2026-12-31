@@ -13,6 +13,7 @@ out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 # drawable chunks. panes: glass one sees through. far: what is too far off to walk to. The rest are rooms (z0 to z6, z9, z10) and the open parts
 CH = ['tower', 'street', 'ave', 'lot', 'city', 'far', 'panes', 'z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6', 'z9', 'z10', 'car', 'stage'] + [f'door{i}' for i in range(16)]; MI = {m: i for i, m in enumerate(MATERIALS)}; POS, NOR, UV, SN, TI, MA, CK = [[] for _ in range(7)]; RV = [(CH.index(r[0]), np.array(r[1:4]), np.array(r[4:7])) for r in shell.ROOMS]; OPEN = {'z10', 'street', 'ave', 'lot', 'tower', 'city', 'far'}; LOOSE = ('door', 'car', 'stage', 'panes')
 proxy = []
+ROUND = [c for q in MODS for c in getattr(q, 'COLUMNS', ())]
 for o in PARTS:
     me = o.data; me.calc_loop_triangles(); n = len(me.loop_triangles)
     if not n: continue
@@ -23,6 +24,9 @@ for o in PARTS:
     h = np.stack([-fn[:, 1], fn[:, 0], np.zeros(n)], 1); hl = np.linalg.norm(h, axis=1, keepdims=True); flat = (np.abs(fn[:, 2]) > .93)[:, None]; t = np.where(flat, [1, 0, 0], h / np.maximum(hl, 1e-5)); b = np.where(flat, [0, 1, 0], np.cross(fn, t))
     if 'grain' in o: q = np.array(o['grain'][:]); q = q - fn * (fn @ q)[:, None]; ql = np.linalg.norm(q, axis=1, keepdims=True); k = ql > .3; t = np.where(k, q / np.maximum(ql, 1e-5), t); b = np.where(k, np.cross(fn, t), b)
     uv = np.stack([(p * t[:, None]).sum(2), (p * b[:, None]).sum(2)], 2)
+    for cx, cy, r in ROUND if m in ('metal', 'steel') else ():      # a column: one sheet of surface laid round it, not a piece for every side
+        d = p[:, :, :2] - (cx, cy); k = (np.linalg.norm(d, axis=2) < r + .04).all(1) & (np.abs(fn[:, 2]) < .5) & (p[:, :, 2] > -.01).all(1) & (p[:, :, 2] < 3.7).all(1)
+        if k.any(): c = d.mean(1); mid = np.arctan2(c[:, 1], c[:, 0])[:, None]; turn = (np.arctan2(d[:, :, 1], d[:, :, 0]) - mid + np.pi) % (2 * np.pi) - np.pi; uv[k] = np.stack([(mid + turn) * r, p[:, :, 2]], 2)[k]
     c0 = CH.index(o['zone']) if o['zone'] in CH else 0; ck = np.full(n, c0); mt = np.full(n, MI[m])
     if not o['zone'].startswith(LOOSE):
         q = p.mean(1) + fn * .12

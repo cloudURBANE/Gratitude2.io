@@ -3,6 +3,7 @@ Places are given in the game's metres, x and z (south), by at(x, z, turn, height
 from kit import *
 import importlib.util
 import vending
+COLUMNS = []      # x, y, radius: make.py lays one sheet of surface round each
 from doors import handprint, trail, wallm, gouges
 _s = importlib.util.spec_from_file_location('rooms_west', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/rooms_west.py')); rw = importlib.util.module_from_spec(_s); _s.loader.exec_module(rw)
 G, put, flush, O, free, wb, spillsnow = rw.G, rw.put, rw.flush, rw.O, rw.free, rw.wb, rw.snowbank
@@ -377,7 +378,7 @@ def lobby():
     plateon(.13, 1.15, 1.06, N, .13, .3); framed(-2.78, 1.6, 1.05, N, .45, .6, (0, 16, 48, 64), STEEL); pic(.1, 1.62, 1.045, N, .28, .36, (192, 16, 28, 36), 0, 0, .06)
     # two columns: one in a planter, one with the Guard's sandbags at its foot
     def column(x, z, r=.29):
-        g = at(x, z); paint(*SLATE); g.lathe((0, 0, 0), [(r, 0), (r, 3.6)], 'metal', 32, caps=False); paint(*RUBBER); g.lathe((0, 0, 0), [(r + .02, 0), (r + .02, .14), (r, .14)], 'metal', 32, caps=False); paint(*STEEL); g.lathe((0, 0, 3.4), [(r + .03, 0), (r + .03, .2)], 'steel', 32); [g.lathe((0, 0, q), [(r + .006, 0), (r + .006, .02)], 'steel', 32, caps=False) for q in (1.2, 2.4)]
+        g = at(x, z); COLUMNS.append((x, -z, r)); paint(*SLATE); g.lathe((0, 0, 0), [(r, 0), (r, 3.6)], 'metal', 32, caps=False); paint(*RUBBER); g.lathe((0, 0, 0), [(r + .02, 0), (r + .02, .14), (r, .14)], 'metal', 32, caps=False); paint(*STEEL); g.lathe((0, 0, 3.4), [(r + .03, 0), (r + .03, .2)], 'steel', 32); [g.lathe((0, 0, q), [(r + .006, 0), (r + .006, .02)], 'steel', 32, caps=False) for q in (1.2, 2.4)]
     column(-3.2, -2.2); column(4.6, -3.4); col((4.6, 3.4, 1.8), (.6, .6, 3.6)); col((-3.2, 2.2, 1.8), (.6, .6, 3.6)); col((-3.2, 2.2, .26), (1.7, 1.7, .52)); g = at(-3.2, -2.2)
     paint(.7, .72, .75)
     for s in (-1, 1): g.b((s * .78, 0, .26), (.14, 1.7, .52), 'terrazzo', .015); g.b((0, s * .78, .26), (1.43, .14, .52), 'terrazzo', .015)

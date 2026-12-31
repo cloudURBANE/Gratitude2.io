@@ -30,6 +30,7 @@ On 30 December 2026 a commit that put Zenith City's old art back also deleted se
 | `node tools/build.mjs` | bundling, missing exports, the size limit |
 | `node tools/smoke.mjs` | plays every map in a real browser: loads, shoots, must hit, must stay free of errors |
 | `node tools/layout-check.mjs` | buttons on every screen size |
+| `node tools/looks-check.mjs` | the shaders of High and Ultra compile and the picture is not empty |
 
 Then look at it. `game-quality` says how. `node tools/tour.mjs` takes pictures of places, `node tools/cast.mjs` of characters; its `strip` look shows a movement in eight steps.
 
