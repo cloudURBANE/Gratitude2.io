@@ -47,12 +47,28 @@ def lamp(x, y, z, on=1., shade=(1., .80, .52), base=(.5, .4, .3), h=.42, rgb=WAR
 def floorlamp(x, y, on=1., rgb=WARM):
     lathe(x, y, 0, ((0, .15), (.025, .14), (.04, .015), (1.32, .012)), 'metal', (.5, .42, .3), 8); lathe(x, y, 1.3, ((0, .2), (.26, .12)), 'glow' if on else 'cloth', (.78, .60, .37) if on else (.7, .66, .56), 10, top=False); lathe(x, y, 1.3, ((.259, .118), (0, .197)), 'cloth', (.9, .8, .6), 10, top=False)
     if on: light(M0[-1] @ Vector((x, y, 1.68)), rgb, on * .7, r=.12)
+def board(x, y, z, sx, sy, sz, c, k, twin=False):
+    """One sawn board out of the wood scan, which shows thirteen: k says which. twin: two halves of one veneer opened like a book, for a panel."""
+    o = bk(x, y, z, sx, sy, sz, 'wood', c, bot=True); me = o.data; up = sz > sx; uv = me.uv_layers.new(name='UVMap').data; q = ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))
+    for l in me.loops:
+        i = l.vertex_index; a = q[i % 4][0] * sx; b = (i // 4) * sz; along, over = (b, a / sx) if up else (a, b / sz - .5)
+        uv[l.index].uv = (along / 1.6 / (2 if twin else 1) + k * .37, k / 13 + over * .062)
+    return o
+def joinery(w, h, c):
+    """A panelled door: two stiles, three rails, two panels set back between them. A painted one has no grain to show."""
+    J = .115; P = ((.20, .94), (1.10, h - .11))
+    if min(c) > 1:
+        t = tuple(v * .72 for v in c); bk(0, -.006, .01, w, .012, h, 'drywall', t); f = lambda x, z, sx, sz, k: bk(x, -.018, z, sx, .012, sz, 'drywall', t, bot=True)
+    else:
+        bk(0, -.004, .01, w, .008, h, 'wood', c); f = lambda x, z, sx, sz, k: board(x, -.015, z, sx, .018, sz, c, k); m = tuple(v * .93 for v in c)
+        for z0, z1 in P: [board(s * (w / 2 - J) / 2, -.010, z0, w / 2 - J, .004, z1 - z0, m, 4, True) for s in (-1, 1)]
+    for s in (-1, 1): f(s * (w - J) / 2, .01, J, h, 3 if s < 0 else 5)
+    for z0, z1, k in ((.01, P[0][0], 8), (P[0][1], P[1][0], 9), (P[1][1], h + .01, 10)): f(0, z0, w - 2 * J, z1 - z0, k)
 def leaf(x, z=0, w=.92, h=2.05, c=OAK, n=None, frame=True, knob=1):
     """A closed door on a wall: frame, leaf, two sunk panels, knob."""
     with at(x, 0, z):
         if frame: [bk(k * (w / 2 + .05), -.03, 0, .1, .06, h + .1, 'metal', (.75, .74, .72)) for k in (-1, 1)]; bk(0, -.03, h, w, .06, .1, 'metal', (.75, .74, .72), bot=True)
-        bk(0, -.012, .01, w, .024, h, 'wood', c)
-        for z0, z1 in ((.22, .95), (1.12, 1.9)): bk(0, -.026, z0, w - .26, .012, z1 - z0, 'wood', tuple(v * .82 for v in c), tp=(.96, 1))
+        joinery(w, h, c)
         rod((knob * (w / 2 - .08), -.02, 1.), (knob * (w / 2 - .08), -.07, 1.), .025, 'steel', None, 6, .018, True); bk(knob * (w / 2 - .13), -.07, .985, .13, .018, .022, 'steel', bot=True)
         for y in (.18,.95,1.76):
             bk(x= -knob*(w/2-.012),y=-.042,z=y,sx=.032,sy=.035,sz=.106,m='steel')
@@ -526,12 +542,42 @@ def burnt():
     # the torch somebody dropped
     with at(-13.3, -5.9, .035, 2.62): rod((0, .1, 0), (0, -.06, 0), .018, 'metal', BLK, 6, cap_=True); rod((0, -.06, 0), (0, -.1, .0), .02, 'metal', BLK, 8, .032, True); rod((0, -.1, 0), (0, -.103, 0), .028, 'glow', (1.3, 1.25, 1.1), 8, cap_=True); d = M0[-1].to_3x3() @ Vector((0, -1, .16)); light(M0[-1] @ Vector((0, -.2, .06)), (1., .95, .84), 6., tuple(d), .8)
     light((-19, -7.6, HIGH + 1.7), (.55, .74, 1.), 2.6, (0.25, 1, -.35), .1)
-def dressed(x, y, sx, sy, h, rz, c=(1.05, 1.03, .98), nu=8, coll=True):
-    """Something under a dust sheet: the cloth falls from its edges and lies out on the floor."""
+def dressed(x, y, sx, sy, h, rz, c=(.90, .87, .80), coll=True):
+    """A sofa or an armchair under a dust sheet. Its back is at +y: the cloth sags into the seat, hangs from the arms in folds that open toward the floor, and lies out there."""
+    q = random.Random(round(x * 100)); sd = q.random() * 50; n = 88 if sx > 1.2 else 60; st = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, (v - a) / (b - a)))); N = lambda *p: noise.noise((*p[:-1], p[-1] + sd))
+    def top(X, Y):
+        back, arm = st(sy / 2 - .36, sy / 2 - .12, Y), st(sx / 2 - .27, sx / 2 - .10, abs(X)) * st(-sy / 2 - .02, -sy / 2 + .1, Y)
+        return h * max(.55 - .05 * math.cos(X / sx * pi) * (1 - st(.1, .4, abs(Y))), .55 + .45 * back, .55 + .22 * arm) + .012 * N(X * 5, Y * 5, 0)
+    # round the outline at an even pace, corners rounded
+    A = []
+    for i in range(720): a = i / 720 * 2 * pi; e, d = math.cos(a), math.sin(a); k = (abs(e) ** 7 + abs(d) ** 7) ** (-1 / 7); A.append((e * k * sx / 2, d * k * sy / 2))
+    L = [0.]; [L.append(L[-1] + math.dist(A[i], A[(i + 1) % 720])) for i in range(720)]; per = L[-1]; E = []; k = 0
+    for i in range(n):
+        while L[k + 1] < per * i / n: k += 1
+        E.append(A[k])
+    nf = round(per / .27); V, UV = [], []
+    for v in (0, .02, .12, .3, .5, .7, .86, .97, 1.):                          # from the hem up to the edge
+        for i, (X, Y) in enumerate(E):
+            t = i / n; l = math.hypot(X, Y); a = 2 * pi * (nf * t + .55 * N(X * 1.6, Y * 1.6, 3)); f = math.cos(a) + .35 * math.cos(2 * a + 1); d = 1 - v; H = top(X * .97, Y * .97) - .012
+            out = .02 + .06 * d + (.050 + .02 * N(X * 2, Y * 2, 5)) * d ** .75 * f + (.10 + .05 * N(X * 2.5, Y * 2.5, 9) if v == 0 else .02 if v < .03 else 0); nx, ny = X / l, Y / l
+            V.append((X + nx * out, Y + ny * out, H * v + (.006 if v == 0 else 0))); UV.append((per * t / .8, (H * v - (.12 if v == 0 else 0)) / .8))
+    rings = (.985, .93, .85, .75, .63, .48, .32, .16)
+    for g in rings:
+        for i, (X, Y) in enumerate(E): V.append((X * g, Y * g, top(X * g, Y * g))); UV.append((X * g / .8, Y * g / .8))
+    V.append((0, 0, top(0, 0))); UV.append((0, 0)); m = 9 + len(rings); F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(m - 1) for i in range(n)] + [((m - 1) * n + i, (m - 1) * n + (i + 1) % n, m * n) for i in range(n)]
     with at(x, y, rz=rz):
-        def f(u, v):
-            a = u * 2 * pi; k = max(abs(math.cos(a)), abs(math.sin(a))); X, Y = math.cos(a) / k, math.sin(a) / k; t = [0, .55, 1., 1.06, 1.14 + .07 * math.sin(u * 40)][4 - round(v * 4)]; z = [h * 1.02, h, h * .97, h * .4, .008][4 - round(v * 4)]; w = .05 * math.sin(a * 7) * (v < .5); return (X * sx / 2 * t * (1 + w), Y * sy / 2 * t * (1 + w), z)
-        grid_(f, 16, 4, 'cloth', c); coll and hit(0, 0, 0, sx, sy, h)
+        me = emit(V, F, 'drywall', c, True).data      # washed cotton: the cloth scan is sacking
+        uv = me.uv_layers.new(name='UVMap').data
+        for f in me.polygons:
+            side = f.index < 9 * n; T = [UV[k] for k in f.vertices]
+            if side: T = [(u + per / .8 if f.index % n == n - 1 and k % n == 0 else u, w) for k, (u, w) in zip(f.vertices, T)]
+            if side and f.index >= 8 * n: T = [T[0], T[1], (T[1][0], T[1][1] + .08), (T[0][0], T[0][1] + .08)]
+            for l, w in zip(f.loop_indices, T): uv[l].uv = w
+        coll and hit(0, 0, 0, sx, sy, h)
+def weave(w, h):
+    """Lays the threads of the last 16 by 18 sheet along its own sides."""
+    me = PARTS[-1].data; uv = me.uv_layers.new(name='UVMap').data
+    for l in me.loops: uv[l.index].uv = (l.vertex_index % 17 / 16 * w / .8, l.vertex_index // 17 / 18 * h / .8)
 def pail(x, y, c, paint_=None):
     lathe(x, y, 0, ((0, .11), (.22, .135)), 'metal', c, 10, top=False); lathe(x, y, 0, ((.22, .132), (.17, .125)), 'metal', c, 10, top=False); paint_ and lathe(x, y, .165, ((0, .126), (.004, .126)), 'gloss', paint_, 10)
 def fresh():
@@ -553,9 +599,9 @@ def fresh():
     for x, y, c, p in ((-4.55, -5.6, (.95, .95, .98), NEW), (-4.2, -5.3, (.95, .95, .98), None), (-10.35, -4.5, (.9, .5, .3), None)): pail(x, y, c, p)
     with at(-5.1, -5.05, rz=.7): bk(0, 0, .0, .3, .42, .05, 'metal', (.8, .8, .82), tp=(1.1, 1.05)); bk(0, .02, .051, .28, .38, .002, 'gloss', NEW); rod((-.12, .05, .08), (.12, .05, .08), .035, 'cloth', NEW, 7, cap_=True); rod((.14, .05, .08), (.14, -.3, .2), .008, 'metal', None, 4); rod((.0, -.3, .2), (.0, -.75, .42), .016, 'wood', OAK, 5)
     for x, y, w, h, a in ((-4.6, -4.2, 2.6, 3.2, .1), (-9.6, -4.2, 2.1, 3.0, -.08)):                             # sheets on the floor
-        with at(x, y, rz=a): f = lambda u, v: ((u - .5) * w + .05 * math.sin(v * 11), (v - .5) * h + .05 * math.sin(u * 9), .012); grid_(f, 4, 4, 'cloth', (1.1, 1.12, 1.14))
+        with at(x, y, rz=a): f = lambda u, v: ((u - .5) * w + .06 * math.sin(v * 11) + .05 * noise.noise((v * 7, x, 1)), (v - .5) * h + .06 * math.sin(u * 9) + .05 * noise.noise((u * 7, y, 2)), .010 + .045 * max(0, 1 - 5 * abs(noise.noise((u * 3.1 + v * 1.4 + x, v * 2.2 - u, 4)))) * min(1, 6 * min(u, v, 1 - u, 1 - v) + .1)); emit([f(i / 16, j / 18) for j in range(19) for i in range(17)], [(j * 17 + i, j * 17 + i + 1, (j + 1) * 17 + i + 1, (j + 1) * 17 + i) for j in range(18) for i in range(16)], 'drywall', (.84, .82, .74), True); weave(w, h)
     for i in range(7): blot(-4.8 + R.uniform(-1, .9), -4.6 + R.uniform(-1.2, 1), R.uniform(.03, .1), 'gloss', NEW, .03 + i * .001, 7)
-    dressed(-7.6, -5.0, 1.9, .95, .8, .12); dressed(-7.0, -3.9, .7, .7, .95, .5, (1., 1., 1.02))
+    dressed(-7.6, -5.0, 1.9, .95, .8, .12); dressed(-7.0, -3.9, .7, .7, .95, .5)
     # the work lamp they left burning
     with at(-10.1, -7.3, rz=-.85):
         [rod((0, 0, .9), (math.cos(i * 2.094) * .42, math.sin(i * 2.094) * .42, 0), .014, 'metal', (1.1, .85, .2), 5) for i in range(3)]; rod((0, 0, .85), (0, 0, 1.6), .014, 'metal', (1.1, .85, .2), 5)

@@ -168,7 +168,7 @@ for (const [k, m] of Object.entries(w)) {
     m.lod = Math.min(k === 'z9' ? 14000 : room ? 8500 : Infinity, Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
     m.slip = k === 'z6' ? 0.022 : k === 'z9' ? 0.005 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
     if (/^(far|city|street|ave|lot)$/.test(k)) m.whole = (layer, flag) => layer === 31 || flag === 3 || (k === 'city' && layer === 29);      // signs, lit letters and the painted ring on Lake Hall keep their shape on the weakest phone too
-    if (room) m.whole = (layer, flag, r, g) => layer === 29 && r < 54 && r > 2 * g;      // so do the pools, trails and handprints: a pool thinned out is a red triangle
+    if (room) m.whole = (layer, flag, r, g) => layer === 29 && (r < 54 && r > 2 * g || k === 'z9' && r === 116 && g === 112);      // so do the pools, trails and handprints: a pool thinned out is a red triangle, a sofa under its dust sheet (floor14.py: dressed) a boulder
   } else m.slip = 0.0001;
 }
 // Double doors are two leaves, each about its own hinge; what rolls up is one piece about its middle

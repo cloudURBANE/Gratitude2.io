@@ -425,11 +425,11 @@ void main(){
 #endif
       // broad patches of wear, so no two repeats of a texture match
 #ifndef LOW
-    if(uFine>.5&&vL!=19.&&vL!=8.&&vL<30.5){ vec3 q=vec3(vUv*4.3+.37,vL==21.||vL==3.||vL==12.||vL==22.?2.:vL); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(15.,2.,dist);
+    if(uFine>.5&&vL!=19.&&vL!=8.&&vL<30.5){ vec3 q=vec3(vUv*4.3+.37,vL==21.||vL==3.||vL==12.||vL==22.?2.:vL); if(vL==5.) q=vec3(vUv*vec2(2.1,15.)+.37,4.); float a0=textureLod(uAlb,q,9.).g, f=smoothstep(15.,2.,dist);
 #if defined(CLOSE)&&!defined(LOW)
       f*=1.-.55*uHi;
 #endif
- t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.45*f; m.xy+=(texture(uNrm,q).xy-.5)*.7*f; }      // a second, finer grain close up; what has a pattern (brick, block, siding, sheet metal) borrows it from concrete, or small bricks would show on the big ones
+ t.rgb*=1.+(texture(uAlb,q).g/a0-1.)*.45*f; m.xy+=(texture(uNrm,q).xy-.5)*.7*f; }      // a second, finer grain close up; what has a pattern (brick, block, siding, sheet metal) borrows it from concrete, or small bricks would show on the big ones; timber gets streaks along its grain, or every board would show five little ones
 #endif
     
 #ifdef ZENITH
