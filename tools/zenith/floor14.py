@@ -132,7 +132,11 @@ def kitchen(x, L, c=MAPLE, top=(.80, .76, .70), fridge=1, stove=.55, hood=True, 
                 bk(X+.24*s,-.659,bottom,.032,.056,height,'steel',(.74,.72,.68),bot=True)
             for z, h in ((.08, 1.05), (1.15, .48)): bk(X, -.65, z, .67, .05, h, 'metal', tuple(v * app for v in (1.62, 1.59, 1.52))); bk(X + .27 * s, -.69, z + (h - .4 if h > 1 else .04), .025, .035, .32, 'steel', bot=True)
         if coll: hit(m, -.3, 0, w, .6, .95); fridge and hit(-s * (L / 2 - .35), -.33, 0, .7, .66, 1.68)
-def cushion(x, y, z, sx, sy, sz, c, rx=0, m='cloth', rz=0, ry=0): bk(x, y, z, sx, sy, sz, m, vary(c, .06), rz, rx, ry, ch=min(sz * .3, .05), bot=False)
+def cushion(x, y, z, sx, sy, sz, c, rx=0, m='cloth', rz=0, ry=0, flat=False):
+    if flat: bk(x, y, z, sx, sy, sz, m, vary(c, .06), rz, rx, ry, ch=min(sz * .3, .05), bot=False); return      # one with a printed cover keeps a level top
+    was = NOW[1]; paint(*vary(c, .06)); M = M0[-1] @ Matrix.Translation((x, y, z + sz / 2)) @ RZ(rz) @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rx, 4, 'X')
+    if sy < sz and sy < sx: M = M @ Matrix.Rotation(pi / 2, 4, 'X'); sy, sz = sz, sy      # it stands: the arched side looks to the front
+    upholster(M, (sx, sy, sz * 1.08), m, min(.02, sz * .12), 20); paint(*was)
 def sofa(L, c, n=3, m='cloth', print_=None, arm=.2, coll=True, bare=False):
     bk(0, -.42, .1, L, .78, .2, m, c, bot=False); w = (L - 2 * arm) / n
     with at(0, -.12, .28, rx=.16): bk(0, 0, 0, L - .04, .18, .58, m, c, ch=.05, bot=False)
@@ -140,7 +144,7 @@ def sofa(L, c, n=3, m='cloth', print_=None, arm=.2, coll=True, bare=False):
     for i in range(n):
         X = (i - (n - 1) / 2) * w
         if bare: [rod((X - w * .4 + j * w * .2, -.2, .32), (X - w * .4 + j * w * .2, -.78, .32 + R.uniform(-.03, .05)), .008, 'rust', None, 3) for j in range(5)]; continue
-        cushion(X, -.52, .3, w - .015, .62, .15, c, m=m); cushion(X, -.25, .43, w - .02, .16, .42, c, .2, m)
+        cushion(X, -.52, .3, w - .015, .62, .15, c, m=m, flat=print_); cushion(X, -.25, .43, w - .02, .16, .42, c, .2, m, flat=print_)
         if print_: pic(print_, X, -.53, .4515, w - .1, .5, rx=-pi / 2); pic(print_, X, -.352, .635, w - .1, .3, rx=-.2)
     for s in (-1, 1): bk(s * (L / 2 - .1), -.74, 0, .06, .06, .1, 'wood', WAL)
     if coll: hit(0, -.42, 0, L, .84, .85)

@@ -29,6 +29,15 @@ PARTS_OF = dict(lobby=(0, 0, 256, 192), street=(256, 0, 256, 192), floor14=(0, 1
 def sign(who, M, w, h, px, shine=0, snow=0):
     """A picture from the sign sheet: px = x, y, width, height in pixels of who's own part. shine: how brightly it is lit from behind, 0 for paint and print, 1.4 to 2 for a light box."""
     X, Y, _, _ = PARTS_OF[who]; x, y, a, b = px; was = NOW[1]; q = .4; paint(*((shine,) * 3 if shine else was)); o = quad(M, w, h, 'sign', ((X + x + q) / 512, 1 - (Y + y + q) / 512, (X + x + a - q) / 512, 1 - (Y + y + b - q) / 512), snow); paint(*was); return o
+def upholster(M, z, m, crown=.0, n=16):
+    """An upholstered cushion: corners rounded all ways, a seam round its middle, the top arched by what it is filled with."""
+    h = Vector(z) / 2; pw = lambda v, e: math.copysign(abs(v) ** e, v); V = []
+    prof = ((-pi / 2 + .02, 1), (-1.05, 1), (-.45, 1), (-.06, 1), (0, .985), (.06, 1), (.45, 1), (1.05, 1), (1.4, 1), (pi / 2 - .02, 1))
+    for t, k in prof:
+        e = pw(math.cos(t), .42) * k; q = pw(math.sin(t), .75)
+        for i in range(n): a = 2 * pi * (i + .5) / n; x, y = pw(math.cos(a), .36) * e, pw(math.sin(a), .36) * e; V.append(M @ Vector((x * h.x, y * h.y, q * h.z + (crown * (1 - x * x) * (1 - y * y) if q > 0 else 0))))
+    J = len(prof); me = bpy.data.meshes.new('pad'); me.from_pydata(V, [], [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(J - 1) for i in range(n)] + [tuple(range(n))[::-1], tuple(range((J - 1) * n, J * n))]); me.update()
+    o = add(me, m, Matrix(), 0, True); o['grain'] = list((M.to_3x3() @ Vector((1, 0, 0))).normalized())      # the hide is cut in one piece: its grain runs one way
 def facing(p, ang=0, tilt=0):
     """A frame at p whose +z looks along the compass: ang 0 south, pi/2 east, pi north, -pi/2 west. tilt leans it back."""
     return Matrix.Translation(p) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(pi / 2 - tilt, 4, 'X')

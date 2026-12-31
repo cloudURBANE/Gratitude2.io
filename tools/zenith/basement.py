@@ -25,7 +25,7 @@ def mesh(Vs, Fs, m, t=(1, 1, 1), M=Matrix(), smooth=True, uv=None):
     me.update(); paint(*t); o = add(me, m, M, 0, smooth); paint(); return o
 def lathe(M, prof, m, t=(1, 1, 1), n=12, smooth=True, a0=0, a1=2 * pi):
     """Turned about +z of M: prof is (radius, height) from below upward."""
-    n = min(n, 7 + int(max(q[0] for q in prof) * 19)); full = a1 - a0 > 6.28;      # small things need fewer sides
+    w = max(q[0] for q in prof); n = min(n, 7 + int(w * (19 if w < .8 else 48))); full = a1 - a0 > 6.28;      # small things need fewer sides
     k = n if full else n + 1; Vs = [(r * math.cos(a0 + (a1 - a0) * i / n), r * math.sin(a0 + (a1 - a0) * i / n), z) for r, z in prof for i in range(k)]
     return mesh(Vs, [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i)[(1 if prof[j][0] == 0 else 0):(3 if prof[j + 1][0] == 0 else 4)] for j in range(len(prof) - 1) for i in range(n)], m, t, M, smooth)
 def ring(M, rad, r, m='metal', t=(1, 1, 1), n=16, k=6):
@@ -296,7 +296,7 @@ def boiler(yc, no, fire):
     z = LOW; x0, x1, r, H = -14.0, -8.6, 1.02, 1.62; L = x1 - x0; IRON = (.62, .56, .54); K = (.30, .30, .31); solid(x0 - .1, yc - 1.1, x1 + .3, yc + 1.1, 0, 2.7)
     for s in (-1, 1): b((x0 + x1) / 2, yc + s * .92, .62, L, .3, 1.24, 'brick', (.95, .9, .86)); b((x0 + x1) / 2, yc + s * .94, 1.27, L, .3, .1, 'concrete', (.8, .78, .74), bev=.02)
     b(x1 + .1, yc, .62, .3, 2.14, 1.24, 'brick', (.95, .9, .86)); A = T_((x0 + .05, yc, z + H)) @ RY(pi / 2)
-    lathe(A, [(r, 0), (r, L * .33), (r + .014, L * .33), (r + .014, L * .66), (r, L * .66), (r, L), (r * .8, L + .16), (0, L + .24)], 'rust', IRON, 26)
+    lathe(A, [(r, 0), (r, L * .33), (r + .014, L * .33), (r + .014, L * .66), (r, L * .66), (r, L), (r * .8, L + .16), (0, L + .24)], 'rust', IRON, 48)
     seams = [.10, L * .33 - .05, L * .33 + .07, L * .66 - .07, L * .66 + .05, L - .10]; Vs, Fs = [], []
     def rivet(p, n, s=.021):
         p, n = V(p), V(n).normalized(); u = n.orthogonal().normalized(); w = n.cross(u); k = len(Vs); Vs.extend([p + u * s, p + w * s, p - u * s, p - w * s, p + n * s * .9]); Fs.extend([(k, k + 1, k + 4), (k + 1, k + 2, k + 4), (k + 2, k + 3, k + 4), (k + 3, k, k + 4)])

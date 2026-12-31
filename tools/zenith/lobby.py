@@ -149,15 +149,7 @@ def walker(g, tb=True):
         if tb: paint(.85, .9, .3); [g.b((s * .285, q, .035), (.055, .055, .06), 'cloth', .02) for q in (-.24, .22)]
         paint(.95, .95, .97)
     g.tube([(-.27, .2, .62), (.27, .2, .62)], .012, 'steel', 4); g.tube([(-.275, .21, .36), (.275, .21, .36)], .012, 'steel', 4); paint()
-def pad(g, c, z, m, rx=0, rz=0, crown=.0, n=16):
-    """An upholstered cushion: corners rounded all ways, a seam round its middle, the top arched by what it is filled with."""
-    M = g.M @ Matrix.Translation(c) @ rw.rot(rz, rx); h = Vector(z) / 2; pw = lambda v, e: math.copysign(abs(v) ** e, v); V = []
-    prof = ((-pi / 2 + .02, 1), (-1.05, 1), (-.45, 1), (-.06, 1), (0, .985), (.06, 1), (.45, 1), (1.05, 1), (1.4, 1), (pi / 2 - .02, 1))
-    for t, k in prof:
-        e = pw(math.cos(t), .42) * k; q = pw(math.sin(t), .75)
-        for i in range(n): a = 2 * pi * (i + .5) / n; x, y = pw(math.cos(a), .36) * e, pw(math.sin(a), .36) * e; V.append(M @ Vector((x * h.x, y * h.y, q * h.z + (crown * (1 - x * x) * (1 - y * y) if q > 0 else 0))))
-    J = len(prof); me = bpy.data.meshes.new('pad'); me.from_pydata(V, [], [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(J - 1) for i in range(n)] + [tuple(range(n))[::-1], tuple(range((J - 1) * n, J * n))]); me.update()
-    add(me, m, Matrix(), 0, True)['grain'] = list((M.to_3x3() @ Vector((1, 0, 0))).normalized())      # the hide is cut in one piece: its grain runs one way
+def pad(g, c, z, m, rx=0, rz=0, crown=.0, n=16): upholster(g.M @ Matrix.Translation(c) @ rw.rot(rz, rx), z, m, crown, n)
 def chair(g, c=WINE, m='leather'):
     """A stacking chair as they stand there: black sled legs, wine-red pads."""
     paint(*BLACK)
@@ -193,7 +185,7 @@ def cot(g, c, blanket=1, pillow=True, strewn=0):
         g.sheet(f, 8, 6, 'cloth')
     paint()
 def armchair(g, c, w=.78, solid=True):
-    paint(*c); g.b((0, 0, .27), (w, .74, .24), 'leather', .03); g.b((0, -.03, .43), (w - .26, .62, .12), 'leather', .04); g.b((0, .32, .62), (w, .16, .5), 'leather', .05, rx=-.12); [g.b((s * (w / 2 - .06), -.02, .5), (.13, .7, .22), 'leather', .04) for s in (-1, 1)]; paint(.5, .4, .3); [g.b((a * (w / 2 - .08), b * .3, .075), (.05, .05, .15), 'wood') for a in (-1, 1) for b in (-1, 1)]; paint()
+    paint(*c); g.b((0, 0, .27), (w, .74, .24), 'leather', .03); pad(g, (0, -.04, .44), (w - .24, .64, .15), 'leather', crown=.02, n=24); pad(g, (0, .31, .62), (w, .56, .17), 'leather', rx=pi / 2 - .12, crown=.015, n=24); [pad(g, (s * (w / 2 - .06), -.02, .49), (.15, .74, .26), 'leather') for s in (-1, 1)]; paint(.5, .4, .3); [g.b((a * (w / 2 - .08), b * .3, .075), (.05, .05, .15), 'wood') for a in (-1, 1) for b in (-1, 1)]; paint()
     if solid: g.solid((0, .02, .4), (w, .8, .8))
 def bag(x, z, y, rz, L=.52):
     c = R.uniform(.8, 1.); paint(.98 * c, .88 * c, .66 * c); g = at(x, z, rz + pi / 2, y); g.soft([(-L / 2, .06), (-L / 4, .085), (L / 4, .085), (L / 2, .06)], .3, .16, 'cloth'); paint()
@@ -286,7 +278,7 @@ def desk():
     for i, z in enumerate((-.35, .35)): m = G(8.86, -z - .35 + .3, 2.62, Wt, .0); paint(*BLACK); m.b((0, -.16, 0), (.62, .05, .4), 'metal', .012); m.b((0, -.07, 0), (.06, .16, .06), 'metal'); paint(.5, .55, .6); m.b((0, -.188, 0), (.57, .006, .35), 'glassdark', skip='k')
     paint()
 def office(g):
-    paint(*BLACK); [g.b((math.cos(a) * .16, math.sin(a) * .16, .06), (.32, .045, .035), 'metal', rz=a) for a in [i * 2 * pi / 5 for i in range(5)]]; g.lathe((0, 0, .06), [(.03, 0), (.025, .36)], 'steel', 6); paint(.26, .3, .34); g.b((0, 0, .46), (.48, .46, .08), 'cloth', .03); g.b((0, .25, .78), (.44, .06, .5), 'cloth', .025, rx=-.12); paint(*BLACK); [g.b((s * .27, .02, .62), (.05, .26, .03), 'leather') for s in (-1, 1)]; [g.b((s * .27, .06, .53), (.03, .05, .18), 'metal') for s in (-1, 1)]; paint()
+    paint(*BLACK); [g.b((math.cos(a) * .16, math.sin(a) * .16, .06), (.32, .045, .035), 'metal', rz=a) for a in [i * 2 * pi / 5 for i in range(5)]]; g.lathe((0, 0, .06), [(.03, 0), (.025, .36)], 'steel', 6); paint(.26, .3, .34); pad(g, (0, 0, .46), (.49, .47, .09), 'cloth', crown=.012); pad(g, (0, .25, .78), (.44, .5, .07), 'cloth', rx=pi / 2 - .12, crown=.012); paint(*BLACK); [g.b((s * .27, .02, .62), (.05, .26, .03), 'leather') for s in (-1, 1)]; [g.b((s * .27, .06, .53), (.03, .05, .18), 'metal') for s in (-1, 1)]; paint()
 def mail():
     """The mail lounge: brushed aluminium units, each in a frame of its own, a small door for every apartment and larger lockers for parcels."""
     x, z0 = -6.868, 1.55; W, H, B = 2.85, 1.42, .52; g = G(x, -(z0 + W / 2), B, E); AL = (.86, .87, .88)
@@ -396,7 +388,7 @@ def lobby():
     col((5.95, 3.42, .36), (2.05, .42, .72)); bag(7.35, -3.75, 0, .9); g = at(5.6, -2.85, .3); paint(.42, .46, .3); g.b((0, 0, .1), (.32, .18, .2), 'metal', .01); g.b((0, .12, .2), (.32, .02, .18), 'metal', rx=-.4)
     for i in range(26): paint(1.4, 1.1, .5); at(5.6 + R.gauss(0, .5), -2.7 + R.gauss(0, .35), R.random() * 6, .02).b((0, 0, 0), (.045, .009, .009), 'steel', skip='d')
     # a sofa, a low table; walkers and bags left at the door
-    s = at(-6.42, .2, E); paint(.34, .4, .46); s.b((0, 0, .26), (1.9, .8, .22), 'cloth', .03); s.b((0, .3, .6), (1.9, .2, .52), 'cloth', .05, rx=-.1); [s.b((k * .88, -.02, .46), (.16, .78, .3), 'cloth', .04) for k in (-1, 1)]; [s.b((k * .39, -.06, .42), (.76, .62, .14), 'cloth', .04, rz=k * .02) for k in (-1, 1)]; s.solid((0, 0, .42), (1.9, .84, .84)); rag(s.sub((.3, -.2, .49), .4), (.62, .3, .28), .7, .6); framed(-6.865, 1.95, .2, E, 1.05, .66, (108, 102, 56, 36), WALNUT, .035)
+    s = at(-6.42, .2, E); paint(.34, .4, .46); s.b((0, 0, .26), (1.9, .8, .22), 'cloth', .03); [pad(s, (k * .39, .27, .62), (.79, .52, .2), 'cloth', rx=pi / 2 - .1, crown=.02, n=24) for k in (-1, 1)]; s.b((0, .35, .52), (1.86, .07, .6), 'cloth', .03, rx=-.1); [pad(s, (k * .88, -.02, .44), (.19, .82, .36), 'cloth', n=20) for k in (-1, 1)]; [pad(s, (k * .39, -.07, .43), (.78, .66, .17), 'cloth', rz=k * .02, crown=.02, n=24) for k in (-1, 1)]; s.solid((0, 0, .42), (1.9, .84, .84)); rag(s.sub((.3, -.2, .49), .4), (.62, .3, .28), .7, .6); framed(-6.865, 1.95, .2, E, 1.05, .66, (108, 102, 56, 36), WALNUT, .035)
     walker(at(-1.75, -7.75, .2)); walker(at(-2.5, -7.8, -.1)); col((-2.12, 7.8, .45), (1.4, .6, .9)); q = at(-1.2, -1.0, .6, .27, 0, pi / 2); walker(q)
     for a in ((3.55, -7.85, .1, (.55, .4, .32)), (4.15, -7.8, -.15, (.3, .36, .42)), (4.75, -7.85, .05, (.62, .3, .26))): suitcase(*a)
     suitcase(3.7, -7.8, .2, (.34, .4, .34), .56, .38, .18, y=.45); suitcase(4.4, -7.35, .5, (.5, .46, .4), .5, .36, .18); col((4.2, 7.75, .42), (1.75, .8, .84)); suitcase(3.0, -5.2, .8, (.42, .34, .3), .6, .4, .2, lie=True, y=.11); rag(at(3.35, -5.55, .3, .01), (.5, .52, .6), .7, .5); rag(at(2.75, -4.75, 1.3, .01), (.75, .7, .62), .5, .45)
@@ -568,7 +560,7 @@ def salon():
     g = at(15.0, -7.86, S); paint(*HONEY); g.b((0, 0, .4), (2.2, .6, .78), 'wood', skip='du'); paint(.8, .74, .68); g.b((0, 0, .81), (2.26, .66, .05), 'gloss', .012)
     for s_ in (-1, 1):
         x = s_ * .55; paint(.92, .88, .82); g.lathe((x, -.12, .8), [(.2, 0), (.27, .1), (.28, .14), (.25, .14), (.16, .05), (.02, .04)], 'gloss', 14); paint(*STEEL); g.tube([(x, .18, .83), (x, .18, 1.05), (x, .08, 1.12), (x, -.02, 1.06)], .014, 'steel', 6); g.tube([(x + .1, .16, .84), (x + .16, .05, .98), (x + .2, -.16, .97)], .01, 'steel', 4)
-        q = at(15 + x, -7.05, S); paint(.62, .24, .26); q.b((0, -.05, .4), (.52, .55, .13), 'leather', .04); q.b((0, .22, .72), (.5, .1, .55), 'leather', .04, rx=-.35); paint(*STEEL); q.b((0, -.05, .17), (.4, .42, .34), 'steel')
+        q = at(15 + x, -7.05, S); paint(.62, .24, .26); pad(q, (0, -.05, .4), (.52, .55, .14), 'leather', crown=.018, n=24); pad(q, (0, .22, .72), (.5, .55, .1), 'leather', rx=pi / 2 - .35, crown=.018, n=24); paint(*STEEL); q.b((0, -.05, .17), (.4, .42, .34), 'steel')
     paint(.9, .84, .74); [bottle(g.sub((0, .2, .835)), -.14 + i * .09, 0, .2, R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6)))) for i in range(4)]; g.solid((0, -.35, .5), (2.3, 1.35, 1.)); paint(*HONEY); g.b((0, .2, 1.62), (2.1, .24, .04), 'wood'); [bottle(g.sub((0, .18, 1.64)), -.95 + i * .13, 0, R.uniform(.14, .24), R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6), (.3, .24, .3)))) for i in range(15) if R.random() < .8]
     pic(15, 2.45, -8.183, S, 1.9, .58, (0, 80, 72, 22)); can(14.3, -7.55, lo, WARM, .25, (.15, -.8, -.45), cone=.6); can(15.7, -7.55, lo, WARM, .25, (-.15, -.8, -.45), cone=.6)
     # the corner by the door: where one waited and paid
@@ -586,7 +578,7 @@ def salon():
     for x, z in ((13.1, -3.6), (16.6, -3.4)): rag(at(x, z, R.random() * 6, .012), (.36, .3, .32), .7, .7, 6)
     pic(21.683, 1.95, -2.2, Wt, .62, .82, (36, 102, 36, 48)); pic(21.683, 1.95, -1.3, Wt, .62, .82, (72, 102, 36, 48)); plateon(9.135, 1.62, -4.65, E); thermostat(9.135, 1.72, -1.25, E)
     # ---- fitness: two treadmills at the lake windows, a bench, weights ----
-    tread(12.3, 6.75); tread(17.75, 6.75, .06); g = at(15.2, 1.85, pi / 2); paint(.24, .25, .27); g.b((0, 0, .45), (.28, 1.15, .09), 'leather', .025); paint(.55, .57, .6); g.b((0, 0, .36), (.07, 1.2, .07), 'metal'); [g.b((0, s_ * .5, .17), (.45, .07, .05), 'metal') or g.b((0, s_ * .5, .25), (.07, .07, .2), 'metal') for s_ in (-1, 1)]
+    tread(12.3, 6.75); tread(17.75, 6.75, .06); g = at(15.2, 1.85, pi / 2); paint(.24, .25, .27); pad(g, (0, 0, .45), (.29, 1.16, .09), 'leather', crown=.008, n=20); paint(.55, .57, .6); g.b((0, 0, .36), (.07, 1.2, .07), 'metal'); [g.b((0, s_ * .5, .17), (.45, .07, .05), 'metal') or g.b((0, s_ * .5, .25), (.07, .07, .2), 'metal') for s_ in (-1, 1)]
     for s_ in (-1, 1): g.b((s_ * .5, .5, .5), (.06, .06, 1.), 'metal'); g.b((s_ * .5, .42, .02), (.06, .7, .05), 'metal'); g.b((s_ * .5, .44, 1.0), (.05, .12, .06), 'metal')
     g.b((0, .54, .3), (1., .05, .05), 'metal'); paint(*STEEL); g.lathe((-.9, .43, 1.06), [(.014, 0), (.014, 1.8)], 'steel', 6, ry=pi / 2); paint(*BLACK)
     for s_ in (-1, 1): g.lathe((s_ * .68 - .02, .43, 1.06), [(.21, 0), (.21, .045)], 'metal', 14, ry=pi / 2); g.lathe((s_ * .74 - .02, .43, 1.06), [(.15, 0), (.15, .035)], 'metal', 12, ry=pi / 2)
