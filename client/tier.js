@@ -25,15 +25,17 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export class Governor {
   constructor(d) { this.d = d; this.pace = 16; this.set({ rich: false, low: false, res: 1 }); }
   // keep: the tier was picked by hand, only the sharpness may move
-  set(s, keep) { this.keep = !!keep; this.s = { ...s }; this.was = this.trial = null; this.capped = false; this.tries = this.cuts = this.hold = this.again = this.easy = this.spared = this.roof = this.bad = this.good = 0; this.w = []; this.t = this.calm = 0; }
-  rest(sec) { this.calm = Math.max(this.calm, this.t + sec); this.w.length = 0; this.bad = 0; }      // loading, new shaders, the first seconds of a match: nothing to learn from those
+  set(s, keep) { this.keep = !!keep; this.s = { ...s }; this.was = this.trial = null; this.capped = false; this.tries = this.cuts = this.hold = this.again = this.easy = this.spared = this.roof = this.bad = this.good = 0; this.w = []; this.t = this.calm = this.span = 0; }
+  rest(sec) { this.calm = Math.max(this.calm, this.t + sec); this.w.length = 0; this.span = this.bad = 0; }      // loading, new shaders, the first seconds of a match: nothing to learn from those
   plainer(k) { const s = this.s, f = this.keep ? 0.8 : floor(s, this.d); if (s.res > f * 1.02) return { ...s, res: Math.max(f, s.res * k) }; return s.low ? null : this.lower(); }
+  // How sharp it may get by itself. A handheld at its very limit falls to 30 at the first pane of glass, so it keeps a fifth of its pixels in reserve
+  top(rich) { const q = sharpness(this.d, rich); return rich && this.d.coarse && !this.keep ? Math.max(q.first, q.most * 0.88) : q.most; }
   lower() { const s = this.s; if (this.keep) return null; return s.rich ? { rich: false, low: false, res: sharpness(this.d, false).first } : { rich: false, low: true, res: Math.min(sharpness(this.d, false).most, 1) }; }
   go(s) { const same = s.rich === this.s.rich && s.low === this.s.low; this.s = s; this.rest(same ? 0.3 : 2.5); return s; }
   // Seconds since the last frame; answers with a new state when the picture should change
   feed(dt) {
-    this.t += dt; if (dt > 0.2 || this.t < this.calm) return null; const w = this.w; w.push(dt * 1000); if (w.length < 70) return null;
-    w.sort((a, b) => a - b); const n = 63; let ms = 0; for (let i = 0; i < n; i++) ms += w[i] / n; const even = w[n - 1] - w[7] < 9; w.length = 0; this.pace = ms;
+    this.t += dt; if (dt > 0.2 || this.t < this.calm) return null; const w = this.w; w.push(dt * 1000); this.span += dt; if (w.length < 70 && !(w.length > 29 && this.span > 1)) return null;      // seventy frames, or a second's worth when they come slowly: at 30 a phone lowers its clock and stays there until the picture gets much lighter, so do not wait
+    w.sort((a, b) => a - b); const n = Math.floor(w.length * 0.9); let ms = 0; for (let i = 0; i < n; i++) ms += w[i] / n; const even = w[n - 1] - w[w.length - n] < 9; w.length = 0; this.span = 0; this.pace = ms;
     const at30 = Math.abs(ms - 33.4) < 1.8 && even; if (this.trial) { const s = this.trial; this.trial = null; if (at30) { this.capped = true; return this.go(s); } this.s = s; const q = this.plainer(0.8); this.cuts++; if (q) { this.was = { s, ms: 33.4 }; return this.go(q); } return this.go(s); } else if (at30 && !this.capped && !(this.t < this.again)) { this.trial = this.s; this.again = this.t + 60; return this.go({ ...this.s, res: Math.max(0.6, this.s.res * 0.6) }); } if (ms < 26) this.capped = false;
     if (this.was) {      // the window after a cut: did it help?
       const { s, ms: old } = this.was; this.was = null;      // a cut of a few percent proves nothing: then the next plainer tier has to show it
@@ -43,8 +45,8 @@ export class Governor {
     if (this.t > this.until) this.hold = 0;
     const slow = ms > Math.max(this.capped ? 38 : 20.5, this.hold); this.bad = slow ? this.bad + (ms > 28 ? 2 : 1) : 0; this.good = ms < 17.6 ? this.good + 1 : 0;
     if (this.bad > 1) { const s = this.plainer(ms > 28 ? 0.72 : 0.84); this.bad = 0; if (!s) return null; this.cuts++; this.was = { s: this.s, ms }; return this.go(s); }
-    if (ms > 17.6) this.easy = 0; else if (this.cuts && ++this.easy > 14 * 2 ** this.spared) { this.easy = 0; this.spared++; this.cuts = Math.max(0, Math.min(this.cuts, 4) - 1); this.roofTo = Math.min(this.roofTo || 0, this.t + 60); }      // a quarter of a minute without one slow window: what was slow has passed, so a cut is forgotten, each time after twice as long
-    if (this.good > 1 && this.cuts < 4) { const s = this.s, res = Math.min(clamp(s.res * 1.08, 0.6, sharpness(this.d, s.rich).most), this.t < this.roofTo ? this.roof : 9); this.good = 0; if (res > s.res + 0.03) return this.go({ ...s, res }); }
+    if (ms > 17.6) this.easy = 0; else if (this.cuts && ++this.easy > 14 * 3 ** this.spared) { this.easy = 0; this.spared++; this.cuts = Math.max(0, Math.min(this.cuts, 4) - 1); this.roofTo = Math.min(this.roofTo || 0, this.t + 60); }      // a quarter of a minute without one slow window: what was slow has passed, so a cut is forgotten, each time after three times as long
+    if (this.good > 1 && this.cuts < 4) { const s = this.s, res = Math.min(clamp(s.res * 1.08, 0.6, this.top(s.rich)), this.t < this.roofTo ? this.roof : 9); this.good = 0; if (res > s.res + 0.03) return this.go({ ...s, res }); }
     return null;
   }
 }
