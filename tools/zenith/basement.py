@@ -51,9 +51,9 @@ def lagged(pts, r, t=CREAM, m='cloth', band=1.2, n=12, bands=True):
             L = (c - a).length; k = int(L / band)
             for i in range(1, k + 1): lathe(aim(a + (c - a) * (i / (k + 1)), c - a), [(r + .009, -.025), (r + .009, .025)], 'metal', (.9, .9, .92), n, False)
 def gauge(p, ang, r, px, t=BRASS):
-    """A round dial on a wall or a stand, looking along the compass."""
+    """A round dial on a wall or a stand, looking along the compass. The print lies on one square inside the rim: cut into wedges, its letters came out bent."""
     M = facing(p, ang); lathe(M @ T_((0, 0, -.05)), [(r * 1.08, 0), (r * 1.12, .05), (r * 1.0, .06)], 'steel', t, 28 if r < .4 else 48); x, y, w, h = px; sc = 1 / 512; q = 32; X, Y = PARTS_OF['basement'][:2]; cx, cy = X + x + w / 2, Y + y + h / 2; k = w * .455
-    mesh([(0, 0, 0)] + [(r * math.cos(i * 2 * pi / q), r * math.sin(i * 2 * pi / q), 0) for i in range(q)], [(0, i + 1, (i + 1) % q + 1) for i in range(q)], 'sign', (1, 1, 1), M, False, [(cx * sc, 1 - cy * sc)] + [((cx + k * math.cos(i * 2 * pi / q)) * sc, 1 - (cy - k * math.sin(i * 2 * pi / q)) * sc) for i in range(q)])
+    mesh([(r * math.cos(i * 2 * pi / q), r * math.sin(i * 2 * pi / q), 0) for i in range(q)], [(4, 12, 20, 28)] + [tuple((4 + c * 8 + i) % q for i in range(9)) for c in range(4)], 'sign', (1, 1, 1), M, False, [((cx + k * math.cos(i * 2 * pi / q)) * sc, 1 - (cy - k * math.sin(i * 2 * pi / q)) * sc) for i in range(q)])
 def blot(x, y, h, rx, ry, m='floor', t=(.6, .6, .6), n=26, rough=.35, rz=0):
     """Something spilt: a flat shape with an uneven edge."""
     sd = R.random() * 90; Vs = [(0, 0, 0)] + [(rx * math.cos(a) * q, ry * math.sin(a) * q, 0) for i in range(n) for a in (i * 2 * pi / n,) for q in (1 + rough * 1.6 * noise.noise((math.cos(a) * 1.3 + sd, math.sin(a) * 1.3, sd)),)]

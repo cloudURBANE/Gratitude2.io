@@ -105,32 +105,41 @@ def claws(x, z, L=.9, a=.7, n=4, gap=.11):
 # ---------- furniture ----------
 def kitchen(x, L, c=MAPLE, top=(.80, .76, .70), fridge=1, stove=.55, hood=True, uppers=True, coll=True, rag=0, app=1.):
     """A kitchenette on the wall: fridge at the left (1) or right (-1) end, sink, stove, cupboards above."""
+    P = tuple(v * .6 for v in c); E = lambda v: tuple(q * app for q in v)      # painted doors; white enamel gone a little yellow
+    def front(x, y, z, w, h, t):
+        """A painted cupboard door or drawer: a sunk panel in a frame."""
+        bk(x, y, z, w, .012, h, 'drywall', t, bot=True)
+        if h > .3:
+            for q in (-1, 1): bk(x + q * (w / 2 - .028), y - .0095, z, .056, .008, h, 'drywall', t, bot=True)
+            for q in (z, z + h - .06): bk(x, y - .0095, q, w - .112, .008, .06, 'drywall', t, bot=True)
     with at(x, 0):
         f = .72 if fridge else 0; s = 1 if fridge >= 0 else -1; a, b = (-L / 2 + f, L / 2) if s > 0 else (-L / 2, L / 2 - f); w = b - a; m = (a + b) / 2; st = a + w * stove
-        bk(m, -.29, .1, w, .56, .78, 'wood', c, bot=False); bk(m, -.27, 0, w, .48, .1, 'wood', BLK); bk(m, -.019, .92, w, .02, .5, 'tile', (1.02, 1., .92))
+        bk(m, -.29, .1, w, .56, .78, 'drywall', tuple(v * .8 for v in P), bot=False); bk(m, -.27, 0, w, .48, .1, 'wood', BLK); bk(m, -.019, .92, w, .02, .5, 'tile', (1.02, 1., .92))
         q = [(a, st - .31), (st + .31, b)]
         for u, v in q:
             bk((u+v)/2,-.305,.88,v-u+.02,.63,.04,'terrazzo',top,bot=True)
             n = max(1, round((v - u) / .48)); d = (v - u) / n
             for i in range(n):
-                X = u + (i + .5) * d; o = R.uniform(.15, .5) if rag and R.random() < rag else 0; bk(X, -.578 - o * .2, .13, d - .025, .018, .55, 'wood', vary(c, .05), rz=-o); bk(X, -.578, .70, d - .025, .018, .15, 'wood', vary(c, .05)); tag(X + d * .32 * (1 if i % 2 else -1), -.592 - o * .3, .5, .018, .12, 'steel', (.5, .5, .5))
-        bk(st, -.31, .02, .6, .62, .9, 'metal', tuple(v * app for v in (1.5, 1.48, 1.42))); bk(st, -.622, .2, .48, .012, .42, 'glassdark', (.5, .5, .5)); bk(st, -.635, .68, .5, .03, .03, 'steel', bot=True); bk(st, -.03, .92, .6, .06, .16, 'metal', tuple(v * app for v in (1.4, 1.38, 1.3))); bk(st, -.315, .922, .56, .52, .006, 'gloss', (.4, .4, .42))
+                X = u + (i + .5) * d; o = R.uniform(.15, .5) if rag and R.random() < rag else 0; t = vary(P, .03)
+                with at(X, -.578 - o * .2, .13, rz=-o): front(0, 0, 0, d - .012, .55, t)
+                front(X, -.578, .69, d - .012, .165, vary(P, .03)); tag(X + d * .32 * (1 if i % 2 else -1), -.592 - o * .3, .5, .018, .12, 'steel', (.5, .5, .5))
+        bk(st, -.31, .02, .6, .62, .9, 'gloss', E((.86, .84, .78))); bk(st, -.622, .2, .48, .012, .42, 'glassdark', (.5, .5, .5)); bk(st, -.635, .68, .5, .03, .03, 'steel', bot=True); bk(st, -.03, .92, .6, .06, .16, 'gloss', E((.84, .82, .76))); bk(st, -.315, .922, .56, .52, .006, 'gloss', (.4, .4, .42))
         for i in range(4):
             lathe(st-.21+i*.14,-.625,.81,((0,.034),(.035,.028)),'iron',(.58,.56,.54),8,M=Matrix.Rotation(pi/2,4,'X'))
         for i in range(4): flat([(st - .14 + i % 2 * .28 + .085 * math.cos(j * .785), -.2 - i // 2 * .25 + .085 * math.sin(j * .785)) for j in range(8)], .932, 'iron', BLK)
         X = (a + st - .31) / 2 if st - a > 1 else (st + .31 + b) / 2; bk(X, -.31, .921, .5, .4, .006, 'steel', (.55, .56, .58)); rod((X, -.1, .92), (X, -.1, 1.14), .013, 'steel', None, 5); rod((X, -.1, 1.14), (X, -.27, 1.1), .012, 'steel', None, 5)
         if uppers:
-            bk(m, -.165, 1.46, w, .32, .68, 'wood', c, bot=True); n = max(2, round(w / .5)); d = w / n
+            bk(m, -.165, 1.46, w, .32, .68, 'drywall', tuple(v * .8 for v in P), bot=True); n = max(2, round(w / .5)); d = w / n
             for i in range(n):
                 X = a + (i + .5) * d; o = R.random() * 1.3 if rag and R.random() < rag else 0
-                with at(X - d / 2 + .01, -.33, 1.48, rz=-o): bk(d / 2 - .01, -.01, 0, d - .025, .018, .64, 'wood', vary(c, .05), bot=True)
-        if hood: bk(st, -.22, 1.36, .6, .44, .1, 'metal', tuple(v * app for v in (1.4, 1.38, 1.3)), tp=(1, .8), bot=True)
+                with at(X - d / 2 + .01, -.33, 1.48, rz=-o): front(d / 2 - .01, -.01, 0, d - .012, .64, vary(P, .03)); rod((d - .06, -.03, .05), (d - .06, -.03, .16), .006, 'steel', (.6, .6, .6), 5)
+        if hood: bk(st, -.22, 1.36, .6, .44, .1, 'gloss', E((.84, .82, .76)), tp=(1, .8), bot=True)
         if fridge:
-            X = -s * (L / 2 - .35); bk(X, -.32, .03, .68, .62, 1.62, 'metal', tuple(v * app for v in (1.6, 1.57, 1.5)), ch=.02)
+            X = -s * (L / 2 - .35); bk(X, -.32, .03, .68, .62, 1.62, 'gloss', E((.82, .80, .74)), ch=.02)
             bk(X,-.634,1.13,.66,.012,.016,'iron',BLK)
             for bottom,height in ((.54,.52),(1.19,.26)):
                 bk(X+.24*s,-.659,bottom,.032,.056,height,'steel',(.74,.72,.68),bot=True)
-            for z, h in ((.08, 1.05), (1.15, .48)): bk(X, -.65, z, .67, .05, h, 'metal', tuple(v * app for v in (1.62, 1.59, 1.52))); bk(X + .27 * s, -.69, z + (h - .4 if h > 1 else .04), .025, .035, .32, 'steel', bot=True)
+            for z, h in ((.08, 1.05), (1.15, .48)): bk(X, -.65, z, .67, .05, h, 'gloss', E((.88, .86, .80))); bk(X + .27 * s, -.69, z + (h - .4 if h > 1 else .04), .025, .035, .32, 'steel', bot=True)
         if coll: hit(m, -.3, 0, w, .6, .95); fridge and hit(-s * (L / 2 - .35), -.33, 0, .7, .66, 1.68)
 def cushion(x, y, z, sx, sy, sz, c, rx=0, m='cloth', rz=0, ry=0, flat=False):
     if flat: bk(x, y, z, sx, sy, sz, m, vary(c, .06), rz, rx, ry, ch=min(sz * .3, .05), bot=False); return      # one with a printed cover keeps a level top
