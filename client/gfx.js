@@ -502,7 +502,8 @@ void main(){
     dry=1.-smoothstep(.05,.3,lies(vS));
     // Water stands along the kerbs, and round every puddle the asphalt is damp: darker, and duller the further out
     if(vL==18.&&vW.y>-.2&&vW.y<.05){ float d=min(abs(vW.z+12.45),abs(vW.z+24.95)); low+=.30*smoothstep(1.3,.05,d+(g1-.6)*1.1); }
-    float damp=smoothstep(.36,.80,low)*dry; t.rgb*=1.-.30*damp; rough=mix(rough,.42,damp*.7); wet=smoothstep(.74,.84,low)*dry; t.rgb*=1.-.22*wet;
+    if(vL==18.) low-=(g3-.4)*.14+(.4-t.g)*.10+.02;      // on the road a puddle has a calm outline, not a frayed one
+    float damp=smoothstep(.30,.80,low)*dry; t.rgb*=1.-.34*damp; rough=mix(rough,.40,damp*.75); wet=smoothstep(.70,.88,low)*dry; t.rgb*=1.-.22*wet;
 #else
     wet=smoothstep(.7,.85,low)*dry; t.rgb*=1.-.42*wet;
 #endif

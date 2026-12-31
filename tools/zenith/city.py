@@ -282,7 +282,10 @@ def freeway():
     for off in (0, 17.5):
         for lo, hi, zt, th, m, t in ((-6.6, 6.6, -1.6, 1.5, 'asphalt', (.80, .80, .82)), (-7., -6.6, -.6, 2.6, 'concrete', (.95, .95, .93)), (6.6, 7., -.6, 2.6, 'concrete', (.95, .95, .93))):
             V = [p for x in X for y in (c(x) - off,) for p in ((x, y + lo, zt), (x, y + hi, zt), (x, y + hi, zt - th), (x, y + lo, zt - th))]; paint(*t); mesh(V, [(i * 4 + a, i * 4 + b, i * 4 + b + 4, i * 4 + a + 4) for i in range(N) for a, b in ((1, 0), (2, 1), (3, 2), (0, 3))], m, .35)
-        for x in range(-545, 610, 26): y = c(x) - off; paint(.85, .85, .83); box((x, y, -3.7), (1.6, 12, 1.4), 'concrete', bev=0); [cyl((x, y + s * 3.6, -10), .75, .75, 5.8, 'concrete', 6) for s in (-1, 1)]
+        for x in range(-545, 610, 26):
+            y = c(x) - off; P = [(-5.9, -3.05), (5.9, -3.05), (6.3, -3.6), (4.6, -4.75), (-4.6, -4.75), (-6.3, -3.6)]; V = [(x + a, y + p, q) for a in (-.8, .8) for p, q in P]      # a pier cap drawn in below, its ends black from what the joints have let through
+            paint(.80, .79, .76); mesh(V, [tuple(range(6))[::-1], tuple(range(6, 12))] + [(i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6) for i in (1, 3, 5)], 'concrete', 0); paint(.46, .44, .42); mesh(V, [(i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6) for i in (2, 4)], 'concrete', 0)
+            for s in (-1, 1): paint(.80, .79, .76); cyl((x, y + s * 3.6, -8.2), .75, .75, 3.6, 'concrete', 9); paint(.52, .50, .48); cyl((x, y + s * 3.6, -10), .80, .80, 1.8, 'concrete', 9)      # salt and slush to the height of the ploughs
         D = [(x, c(x) - off) for x in range(-520, 600, 9)]; paint(1.2, 1.2, 1.15); mesh([(x + a, y + b, -1.56) for x, y in D for a, b in ((-1.5, -.09), (1.5, -.09), (1.5, .09), (-1.5, .09))], [tuple(range(i * 4, i * 4 + 4)) for i in range(len(D))], 'drywall', 0)
         # nobody drives any more: a jam that never cleared, some lights still on
         for i in range(34):
