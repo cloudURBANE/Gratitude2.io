@@ -7,6 +7,11 @@ _s = _u.spec_from_file_location('school_east', os.path.join(os.path.dirname(os.p
 from kit import *                                                                # the city's light() again, after the school's file
 from doors import handprint, trail, wallm, gouges
 bk, hit, rod, lathe, grid_, emit, vary, sheet, beam, M0, FL, RZ = [getattr(_m, n) for n in 'bk hit rod lathe grid_ emit vary sheet beam M0 FL RZ'.split()]
+def bk(x, y, z, sx, sy, sz, m, c=None, rz=0, rx=0, ry=0, **k):
+    """The school's block, but timber is sawn along its length: a table leg is one stick, not a stack of slats."""
+    o = _m.bk(x, y, z, sx, sy, sz, m, c, rz, rx, ry, **k)
+    if m == 'wood': q = (sx, sy, sz); e = Vector([float(i == q.index(max(q))) for i in range(3)]); o['grain'] = list((M0[-1].to_3x3() @ (RZ(rz) @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rx, 4, 'X')).to_3x3() @ e).normalized())
+    return o
 class at(_m.at):
     def __init__(s, x, y, z=0, rz=0, rx=0, ry=0): s.a = (x, y, z, rz, rx, ry)      # M0 starts at this floor, so z is always counted from it
 LIT = ('z9',); H = 2.62; N_, S_, W_, E_ = 0, pi, pi / 2, -pi / 2                # which wall a thing has its back to
@@ -22,6 +27,15 @@ PX = dict(exit=(120, 0, 30, 14), shaft=(150, 0, 42, 20), lake=(0, 20, 56, 40), c
 def pic(n, x, y, z, w, h, rz=0, rx=0, ry=0, shine=0, tint=(1, 1, 1)):
     """A picture upright at the middle x, y, z looking to -y. rx leans it back, pi / 2 less lays it flat."""
     was = NOW[1]; paint(*tint); sign('floor14', M0[-1] @ Matrix.Translation((x, y, z)) @ RZ(rz) @ Matrix.Rotation(pi / 2 + rx, 4, 'X') @ Matrix.Rotation(ry, 4, 'Z'), w, h, PX[n], shine); paint(*was)
+def afghan(n, w, *runs):
+    """A crocheted throw over the back of a sofa: each run of (y, z) carries the picture once, and the wool gives where nothing holds it."""
+    from kit import PARTS_OF
+    X, Y, _, _ = PARTS_OF['floor14']; x, y, a, b = PX[n]; nu = 10
+    for r_ in runs:
+        L = [0.]; [L.append(L[-1] + math.dist(p, q)) for p, q in zip(r_, r_[1:])]; nv = len(r_) - 1; side = 1 if r_[0][0] > r_[-1][0] and r_[0][1] < r_[-1][1] else -1
+        V = [((u / nu - .5) * w * (1 + .02 * math.sin(j * 1.7 + side)), py + (.006 if side > 0 else -.006) * math.sin(u * 1.9 + j), pz + .008 * math.sin(u * 1.3 + side)) for j, (py, pz) in enumerate(r_) for u in range(nu + 1)]
+        me = emit(V, [(j * (nu + 1) + u + 1, j * (nu + 1) + u, (j + 1) * (nu + 1) + u, (j + 1) * (nu + 1) + u + 1) for j in range(nv) for u in range(nu)], 'sign', (1, 1, 1), True).data; uv = me.uv_layers.new(name='UVMap').data
+        for l in me.loops: u, j = l.vertex_index % (nu + 1), l.vertex_index // (nu + 1); uv[l.index].uv = ((X + x + .4 + (a - .8) * u / nu) / 512, 1 - (Y + y + .4 + (b - .8) * L[j] / L[-1]) / 512)
 def framed(n, x, z, w, h, c=WAL, ry=0, y=0, b=.03):
     with at(x, y, z, ry=ry): bk(0, -.012, -h / 2 - b, w + 2 * b, .024, h + 2 * b, 'wood', c, bot=True); pic(n, 0, -.034, 0, w, h)
 def flat(pts, z, m, c):
@@ -49,10 +63,11 @@ def floorlamp(x, y, on=1., rgb=WARM):
     if on: light(M0[-1] @ Vector((x, y, 1.68)), rgb, on * .7, r=.12)
 def board(x, y, z, sx, sy, sz, c, k, twin=False):
     """One sawn board out of the wood scan, which shows thirteen: k says which. twin: two halves of one veneer opened like a book, for a panel."""
-    o = bk(x, y, z, sx, sy, sz, 'wood', c, bot=True); me = o.data; up = sz > sx; uv = me.uv_layers.new(name='UVMap').data; q = ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))
-    for l in me.loops:
-        i = l.vertex_index; a = q[i % 4][0] * sx; b = (i // 4) * sz; along, over = (b, a / sx) if up else (a, b / sz - .5)
-        uv[l.index].uv = (along / 1.6 / (2 if twin else 1) + k * .37, k / 13 + over * .062)
+    o = bk(x, y, z, sx, sy, sz, 'wood', c, bot=True); me = o.data; uv = me.uv_layers.new(name='UVMap').data; S = (sx, sy, sz); q = ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))
+    at_ = lambda v: (*q[v % 4], v // 4 - .5)
+    for f in me.polygons:      # every face from the one board, its grain along the longer side
+        P = [at_(v) for v in f.vertices]; n = next(a for a in range(3) if len({v[a] for v in P}) == 1); a, b = sorted({0, 1, 2} - {n}, key=lambda a: -S[a])
+        for l, v in zip(f.loop_indices, P): uv[l].uv = ((v[a] + .5) * S[a] / 1.6 / (2 if twin else 1) + k * .37, k / 13 + v[b] * .062)
     return o
 def joinery(w, h, c):
     """A panelled door: two stiles, three rails, two panels set back between them. A painted one has no grain to show."""
@@ -85,9 +100,16 @@ def blind(x, w, drop=.16, tilt=0, c=(1.15, 1.1, 1.0)):
         rod((w / 2 - .12, -.03, -.05), (w / 2 - .12, -.03, -.9), .004, 'cloth', (1, 1, .9), 3)
 def curtain(x, w, side, c, W=.42, h=1.95, m='cloth', nu=7):
     """One curtain drawn to the side of a window w wide. side -1, 1, or 0 for the rail only."""
-    if side:
-        X = x + side * (w / 2 + .1 - W / 2 + .06); f = lambda u, v: (X + (u - .5) * W * (1 + .12 * (1 - v)), -.07 - .035 * math.sin(u * nu * pi) * (1.2 - .4 * v), 2.42 - (1 - v) * h); grid_(f, nu, 1, m, c, back=False)
-    else: rod((x - w / 2 - .3, -.07, 2.44), (x + w / 2 + .3, -.07, 2.44), .013, 'metal', (.7, .55, .35), 5)
+    if side:      # gathered on rings: narrow deep pleats at the rail that open as they fall, no two alike
+        X = x + side * (w / 2 + .1 - W / 2 + .06); sd = round(X * 100) % 97; nu, nv = 34, 4; P = []; L = [0.]
+        def f(u, v):
+            d = 1 - v; a = 2 * pi * (5 * u + .16 * noise.noise((u * 4, d * 1.3, sd)) + .1 * d * noise.noise((u * 7, 5, sd))); g = math.cos(a) + .3 * math.cos(2 * a + 1.2)
+            return (X + (u - .5) * W * (1 + .14 * d) + .012 * math.sin(a) * d, -.150 - (.020 + .022 * d) * g, 2.42 - d * h - (.012 * noise.noise((u * 5, sd, 2)) if v == 0 else 0))
+        P = [f(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]
+        for i in range(nu): L.append(L[-1] + math.dist(P[i], P[i + 1]))
+        me = emit(P, [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)], 'drywall', tuple(v * k for v, k in zip(c, (.86, .80, .70))), True).data; uv = me.uv_layers.new(name='UVMap').data
+        for l in me.loops: uv[l.index].uv = (L[l.vertex_index % (nu + 1)] / .8, l.vertex_index // (nu + 1) / nv * h / .8)
+    else: rod((x - w / 2 - .3, -.15, 2.44), (x + w / 2 + .3, -.15, 2.44), .013, 'metal', (.7, .55, .35), 5)
 def window(x, w=2.6, cur=None, drop=.16, tilt=0, heat=True):
     for dx in (-w/2,0,w/2):
         bk(x+dx,-.023,.75,.044,.074,1.48,'metal',(.7,.72,.74))
@@ -162,15 +184,20 @@ def cushion(x, y, z, sx, sy, sz, c, rx=0, m='cloth', rz=0, ry=0, flat=False):
     was = NOW[1]; paint(*vary(c, .06)); M = M0[-1] @ Matrix.Translation((x, y, z + sz / 2)) @ RZ(rz) @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rx, 4, 'X')
     if sy < sz and sy < sx: M = M @ Matrix.Rotation(pi / 2, 4, 'X'); sy, sz = sz, sy      # it stands: the arched side looks to the front
     upholster(M, (sx, sy, sz * 1.08), m, min(.02, sz * .12), 20); paint(*was)
-def sofa(L, c, n=3, m='cloth', print_=None, arm=.2, coll=True, bare=False):
-    bk(0, -.42, .1, L, .78, .2, m, c, bot=False); w = (L - 2 * arm) / n
-    with at(0, -.12, .28, rx=.16): bk(0, 0, 0, L - .04, .18, .58, m, c, ch=.05, bot=False)
-    for s in (-1, 1): bk(s * (L / 2 - arm / 2), -.44, .1, arm, .82, .52, m, c, ch=.05); print_ and pic(print_, s * (L / 2 - arm / 2), -.852, .34, arm - .06, .4)
+def stuffed(x, y, z, sx, sy, sz, c, m):
+    """A padded body part: round at every edge, but it stands where the frame holds it."""
+    was = NOW[1]; paint(*c); M = M0[-1] @ Matrix.Translation((x, y, z + sz / 2))
+    if sy < sz and sy < sx: M = M @ Matrix.Rotation(pi / 2, 4, 'X'); sy, sz = sz, sy
+    upholster(M, (sx, sy, sz), m, .008, 28); paint(*was)
+    for f in PARTS[-1].data.polygons[-2:]: f.use_smooth = False      # its two broad sides are flat
+def sofa(L, c, n=3, m='cloth', arm=.2, coll=True, bare=False):
+    bk(0, -.43, .1, L - .07, .74, .2, m, c, bot=False); w = (L - 2 * arm) / n
+    with at(0, -.12, .28, rx=.16): stuffed(0, .005, -.17, L - .05, .2, .77, c, m)
+    for s in (-1, 1): stuffed(s * (L / 2 - arm / 2), -.44, .1, arm, .82, .52, c, m)
     for i in range(n):
         X = (i - (n - 1) / 2) * w
         if bare: [rod((X - w * .4 + j * w * .2, -.2, .32), (X - w * .4 + j * w * .2, -.78, .32 + R.uniform(-.03, .05)), .008, 'rust', None, 3) for j in range(5)]; continue
-        cushion(X, -.52, .3, w - .015, .62, .15, c, m=m, flat=print_); cushion(X, -.25, .43, w - .02, .16, .42, c, .2, m, flat=print_)
-        if print_: pic(print_, X, -.53, .4515, w - .1, .5, rx=-pi / 2); pic(print_, X, -.352, .635, w - .1, .3, rx=-.2)
+        cushion(X, -.52, .3, w - .015, .62, .15, c, m=m); cushion(X, -.25, .43, w - .02, .16, .42, c, .2, m)
     for s in (-1, 1): bk(s * (L / 2 - .1), -.74, 0, .06, .06, .1, 'wood', WAL)
     if coll: hit(0, -.42, 0, L, .84, .85)
 def recliner(c, back=.45, foot=True, m='leather', coll=True):
@@ -192,19 +219,19 @@ def table(x, y, sx, sy, h=.74, c=OAK, coll=True, rz=0):
         coll and hit(0, 0, 0, sx, sy, h)
 def chest(w, d, h, rows, cols=2, c=WAL, coll=True, pulled=()):
     """A chest of drawers or sideboard."""
-    bk(0, -d / 2, .06, w, d, h - .09, 'wood', c); bk(0, -d / 2, h - .03, w + .04, d + .02, .03, 'wood', c, bot=True); bk(0, -d / 2 + .02, 0, w - .06, d - .06, .06, 'wood', BLK); q = (h - .13) / rows
+    board(0, -d / 2, .06, w, d, h - .09, c, 2); board(0, -d / 2, h - .03, w + .04, d + .02, .03, c, 9); bk(0, -d / 2 + .02, 0, w - .06, d - .06, .06, 'wood', BLK); q = (h - .13) / rows
     for i in range(rows):
         for j in range(cols):
-            X = (j - (cols - 1) / 2) * (w - .04) / cols; o = .22 if (i, j) in pulled else 0; bk(X, -d - .008 - o / 2, .08 + i * q, (w - .04) / cols - .02, .016 + o, q - .02, 'wood', vary(c, .07), bot=bool(o)); tag(X, -d - .02 - o, .08 + i * q + q * .45, .12, .02, 'metal', (1., .84, .5))
+            X = (j - (cols - 1) / 2) * (w - .04) / cols; o = .22 if (i, j) in pulled else 0; board(X, -d - .008 - o / 2, .08 + i * q, (w - .04) / cols - .02, .016 + o, q - .02, vary(c, .07), (3, 5, 9, 11, 4)[(i * 2 + j) % 5]); tag(X, -d - .02 - o, .08 + i * q + q * .45, .12, .02, 'metal', (1., .84, .5))
     if coll: hit(0, -d / 2, 0, w, d, h)
 def books(x, y, z, w, h=.24, d=.17, lean=True):
     """A row of books, as few blocks."""
     e = x - w / 2
     while e < x + w / 2 - .03: t = min(R.uniform(.05, .22), x + w / 2 - e); q = h * R.uniform(.72, 1); bk(e + t / 2, y - d / 2, z, t - .004, d * R.uniform(.8, 1), q, 'cloth', vary(R.choice(((.42, .22, .2), (.22, .3, .4), (.5, .44, .32), (.24, .32, .24), (.62, .58, .5), (.3, .26, .3))), .15), bot=False); e += t * (1 if R.random() < .9 else 1.6)
 def shelf(w, h, rows, c=WAL, full=.8, d=.28, coll=True):
-    for s in (-1, 1): bk(s * (w / 2 - .012), -d / 2, 0, .024, d, h, 'wood', c)
+    for s in (-1, 1): board(s * (w / 2 - .012), -d / 2, 0, .024, d, h, c, 5)
     bk(0, -.006, 0, w, .012, h, 'wood', tuple(v * .7 for v in c)); 
-    for i in range(rows + 1): bk(0, -d / 2, .06 + i * (h - .085) / rows, w - .04, d - .01, .024, 'wood', c, bot=True)
+    for i in range(rows + 1): board(0, -d / 2, .06 + i * (h - .085) / rows, w - .04, d - .01, .024, c, 9)
     for i in range(rows):
         if R.random() < full: q = R.uniform(.5, .95) * (w - .1); books(-(w - .1 - q) / 2 * R.choice((-1, 1)), -.03, .085 + i * (h - .085) / rows, q, (h - .1) / rows * .82)
     if coll: hit(0, -d / 2, 0, w, d, h)
@@ -414,8 +441,8 @@ def widow():
     with at(-5.6, 11.4): chest(.95, .46, .5, 1, 2, WAL)
     with at(-5.6, 11.32, .5): tv(.72); rod((-.05, -.2, .52), (-.32, -.2, .85), .005, 'metal', None, 3); rod((.05, -.2, .52), (.28, -.2, .88), .005, 'metal', None, 3)
     with at(-5.75, 7.85, rz=S_):
-        sofa(1.95, (.92, .82, .68), 3, print_='rose')
-        with at(.35, -.13, .3, rx=.16): emit([(-.42, -.24, .1), (.42, -.26, .06), (.42, -.115, .62), (-.42, -.115, .62), (.42, .1, .62), (-.42, .1, .62)], [(3, 2, 4, 5)], 'cloth', (.5, .3, .32)); pic('crochet', 0, .104, .32, .84, .54, rz=pi); pic('crochet', 0, -.255, .37, .84, .46, rx=.02 - .3 + .25)
+        sofa(1.95, (.92, .82, .68), 3)
+        with at(.35, -.13, .3, rx=.16): afghan('crochet', .84, ((.128, .05), (.132, .30), (.128, .50), (.095, .60), (.01, .645)), ((.01, .645), (-.10, .635), (-.20, .59), (-.275, .47), (-.30, .32), (-.31, .16)))
     with at(-7.35, 7.6): table(0, 0, .46, .46, .56, WAL); lamp(0, 0, .56, 1.05, base=(.9, .6, .5)); pic('face1', .14, -.16, .64, .11, .14, rz=.3)
     dome(-5.5, 9.4); rug(-5.7, 9.6, 3.0, 2.0, (.60, .36, .34), (.85, .76, .6)); dome(-5.5, 4.4)
     # the table for two
@@ -438,7 +465,7 @@ def widow():
         table(0, -.26, 1.05, .5, .74, WAL); bk(.0, -.26, .74, .46, .2, .05, 'gloss', BLK, bot=False); bk(.19, -.26, .79, .09, .12, .22, 'gloss', BLK, ch=.02); bk(-.0, -.26, .97, .46, .1, .085, 'gloss', BLK, ch=.02, bot=True); bk(-.2, -.26, .84, .06, .08, .15, 'gloss', BLK); lathe(.25, -.26, .98, ((0, .07), (.025, .07)), 'steel', None, 10, M=Matrix.Rotation(pi / 2, 4, 'Y')); rod((.1, -.26, 1.05), (.1, -.26, 1.12), .014, 'cloth', (.9, .3, .28), 5, cap_=True)
         f = lambda u, v: (-.5 + u * .62, -.12 - v * .5, .765 + .02 * math.sin(u * 8 + v * 3) - max(0, v - .7) * 1.4); grid_(f, 5, 4, 'cloth', (.30, .36, .46)); lamp(.42, -.12, .74, 0, h=.36)
     with at(-10.91, 2.35, rz=W_): lathe(0, -.35, 0, ((0, .17), (.03, .15), (.05, .02), (.78, .02), (.8, .15), (.95, .17), (1.12, .12), (1.3, .165), (1.4, .13), (1.44, .05), (1.52, .045)), 'cloth', (.86, .78, .66), 10); emit([(math.cos(a) * r, -.35 + math.sin(a) * r * .9, z) for z, r in ((.62, .23), (1.1, .15), (1.33, .185), (1.42, .13)) for a in [i * .55 - 1.2 for i in range(11)]], [(j * 11 + i, j * 11 + i + 1, j * 11 + i + 12, j * 11 + i + 11) for j in range(3) for i in range(10)], 'cloth', (.32, .38, .5), True); hit(0, -.3, 0, .4, .5, 1.5)
-    with at(-10.2, 10.6, rz=.7): sofa(.86, (.92, .82, .68), 1, print_='rose', arm=.16)
+    with at(-10.2, 10.6, rz=.7): sofa(.86, (.92, .82, .68), 1, arm=.16)
     with at(-11 + .09, 4.2, rz=W_): framed('group1', 0, 1.6, .44, .33)
     with at(-9.35, 1.19, rz=S_): framed('face1', .3, 1.6, .28, .36); framed('face6', -.15, 1.62, .22, .28, (1., .82, .5)); chest(.8, .36, .8, 3, 1, WAL)
 def piano():
@@ -473,7 +500,10 @@ def dome(x, y, on=0, askew=0):
     """The landlord's ceiling light: a glass bowl in a brass ring. None of them burn any more."""
     with at(x, y, H, rx=pi + askew): lathe(0, 0, 0, ((0, .17), (.03, .17), (.035, .15), (.09, .11), (.11, .03)), 'gloss', (1.15, 1.1, .98), 10)
 def bed(w, c, L=1.98, quilt=None):
-    bk(0, -.03, 0, w + .06, .05, .98, 'wood', WAL, ch=.01); bk(0, -L, 0, w + .06, .05, .55, 'wood', WAL, ch=.01); bk(0, -L / 2, .2, w, L - .06, .14, 'wood', WAL); cushion(0, -L / 2, .34, w - .02, L - .08, .2, (1.2, 1.18, 1.12))
+    for y, z, k in ((-.03, .98, 4), (-L, .55, 9)):      # head and foot: a panel between two posts under a cap
+        board(0, y, .2, w - .06, .022, z - .24, tuple(v * .93 for v in WAL), k); board(0, y, z - .05, w + .09, .07, .05, WAL, 5)
+        for s in (-1, 1): board(s * w / 2, y, 0, .065, .055, z - .05, WAL, 3)
+    bk(0, -L / 2, .2, w, L - .06, .14, 'wood', WAL); cushion(0, -L / 2, .34, w - .02, L - .08, .2, (1.2, 1.18, 1.12))
     f = lambda u, v: ((u - .5) * (w + .07), -L + .05 + v * L * .66, .575 + .025 * math.sin(u * 7 + v * 9) - (.24 if u < .01 or u > .99 else 0)); grid_(f, 6, 4, 'cloth', c); quilt and pic(quilt, 0, -L * .66, .612, w * .9, L * .5, rx=-pi / 2)
     n = 2 if w > 1.2 else 1
     for i in range(n): cushion((i - (n - 1) / 2) * w / 2, -.3, .54, .55, .36, .12, (1.35, 1.3, 1.22))
