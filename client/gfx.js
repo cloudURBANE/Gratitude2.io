@@ -216,6 +216,17 @@ float lies(float s){
 #if defined(CLOSE)&&!defined(LOW)
 #define RICH
 #endif
+#if defined(ZENITH)&&!defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+// The mirrors of the salon and the fitness corner show their room: the ray goes on to the wall, floor or ceiling it meets and brings back that surface in the light that is baked there
+vec3 salon(vec3 p,vec3 r){
+  vec3 lo=vec3(9.13,.01,-8.2), hi=vec3(p.z>-1.5?19.28:21.7,3.3,8.2), k=(mix(lo,hi,step(0.,r))-p)/(abs(r.x)+abs(r.y)+abs(r.z)<.01?vec3(1.):r+vec3(1e-5)); float t=min(k.x,min(k.y,k.z)); vec3 q=p+r*t, a; bool gym=q.z>2.15; float px=(t+distance(p,uEye))*.0016;      // how wide one pixel is where the ray lands: thin joints fade out instead of flickering
+ 
+  vec3 v=(q-r*.35-uVo.xzy)*uVs.xzy, L=texture(uVol,v.xzy).rgb; L*=L*5.;
+  if(t==k.y){ if(r.y<0.){ vec2 c=floor((q.xz-vec2(9.12,-8.2))/.45); a=gym?vec3(.03):mod(c.x+c.y,2.)<.5?vec3(.30,.26,.21):vec3(.04,.027,.03); } else { vec2 e=abs(fract(q.xz/.61)-.5); a=vec3(.46,.44,.40)*(1.-.45*smoothstep(.475-px/.61,.475+px/.61,max(e.x,e.y))*min(1.,.03/px)); } }
+  else { float u=t==k.x?q.z:q.x; if(t==k.x&&r.x<0.&&abs(q.z+3.)<1.3&&q.y<2.3){ v=(vec3(7.4,1.6,q.z)-uVo.xzy)*uVs.xzy; L=texture(uVol,v.xzy).rgb; return L*mix(vec3(.30,.28,.25),vec3(.42,.36,.27),smoothstep(-.02,.02,q.y-.35)); }      // the doorway to the lobby
+    float h=gym?1.:1.5; vec2 g=vec2(.075,.2), e=abs(fract(vec2(u,q.y)/g)-.5), w=px/g, j=smoothstep(.5-.004/g-w,.5-.004/g+w,e)*min(vec2(1.),.008/vec2(px)); a=q.y>h+.03?(gym?vec3(.40,.41,.40):vec3(.42,.32,.29)):q.y>h-.03?vec3(.05):gym?vec3(.06,.10,.15):vec3(.40,.17,.18)*(1.-.5*max(j.x,j.y)); }
+  return a*L; }
+#endif
 #if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
 bool open_(){ return abs(vW.x)>22.6||abs(vW.z)>9.; }
 // Behind the glass of the four cars one can walk up to. No geometry: the eye's ray is followed through the cabin to the seats, the dashboard, the wheel, or out by the far window
@@ -356,6 +367,8 @@ void main(){
       t.rgb*=vec3(1.54,1.06,.91)*(.55+1.35*clot);
       m.z=.67-.4*smoothstep(.23,.56,clot);
     }
+    // A dried pool: brown where it is thin, still with a skin on it
+    if(vL==29. && N.y>.9 && tint.r>=.32 && tint.r<.42 && tint.r>3.*tint.g){ float clot=texture(uAlb,vec3(vW.xz*.9,7.)).g; t.rgb*=vec3(.95,.85,.8)*(.35+1.1*clot); m.xy=mix(vec2(.5),m.xy,.3); m.z=.30+.35*smoothstep(.3,.55,clot); }
     // Paint above the chair rails weathers at the ceiling and along the kick line, inside the tower only: the mural across the street has no ceiling.
     if(vL==29. && abs(N.y)<.25 && abs(vW.x)<22.6 && abs(vW.z)<9.){
       float h=vW.y-(vW.y>35.?36.2:0.), ceiling=vW.y>35.?2.62:3.28;
@@ -621,6 +634,13 @@ void main(){
 #ifdef GUN
   ins=mix(ins,.97,smoothstep(1.5,2.3,uExp)); Fe=mix(F0,Fe,.45);      // eyes opened wide means we are indoors: no sky to mirror
 #endif
+#if defined(ZENITH)&&!defined(GUN)&&!defined(SKIN)
+  // Under a roof there is no sky to mirror
+  bool roofed=abs(wp.x)<21.95&&abs(wp.z)<8.35&&(wp.y<3.7||wp.y>36.1&&wp.y<39.1)||wp.y<-4.45; if(roofed) ins=1.;
+#ifndef LOW
+  if(roofed) room*=max(.25,1.+1.2*dot(D,R));
+#endif
+#endif
   vec3 env=mix(skyC(R,rough*8.),room,ins)*min(1.6,lum*2.6)*(R.y<0.?mix(1.,.35,min(1.,-R.y*2.)):1.);
 #if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
   // A car mirrors the street it stands in: the ray is followed to the housefronts on both sides, dark walls with some windows lit, and only above them the sky
@@ -628,7 +648,13 @@ void main(){
     vec3 Rs=reflect(-Vw,normalize(mix(Nw,nw,.12)));      // lacquer and glass are smooth, whatever dust lies on them
     env=across(wp,Rs,rough,lum,env); env*=.55+.45*ao; }
 #endif
+#if defined(ZENITH)&&!defined(GUN)&&!defined(SKIN)
+  bool mirror_=flag==1.&&vL==11.&&vTint.r<.3&&vTint.b>.34&&wp.x>11.&&wp.x<17.3&&abs(wp.z+1.5)<.2&&abs(N.z)>.9;
+#endif
   vec3 c=dif*(sun+amb+pt)+F*min(spec,12.)*sun+Fe*env*clamp(pow(nv+ao,exp2(-16.*rough-1.))-1.+ao,0.,1.)*(1.-rough*.45)+F0*pt*.6;
+#if defined(ZENITH)&&defined(LOW)&&!defined(GUN)&&!defined(SKIN)
+  if(mirror_) c=L0*vec3(.27,.23,.22);      // a small phone: the tone of the room, without the ray
+#endif
 #if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
   if(flag==1.&&vL==11.&&abs(vTint.r-.088)<.012&&abs(vTint.b-.168)<.012&&dist<14.&&wp.y<2.4){ vec4 in_=cabin(wp,-Vw); float clear=smoothstep(.62,.12,rough)*smoothstep(14.,9.,dist); vec3 lamp_=max(amb,vec3(.05))*.55, out_=vec3(0.); if(in_.a>0.) out_=across(wp,-Vw,.25,lum,skyC(-Vw,3.))*.62;      // tinted glass on both sides
     c=mix(c,Fe*env+(1.-Fe)*(in_.rgb*lamp_*1.5+in_.a*out_),clear); }
@@ -643,6 +669,7 @@ void main(){
         // glints from lamps and windows, out of the baked light's direction
 #endif
 #if defined(ZENITH)&&!defined(SKIN)&&!defined(GUN)&&!defined(LOW)
+  if(mirror_){ float dust=texture(uAlb,vec3(wp.xy*.31,7.)).g, wipe=texture(uAlb,vec3(wp.xy*vec2(1.3,.5)+.4,2.)).g, film=clamp((dust-.2)*.9+(wipe-.35)*.4,.04,.4); c=salon(wp,reflect(-Vw,Nw))*vec3(.82,.86,.85)*(1.-film)+amb*vec3(.30,.31,.30)*film; }      // old glass under dust
   // Street lamps on wet asphalt, ice and car paint: their light on the ground is baked, their gleam moves with the eye
   if(flag<1.5&&wp.y<30.){ float a=max(al,.035), a2=a*a, open=smoothstep(.01,.16,dot(amb,vec3(.34))); vec3 g=vec3(0.);
     for(int i=0;i<8;i++){ vec4 lp=uLp[i]; if(lp.w<=0.) continue; vec3 l=lp.xyz-wp; float d2=dot(l,l); l*=inversesqrt(d2); float nl=dot(nw,l); if(nl<=0.||l.y<.03) continue; vec3 h=normalize(l+Vw); float nh2=max(dot(nw,h),0.), dd=nh2*nh2*(a2-1.)+1.; vec3 fr=F0+(1.-F0)*pow(1.-max(dot(h,Vw),0.),5.); g+=fr*min(a2/(dd*dd),60.)*.25/max(.12,mix(nv,1.,a)*mix(nl,1.,a))*nl*lp.w/(d2+1.5); }

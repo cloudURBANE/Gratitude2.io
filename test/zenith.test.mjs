@@ -1,7 +1,7 @@
 // Zenith City: every room on every level can be reached when its doors are open and not before, the rides carry people and nothing else, and rounds can be played out.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { bundle } from '../tools/maps.mjs';
 const dir = mkdtempSync(tmpdir() + '/zenith-'); await bundle('shared/all.js', dir + '/sim.mjs', 'zenith'); const G = await import(dir + '/sim.mjs');
@@ -281,4 +281,12 @@ test('A dragon keeps clear of the machine room and resumes flight outside the ra
     for(let i=0;i<25;i++) protectFlight(e,size,.05);
     assert.ok(e.vx<0 && e.vz<0 && e.vy>0);
   }
+});
+
+test('the salon and gym mirrors are recognised by the shader that shows the room in them', () => {
+  const lobby = readFileSync(new URL('../tools/zenith/lobby.py', import.meta.url), 'utf8'), gfx = readFileSync(new URL('../client/gfx.js', import.meta.url), 'utf8');
+  const [, r, b] = gfx.match(/bool mirror_=.*?vTint\.r<([\d.]+)&&vTint\.b>([\d.]+)&&/).map(Number);
+  const glass = [...lobby.matchAll(/paint\(([\d.]+), ([\d.]+), ([\d.]+)\);(?: at\([^;]*?\)| g)\.b\([^;]*'glassdark', skip='k'\)/g)].map(m => [m[1] * .16, m[2] * .19, m[3] * .24]).filter(t => t[2] > .3);
+  assert.ok(glass.length >= 2, `${glass.length} mirrors found`);
+  for (const t of glass) assert.ok(t[0] < r - .005 && t[2] > b + .005, `mirror glass ${t} falls outside r<${r}, b>${b}`);
 });
