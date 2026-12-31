@@ -25,7 +25,7 @@ def mesh(Vs, Fs, m, t=(1, 1, 1), M=Matrix(), smooth=True, uv=None):
     me.update(); paint(*t); o = add(me, m, M, 0, smooth); paint(); return o
 def lathe(M, prof, m, t=(1, 1, 1), n=12, smooth=True, a0=0, a1=2 * pi):
     """Turned about +z of M: prof is (radius, height) from below upward."""
-    w = max(q[0] for q in prof); n = min(n, 7 + int(w * (19 if w < .8 else 48))); full = a1 - a0 > 6.28;      # small things need fewer sides
+    w = max(q[0] for q in prof); n = n if .2 < w < .4 and n > 24 else min(n, 7 + int(w * (19 if w < .4 else 48))); full = a1 - a0 > 6.28;      # small things need fewer sides
     k = n if full else n + 1; Vs = [(r * math.cos(a0 + (a1 - a0) * i / n), r * math.sin(a0 + (a1 - a0) * i / n), z) for r, z in prof for i in range(k)]
     return mesh(Vs, [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i)[(1 if prof[j][0] == 0 else 0):(3 if prof[j + 1][0] == 0 else 4)] for j in range(len(prof) - 1) for i in range(n)], m, t, M, smooth)
 def ring(M, rad, r, m='metal', t=(1, 1, 1), n=16, k=6):
@@ -34,7 +34,7 @@ def ring(M, rad, r, m='metal', t=(1, 1, 1), n=16, k=6):
 def aim(p, d): return T_(p) @ V(d).to_track_quat('Z', 'Y').to_matrix().to_4x4()
 def wheel(p, d, r=.2, t=(.75, .16, .12)):
     """A valve's hand wheel at p on a stem along d."""
-    M = aim(p, d); ring(M, r, r * .09, 'metal', t, 12, 4); lathe(M @ T_((0, 0, -.16)), [(.018, 0), (.018, .19), (0, .19)], 'steel', (1, 1, 1), 6)
+    M = aim(p, d); ring(M, r, r * .09, 'metal', t, 24, 6); lathe(M @ T_((0, 0, -.16)), [(.018, 0), (.018, .19), (0, .19)], 'steel', (1, 1, 1), 6)
     for i in range(3): mb(M @ RZ(i * pi / 3), (0, 0, 0), (r * 1.95, r * .13, r * .08), 'metal', t)
 def flange(p, d, r, th=.07, t=(.5, .5, .52)):
     M = aim(p, d); lathe(M @ T_((0, 0, -th / 2)), [(r * .5, 0), (r, 0), (r, th), (r * .5, th)], 'metal', t, 12, False)
@@ -52,7 +52,7 @@ def lagged(pts, r, t=CREAM, m='cloth', band=1.2, n=12, bands=True):
             for i in range(1, k + 1): lathe(aim(a + (c - a) * (i / (k + 1)), c - a), [(r + .009, -.025), (r + .009, .025)], 'metal', (.9, .9, .92), n, False)
 def gauge(p, ang, r, px, t=BRASS):
     """A round dial on a wall or a stand, looking along the compass."""
-    M = facing(p, ang); lathe(M @ T_((0, 0, -.05)), [(r * 1.08, 0), (r * 1.12, .05), (r * 1.0, .06)], 'steel', t, 16); x, y, w, h = px; sc = 1 / 512; q = 16; X, Y = PARTS_OF['basement'][:2]; cx, cy = X + x + w / 2, Y + y + h / 2; k = w * .455
+    M = facing(p, ang); lathe(M @ T_((0, 0, -.05)), [(r * 1.08, 0), (r * 1.12, .05), (r * 1.0, .06)], 'steel', t, 28 if r < .4 else 48); x, y, w, h = px; sc = 1 / 512; q = 32; X, Y = PARTS_OF['basement'][:2]; cx, cy = X + x + w / 2, Y + y + h / 2; k = w * .455
     mesh([(0, 0, 0)] + [(r * math.cos(i * 2 * pi / q), r * math.sin(i * 2 * pi / q), 0) for i in range(q)], [(0, i + 1, (i + 1) % q + 1) for i in range(q)], 'sign', (1, 1, 1), M, False, [(cx * sc, 1 - cy * sc)] + [((cx + k * math.cos(i * 2 * pi / q)) * sc, 1 - (cy - k * math.sin(i * 2 * pi / q)) * sc) for i in range(q)])
 def blot(x, y, h, rx, ry, m='floor', t=(.6, .6, .6), n=26, rough=.35, rz=0):
     """Something spilt: a flat shape with an uneven edge."""
@@ -181,7 +181,7 @@ def shroud(M):
         for s in (-1, 1): tyre(M @ T_((x, s * .84, .31)) @ RX(-s * pi / 2))
 def wheelchair(M):
     for s in (-1, 1):
-        Q = M @ T_((0, s * .29, .30)) @ RX(pi / 2); ring(Q, .29, .014, 'leather', (.6, .6, .6), 18, 5); ring(Q @ T_((0, 0, -s * .03)), .25, .008, 'steel', (1, 1, 1), 16, 4); lathe(Q, [(.03, -.03), (.03, .03), (0, .03)], 'steel', (1, 1, 1), 8); [mb(Q @ RZ(i * pi / 4), (0, 0, 0), (.56, .005, .005), 'steel', (1, 1, 1)) for i in range(3)]
+        Q = M @ T_((0, s * .29, .30)) @ RX(pi / 2); ring(Q, .29, .014, 'leather', (.6, .6, .6), 32, 5); ring(Q @ T_((0, 0, -s * .03)), .25, .008, 'steel', (1, 1, 1), 32, 4); lathe(Q, [(.03, -.03), (.03, .03), (0, .03)], 'steel', (1, 1, 1), 8); [mb(Q @ RZ(i * pi / 4), (0, 0, 0), (.56, .005, .005), 'steel', (1, 1, 1)) for i in range(3)]
         paint(.8, .8, .82); run([M @ V(p) for p in ((-.30, s * .24, .92), (-.22, s * .24, .86), (-.20, s * .24, .48), (.22, s * .24, .48), (.30, s * .22, .16), (.42, s * .2, .10))], .012, 'steel', 6); run([M @ V(p) for p in ((-.20, s * .24, .70), (.14, s * .24, .70), (.16, s * .24, .48))], .012, 'steel', 6); paint(); mb(M, (-.02, s * .24, .72), (.28, .05, .03), 'leather', (.8, .8, .8), .01); mb(M, (.42, s * .12, .09), (.13, .14, .015), 'metal', (.3, .3, .3)); ring(M @ T_((.26, s * .22, .08)) @ RX(pi / 2), .07, .015, 'leather', (.6, .6, .6), 10, 5)
     mb(M, (.02, 0, .47), (.42, .44, .04), 'leather', (1.5, 1.6, 2.0), .012); mb(M, (-.21, 0, .70), (.03, .44, .40), 'leather', (1.5, 1.6, 2.0), .01)
 
@@ -305,11 +305,11 @@ def boiler(yc, no, fire):
         for j in range(15): a = -.05 + (pi + .1) * j / 14; rivet((x0 + .05 + sx, yc + math.cos(a) * q, z + H + math.sin(a) * q), (0, math.cos(a), math.sin(a)))
     for j in range(16): x = x0 + .3 + j * (L - .6) / 15; [rivet((x, yc + math.cos(a) * r, z + H + math.sin(a) * r), (0, math.cos(a), math.sin(a))) for a in ((.62 if x < x0 + L / 2 else 2.4),)]
     # the cast front
-    top = [(math.cos(a) * 1.12, H + math.sin(a) * 1.12) for a in [pi * i / 14 for i in range(15)]]; paint(*K); plate([[(-1.12, 0), (1.12, 0)] + top], .12, 'metal', facing((x0 - .02, yc, z), -pi / 2), .015, 0); paint()
+    top = [(math.cos(a) * 1.12, H + math.sin(a) * 1.12) for a in [pi * i / 32 for i in range(33)]]; paint(*K); plate([[(-1.12, 0), (1.12, 0)] + top], .12, 'metal', facing((x0 - .02, yc, z), -pi / 2), .015, 0); paint()
     for j in range(22): a = pi * j / 21; rivet((x0 - .082, yc + math.cos(a) * 1.05, z + H + math.sin(a) * 1.05), (-1, 0, 0), .024)
     for j in range(7): [rivet((x0 - .082, yc + s * 1.05, z + .15 + j * .21), (-1, 0, 0), .024) for s in (-1, 1)]
     M = facing((x0 - .08, yc, z), -pi / 2)                                              # x to the south, y up, z to the west (out of the front)
-    lathe(M @ T_((0, H + .40, 0)), [(.56, 0), (.56, .05), (.52, .07), (.2, .10), (0, .11)], 'metal', (.36, .36, .37), 22); ring(M @ T_((0, H + .40, .05)), .54, .022, 'metal', (.42, .42, .43), 22, 5)
+    lathe(M @ T_((0, H + .40, 0)), [(.56, 0), (.56, .05), (.52, .07), (.2, .10), (0, .11)], 'metal', (.36, .36, .37), 40); ring(M @ T_((0, H + .40, .05)), .54, .022, 'metal', (.42, .42, .43), 40, 6)
     for k in range(10): a = k * pi / 5 + .3; mb(M @ T_((math.cos(a) * .56, H + .40 + math.sin(a) * .56, .06)) @ RZ(a), (0, 0, 0), (.09, .04, .05), 'steel', (.7, .7, .7))
     for s in (-1, 1): mb(M, (.0, H + .40 + s * .22, .095), (1.12, .07, .03), 'metal', K, .006)
     wheel(M @ V((0, H + .40, .22)), (-1, 0, 0), .13, (.62, .60, .56))
