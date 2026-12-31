@@ -36,8 +36,23 @@ def upholster(M, z, m, crown=.0, n=16):
     for t, k in prof:
         e = pw(math.cos(t), .42) * k; q = pw(math.sin(t), .75)
         for i in range(n): a = 2 * pi * (i + .5) / n; x, y = pw(math.cos(a), .36) * e, pw(math.sin(a), .36) * e; V.append(M @ Vector((x * h.x, y * h.y, q * h.z + (crown * (1 - x * x) * (1 - y * y) if q > 0 else 0))))
-    J = len(prof); me = bpy.data.meshes.new('pad'); me.from_pydata(V, [], [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(J - 1) for i in range(n)] + [tuple(range(n))[::-1], tuple(range((J - 1) * n, J * n))]); me.update()
-    o = add(me, m, Matrix(), 0, True); o['grain'] = list((M.to_3x3() @ Vector((1, 0, 0))).normalized())      # the hide is cut in one piece: its grain runs one way
+    J = len(prof); C = []; UV = []      # the cloth lies on top and is drawn down over the sides in one piece; the two broad faces rise a little toward their middle
+    for j, (t, k) in enumerate(prof):
+        for i in range(n):
+            v = V[j * n + i]; p = M.inverted() @ v; l = math.hypot(p.x, p.y) or 1; far = 1 + (h.z - p.z) / l; UV.append((p.x * far, p.y * far))
+    F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(J - 1) for i in range(n)]
+    for top in (False, True):
+        o0 = (J - 1) * n if top else 0; z = (h.z if top else -h.z); a = len(V)
+        if n <= 16: F.append(tuple(range(o0, o0 + n))[::1 if top else -1]); continue      # the small pads of the chairs: a plain face will do
+        R_ = (.86, .62, .34) if n > 20 else (.86,); s1 = 1 if top else -1; was = o0      # broad ones take the light of the room at more places
+        for g in R_:
+            a = len(V)
+            for i in range(n): p = M.inverted() @ V[o0 + i]; V.append(M @ Vector((p.x * g, p.y * g, p.z + s1 * .009 * (1 - g ** 5)))); UV.append((p.x * g, p.y * g))
+            F += [(was + i, was + (i + 1) % n, a + (i + 1) % n, a + i)[::s1] for i in range(n)]; was = a
+        p = sum((M.inverted() @ V[o0 + i] for i in range(n)), Vector()) / n; V.append(M @ Vector((0, 0, p.z + s1 * .009 + (crown * .3 if top else 0)))); UV.append((0, 0)); F += [(was + i, was + (i + 1) % n, len(V) - 1)[::s1] for i in range(n)]
+    me = bpy.data.meshes.new('pad'); me.from_pydata(V, [], F); me.update(); s_ = SCALES[m] / (1.8 if m == 'cloth' else 1); uv = me.uv_layers.new(name='UVMap').data
+    for l in me.loops: uv[l.index].uv = tuple(c / s_ for c in UV[l.vertex_index])
+    add(me, m, Matrix(), 0, True)
 def facing(p, ang=0, tilt=0):
     """A frame at p whose +z looks along the compass: ang 0 south, pi/2 east, pi north, -pi/2 west. tilt leans it back."""
     return Matrix.Translation(p) @ Matrix.Rotation(ang, 4, 'Z') @ Matrix.Rotation(pi / 2 - tilt, 4, 'X')

@@ -188,8 +188,7 @@ def stuffed(x, y, z, sx, sy, sz, c, m):
     """A padded body part: round at every edge, but it stands where the frame holds it."""
     was = NOW[1]; paint(*c); M = M0[-1] @ Matrix.Translation((x, y, z + sz / 2))
     if sy < sz and sy < sx: M = M @ Matrix.Rotation(pi / 2, 4, 'X'); sy, sz = sz, sy
-    upholster(M, (sx, sy, sz), m, .008, 28); paint(*was)
-    for f in PARTS[-1].data.polygons[-2:]: f.use_smooth = False      # its two broad sides are flat
+    upholster(M, (sx, sy, sz), m, .008, 24); paint(*was)
 def sofa(L, c, n=3, m='cloth', arm=.2, coll=True, bare=False):
     bk(0, -.43, .1, L - .07, .74, .2, m, c, bot=False); w = (L - 2 * arm) / n
     with at(0, -.12, .28, rx=.16): stuffed(0, .005, -.17, L - .05, .2, .77, c, m)
@@ -429,7 +428,7 @@ def engineer():
     with at(-13.25, 7.3, rz=1.9): chair(WAL)
     with at(-11.1, 3.95, rz=E_): shelf(.8, 1.7, 5, WAL, .9)
     papers(-16.5, 6.6, .8, 3, (.85, .82, .7)); dome(-16.4, 4.4); dome(-16.4, 9.); rug(-18.0, 9.7, 3.8, 2.3, (.34, .26, .24), (.55, .47, .36))
-    with at(-16.3, 7.55, rz=S_): sofa(1.8, (.36, .40, .46), 2); pic('quilt', -.45, -.53, .456, .6, .5, rx=-pi / 2)
+    with at(-16.3, 7.55, rz=S_): sofa(1.8, (.36, .40, .46), 2)
     with at(-11.09, 9.7, rz=E_): bed(.98, (.36, .42, .52)); framed('boat', 0, 1.6, .8, .34, WAL)
     with at(-11.09, 10.75, rz=E_): chest(.45, .4, .58, 2, 1, WAL); lamp(0, -.2, .58, .7, h=.36)
 def widow():

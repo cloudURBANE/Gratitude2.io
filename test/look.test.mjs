@@ -50,7 +50,7 @@ test('Both wings of the 14th floor count as indoors, right up to their outer wal
   // the wings as tools/zenith/shell.py builds them: the west one out over the street, the east one out over the lot
   for (const [x, z] of [[-6, -10.5], [6, 10.5], [-20, 8], [20, -8], [0.5, 0]]) assert.ok(aloft(x, 37.8, z), `a room at ${x}, ${z} is lit as if it lay outdoors`);
   for (const [x, y, z] of [[6, 37.8, -10.5], [-6, 37.8, 10.5], [-6, 37.8, -12], [6, 30, 10.5], [24, 37.8, 0]]) assert.ok(!aloft(x, y, z), `the open air at ${x}, ${y}, ${z} is lit as a room`);
-  for (const use of ['bool roofed=', 'bool open_()', 'bool open=', 'if(vL==29. && abs(N.y)<.25']) assert.match(src.slice(src.indexOf(use), src.indexOf(use) + 200), /aloft\(/, use + ' has a limit of its own again');
+  for (const use of ['bool roofed=', 'bool open_()', 'bool open=', 'if(vL==29. && abs(N.y)<.25', '(vW.z<-8.3||vW.x<-21.8)']) assert.match(src.slice(src.indexOf(use), src.indexOf(use) + 200), /aloft\(/, use + ' has a limit of its own again');
 });
 test('On the weakest phone a pool of blood is not cut down to a red triangle, nor a covered sofa to a boulder', async () => {
   const { MeshoptDecoder: D } = await import('meshoptimizer'), blood = (r, g) => r < 54 && r > 2 * g, sheet = (r, g) => r === 116 && g === 112; await D.ready; const b = read('maps/zenith/world.bin'), n = b.readUInt32LE(0), { mesh } = JSON.parse(b.toString('utf8', 4, 4 + n)), at = q => b.subarray(4 + n + q[0], 4 + n + q[0] + q[1]);

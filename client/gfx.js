@@ -341,7 +341,7 @@ void main(){
 #endif
 #ifndef RICH
     // phones: one look at a stretched stain, so the outside walls are not spotless there either
-    if((vL==12.||vL==2.||vL==29.)&&abs(N.y)<.3&&(vW.z<-8.3||vW.x<-21.8)){ float run=smoothstep(.34,.56,texture(uAlb,vec3((vW.x+vW.z)*.47,vW.y*.03,7.)).g); t.rgb*=mix(vec3(1.),vec3(.62,.60,.55),run*.7)*mix(vec3(.55,.52,.47),vec3(1.),smoothstep(-.1,1.1,vW.y+(run-.5)*.5)); }
+    if((vL==12.||vL==2.||vL==29.)&&abs(N.y)<.3&&(vW.z<-8.3||vW.x<-21.8)&&!aloft(vW)){ float run=smoothstep(.34,.56,texture(uAlb,vec3((vW.x+vW.z)*.47,vW.y*.03,7.)).g); t.rgb*=mix(vec3(1.),vec3(.62,.60,.55),run*.7)*mix(vec3(.55,.52,.47),vec3(1.),smoothstep(-.1,1.1,vW.y+(run-.5)*.5)); }
 #endif
 #ifdef RICH
     // Bark: furrows along the limb, paler ridges, lichen on the weather side
