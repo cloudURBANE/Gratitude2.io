@@ -389,15 +389,15 @@ void main(){
       if(h>=0. && h<ceiling){
         float wall=vW.x+vW.z;
         // Damp that has crept in from the slab above and the floor below: wide soft tongues with the dark line where they dried. Read from a blurred level of the sheet: single stretched pixels look like hairs
-        float upper=step(ceiling*.5,h), edge=min(h,ceiling-h), damp=smoothstep(.35,.47,textureLod(uAlb,vec3(wall*.071+upper*.37,.3+upper*.4,4.),4.).g), rag=textureLod(uAlb,vec3(wall*.33,h*.21,4.),3.).g;
-        float reach=(.05+.62*damp*damp)*(.5+rag*1.25)*mix(.55,1.,upper), tongue=edge/reach, stain=(1.-smoothstep(.45,1.,tongue))*(.38+.3*damp)+exp(-pow((tongue-.93)*6.,2.))*.30*damp;
+        float upper=step(ceiling*.5,h), edge=min(h,ceiling-h), stain=0.;
+        if(edge<.78){ float damp=smoothstep(.35,.47,textureLod(uAlb,vec3(wall*.071+upper*.37,.3+upper*.4,4.),4.).g), rag=textureLod(uAlb,vec3(wall*.33,h*.21,4.),3.).g, reach=(.05+.62*damp*damp)*(.5+rag*1.25)*mix(.55,1.,upper), tongue=edge/reach; stain=(1.-smoothstep(.45,1.,tongue))*(.38+.3*damp)+exp(-pow((tongue-.93)*6.,2.))*.30*damp; }
         t.rgb*=mix(vec3(1.),vec3(.57,.49,.40),stain);
         t.rgb*=.78+.22*smoothstep(0.,.18,edge);
 #ifdef RICH
         // Forty years of paint on plaster: never quite flat, a dull sheen, knocked and rubbed where carts and shoulders pass
-        vec2 pw=vec2(wall,h); float near=smoothstep(11.,3.,dist), knock=texture(uAlb,vec3(pw*vec2(.83,1.9)+.21,11.)).g, rub=textureLod(uAlb,vec3(pw*vec2(.17,.43)+.6,4.),2.5).g*.75+texture(uAlb,vec3(pw*vec2(.9,3.1)+.2,4.)).g*.25, belt=exp(-pow((h-1.12)*2.6,2.))+.8*exp(-h*3.2);
-        m.xy+=(texture(uNrm,vec3(pw*.21+.13,7.)).xy-.5)*.55+(texture(uNrm,vec3(pw*1.7,29.)).xy-.5)*.45*near;
-        float mark=belt*smoothstep(.38,.50,rub)*.34; t.rgb*=mix(vec3(1.),vec3(.70,.66,.60),mark); m.z=clamp(.50+(s1.g-.36)*.5+mark*.3+(knock-.4)*.2,.32,.9);
+        vec2 pw=vec2(wall,h); float near=smoothstep(11.,3.,dist), belt=exp(-pow((h-1.12)*2.6,2.))+.8*exp(-h*3.2), lod=clamp(dist*.35,.6,4.);
+        if(near>0.) m.xy+=(textureLod(uNrm,vec3(pw*.9,29.),lod).xy-.5)*.7*near;
+        float mark=belt*smoothstep(.37,.50,textureLod(uAlb,vec3(pw*vec2(.19,.62)+.6,4.),1.6).g)*.32; t.rgb*=mix(vec3(1.),vec3(.70,.66,.60),mark); m.z=clamp(.50+(s1.g-.36)*.9+mark*.3,.32,.9);
 #endif
         if(vW.y>35. && abs(vW.z)<1.16){
           float stripe=abs(h-2.24);
