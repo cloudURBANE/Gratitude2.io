@@ -240,7 +240,10 @@ def tv(w=.8, on=True):
     else: bk(-.05, -.474, .085, w - .26, .004, w * .72 - .17, 'glassdark')
     for i in range(3): bk(w / 2 - .09, -.476, .12 + i * .1, .04, .02, .04, 'metal', (.8, .8, .8))
 def carton(x, y, z, s, rz, label=None, c=(.92, .72, .48), h=.7):
-    with at(x, y, z, rz): bk(0, 0, 0, s, s * .75, s * h, 'cloth', c); bk(0, 0, s * h, .05, s * .76, .003, 'cloth', (1.1, .95, .7)); label and pic(label, 0, -s * .375 - .004, s * h * .55, s * .6, s * .24)
+    with at(x, y, z, rz):
+        C = tuple(v * k for v, k in zip(c, (.62, .60, .58))); W = s * .75      # board, not cloth: four flaps meet under the tape, and the lid gives a little
+        bk(0, 0, 0, s, W, s * h - .004, 'drywall', C); [bk(0, k * W / 4, s * h - .004, s - .004, W / 2 - .003, .004, 'drywall', tuple(v * (.95 + .06 * k) for v in C), rx=k * .012) for k in (-1, 1)]
+        bk(0, 0, s * h + .001, s + .003, .055, .0015, 'gloss', (.62, .50, .32)); [bk(k * (s / 2 + .001), 0, s * h - .08, .0015, .055, .08, 'gloss', (.62, .50, .32)) for k in (-1, 1)]; label and pic(label, 0, -s * .375 - .004, s * h * .55, s * .6, s * .24)
 def suitcase(x, y, w, h, rz, c, down=False, coll=False):
     with at(x, y, rz=rz, rx=-pi / 2 if down else 0, z=.1 if down else 0):
         bk(0, 0, .02, w, .2, h, 'leather', c, ch=.02, bot=True); rod((-.07, 0, h + .02), (-.07, 0, h + .06), .01, 'metal', None, 3); rod((.07, 0, h + .02), (.07, 0, h + .06), .01, 'metal', None, 3); bk(0, 0, h + .055, .17, .03, .02, 'leather', BLK, bot=True)
@@ -668,10 +671,13 @@ def family():
     # the bed
     P = FLATS['sick'][4]
     with at(19.26, -5.9, rz=E_):
-        W = .95; [bk(s * .47, -1.08, .3, .03, 1.95, .06, 'metal', (1.1, 1.08, 1.0), bot=True) for s in (-1, 1)]; bk(0, -.08, .25, 1., .04, .85, 'wood', (.8, .6, .44), ch=.02, bot=True); bk(0, -2.1, .25, 1., .04, .6, 'wood', (.8, .6, .44), ch=.02, bot=True)
+        W = .95; [bk(s * .47, -1.08, .3, .03, 1.95, .06, 'metal', (1.1, 1.08, 1.0), bot=True) for s in (-1, 1)]; [(board(0, y, .27, .94, .026, z - .02, (.8, .6, .44), 9), [bk(q * .485, y, .25, .032, .04, z + .02, 'metal', (1.1, 1.08, 1.0), bot=True) for q in (-1, 1)], bk(0, y, .25 + z, 1., .045, .035, 'metal', (1.1, 1.08, 1.0), bot=True)) for y, z in ((-.08, .85), (-2.1, .6))]
         for a in (-.25, -1.95): [rod((s * .42, a, .05), (s * .42, a, .34), .02, 'metal', (1.1, 1.08, 1.), 5) for s in (-1, 1)]; [lathe(s * .42, a, 0, ((0, .05), (.09, .05)), 'iron', BLK, 7) for s in (-1, 1)]
         with at(0, -.95, .40, rx=-.55): cushion(0, .38, 0, .9, .78, .13, (1.2, 1.2, 1.18)); cushion(0, .55, .13, .62, .38, .1, (1.35, 1.33, 1.28))
-        cushion(0, -1.5, .37, .9, 1.12, .13, (1.2, 1.2, 1.18)); f = lambda u, v: ((u - .5) * 1.06, -2.02 + v * 1.0, .53 + .025 * math.sin(u * 9 + v * 7) + .05 * math.sin(v * 3) - (.24 if u < .01 or u > .99 else 0) - (.15 if v > .99 and u < .5 else 0)); grid_(f, 7, 5, 'cloth', (.62, .78, .76))
+        cushion(0, -1.5, .37, .9, 1.12, .13, (1.2, 1.2, 1.18)); fold = lambda q: max(0, 1 - 6 * abs(q))      # a hospital blanket: smooth over the legs, creased where they moved, hanging in soft folds at the sides
+        def f(u, v):
+            d = max(0, abs(u - .5) - .44) / .06; k = u * 5; return ((u - .5) * 1.06 + .012 * math.sin(v * 16) * d, -2.02 + v * 1.0, .535 + .05 * math.sin(v * 3) + .035 * (math.exp(-((u - .34) * 9) ** 2) + math.exp(-((u - .66) * 9) ** 2)) + .018 * fold(noise.noise((k * .5 + v * 2, v * 2.4 - k * .3, 7))) - .27 * d ** 1.5 * (1 + .12 * math.sin(v * 13)))
+        grid_(f, 22, 14, 'drywall', (.50, .60, .54))
         for s in (-1, 1): [rod((s * .52, -.5 - i * .3, .42), (s * .52, -.5 - i * .3, .74), .009, 'steel', None, 4) for i in range(4)]; rod((s * .52, -.48, .74), (s * .52, -1.42, .74), .013, 'steel', None, 5)
         hit(0, -1.08, 0, 1.06, 2.1, .85); framed('clock', 0, 2.02, .26, .26, BLK); bk(0, -.03, 1.36, 1.3, .06, .1, 'metal', (1.2, 1.2, 1.15), bot=True); bk(-.35, -.066, 1.375, .5, .01, .065, 'glow', (1.0, .92, .76), bot=True); light(M0[-1] @ Vector((-.2, -.4, 1.62)), WHITE, .34, r=.27)
         # the drip still hanging, the table across the bed
@@ -679,7 +685,7 @@ def family():
     with at(19.26, -4.6, rz=E_): chest(.5, .42, .62, 2, 1, (.8, .6, .44)); [lathe(-.12 + i * .1, -.2 + .05 * (i % 2), .62, ((0, .022), (.07, .022), (.072, .024), (.095, .024)), 'gloss', (1.1, .5, .2) if i % 2 else (1.3, 1.28, 1.2), 7) for i in range(4)]; pic('face1', .14, -.12, .72, .13, .16, rx=-.15)
     with at(15.7, -4.2, rz=-.35):                                                                           # a folding screen, half fallen shut
         for i, (x, a) in enumerate(((-.68, .45), (0, -.45), (.68, .4))):
-            with at(x, 0, rz=a): [bk(s * .36, 0, .1, .03, .03, 1.65, 'metal', (1., 1., 1.02), bot=True) for s in (-1, 1)]; [bk(0, 0, z, .7, .025, .03, 'metal', (1., 1., 1.02), bot=True) for z in (.14, 1.7)]; emit([(-.34, 0, .17), (.34, 0, .17), (.34, 0, 1.7), (-.34, 0, 1.7)], [(0, 1, 2, 3), (3, 2, 1, 0)], 'cloth', (.70, .88, .84))
+            with at(x, 0, rz=a): [bk(s * .36, 0, .1, .03, .03, 1.65, 'metal', (1., 1., 1.02), bot=True) for s in (-1, 1)]; [bk(0, 0, z, .7, .025, .03, 'metal', (1., 1., 1.02), bot=True) for z in (.14, 1.7)]; grid_(lambda u, v, i=i: ((u - .5) * .68, .011 * math.sin(u * 62 + .5 * math.sin(v * 3 + i)) * (1 + .35 * math.sin(u * 17 + i)), .17 + v * 1.53), 44, 2, 'drywall', (.56, .66, .58), back=True)
         hit(0, 0, 0, 2., .4, 1.75)
     with at(14.15, -11.38, rz=S_): chest(1.1, .46, .85, 3, 2, (.8, .6, .44), pulled=((2, 1),)); framed('group1', -.1, 1.45, .5, .37); [bk(-.3 + i * .2, -.2, .85, .16, .12, .06 + i * .03, 'cloth', (1.2, 1.2, 1.18)) for i in range(2)]
     with at(0, -11.4, rz=S_): window(-12.7, .95, cur=(.66, .80, .78), drop=.25, heat=False); window(-16.05, 2., cur=(.66, .80, .78), drop=.25); window(-19.4, .95, cur=(.66, .80, .78), drop=.3, heat=False)
