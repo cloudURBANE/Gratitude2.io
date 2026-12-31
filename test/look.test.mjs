@@ -60,3 +60,11 @@ test('On the weakest phone a pool of blood is not cut down to a red triangle, no
     const all = red(h.I, h.i); assert.ok(all > 20, `${k} has ${all}`); assert.equal(red(h.J, h.f), all, k); assert.ok(h.f < h.i * 0.75, k + ' is still lighter');
   }
 });
+test('The bed on the 14th floor has no holes in its sheet and blanket', async () => {
+  const { MeshoptDecoder: D } = await import('meshoptimizer'); await D.ready; const b = read('maps/zenith/world.bin'), n = b.readUInt32LE(0), { mesh } = JSON.parse(b.toString('utf8', 4, 4 + n)), at = q => b.subarray(4 + n + q[0], 4 + n + q[0] + q[1]), h = mesh.s_z9;
+  const p8 = new Uint8Array(h.n * 8), o = new Uint8Array(h.i * h.sz); D.decodeVertexBuffer(p8, h.n, 8, at(h.P)); D.decodeIndexBuffer(o, h.i, h.sz, at(h.I)); const Q = new Int16Array(p8.buffer), I = h.sz === 2 ? new Uint16Array(o.buffer) : new Uint32Array(o.buffer), pos = v => [0, 1, 2].map(k => Q[v * 4 + k] / 32767 * h.s + h.c[k]);
+  const T = []; for (let t = 0; t < h.i; t += 3) { const f = [0, 1, 2].map(k => pos(I[t + k])); if (f.every(p => p[0] > 16.9 && p[0] < 19.4 && p[2] > 5.2 && p[2] < 6.6 && p[1] > 36.45 && p[1] < 37.6) && (f[1][2] - f[0][2]) * (f[2][0] - f[0][0]) - (f[1][0] - f[0][0]) * (f[2][2] - f[0][2]) > 0) T.push(f); }
+  // look straight down on the bed: cloth everywhere, never the floor
+  const holes = []; for (let x = 17.35; x < 18.26; x += 0.02) for (let z = 5.52; z < 6.28; z += 0.02) if (!T.some(([a, c, d]) => { const s = (p, q) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]), u = s(a, c), v = s(c, d), w = s(d, a); return Math.min(u, v, w) > -1e-5 || Math.max(u, v, w) < 1e-5; })) holes.push([x.toFixed(2), z.toFixed(2)]);
+  assert.ok(T.length > 100, 'the bed is there: ' + T.length); assert.equal(holes.length, 0, holes.length + ' at ' + holes.slice(0, 40).join(' '));
+});

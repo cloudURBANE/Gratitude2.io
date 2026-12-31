@@ -70,6 +70,12 @@ const extra = new Map(); if (!process.env.AREA) {
   log('looked again from', shut, 'places:', saved, 'faces the baker would have thrown away');
 }
 
+// A pillow is made of pieces smaller than the gaps between those looks, so one the rays missed is a hole in it: a small face with two of its three sides against faces in sight, on the same smooth skin, is drawn too.
+{ const id = new Map(), at = i => { const k = [0, 1, 2].map(q => Math.round(P[i * 3 + q] * 1000)).join() + '|' + [0, 1, 2].map(q => Math.round(N[i * 3 + q] * 8)).join(); let v = id.get(k); if (v === undefined) id.set(k, v = id.size); return v; }, small = [], edges = [];
+  for (let i = 0; i < n; i++) { if (chunk[i] >= D0 || FAR.includes(chunk[i])) continue; const q = i * 9, u = [0, 1, 2].map(k => P[q + 3 + k] - P[q + k]), v = [0, 1, 2].map(k => P[q + 6 + k] - P[q + k]); if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2 > 0.03) continue;
+    const p = [0, 1, 2].map(k => at(i * 3 + k)); small.push(i); edges.push([0, 1, 2].map(k => { const a = p[k], b = p[(k + 1) % 3]; return (a < b ? a * 4294967 + b : b * 4294967 + a); })); }
+  let filled = 0; for (let ring = 0; ring < 4; ring++) { const lit = new Set(); small.forEach((i, k) => { if (vis[i]) for (const e of edges[k]) lit.add(e); }); small.forEach((i, k) => { if (!vis[i] && edges[k].filter(e => lit.has(e)).length > (ring === 3 && (nm(i) === 'cloth' || nm(i) === 'leather') ? 0 : 1)) { vis[i] = 1; filled++; } }); } log('holes filled in small round things:', filled); }
+
 /* ---------- the sheet of light ---------- */
 // Flat pieces become charts: triangles in one plane that share edges. Bevels and other slivers borrow the light of the flat piece they touch.
 const SIDE = +process.env.SHEET || (draft ? 1024 : 2048), lm = new Float32Array(n * 6).fill(-1); let charts = []; {
