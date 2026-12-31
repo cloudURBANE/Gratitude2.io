@@ -165,9 +165,9 @@ log('kept', kept, 'of', n, 'triangles');
 for (const [k, m] of Object.entries(w)) {
   if (!m.t.length) delete w[k];
   else if (!/door|pane|car|stage|win/.test(k)) {
-    // Bound the mobile target for furnished rooms. The Bowery has the densest trim; the flats on the 14th floor are the most furnished.
+    // Bound the mobile target for furnished rooms. The Bowery has the densest trim; the flats on the 14th floor are the most furnished. The community room and the salon are full of thin chairs, which tear into triangles below this.
     const room = /^z[0-9]$/.test(k);
-    m.lod = Math.min(k === 'z9' ? 28000 : room ? 8500 : Infinity, Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
+    m.lod = Math.min({ z9: 28000, z1: 15000, z2: 14000 }[k] || (room ? 8500 : Infinity), Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
     m.slip = k === 'z6' ? 0.022 : k === 'z9' ? 0.005 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
     if (/^(far|city|street|ave|lot)$/.test(k)) m.whole = (layer, flag) => layer === 31 || flag === 3 || (k === 'city' && layer === 29);      // signs, lit letters and the painted ring on Lake Hall keep their shape on the weakest phone too
     if (room) m.whole = (layer, flag, r, g) => layer === 29 && (r < 54 && r > 2 * g || k === 'z9' && r === 116 && g === 112);      // so do the pools, trails and handprints: a pool thinned out is a red triangle, a sofa under its dust sheet (floor14.py: dressed) a boulder
