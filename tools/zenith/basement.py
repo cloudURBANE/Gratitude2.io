@@ -176,7 +176,7 @@ def shroud(M):
             if z is not None: w = (1 - (z / .9)) * .055 * math.sin(i * 2.7 + 1.5 * noise.noise((c * 3, e * 3, sd))) + .03 * noise.noise((x * 1.4, y * 1.4, z * 2)); x += c * w; y += e * w; h = z * (1 if z > .1 else R.uniform(.4, 1.8)) if z < .8 else min(z, top(x * .96, y * .96))
             else: h = top(x, y) + .014 * noise.noise((x * 3.5, y * 3.5, sd))
             Vs.append((x, y, h))
-    Vs.append((0, 0, top(0, 0))); k = len(rows); mesh(Vs, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(k - 1) for i in range(n)] + [((k - 1) * n + i, (k - 1) * n + (i + 1) % n, k * n) for i in range(n)], 'cloth', (1.15, 1.10, 1.0), M, True, [(i * 6.2 / n / .3, [0, .23, .47, .67, .82, 1.0, 1.2, 1.35, 1.5, 1.75, 2.0][j] / .3) for j in range(k) for i in range(n)] + [(5, 3.6)])
+    Vs.append((0, 0, top(0, 0))); k = len(rows); mesh(Vs, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(k - 1) for i in range(n)] + [((k - 1) * n + i, (k - 1) * n + (i + 1) % n, k * n) for i in range(n)], 'drywall', (.80, .77, .70), M, True, [(i * 6.2 / n / .3, [0, .23, .47, .67, .82, 1.0, 1.2, 1.35, 1.5, 1.75, 2.0][j] / .3) for j in range(k) for i in range(n)] + [(5, 3.6)])
     for x in (-1.33, 1.35):
         for s in (-1, 1): tyre(M @ T_((x, s * .84, .31)) @ RX(-s * pi / 2))
 def wheelchair(M):
@@ -189,7 +189,7 @@ def wheelchair(M):
 def stripe(x, y, h, sx, sy, sz, n, ax='z', hot=YELLOW):
     """Yellow paint with black bands wound round a guard."""
     b(x, y, h, sx, sy, sz, 'metal', hot, bev=.012)
-    for i in range(n): b(x, y, h - sz / 2 + sz * (i + .5) / n, sx + .006, sy + .006, sz / n * .45, 'metal', (.13, .13, .13))
+    for i in range(n): b(x, y, h - sz / 2 + sz * (i + .5) / n, sx + .018, sy + .018, sz / n * .45, 'metal', (.13, .13, .13))
 def garage():
     zone('z3'); F[0] = LOW; z = LOW; S, N, E = WALLS['s1'], WALLS['n1'], None
     # structure: columns, beams, ribs of the precast deck
