@@ -517,7 +517,7 @@ void main(){
 #endif
 #if defined(GUN)&&defined(TINTED)
   if(flag<.5){ vec2 q=vUv*26.; float fw=fwidth(q.x)+fwidth(q.y), weave=sin(q.x*6.2832)*sin(q.y*6.2832)*smoothstep(.6,.15,fw), g1=texture(uAlb,vec3(vUv*.8+.4,7.)).g;
-    tint*=(vL==10.?vec3(.4,.42,.47):vec3(.47,.48,.56))*(1.+weave*.1)*(.72+g1*.75); metal=0.; rough=vL==10.?.5:.86; m.xy+=vec2(cos(q.x*6.2832),cos(q.y*6.2832))*.035*smoothstep(.6,.15,fw); }
+    tint*=(vL==10.?vec3(.4,.41,.43):vec3(.46,.47,.50))*(1.+weave*.1)*(.72+g1*.75); metal=0.; rough=vL==10.?.5:.86; m.xy+=vec2(cos(q.x*6.2832),cos(q.y*6.2832))*.035*smoothstep(.6,.15,fw); }
   else if(flag<2.5){ float g1=texture(uAlb,vec3(vUv*1.9+.2,7.)).g; tint=mix(vec3(dot(tint,vec3(.3,.59,.11))),tint,.78)*(.34+g1*.52); metal=0.; rough=.9; }      // the player's colour, dyed into cloth that has been worn hard
 #endif
   vec3 alb=t.rgb*tint; alb*=alb; float worn=0., mirror=vL==14.||vL==17.?1.:.3;      // only the pistol's slide and the blade are polished enough to flash
@@ -532,13 +532,13 @@ void main(){
       else if(tl<.66){ alb=vec3(.068,.069,.072)*(tl*2.); metal=.55; rough=.42; }      // blacked
       else if(tl<1.2){ alb=vec3(.165,.166,.172)*tl; metal=.8; rough=.36; }      // gunmetal
       else { alb=c2*.17; metal=1.; rough=.27; }      // bare
-      alb*=.66+.5*big+.28*mid+(fine-.5)*.34; rough+=(mid-.5)*.16+(big-.5)*.14+(fine-.5)*.12; bump=fine*.000022+mid*.00004; if(hard>0.) { alb=mix(alb,vec3(.3),nick*.3*metal); rough=mix(rough,.3,nick*.5); }
+      if(tl>.25&&warm<.25){ float smear=n3(vec3(vO.x*30.,vO.y*30.,vO.z*13.)+3.); rough+=(smear-.5)*.34; alb*=.86+.28*smear; } alb*=.66+.5*big+.28*mid+(fine-.5)*.34; rough+=(mid-.5)*.16+(big-.5)*.14+(fine-.5)*.12; bump=fine*.000022+mid*.00004; if(hard>0.) { alb=mix(alb,vec3(.3),nick*.3*metal); rough=mix(rough,.3,nick*.5); }
     } else if(vL==9.){ alb=c2*.046*(.72+.4*big+.2*mid); metal=0.; rough=.62+(big-.5)*.2; hard=0.; bump=fine*.00011; alb*=.82+.36*fine; }      // moulded polymer, finely stippled
     else if(vL==5.){ vec3 q=vO+vec3(.031,.047,0.); q.xy+=(n3(vO*vec3(34.,34.,9.))-.5)*.011; float rg=length(q.xy*vec2(1.,.82))*1000., band=.5+.5*sin(rg*.72+big*4.+mid*1.4), pore=smoothstep(.5,.85,n3(vO*vec3(1500.,1500.,48.)))*smoothstep(.0012,.0003,px), f=clamp(band*.62+n3(vO*vec3(420.,420.,14.))*.6-.12,0.,1.);
       alb=mix(vec3(.040,.0165,.0075),vec3(.235,.098,.038),f*f*.75+f*.25)*(.7+.55*big)*(1.-.5*pore)*(vTint.r/1.3); metal=0.; rough=.4+pore*.25+(mid-.5)*.16; hard=0.; bump=-pore*.00005; }      // oiled walnut: rings cut along the grain, open pores
     else { float cr=smoothstep(.5,.3,t.g); alb=c2*vec3(.36,.30,.21)*(.5+.62*big+.2*mid)*mix(.5,1.,ao)*(1.-.75*cr); metal=0.; rough=.46+.2*mid; hard=0.; bump=mid*.00016-cr*.0002; }      // old bone, handled smooth
     alb*=.55+.45*ao; t=vec4(vec3(.3+.2*big+(fine-.5)*.1),metal);
-    worn=hard*smoothstep(130.,700.,edge)*smoothstep(.40,.72,big*.62+mid*.5+(fine-.5)*.5); vec3 bare=warm>.25?c2*.2+.02:vec3(.36,.355,.345); alb=mix(alb,bare,worn*.72); metal=mix(metal,1.,worn); rough=mix(rough,.27,worn*.7); if(hard<.5) alb*=1.+.5*smoothstep(130.,700.,edge)*smoothstep(.35,.65,mid*.5+big*.5);
+    worn=hard*smoothstep(90.,520.,edge)*smoothstep(.34,.66,big*.62+mid*.5+(fine-.5)*.5); vec3 bare=warm>.25?c2*.2+.02:vec3(.36,.355,.345); alb=mix(alb,bare,worn*.72); metal=mix(metal,1.,worn); rough=mix(rough,.27,worn*.7); if(hard<.5) alb*=1.+.5*smoothstep(130.,700.,edge)*smoothstep(.35,.65,mid*.5+big*.5);
     mirror=vL==11.?.55:.3; rough=clamp(rough,.12,1.);
   } else {
     alb*=.72+g0*.75; rough=clamp(rough+(.4-g0)*.35,.08,1.);      // thumb marks and old oil
@@ -578,6 +578,9 @@ void main(){
   vec3 lq=wp-uLamp.xyz; L0*=1.+uLamp.w/(1.+dot(lq,lq)*.05);
 #endif
   float lum=dot(L0,vec3(.34));
+#if defined(ZENITH)&&defined(GUN)
+  L0=mix(vec3(lum),L0,.6);      // one point of the coarse grid lights the whole gun: a red lamp near it must not dye steel and gloves pink
+#endif
 #ifdef LOW
   vec3 amb=L0*(.9+.25*nw.y);
 #else
@@ -626,6 +629,10 @@ void main(){
   vec3 F=F0+(1.-F0)*pow(1.-max(dot(H,Vw),0.),5.); float spec=a2q/(dn*dn)*.25/max(.1,mix(nv,1.,al)*mix(max(ndl,.05),1.,al)); 
   vec3 R=reflect(-Vw,nw); vec3 Fe=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.); vec3 room=L0*1.1;
 #if defined(GUN)&&!defined(LOW)
+#ifdef ZENITH
+  // steel shows the room it is in: the baked light a step and a half away, where the reflection looks, so a yellow wall or a red lamp slides over the gun as you turn
+  { vec3 far_=vec3(0.); for(int i=0;i<2;i++){ vec3 rq=wp+R*(i==0?.9:2.1); if(rq.y>FOLD.x) rq.y-=FOLD.y; else rq.y=min(rq.y,FOLD.z); far_+=texture(uVol,((rq-uVo.xzy)*uVs.xzy).xzy).rgb*2.5; } room=mix(room,max(mix(vec3(dot(far_,vec3(.34))),far_,.65),L0*.3)*1.15,.8); }
+#endif
   room*=max(.1,1.+1.2*dot(D,R))*(.2+.7*smoothstep(-.4,.7,R.y));      // held guns mirror the room: bright where its light comes from, dark toward the floor
   if(metal>.4){ vec3 Q=normalize(R+gr*(vW*vec3(3.,5.,3.4)+vec3(0.,.25,1.1))); float ew=.04+rough*.4, az=atan(Q.z,Q.x);      // polished steel shows shapes that slide along it as it moves: lit wall, dark gaps, a dim ceiling
     float band=smoothstep(ew,-ew*.4,abs(Q.y-.30)-.10)*(.35+.65*smoothstep(-ew*3.,ew*3.,sin(az*3.+.9))), low=smoothstep(ew,-ew,abs(Q.y+.16)-.03)*.35; room*=.42+4.2*band*mirror+low; }
