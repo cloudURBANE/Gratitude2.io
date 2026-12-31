@@ -361,9 +361,9 @@ void main(){
       float h=vW.y-(vW.y>35.?36.2:0.), ceiling=vW.y>35.?2.62:3.28;
       if(h>=0. && h<ceiling){
         float wall=vW.x+vW.z;
-        float streak=texture(uAlb,vec3(wall*1.42,h*.23,7.)).g;
+        float streak=texture(uAlb,vec3(wall*.23,h*.045+.3,7.)).g, damp=smoothstep(.22,.58,streak);
         float edge=min(h,ceiling-h);
-        float stain=(1.-smoothstep(.0,.23+.64*s1.g,edge))*smoothstep(.16,.55,streak);
+        float stain=(1.-smoothstep(.0,.10+.75*damp*damp+.25*s1.g,edge))*(.35+.5*damp);      // damp that has crept in: wide soft tongues, not hairs
         t.rgb*=mix(vec3(1.),vec3(.57,.49,.40),stain);
         t.rgb*=.78+.22*smoothstep(0.,.18,edge);
         if(vW.y>35. && abs(vW.z)<1.16){
@@ -587,7 +587,7 @@ void main(){
   }
   vec3 sun=uSunC*sh; amb*=ao*1.25;
 #ifdef LM
-  if(vLm.x>0.){ vec3 lm=texture(uLm,vLm).rgb; lm*=lm*5.;      // the sheet of baked light: what truly falls on this spot. Bumps are turned toward where it comes from
+  if(vLm.x>0.){ vec3 lm=texture(uLm,vLm).rgb; lm*=lm*lm*5.;      // the sheet of baked light: what truly falls on this spot. Bumps are turned toward where it comes from
 #ifdef LOW
     amb=lm;
 #else

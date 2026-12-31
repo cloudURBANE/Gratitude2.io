@@ -167,8 +167,8 @@ def papers(g, w, d, n):
 def mug(g, x, y, c=(.8, .78, .72)): paint(*c); g.lathe((x, y, 0), [(.035, 0), (.04, .09)], 'gloss', 7); paint()
 def bottle(g, x, y, h=.2, c=(.5, .3, .25), r=.03): paint(*c); g.lathe((x, y, 0), [(r, 0), (r, h * .7), (r * .45, h * .82), (r * .45, h)], 'gloss', 6); paint()
 def carton(x, z, rz, w=.45, d=.35, h=.3, y=0, open_=False, c=(1.25, 1.02, .72)):
-    g = at(x, z, rz, y); paint(*c); g.b((0, 0, h / 2), (w, d, h), 'bone', skip='d'); paint(.9, .8, .6); g.b((0, 0, h + .001), (w + .002, .05, .003), 'gloss', skip='d')
-    if open_: paint(*c); [g.b((0, s * (d / 2 + .06), h + .03), (w, .15, .006), 'bone', rx=s * -.6) for s in (-1, 1)]
+    c = [v * .75 for v in c]; g = at(x, z, rz, y); paint(*c); g.b((0, 0, h / 2), (w, d, h), 'drywall', skip='d'); paint(.9, .8, .6); g.b((0, 0, h + .001), (w + .002, .05, .003), 'gloss', skip='d')
+    if open_: paint(*c); [g.b((0, s * (d / 2 + .06), h + .03), (w, .15, .006), 'drywall', rx=s * -.6) for s in (-1, 1)]
     paint(); return g
 def cot(g, c, blanket=1, pillow=True, strewn=0):
     """A camp bed as the city hands them out: canvas on a steel frame, a gray blanket."""
