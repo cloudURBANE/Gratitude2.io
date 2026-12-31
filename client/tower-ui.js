@@ -7,7 +7,8 @@ export function debrief(w,round,best) {
     title:stage===11?'WATCH COMPLETED':stage===10?'WATCH OVERRUN':'FALLEN IN THE TOWER',
     outcome:stage===11?'Escaped via Garage':stage===10?'Kept the Watch':'Fallen',
     record:'Round '+round+' · '+time+' · Best on this device: Round '+best,
-    quest:'The Last Watch · '+steps+'/5 steps'
+    quest: 'The Last Watch · '+steps+'/5 steps',
+    next: w?.seal ? 'Act I Gateway Seal earned · Act II: Duluth Public Library · Act III: Incline Station Bowling Arena' : ''
   };
 }
 export function marker(distance,blocked,x,y,behind) {

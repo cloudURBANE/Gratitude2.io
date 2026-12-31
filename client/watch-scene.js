@@ -2,7 +2,7 @@ import * as T from 'three';
 import { me } from './state.js';
 import { kit } from './audio.js';
 import { bridgeHeight } from './horizon.js';
-import { stations, available } from '../shared/watch.js';
+import { stations, available, extractionGate } from '../shared/watch.js';
 
 // Bake the small, stationary storytelling props into a single draw per floor.
 export function watchScene(scene) {
@@ -33,10 +33,21 @@ export function watchScene(scene) {
   pen.fillStyle='#e9d7b0'; pen.beginPath(); pen.moveTo(0,0); pen.lineTo(192,0);
   for(let x=192;x>=0;x-=4) pen.lineTo(x,112+Math.sin(x*1.7)*4);
   pen.fill(); pen.fillStyle='#3a2b20'; pen.textAlign='center';
-  pen.font='bold 19px monospace'; pen.fillText('NIGHT WATCH',96,25);
+  pen.font='bold 19px monospace'; pen.fillText('SHINOBI · FLOOR 14',96,25);
   pen.font='bold 72px monospace'; pen.fillText('1411',96,92);
   const paper=new T.Mesh(new T.PlaneGeometry(.185,.114),new T.MeshBasicMaterial({map:new T.CanvasTexture(slip),alphaTest:.5}));
-  paper.position.set(-6.69,1.29,2.98); paper.rotation.set(-.05,Math.PI/2,.1); scene.add(paper);
+  paper.position.set(-6.55,1.29,2.98); paper.rotation.set(-.05,Math.PI/2,.1); scene.add(paper);
+  // A physical ajar leaf keeps the tag clear of the baked metal: no coplanar faces.
+  const cubby=new T.Group(); cubby.position.set(-6.69,1.29,2.83); cubby.rotation.y=-.55;
+  const leaf=new T.Mesh(new T.BoxGeometry(.018,.15,.3),new T.MeshBasicMaterial({color:0x777b78})); leaf.position.z=.15; cubby.add(leaf); scene.add(cubby);
+  // Identification sits above the existing doors; B's wreck remains the source geometry.
+  const liftLabels=[];
+  for(const [x,label] of [[-1.5,'A · BOILER ROOM POWER'],[1.65,'B · JAMMED / OUT OF SERVICE']]){
+    const plate=document.createElement('canvas'); plate.width=512; plate.height=64;
+    const ink=plate.getContext('2d'); ink.fillStyle='#192123'; ink.fillRect(0,0,512,64); ink.fillStyle=x<0?'#d7c49b':'#bd7963'; ink.font='bold 23px monospace'; ink.textAlign='center'; ink.fillText(label,256,40);
+    const material=new T.MeshBasicMaterial({map:new T.CanvasTexture(plate)});
+    for(const y of [0,36.2]){ const sign=new T.Mesh(new T.PlaneGeometry(2.25,.28),material); sign.position.set(x,y+2.65,1.16); sign.rotation.y=Math.PI; scene.add(sign); liftLabels.push([sign,y]); }
+  }
   for(const y of [0,36.2]){
     box(3,y+2.12,1.01,.78,.28,.08,0x262f30);
     for(let i=0;i<5;i++) box(2.8+i*.085,y+2.04+i*.034,.96,.09,.033,.02,0xe6e4b4);
@@ -89,7 +100,7 @@ export function watchScene(scene) {
     const m=new T.Sprite(new T.SpriteMaterial({map,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
     m.position.set(x,y,z); m.scale.setScalar(size); scene.add(m); return m;
   };
-  const lights=stations.map(([x,y,z],i)=>glow(x,y+[1.65,1.14,1.65,1.65,1.5,1.5,1.68,2.1,2.1,2,.8][i],z,i===6?0x42ff90:i===2||i===3||i===7||i===8?0xff2816:0xffcf81,i===10?3:1.35));
+  const lights=stations.map(([x,y,z],i)=>glow(x,y+([1.65,1.14,1.65,1.65,1.5,1.5,1.68,2.1,2.1,2,.8,1.5,2,2][i]),z,i===6?0x42ff90:i===2||i===3||i===7||i===8?0xff2816:0xffcf81,i===10?3:1.35));
   lights[7].position.z=lights[8].position.z=.89;
   lights[10].position.y=40.04;
   const shaft=new T.Mesh(new T.CylinderGeometry(.52,.12,8,12,1,true),new T.ShaderMaterial({
@@ -109,10 +120,51 @@ export function watchScene(scene) {
   const machines=[5.06,6,6.94].map(z=>glow(-5.96,1.45,z,0xff381a,2));
   const ring=new T.Mesh(new T.RingGeometry(3.53,3.6,64),new T.MeshBasicMaterial({color:0xffc369,transparent:true,depthWrite:false}));
   ring.rotation.x=-Math.PI/2; ring.position.set(10.6,39.24,4.6); scene.add(ring);
-  let next=0,air=0,intensity=.4,last=0;
+  const mailLamp=glow(-6.48,1.55,3,0xffbf75,.5);
+  // The main breaker is a hinged, weighted lever at the existing slate panel.
+  const lever=new T.Group(); lever.position.set(-13,-2.68,-8.02);
+  const handle=new T.Mesh(new T.BoxGeometry(.38,.065,.085),new T.MeshBasicMaterial({color:0x482b22}));
+  handle.position.y=.27; lever.add(handle);
+  const stem=new T.Mesh(new T.CylinderGeometry(.028,.028,.5,8),new T.MeshBasicMaterial({color:0x777d7b})); stem.position.y=.14; lever.add(stem); scene.add(lever);
+  const spark=glow(-13,-2.6,-7.82,0xffd6a0,1.3), surgeLamp=glow(-13,-1.5,-7.7,0xb6d0df,3);
+  // A small rescue laker follows the canal, with searchlights aimed back at the tower.
+  const ship=new T.Group(), steel=new T.MeshBasicMaterial({color:0x29363d,fog:true});
+  const hull=new T.Mesh(new T.BoxGeometry(58,6,11),steel); ship.add(hull);
+  const deck=new T.Mesh(new T.BoxGeometry(10,8,9),new T.MeshBasicMaterial({color:0x87908b,fog:true})); deck.position.set(-18,6,0); ship.add(deck);
+  const funnel=new T.Mesh(new T.CylinderGeometry(1.8,2,7,8),steel); funnel.position.set(-17,12,0); ship.add(funnel); scene.add(ship);
+  const searches=[0,1].map(()=>{ const light=glow(0,0,0,0xc8d5d9,5); const beam=new T.Mesh(new T.ConeGeometry(15,1,8,1,true),new T.MeshBasicMaterial({color:0xa8bdcc,transparent:true,opacity:.025,depthWrite:false,side:T.DoubleSide})); scene.add(beam); return {light,beam}; });
+  const beamUp=new T.Vector3(0,1,0), beamTarget=new T.Vector3(), beamDirection=new T.Vector3();
+  const {x:gateX,y:gateY,z:gateZ,halfWidth}=extractionGate;
+  const evac=glow(gateX,gateY+1.3,gateZ,0x66d9b1,3);
+  const gate=new T.Group(), gateSteel=new T.MeshBasicMaterial({color:0x42494a});
+  for(const side of [-1,1]){
+    const post=new T.Mesh(new T.BoxGeometry(.1,2.5,.12),gateSteel);
+    post.position.set(side*halfWidth,1.25,0); gate.add(post);
+  }
+  const header=new T.Mesh(new T.BoxGeometry(halfWidth*2+.1,.13,.12),gateSteel);
+  header.position.y=2.5; gate.add(header); gate.position.set(gateX,gateY,gateZ); scene.add(gate);
+  let next=0,air=0,intensity=.4,last=0,powered=false,flip=-10;
   return (eye,t)=>{
     const dt=Math.max(0,t-last); if(t<last) next=air=0; last=t;
     const w=me.watch,s=w?.stage??0;
+    for(const [sign,y] of liftLabels) sign.visible=Math.abs(eye.y-y)<5;
+    cubby.visible=Math.abs(eye.y-1.5)<2 && eye.distanceTo(paper.position)<14;
+    mailLamp.visible=cubby.visible; mailLamp.material.opacity=.25+.35*(Math.sin(t*4)>.15);
+    const on=!!(me.open>>12&1); if(on&&!powered){ flip=t; if(t>1&&eye.distanceTo(lever.position)<16){ const k=kit(); if(k){ k.tone(k.ac.currentTime,.13,.5,'triangle',190,38); k.hiss(k.ac.currentTime,.18,.17,'highpass',2300,4800); } } } powered=on;
+    const age=t-flip,u=Math.min(1,Math.max(0,age/.65)); lever.rotation.x=Math.PI/2+.8-(on?1.6*u:0); lever.visible=eye.distanceTo(lever.position)<24;
+    spark.visible=lever.visible&&age>=0&&age<.26; spark.material.opacity=Math.max(0,1-age/.26); surgeLamp.visible=lever.visible&&age>=0&&age<1.4; surgeLamp.material.opacity=Math.max(0,.18*(1-age/1.4));
+    gate.visible=evac.visible=!!w?.extractionOpen&&eye.y<1;
+    ship.visible=s>=6&&eye.y>30; ship.position.set(160-(s>=8?60:w?.hold||0)*1.2,-5,230);
+    searches.forEach(({light,beam},i)=>{
+      light.visible=beam.visible=ship.visible;
+      if(!ship.visible) return;
+      light.position.set(ship.position.x-18,4,ship.position.z+(i?4:-4));
+      beamTarget.set(10+Math.sin(t*.14+i)*20,40,5);
+      beamDirection.subVectors(light.position,beamTarget);
+      beam.scale.y=beamDirection.length();
+      beam.position.copy(light.position).lerp(beamTarget,.5);
+      beam.quaternion.setFromUnitVectors(beamUp,beamDirection.normalize());
+    });
     paper.visible=Math.abs(eye.y-1.5)<2 && eye.distanceTo(paper.position)<14;
     for(const [m,y] of batches) m.visible=y===null||Math.abs(eye.y-y-1.6)<2.2;
     bridgeHeight.value=s>=8?37:s===7?w.hold*37/60:0;
@@ -124,7 +176,7 @@ export function watchScene(scene) {
     }
     ring.visible=s===7; ring.material.opacity=intensity;
     lights.forEach((m,i)=>{
-      m.visible=!!w && (i===10?s===7:i===7||i===8?s>=1&&s<10:available(w,i)) && eye.distanceTo(m.position)<30;
+      m.visible=!!w && (i===1?s>=1&&s<11:i===10?s===7:i===7||i===8?s===3:available(w,i)) && eye.distanceTo(m.position)<30;
       m.material.opacity=i===10?intensity:i===7||i===8?s===3?.65+.35*Math.sin(t*9):.35:.73+.27*Math.sin(t*6+i)*Math.cos(t*11);
     });
     // Static from the set in 1411, for everyone near it, before and after it is tuned.

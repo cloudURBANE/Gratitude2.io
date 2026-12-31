@@ -116,6 +116,10 @@ test('No red survey pins or suspended planks remain in the entry and chest paths
   assert.doesNotMatch(src('tools/zenith/lobby.py'),/at\(2\.35, -6\.05|tape\(\[\(\.78, 1\.35/);
   assert.doesNotMatch(src('tools/zenith/bowery.py'),/15\.4 \+ i \* 1\.5|the mast:/);
 });
+test('No stray red line runs over the garage charging cart',()=>{
+  const mesh=room('z3'),used=new Set(mesh.t),line=mesh.v.filter((v,i)=>{const {layer,p:[x,y,z],tint:[r,g,b]}=v;return used.has(i)&&layer===9&&x>11&&x<12.3&&y>-3.8&&y<-2.6&&z>-4&&z<-2.8&&r>g*1.5&&r>b*1.5;});
+  assert.equal(line.length,0);
+});
 test('Every creature of the city has a valid skinned mesh',()=>{
   for (const name of ['teacher','teacher2','principal','sub','ninja','dragon']){
     const mesh=unpack(world,name);

@@ -1,4 +1,6 @@
-import { signal, radio } from './watch.js';
+import { signal } from './watch.js';
+import { clearWatchClips, playWatchClip, prepareWatchClip } from './watch-audio.js';
+import { watchClips, watchClipForStage } from './watch-audio-manifest.js';
 import './compat.js';
 import { View } from './view.js';
 import { Arms } from './arms.js';
@@ -31,6 +33,7 @@ const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster M
 const SOLO_ONLY = !!window.SOLO_ONLY;
 
 let view, arms, inp;
+const GATEWAY_SEAL = 'act1-gateway-seal';
 const world = new Clock(60, 250);      // the server's time, as this phone shows it. Never more than a quarter second late: a blow must still look like it lands when it lands
 let net = null, playing = false, paused = false, now = 0, snaps = [], latest = null, roster = new Map(), sendT = 0, use = null, useT = 0;
 
@@ -60,7 +63,7 @@ function report(a) {
     const r=debrief(latest.watch,a,best);
     $('over').querySelector('.school').textContent=r.title;
     $('grades').style.display='none';
-    text('overWave',r.outcome); text('overBest',r.record); text('remark',r.quest);
+    text('overWave',r.outcome); text('overBest',r.record); text('remark',[r.quest,r.next].filter(Boolean).join(' · '));
     return;
   }
   text('overWave', `You survived ${a} round${a === 1 ? '' : 's'}`);
@@ -70,10 +73,13 @@ function report(a) {
 }
 function onSnap(m) {
   if (!net) return; const t0 = performance.now(); if (!net.solo) world.feed(m.T, t0);
-  if (run && m.g !== run) { outfit(); spawnMe(); wave = -1; view.marks.m.count = 0; } run = m.g; if (!latest && !same && m.ph === 'over') { late = told = true; banner('Next match', 'Starts in a moment'); } else if (m.ph !== 'over') late = false;      // a new match: back in the bunker, whose gate has just shut, with a full pistol
+  if (run && m.g !== run) { if (__ZENITH__) clearWatchClips(); outfit(); spawnMe(); wave = -1; view.marks.m.count = 0; } run = m.g; if (!latest && !same && m.ph === 'over') { late = told = true; banner('Next match', 'Starts in a moment'); } else if (m.ph !== 'over') late = false;      // a new match: back in the bunker, whose gate has just shut, with a full pistol
   latest = m; m.pm = new Map(m.p.map(p => [p[0], p])); m.em = new Map(m.e.map(e => [e[0], e])); snaps.push(m); if (snaps.length > 16) snaps.shift();
   if (!net.solo) for (const p of m.p) { const n = p[0] !== me.id && view.ninjas.get(p[0]); if (!n) continue; const t = m.T - p[20], c = n.clock ||= new Clock(); if (c.last !== null && t < c.last - 1500) { c.reset(); n.path = null; } if (c.feed(t, t0)) { (n.path ||= []).push({ t, p }); if (n.path.length > 24) n.path.shift(); } }
-  if (__ZENITH__) me.watch = m.watch;
+  if (__ZENITH__) {
+    me.watch = m.watch;
+    if (net.solo && m.watch?.seal && !store.get(GATEWAY_SEAL, false)) store.set(GATEWAY_SEAL, true);
+  }
   me.open = m.m[0]; me.mask = solids(m.m[0], m.m[2]); me.boards = m.m[1]; if (RIDES.length) heard(m.m[10]); view.sync(m); me.turret = m.m[7] === me.id;
   const p = m.pm.get(me.id);
   if (p) {
@@ -86,12 +92,12 @@ function onSnap(m) {
   for (const q of [...view.enemies.values()]) if (q.id > 0 && !m.em.has(q.id)) view.gone(q);
   if (m.w !== wave) { wave = m.w; hud.round(m.w); } if (p && inp.touch && !menu.diving() && !$('chalk').classList.contains('on')) offerPreset(me.hp < me.maxHp);
   tog('downed', 'on', me.down > 0 && m.ph !== 'over'); if (me.down) { text('downText', net.solo || m.p.length < 2 ? `Back up in ${Math.ceil(me.down)}. Self revives left: ${Math.max(0, me.lives)}` : me.rev > 0 ? 'Getting revived' : `A teammate can revive you. Respawn in ${Math.ceil(me.down)}`); sty('revfill', 'transform', `scaleX(${me.rev})`); }
-  const over = m.ph === 'over' && !late; tog('over', 'on', over); if (over && !told) report(m.w); if (over && __ZENITH__) {
-    const ready=m.stats?.[me.id]?.[1], total=Object.values(m.stats||{}).filter(q=>q[1]).length;
-    $('again').disabled=!!ready;
+  const over = m.ph === 'over' && !late; tog('over', 'on', over); if (over && !told) report(m.w); if (over) {
+    const ready=m.stats?.[me.id]?.[1], active=m.p.filter(p=>!p[14]), total=active.filter(p=>m.stats?.[p[0]]?.[1]).length;
+    $('again').disabled=!!ready&&!net.solo;
     text('again',net.solo?'Play again':ready?'Ready ✓':'Ready');
-    text('overTimer',net.solo?'':m.tm>0?'New match in '+Math.ceil(m.tm):total+' / '+m.p.length+' ready');
-  } else if (over) text('overTimer', `New match in ${Math.ceil(m.tm)}`);
+    text('overTimer',net.solo?'':m.tm>0?'New match in '+Math.ceil(m.tm):total+' / '+active.length+' ready');
+  }
   let hurt = null; if (!me.down && m.ph !== 'over') for (const q of m.p) if (q[0] !== me.id && q[11] > 0 && Math.hypot(q[1] - me.x, q[3] - me.z) < 2.4) hurt = q; tog('reviving', 'on', !!hurt); if (hurt) { text('revName', 'Reviving ' + (roster.get(hurt[0])?.[1] || 'ninja')); sty('revbar', 'transform', `scaleX(${hurt[12]})`); }
   snd.setWeak(p && !me.down && m.ph !== 'over' ? clamp(1 - me.hp / me.maxHp / 0.4, 0, 1) : 0); snd.setHeat(m.ph === 'fight' ? (view.enemies.size > 9 ? 1 : view.enemies.size > 3 ? 0.7 : 0.4) : 0.15);
 }
@@ -99,7 +105,15 @@ const far = (x, y, z) => { const dx = x - me.x, dz = z - me.z, l = Math.hypot(dx
 function event(v) {
   const [t, a, b, c, d, e, f, g, h, k] = v, nm = id => roster.get(id)?.[1] || 'Ninja', col = id => css(NINJA[roster.get(id)?.[2] || 0]), mine = a === me.id;
   if (__ZENITH__ && t === 'watch') signal(a, banner);
-  else if (__ZENITH__ && t === 'radio') { if (b) feed([[nm(a), col(a)], [' tuned the radio in 1411']]); else if (mine && me.watch) radio(me.watch, banner); }
+  else if (__ZENITH__ && t === 'radio' && me.watch) {
+    if (b) feed([[nm(a), col(a)], [' tuned the radio in 1411']]);
+    receiveWatchClip(b ? 'apartment' : watchClipForStage(e ?? me.watch.stage), c);
+  }
+  else if (__ZENITH__ && t === 'watchEcho') {
+    feed([[nm(a), col(a)], [b ? ' restored the watchman’s recording' : ' found part of a recording']]);
+    if (b) receiveWatchClip('song', c);
+    else if (mine) snd.play('click');
+  }
   else if (__ZENITH__ && t === 'vent') signal(12, () => {});
   else if (__ZENITH__ && t === 'landing' && mine) {
     Object.assign(me, { x:b, y:c, z:d, vx:0, vy:0, vz:0, good:[b,c,d], yaw:c===-4?Math.PI:0 });
@@ -210,17 +224,23 @@ const lost = (t, way) => { text('lostText', t); $('lost').classList.add('on'); $
 // No server: carry on alone, from the saved solo match if there is one so it is never overwritten, and say so when the others can be reached again.
 let slowT = 0;
 function alone(quiet) { start(true, store.get(SAVE)?.game?.wave > 0, quiet); feed([['No internet. Playing solo.', '#f1c27a']]); const mine = net, room = menu.room() || 'DOJO', t = setInterval(async () => { if (net !== mine) clearInterval(t); else if (navigator.onLine && await peek(room) && net === mine) { clearInterval(t); banner('Internet is back', 'Leave the match to play with friends', 'gold'); } }, 10000); }
+function receiveWatchClip(id, at) {
+  const lag = net.solo || world.off === null ? 0 : Math.max(0, performance.now() + world.off - latest.T) / 1000;
+  playWatchClip(id, { age: Math.max(0, me.watch.elapsed - (at ?? me.watch.elapsed)) + lag, caption: banner });
+}
+
 function start(solo, cont, quiet) {
   if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = myName() || 'Ninja ' + (10 + Math.random() * 89 | 0);
+  if (__ZENITH__) for (const id of Object.keys(watchClips)) prepareWatchClip(id);
   me.color = color; arms.setColor(color); outfit(); gun.shots = arms.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; world.reset(); run = 0; late = same = false; tips.reset();
   playing = true; paused = false; view.gov.rest(4); inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
-  if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, ice: iceRoom(room), save: cont ? store.get(SAVE) : null }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy, back: quiet }, onNet), slowT = setTimeout(() => { if (net && !net.solo && !latest) lost('Connecting', true); }, 3500);
+  if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, ice: iceRoom(room), save: cont ? store.get(SAVE) : null, gatewaySeal: __ZENITH__ && store.get(GATEWAY_SEAL, false) }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy, back: quiet }, onNet), slowT = setTimeout(() => { if (net && !net.solo && !latest) lost('Connecting', true); }, 3500);
   savedT = 1; if (!dived && !quiet) menu.ring();
   if (inp.touch && !SOLO_ONLY) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); awake(); hintTurn();
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
-function leave() { unlost(); net?.close(); net = null; playing = false; snaps = []; latest = null; hud.tidy(); session.set('back', null); menu.offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.setWeak(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); body.classList.remove('playing', 'paused'); withdraw(); document.exitPointerLock?.(); menu.show(); }
+function leave() { if (__ZENITH__) clearWatchClips(); unlost(); net?.close(); net = null; playing = false; snaps = []; latest = null; hud.tidy(); session.set('back', null); menu.offer(); tog('tip', 'on', false); paused = false; inp.enabled = false; inp.reset(); snd.setHeat(0); snd.setWeak(0); snd.spin(0); view.clear(); view.sync(null); for (const id of ['over', 'downed', 'reviving', 'boss', 'use', 'scope']) tog(id, 'on', false); body.classList.remove('playing', 'paused'); withdraw(); document.exitPointerLock?.(); menu.show(); }
 function openMenu(v) { paused = v; body.classList.toggle('paused', v); inp.enabled = !v; inp.reset(); if (v) document.exitPointerLock?.(); }
 let upright = false; const hintTurn = () => $('turn').classList.toggle('on', playing && inp.touch && innerHeight > innerWidth && !upright && !G.tab && !menu.diving());
 function wire() {

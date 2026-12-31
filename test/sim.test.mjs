@@ -23,6 +23,13 @@ test('horde breaks boards, climbs in and hurts someone who stands still; game en
   run(g, 260, () => { for (const v of g.events) { if (v[0] === 'O') over = true; if (v[0] === 'W-') torn++; } for (const e of g.enemies) if (e.st === ST.climb) climbed = true; g.events = []; });
   assert.ok(torn >= 5 && climbed && over, `${torn} ${climbed} ${over}`);
 });
+test('every map waits for active players to choose Ready before restarting',()=>{
+  const g=new Game(rng(22));g.addPlayer(1,'A',0);g.addPlayer(2,'B',1);g.phase='over';
+  const tick=(n,active=[1,2])=>{for(let i=0;i<n;i++){for(const id of active)g.players.get(id).seen=g.time;g.step(.1);}};
+  g.message(1,['again']);tick(60);assert.equal(g.phase,'over');assert.equal(g.timer,0);
+  assert.deepEqual(g.snapshot(0).stats,{1:[0,true],2:[0,false]});
+  g.message(2,['again']);tick(51);assert.equal(g.phase,'wait');
+});
 test('skeletons reach the player from every burrow and window, round corners and up the tower', () => {
   for (const [px, pz, py] of [[0, 14, 0], [-14, -20, 0], [30, 18, 0], [1, -9, 4]]) for (const k of ['teacher', 'sub', 'principal']) {
     const g = new Game(rng(7)); const p = g.addPlayer(1, 'A', 0); quiet(g); g.open = 7; at(p, px, pz, py);

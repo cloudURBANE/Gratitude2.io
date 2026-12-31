@@ -86,6 +86,10 @@ export class FriendList extends DurableObject {
   ask(m, site) { return this.list.ask(m, site); }
   playing(m) { return this.list.playing(m); }
   left(key) { return this.list.left(key); }
+  async gatewaySeal(key) { return (await this.ctx.storage.get('gateway-seal:' + key)) === true; }
+  async awardGatewaySeals(keys) {
+    await this.ctx.storage.put(Object.fromEntries(keys.map(key => ['gateway-seal:' + key, true])));
+  }
 }
 
 // sim: the rules this room plays by, which know the map. They load when a room on that map opens, or the Worker takes longer to start than Cloudflare allows
@@ -116,6 +120,7 @@ export class GameRoom extends DurableObject {
 
   async fetch(req) {
     const q = new URL(req.url).searchParams, key = (q.get('key') || '').slice(0, 40);
+    const gatewaySeal = this.game.watch && key ? await list(this.env).gatewaySeal(key).catch(e => { console.error('gateway seal', e); return false; }) : false;
     const back = q.get('back') === '1'; if (this.stale(key, back)) { this.fresh(); this.forget(); }
     this.game.ice = !(this instanceof FrostRoom || this instanceof ZenithRoom) && this.sim.iceRoom(q.get('room') || '');
     // A phone coming back from the lock screen replaces its own old connection.
@@ -129,8 +134,8 @@ export class GameRoom extends DurableObject {
     }
     const id = this.nextId++, kept = this.kitOf(key), saved = this.game.phase === 'over' && !back ? null : kept, same = !!saved;
     this.kits.delete(key);
-    this.game.addPlayer(id, q.get('name'), Number(q.get('color')), same ? saved : null, q.get('easy') === '1');
-    this.socks.set(id, { ws, key, n: BURST });
+    this.game.addPlayer(id, q.get('name'), Number(q.get('color')), same ? saved : null, q.get('easy') === '1', gatewaySeal);
+    this.socks.set(id, { ws, key, n: BURST, gatewaySeal });
     ws.send(JSON.stringify({ t: 'hi', id, same, build: BUILD }));
     this.say(this.game.roster());
     ws.addEventListener('message', ev => this.onMessage(id, ev.data));
@@ -180,11 +185,22 @@ export class GameRoom extends DurableObject {
     // One bad frame must not end the evening: skip it, and if it keeps happening go back to the last finished round.
     try { for (let left = dt; left > 0.001; left -= TICK) this.game.step(Math.min(left, TICK)); this.fails = 0; } catch (e) { console.error('step', this.game.wave, e); if (++this.fails > 10) this.rebuild(); }
     if (this.game.phase === 'over') { if (this.saved) this.forget(); } else if (this.game.phase === 'wait' && this.game.wave > 0 && this.game.wave !== this.saved) { this.saved = this.game.wave; this.persist(); }
+    if (this.game.watch?.seal) this.syncGatewaySeals(now);
     this.news(this.game.snapshot(now), now);
     for (const [id, s] of [...this.socks]) {
       s.n = Math.min(BURST, s.n + 12);
       if (this.game.time - (this.game.players.get(id)?.seen ?? 0) > 90) this.drop(id, 'Away too long');
     }
+  }
+  syncGatewaySeals(now) {
+    if (now < (this.nextSealSync || 0)) return;
+    const winners = [...this.socks].filter(([id, s]) => s.key && !s.gatewaySeal && this.game.players.get(id)?.gatewaySeal);
+    if (!winners.length) return;
+    this.nextSealSync = now + 5000;
+    this.tell(async l => {
+      await l.awardGatewaySeals(winners.map(([, s]) => s.key));
+      for (const [, s] of winners) s.gatewaySeal = true;
+    });
   }
   rebuild() { const old = this.game; this.game = new this.sim.Game(undefined, old.ice); this.game.restore(old.save()); this.fails = 0; for (const p of old.players.values()) this.game.addPlayer(p.id, p.name, p.color, this.sim.kit(p), p.easy); }
   // The state of the game, 20 times a second. A phone whose line cannot keep up gets every third or tenth one, with all that happened in between, so it falls behind by a moment and not by more and more.

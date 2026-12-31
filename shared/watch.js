@@ -11,16 +11,21 @@ export const stations = [
   [3,0,0,'Stairs to 14'],
   [3,36.2,0,'Stairs to lobby'],
   [-1.5,36.2,2.75,'Drop to garage'],
-  [10.6,39.2,4.6,'Beacon']
+  [10.6,39.2,4.6,'Beacon'],
+  [-13,-4,-8.1,'Boiler Room power breaker'],
+  [-1.5,0,2.75,'Elevator A'],
+  [-1.5,36.2,2.75,'Elevator A · Lobby']
 ];
-export const initial = () => ({ stage:0, valves:0, hold:0, timer:0, elapsed:0, lit:false });
+export const initial = () => ({ stage:0, valves:0, hold:0, timer:0, elapsed:0, lit:false, radioAt:0, radioSeq:0, echoes:0, extractionOpen:false, garageHold:0, seal:false, multiplier:1, breakerAt:-1, powered:false });
+export const extractionGate = { x:12, y:-4, z:10.8, halfWidth:2 };
 export const nearStation = (p,i,r=2) => {
   const [x,y,z]=stations[i];
   return Math.abs(p.y-y)<1.5 && Math.hypot(p.x-x,p.z-z)<r;
 };
 export function available(w,i) {
   const s=w.stage;
-  if(i===7 || i===8) return s>=1;
+  if(i>=11) return false;
+  if(i===7 || i===8) return s===3;
   if(i===1) return s>=1 && s<11;      // once tuned the set stays on: everyone in the party can walk up and hear it
   if(i===9) return s===8 || s===9;
   if(i===2 || i===3) return s===2 && !(w.valves & (1 << (i-2)));
@@ -31,18 +36,25 @@ export function stationAt(p,w) {
 }
 // Where the party has to go now, for a player at height y: the place itself, or the stair sign that leads to it.
 export function goal(w,y) {
+  if(w.stage===1 && y<30) return [w.powered?12:11];
   const s=w.stage, at=[[0],[1],[2,3],[],[4],[5],[],[10],[9],[6]][s]||[];
-  return at.filter(i=>s!==2 || available(w,i)).map(i=>Math.abs(stations[i][1]-y)<3 ? i : y>30 && y<38.5 && stations[i][1]<30 ? 8 : y>-2 && y<3 && stations[i][1]>30 ? 7 : -1).filter((i,n,a)=>i>=0 && a.indexOf(i)===n);
+  return at.filter(i=>s!==2 || available(w,i)).map(i=>Math.abs(stations[i][1]-y)<3 ? i : y>30 && y<38.5 && stations[i][1]<30 ? w.stage===3?8:13 : y>-2 && y<3 && stations[i][1]>30 ? w.stage===3?7:12 : -1).filter((i,n,a)=>i>=0 && a.indexOf(i)===n);
 }
 function stage(g,s,t=0) {
   g.watch.stage=s; g.watch.timer=t; g.flowT=0;
   g.ev('watch',s);
 }
-const shutter=1<<6;
+const garage=1<<6;
 function stay(g,p) {
-  // Open the street bypass before closing, including for players outside.
-  g.open=(g.open | 1<<7 | 1<<2) & ~shutter;
-  g.power(p,0);
+  // Keep both ordinary exits open, including for players already outside.
+  g.open |= garage | 1<<7 | 1<<2;
+  g.watch.extractionOpen=false; g.watch.multiplier=1.5;
+  // STAY rewards the whole living party, including a teammate outside.
+  for(const q of g.live()){
+    g.power(q,0);
+    for(const gun of q.guns) if(!gun.up){ gun.up=1; g.ev('F',q.id,gun.g); }
+    for(const perk of [1,2]) if(!(q.perks >> perk & 1)){ q.perks |= 1<<perk; g.ev('S',q.id,perk); }
+  }
   stage(g,10);
 }
 function surge(g,k,n) {
@@ -66,14 +78,14 @@ export function useWatch(g,p,i) {
     g.ev('landing',p.id,x,y,z);
     return;
   }
-  if(i===0){ g.open |= 1<<12; stage(g,1); }
-  if(i===1){ const first=w.stage===1; if(first) stage(g,2); g.ev('radio',p.id,first?1:0); }
+  if(i===0){ stage(g,1); }
+  if(i===1){ if(w.radioSeq && w.elapsed-w.radioAt<3) return; const first=w.stage===1; if(first) stage(g,2); w.radioAt=w.elapsed; w.radioSeq=(w.radioSeq||0)+1; g.ev('radio',p.id,first?1:0,w.radioAt,w.radioSeq,w.stage); }
   if(i===2 || i===3){
     w.valves |= 1<<(i-2); g.ev('vent',i);
     if(w.valves!==3) return;
     // Release both basement stairs, the roof stairs and lift power.
     g.open |= 0x3f | 1<<8 | 1<<11 | 1<<12;
-    stage(g,3);
+    w.breakerAt=w.elapsed; stage(g,3);
     surge(g,'bot',6*g.crowd());
   }
   if(i===4) stage(g,5);
@@ -99,7 +111,7 @@ export function lastBot(g,e) {
 export function tickWatch(g,dt) {
   const w=g.watch, players=g.live();
   if(!players.length) return;
-  w.elapsed+=dt;
+  w.elapsed+=dt; w.powered=!!(g.open>>12&1);
   if(w.stage===6 && (w.timer-=dt)<=0){
     stage(g,7);
     surge(g,'teacher',40+12*g.crowd());
@@ -111,15 +123,19 @@ export function tickWatch(g,dt) {
       if(!g.rides[0].end && !g.rides[0].t) g.depart(0,0);
     }
   } else if(w.stage===8 && players.some(p=>p.y< -3 && p.y> -5 && p.x>2 && p.x<22 && Math.abs(p.z)<8.4)){
-    g.open |= shutter;
-    stage(g,9,45);
+    g.open |= garage; w.extractionOpen=false; w.garageHold=0;
+    stage(g,9,45); surge(g,'teacher',8+4*g.crowd());
   } else if(w.stage===9){
+    // A distinct evac gate arms after the garage push; ordinary doors stay open.
+    w.garageHold=Math.min(8,(w.garageHold||0)+dt); w.extractionOpen=w.garageHold>=8-1e-6;
     // Require an outward crossing. A teammate already in the lot can't end the game.
+    const gate = extractionGate;
     for(const p of players){
-      if(p.cross && p.z>8.65 && nearStation(p,6,4.8) && Math.abs(p.x-12)<2){
-        stage(g,11); g.phase='over'; g.timer=16; return;
+      const inLane = Math.abs(p.x-gate.x)<gate.halfWidth && Math.abs(p.y-gate.y)<1.5;
+      if(w.extractionOpen && p.cross && inLane && p.z>gate.z && p.z<gate.z+2){
+        w.seal=true; for(const q of players) q.gatewaySeal=true; w.extractionOpen=false; stage(g,11); g.phase='over'; g.timer=16; return;
       }
-      p.cross=p.z<=8.65 && p.z>5 && Math.abs(p.x-12)<2 && Math.abs(p.y+4)<1.5;
+      p.cross=w.extractionOpen && inLane && p.z<=gate.z && p.z>gate.z-6;
     }
     if((w.timer-=dt)<=0) stay(g,players[0]);
   }

@@ -139,7 +139,7 @@ function watchParty() {
 test('Last Watch checks proximity, connects split players and awards one ammo drop on a nuke',()=>{
   const {g,a,b,at,run}=watchParty();
   g.message(1,['u','watch',0]); assert.equal(g.watch.stage,0);
-  at(a,0); at(a,7); at(a,1);
+  at(a,0); at(a,1);
   g.open |= 0x13f;
   at(b,2); at(b,3);
   assert.equal(g.watch.stage,3);
@@ -161,16 +161,16 @@ test('Last Watch shares a single clock, preserves time off the beacon and requir
   a.x=b.x=15; run(4); assert.ok(Math.abs(g.watch.hold-10)<.01);
   b.x=11; run(50.2); assert.equal(g.watch.stage,8);
   run(8); at(a,9); assert.ok(g.rides[0].t); run(7); assert.equal(a.y,-4);
-  Object.assign(b,{x:12,y:-4,z:9});
-  run(.5); assert.equal(g.watch.stage,9);
-  a.z=9; run(.15); assert.equal(g.snapshot(0).watch.stage,11); assert.equal(g.phase,'over');
+  Object.assign(b,{x:12,y:-4,z:11.2});
+  run(.5); assert.equal(g.watch.stage,9); run(8.1);
+  a.z=11.2; run(.15); assert.equal(g.snapshot(0).watch.stage,11); assert.equal(g.phase,'over');
 });
 for(const manual of [false,true]) test('Overwatch via '+(manual?'shutter':'timeout')+' lasts until match reset',()=>{
   const {g,a,at,run}=watchParty();
   g.open=ALL; Object.assign(g.watch,{stage:9,timer:1});
   if(manual) at(a,6); else run(1.2);
-  assert.equal(g.watch.stage,10); assert.equal(g.open>>6&1,0);
-  assert.equal(g.events.filter(v=>v[0]==='G' && v[2]===0).length,1);
+  assert.equal(g.watch.stage,10); assert.equal(g.open>>6&1,1); assert.equal(g.watch.extractionOpen,false); assert.equal(g.watch.multiplier,1.5);
+  assert.equal(g.events.filter(v=>v[0]==='G' && v[2]===0).length,2);
   const h=new Game(); assert.ok(h.restore(g.save())); assert.equal(h.watch.stage,10);
   h.reset(5); assert.equal(h.watch.stage,0);
 });
@@ -230,30 +230,30 @@ test('the detailed sedan, pickup and both SUVs survive packing', async () => {
   }
 });
 
-test('The result stays up until somebody goes on, then nobody can hold up the others',()=>{
+test('The result waits for every active player to choose Ready before restarting',()=>{
   const g=new Game(W.rng(77));
   g.addPlayer(1,'Alex',0); g.addPlayer(2,'Bill',1);
   g.phase='over'; g.wave=9; const run=g.run;
   const tick=(n,here=[1,2,3])=>{for(let i=0;i<n;i++){for(const id of here) if(g.players.has(id)) g.players.get(id).seen=g.time; g.step(.1);}};
   tick(600); assert.equal(g.phase,'over'); assert.equal(g.timer,0);
-  g.message(1,['again']); tick(20); assert.equal(g.snapshot(0).tm,8);
+  g.message(1,['again']); tick(20); assert.equal(g.snapshot(0).tm,0); assert.equal(g.phase,'over');
   g.message(2,['again']); tick(1); assert.ok(g.timer<=5);
   tick(48); assert.equal(g.phase,'over'); tick(3);
   assert.equal(g.phase,'wait'); assert.equal(g.wave,0); assert.notEqual(g.run,run);
   assert.deepEqual(g.snapshot(0).stats[1],[0,false]);
-  // a phone left on the table does not count, and somebody new came to play
+  // A disconnected player no longer counts; a new player joining this result has already chosen to play.
   g.phase='over'; tick(80,[2]); assert.equal(g.phase,'over'); g.message(2,['again']); tick(51,[2]); assert.equal(g.phase,'wait');
-  g.phase='over'; g.addPlayer(3,'Chris',2); tick(102); assert.equal(g.phase,'wait');
+  g.phase='over'; g.addPlayer(3,'Chris',2); tick(102,[3]); assert.equal(g.phase,'wait');
 });
 
 test('The radio in 1411 is for everyone: it stays on, tells the rest what is next and never skips a step',()=>{
   const {g,a,b,at,run}=watchParty();
   assert.deepEqual(goal(g.watch,0),[0]);
-  at(a,0); assert.deepEqual(goal(g.watch,0),[7]); assert.deepEqual(goal(g.watch,36.2),[1]);
-  at(a,7); at(b,7); at(a,1); assert.equal(g.watch.stage,2);
-  g.events.length=0; at(b,1); assert.equal(g.watch.stage,2);
-  assert.deepEqual(g.events.filter(v=>v[0]==='radio'),[['radio',b.id,0]]);
-  assert.deepEqual(goal(g.watch,36.2),[8]); assert.deepEqual(goal(g.watch,-8.4),[2,3]);
+  at(a,0); assert.deepEqual(goal(g.watch,0),[11]); assert.deepEqual(goal(g.watch,36.2),[1]);
+  at(a,1); assert.equal(g.watch.stage,2);
+  run(3.1); g.events.length=0; at(b,1); assert.equal(g.watch.stage,2);
+  assert.deepEqual(g.events.filter(v=>v[0]==='radio'),[['radio',b.id,0,Math.round(g.watch.radioAt*100)/100,2,2]]);
+  assert.deepEqual(goal(g.watch,36.2),[13]); assert.deepEqual(goal(g.watch,-8.4),[2,3]);
   g.watch.stage=5; at(b,1); assert.equal(g.watch.stage,5);
 });
 
@@ -289,4 +289,53 @@ test('the salon and gym mirrors are recognised by the shader that shows the room
   const glass = [...lobby.matchAll(/paint\(([\d.]+), ([\d.]+), ([\d.]+)\);(?: at\([^;]*?\)| g)\.b\([^;]*'glassdark', skip='k'\)/g)].map(m => [m[1] * .16, m[2] * .19, m[3] * .24]).filter(t => t[2] > .3);
   assert.ok(glass.length >= 2, `${glass.length} mirrors found`);
   for (const t of glass) assert.ok(t[0] < r - .005 && t[2] > b + .005, `mirror glass ${t} falls outside r<${r}, b>${b}`);
+});
+
+// Extraction is a quest permission; buying the ordinary garage door cannot skip the roof.
+test('ordinary garage never closes on STAY and seal requires the completed outward push',()=>{
+ const {g,a,b,at,run}=watchParty(); g.open=ALL;
+ Object.assign(a,{x:12,y:-4,z:8}); run(.1); a.z=11.2; run(.1);
+ assert.equal(g.watch.seal,false); assert.equal(g.watch.extractionOpen,false);
+ Object.assign(g.watch,{stage:9,timer:20,extractionOpen:true,garageHold:8});
+ Object.assign(a,{x:12,y:-4,z:8}); run(.1); a.z=9; run(.1);
+ assert.equal(g.watch.seal,false,'crossing the ordinary garage door does not extract');
+ a.z=11.2; run(.1);
+ assert.equal(g.watch.seal,true); assert.equal(g.watch.stage,11);
+ assert.equal(a.gatewaySeal,true); assert.equal(b.gatewaySeal,true); g.reset(5);
+ assert.equal(a.guns[0].up,1); assert.equal(b.guns[0].up,1);
+ const h=new Game(); assert.equal(h.addPlayer(1,'Seal',0,undefined,false,true).guns[0].up,1);
+});
+test('STAY rewards every live teammate and grants a persistent round multiplier',()=>{
+ const {g,a,b,at}=watchParty(); g.open=ALL; g.watch.stage=9;
+ at(a,6); assert.ok(a.guns.every(g=>g.up)); assert.ok(b.guns.every(g=>g.up));
+ assert.equal(a.perks&6,6); assert.equal(b.perks&6,6);
+ const before=b.pts; g.earn(b,100); assert.equal(b.pts-before,150);
+});
+test('mailbox never supplies power and radio broadcasts share an authoritative clip clock',()=>{
+ const {g,a,b,at,run}=watchParty(); at(a,0); assert.equal(g.open>>12&1,0);
+ run(.2); at(a,1); const radio=g.events.find(e=>e[0]==='radio');
+ assert.equal(radio[3],Math.round(g.watch.elapsed*100)/100);
+ assert.equal(g.snapshot(0).watch.radioSeq,1);
+});
+
+test('Emergency Fire Stairs unlock exactly for Boiler Room lockdown and both exits remain usable',()=>{
+ const {g,a,b,at}=watchParty();
+ for(const stage of [0,1,2,4,7,8,9,10]) { g.watch.stage=stage; Object.assign(a,{x:3,y:0,z:0}); assert.notEqual(stationAt(a,g.watch),7); }
+ g.watch.stage=3; at(a,7); assert.equal(a.y,36.2); at(b,7); assert.equal(b.y,36.2); at(a,8); at(b,8); assert.equal(a.y,0); assert.equal(b.y,0);
+});
+
+test('radio replay cannot spam the room and older saves receive a finite sequence',()=>{
+ const {g,a,b,at,run}=watchParty(); g.watch.stage=1; delete g.watch.radioSeq;
+ at(a,1); assert.equal(g.watch.radioSeq,1); g.events.length=0; at(b,1);
+ assert.equal(g.events.filter(e=>e[0]==='radio').length,0); run(3.1); at(b,1);
+ assert.equal(g.watch.radioSeq,2);
+});
+
+test('garage push rejects early crossing and arms only after eight shared seconds',()=>{
+ const {g,a,b,run}=watchParty(); g.open=ALL; g.watch.stage=8;
+ Object.assign(a,{x:12,y:-4,z:8}); run(.1); assert.equal(g.watch.stage,9);
+ assert.equal(g.watch.extractionOpen,false); assert.ok(g.queue.includes('teacher'));
+ a.z=11.2; run(.2); assert.equal(g.watch.stage,9);
+ run(7); assert.equal(g.watch.extractionOpen,false); run(1); assert.equal(g.watch.extractionOpen,true);
+ assert.equal(g.watch.stage,9); a.z=9; run(.1); a.z=11.2; run(.1); assert.equal(g.watch.stage,11);
 });

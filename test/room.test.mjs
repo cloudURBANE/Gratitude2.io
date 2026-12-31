@@ -36,7 +36,7 @@ test('after a lost game a new player starts a new match, also when the loser onl
 });
 test('guns saved in one match are worth nothing in the next', async t => {
   const h = await room(t), a = await h.join('ann'), b = await h.join('ben'); h.rich(); h.wait(.2); a.end(1006);
-  lose(h); h.wait(17); assert.equal(h.r.game.wave, 0); const run = b.last('s').g; const c = await h.join('ann', true); h.wait(.2); fresh(h, c); assert.equal(c.last('hi').same, false); assert.equal(c.last('s').g, run); fresh(h, b);
+  lose(h); h.wait(17); assert.equal(h.r.game.wave, 7); b.say('again'); h.wait(5.2); assert.equal(h.r.game.wave, 0); const run = b.last('s').g; const c = await h.join('ann', true); h.wait(.2); fresh(h, c); assert.equal(c.last('hi').same, false); assert.equal(c.last('s').g, run); fresh(h, b);
 });
 test('a dropped signal still costs nothing: same match, same guns, alone or with a friend', async t => {
   const h = await room(t), a = await h.join('ann'); h.rich(); h.wait(.2); const run = a.last('s').g; a.end(1006); h.wait(15); const b = await h.join('ann', true); h.wait(.2);
@@ -48,7 +48,7 @@ test('a friend who lost signal keeps the match when the other one leaves, and a 
   c.end(1006); h.wait(11); const d = await h.join('cat'); h.wait(.2); fresh(h, d);
 });
 test('joining while a result is still up starts the next match for everyone within seconds', async t => {
-  const h = await room(t), a = await h.join('ann'); h.rich(); lose(h); h.wait(.2); const old = a.last('s').g, b = await h.join('ben'); h.wait(.2); assert.equal(b.last('s').ph, 'over'); h.wait(5); fresh(h, a); fresh(h, b); assert.notEqual(a.last('s').g, old);
+  const h = await room(t), a = await h.join('ann'); h.rich(); lose(h); h.wait(.2); const old = a.last('s').g, b = await h.join('ben'); h.wait(.2); assert.equal(b.last('s').ph, 'over'); h.wait(5); assert.equal(h.r.game.phase,'over'); a.say('again'); h.wait(5.2); fresh(h, a); fresh(h, b); assert.notEqual(a.last('s').g, old);
 });
 test('a deploy in the middle of a match gives it back to those who were in it', async t => {
   const h = await room(t), a = await h.join('ann'); h.rich(); h.wait(.2); const run = a.last('s').g; assert.ok(h.disk.get('match')); t.mock.timers.reset();

@@ -1,4 +1,6 @@
 import { prompt as watchPrompt, status } from './watch.js';
+import { canCollectEcho, watchEchoes } from '../shared/watch-audio.js';
+import { sees as seesEcho } from '../shared/world.js';
 import { goal, stations } from '../shared/watch.js';
 // All screen furniture. DOM is only touched when a value changes.
 import { wire as line } from './wire.js';
@@ -93,8 +95,9 @@ export function usable(view, latest, solo) {
   if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Street turret' : 'Tower turret', note: 'Unlocks at round 10' };
   if (__ZENITH__ && me.watch) {
     if (r?.msg?.[1] === 'ride' && !r.msg[2] && me.watch.stage===3) r={label:'Lockdown',note:'Use the stairs'};
-    if (r?.msg?.[1] === 'door' && r.msg[2]===6 && me.watch.stage===10) r={label:'Sealed'};
-    return watchPrompt(me,me.watch,{end:m[10][0][0],t:m[10][0][1]}) || r;
+    const watchUse = watchPrompt(me,me.watch,{end:m[10][0][0],t:m[10][0][1]});
+    const i = watchEchoes.findIndex((_, i) => canCollectEcho(me, me.watch, i, q => seesEcho(me.x, me.y + 1.6, me.z, q.x, q.y + .09, q.z, me.mask)));
+    return watchUse || (i >= 0 ? { label: watchEchoes[i].label, msg: ['u', 'watchEcho', i] } : r);
   }
   return r;
 }

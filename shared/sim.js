@@ -7,6 +7,7 @@ import { clearance, lane, PADS, PERCHES, HOLE } from './sky.js';
 import { GUNS, GUN, FORGE, BLADE, TURRET, PERKS, POWER } from './guns.js';
 import * as frost from './frost.js';
 import { cleanName } from './names.js';
+import { collectEcho } from './watch-audio.js';
 
 const quest = RIDES[0]?.watch;
 export const TICK = 1 / 20;
@@ -33,7 +34,7 @@ const SHOT_KEYS = Object.keys(SHOTS);
 // What an enemy is doing, sent as one number so phones can pick the animation.
 export const ST = { walk: 0, aim: 1, strike: 2, wind: 3, swoop: 2, land: 3, stand: 4, rise: 5, tear: 6, climb: 7, stun: 8, fell: 9, haul: 10 };      // fell: knocked flat. haul: dragged by a Lodestone
 export const PTS = { hit: 10, body: 60, head: 100, blade: 130, dragon: 500, mega: 2000, board: 10, round: 50 };
-const KIT = ['pts', 'kills', 'heads', 'guns', 'perks', 'lives','revives'], SAVE = 1;
+const KIT = ['pts', 'kills', 'heads', 'guns', 'perks', 'lives', 'revives', 'gatewaySeal'], SAVE = 1;
 export const kit = p => Object.fromEntries(KIT.map(k => [k, k === 'guns' ? p.guns.map(g => ({ ...g })) : k==='revives'?p.revives||0:p[k]]));      // what a player keeps when they drop out and come back
 const r2 = v => Math.round(v * 100) / 100;
 const stretch = (p, e) => (!(p.fl & 16) && Math.abs(p.y - e.y) > 0.8 ? 0.5 : 0);      // extra reach for someone standing on a crate or rock
@@ -56,7 +57,7 @@ export class Game {
     if (quest) this.watch = quest.initial();
     for (const p of this.players.values()) this.fresh(p);
   }
-  fresh(p) { Object.assign(p, { ready: false, revives: 0, cross: false, hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
+  fresh(p) { Object.assign(p, { ready: false, revives: 0, cross: false, hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: this.watch && p.gatewaySeal ? 1 : 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
   // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
   save() { return { v: SAVE, run: this.run, ...(this.watch && { watch: { ...this.watch } }), wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open & ~GATES, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
   restore(s) {
@@ -70,13 +71,14 @@ export class Game {
     }
     if (s.ice) this.ice = true; this.wave = Math.min(999, s.wave | 0); this.open = s.open & ALL & ~GATES | roundOf(this.wave, 1, this.ice).open; this.box.at = clamp(s.box | 0, 0, BOXES.length - 1); this.turret.on = this.wave >= 10; return true;
   }
-  addPlayer(id, name, color, saved, easy) {
+  addPlayer(id, name, color, saved, easy, gatewaySeal = false) {
     const p = { id, name: cleanName(name), color: num(color | 0, 0, 7), x: SPAWN.x, y: SPAWN.y || 0, z: SPAWN.z, yaw: SPAWN.yaw || 0, pitch: 0, fl: 0, shots: 0, seen: this.time, easy: !!easy };
+    p.gatewaySeal = !!(this.watch && (gatewaySeal || saved?.gatewaySeal));
     this.fresh(p);
-    if (saved) { Object.assign(p, kit(saved)); p.hp = this.maxHp(p); }
+    if (saved) { Object.assign(p, kit(saved), { gatewaySeal: p.gatewaySeal }); p.hp = this.maxHp(p); }
     else if (this.wave > 1) p.pts = Math.min(3000, 500 + this.wave * 250);     // a late arrival can afford a gun
     // Whoever presses Play while the last match still shows its result came for the next one
-    if (this.phase === 'over' && !saved) { p.ready = true; if (!this.watch) this.timer = Math.min(this.timer, 5); }
+    if (this.phase === 'over' && !saved) p.ready = true;
     this.players.set(id, p); return p;
   }
   removePlayer(id) { const p = this.players.get(id); this.players.delete(id); if (this.turret.pid === id) this.turret.pid = 0; return p; }
@@ -87,13 +89,13 @@ export class Game {
   maxHp(p) { return this.has(p, 0) ? 230 : 100; }
   zoneOpen(z) { return zoneOpen(z, this.open); }
   get mask() { return solids(this.open, this.box.at); }             // what is solid right now
-  earn(p, n) { p.pts += n * (this.double > 0 ? 2 : 1); }
+  earn(p, n) { p.pts += n * (this.double > 0 ? 2 : 1) * (this.watch?.multiplier || 1); }
 
   // at: when it arrived, on the server's clock. The phone says when it was there; how the two clocks compare is learned from the message that was quickest.
   message(id, m, at = 0) {
     const p = this.players.get(id); if (!p || !Array.isArray(m)) return;
     p.seen = this.time; p.away = false;
-    if (this.watch && this.phase === 'over') {
+    if (this.phase === 'over') {
       if (m[0] === 'again') {
         if (this.solo) this.reset(5);
         else p.ready = true;
@@ -111,7 +113,6 @@ export class Game {
     else if (m[0] === 'i') this.cast(p, num(m[1], -1e4, 1e4), num(m[2], -1.6, 1.6));
     else if (m[0] === 'u') this.use(p, String(m[1]), m[2] | 0, m[3] | 0);
     else if (m[0] === 'easy') p.easy = !!m[1];
-    else if (m[0] === 'again' && this.phase === 'over' && this.timer < 12) this.reset(5);
   }
 
   /* ----- players hurting enemies ----- */
@@ -228,8 +229,9 @@ export class Game {
     if (p.down) return; const no = why => this.ev('?', p.id, why), pay = (n, why) => { if (p.pts < n) { no('poor'); return false; } p.pts -= n; this.ev('$', p.id, -n, why); return true; };
     if (this.watch) {
       if (kind === 'watch') return quest.useWatch(this, p, i);
+      if (kind === 'watchEcho') return collectEcho(this, p, i, q => sees(p.x, p.y + 1.6, p.z, q.x, q.y + .09, q.z, this.mask));
       if (kind === 'ride' && !i && this.watch.stage === 3) return;
-      if (kind === 'door' && i === 6 && this.watch.stage === 10) return;
+      // The ordinary garage door never re-closes; extraction is a separate quest flag.
     }
     if (kind === 'door') { const d = DOORS[i]; if (d && !d.late && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; if (!this.box.st && !this.zoneOpen(BOXES[this.box.at].zone)) this.moveBox(); this.ev('O!', i, p.id); } }
     else if (kind === 'wall') {
@@ -326,12 +328,12 @@ export class Game {
 
   step(dt) {
     this.time += dt;
-    if (this.watch && this.phase === 'over') {
-      // The result stays up until somebody wants to go on. From then on the others have ten seconds, five once all are ready: one phone left on the table never holds up the rest.
-      const here=[...this.players.values()].filter(p=>this.time-p.seen<=5), limit=!here.some(p=>p.ready) ? 0 : here.every(p=>p.ready) ? 5 : 10;
-      this.restart=limit ? Math.min(this.restart ?? limit,limit)-dt : null;
+    if (this.phase === 'over') {
+      // Start the short countdown only after every player still present has chosen to go on.
+      const here=[...this.players.values()].filter(p=>{p.away=this.time-p.seen>5;return !p.away;}), unanimous=here.length&&here.every(p=>p.ready);
+      this.restart=unanimous ? Math.min(this.restart ?? 5,5)-dt : null;
       this.timer=Math.max(0,this.restart||0);
-      if (limit && this.restart<=1e-6) this.reset(5);
+      if (unanimous && this.restart<=1e-6) this.reset(5);
       return;
     }
     this.insta = Math.max(0, this.insta - dt); this.double = Math.max(0, this.double - dt);
@@ -347,7 +349,7 @@ export class Game {
     if (here.length && this.phase !== 'over' && here.every(p => p.down) && (here.length > 1 || here[0].lives < 0)) { this.phase = 'over'; this.timer = 16; this.ev('O', this.wave); }
     if (this.watch && this.phase !== 'over') quest.tickWatch(this, dt);
     if (this.phase === 'wait') { if (here.length) this.timer -= dt; if (this.timer <= 0) this.startWave(); }
-    else if (this.phase === 'over') { if (this.watch) { this.timer=0; return; } this.timer -= dt; if (this.timer <= 0) this.reset(5); }
+    else if (this.phase === 'over') { this.timer=0; this.restart=null; return; }
     else if (here.length) {
       this.spawnT -= dt;
       if (this.queue.length && this.spawnT <= 0) {
@@ -517,10 +519,10 @@ export class Game {
       e: this.enemies.map(e => [e.id, KINDS.indexOf(e.k), r2(e.x), r2(e.y), r2(e.z), r2(e.yaw), Math.ceil(e.hp / e.max * 100), e.st, ELEMENTS.indexOf(e.el)]),
       o: this.drops.map(o => [o.id, r2(o.x), r2(o.y), r2(o.z), o.k, Math.ceil(o.t)]), ev: this.events,
     };
+    msg.stats = Object.fromEntries([...this.players.values()].map(p=>[p.id,[p.revives,!!p.ready]]));
     if (this.watch) {
       const w = this.watch;
-      msg.stats = Object.fromEntries([...this.players.values()].map(p=>[p.id,[p.revives,!!p.ready]]));
-      msg.watch = { ...w, hold: r2(w.hold), timer: r2(w.timer), elapsed: Math.floor(w.elapsed) };
+      msg.watch = { ...w, hold: r2(w.hold), timer: r2(w.timer), elapsed: r2(w.elapsed) };
     }
     this.events = []; return msg;
   }

@@ -1,3 +1,4 @@
+import { me } from './state.js';
 // Every moving body. A pose is just a list of joint positions in the world; bones stretch between them.
 // That makes the same rig serve hand-made animation, foot planting and ragdolls. The faculty and robots live in horde.js.
 import * as THREE from 'three';
@@ -102,6 +103,12 @@ export class Zoo {
       if (e.dragon) { const P = e.P = poseDragon(e, dt, t, eye), h = e.sph = [], z = e.size, s = (p, r, c = 0) => h.push([p[0], p[1], p[2], r, c]); s(mid(P[0], P.head, 0.35), 0.62 * z, 1); s(P[1], 0.45 * z); s(P[2], 0.5 * z); s(P[4], 0.98 * z); s(P[5], 0.8 * z); s(P[7], 0.4 * z); for (const w of P.wing) { s(w.e, 0.6 * z); s(mid(w.e, w.t[1], 0.4), 0.85 * z); } }
       else { pose(e, dt, t, eye, e.d < 500); if (e.k === 'principal' && e.u.aim > 0.15) { const h = e.P[14]; this.globes.add(h[0], h[1] + 0.2, h[2], t * 3, ease(min(1, e.u.aim * 1.15))); } }
       this.put(e, e.P, spots);
+    }
+    // A noncombat flyby uses the existing Mega Dragon rig, on the party's hold clock.
+    if (__ZENITH__ && me.watch?.stage===7 && me.watch.hold>=18 && me.watch.hold<32) {
+      const h=me.watch.hold-18, e=this.watchFlyby ||= this.spawn(-999, KINDS.indexOf('mega'),0,65,70,-Math.PI/2);
+      e.x=-110+h*16; e.y=66+Math.sin(h*.22)*5; e.z=65-h*.6; e.yaw=-Math.PI/2; e.st=ST.walk;
+      e.P=poseDragon(e,dt,t,eye); this.put(e,e.P,spots);
     }
     for (const e of this.dead) {
       e.dead += dt; e.hit = max(0, e.hit - dt * 5); if (!e.dragon) { if (e.dead < 2.2) { if (e.rag.step(dt)) this.onPile?.(e); } else e.rag.sink(dt * 0.4); this.put(e, e.P, spots); continue; }
