@@ -332,6 +332,12 @@ void main(){
     if(vL==29.&&N.y>.9&&vW.x>27.&&vW.x<42.&&vW.z>-7.5&&vW.z<15.&&vW.y<.05&&lies(1.)>.42) discard;      // the avenue's yellow line shows only where its snow is worn away
     vec3 s1=texture(uAlb,vec3(abs(N.y)>.6?vW.xz*.17:vec2(vW.x+vW.z*.93,vW.y)*.17,7.)).rgb; if(vL<30.5) t.rgb*=.8+s1.g*.55;
     if(vL==22.||vL==9.||vL==11.) salted(t,m,tint,N);
+#ifndef LOW
+    // Brushed steel (lift doors, the car, rails): fine grain standing upright instead of blotches, dulled by hands at the height of hands
+    if(vL==11.&&tint.b>tint.r*1.015&&tint.r>.78&&abs(N.y)<.3){
+      float g1=texture(uAlb,vec3(vUv.x*3.7,vUv.y*.03,4.)).g-.4, g2=texture(uAlb,vec3(vUv.x*.33,vUv.y*.006+.4,4.)).g-.4, hh=vW.y-(vW.y>35.?36.2:0.), hand=exp(-pow((hh-1.2)*2.2,2.))*smoothstep(.36,.50,texture(uAlb,vec3(vUv*.23+.2,4.)).g);
+      t.rgb=vec3(.445,.45,.455)*(1.+g1*.45+g2*.22)*(1.-.16*hand); t.a=.86; m.xy=vec2(.5+g1*.2,.5); m.z=.34+g2*.3+.24*hand; }
+#endif
 #ifndef RICH
     // phones: one look at a stretched stain, so the outside walls are not spotless there either
     if((vL==12.||vL==2.||vL==29.)&&abs(N.y)<.3&&(vW.z<-8.3||vW.x<-21.8)){ float run=smoothstep(.34,.56,texture(uAlb,vec3((vW.x+vW.z)*.47,vW.y*.03,7.)).g); t.rgb*=mix(vec3(1.),vec3(.62,.60,.55),run*.7)*mix(vec3(.55,.52,.47),vec3(1.),smoothstep(-.1,1.1,vW.y+(run-.5)*.5)); }
@@ -363,7 +369,7 @@ void main(){
       t.rgb=mix(vec3(.39,.395,.395),t.rgb,.52);
       m.xy=mix(vec2(.5),m.xy,.45);
 #ifdef RICH
-      float walked=smoothstep(.27,.50,texture(uAlb,vec3(vW.xz*.13+.4,7.)).g*.7+texture(uAlb,vec3(vW.xz*.61,2.)).g*.4);      // the wax holds along the edges and is worn dull where people walk
+      float walked=smoothstep(.31,.46,textureLod(uAlb,vec3(vW.xz*.09+.4,4.),3.).g);      // the wax holds along the edges and is worn dull where people walk
       if(N.y>.9&&vW.y<.05){ wax=mix(.66,.2,walked); m.z=mix(m.z*.8,m.z*1.05,walked); t.rgb*=mix(1.02,.90,walked); }
 #endif
     }
@@ -381,16 +387,16 @@ void main(){
       float h=vW.y-(vW.y>35.?36.2:0.), ceiling=vW.y>35.?2.62:3.28;
       if(h>=0. && h<ceiling){
         float wall=vW.x+vW.z;
-        float streak=texture(uAlb,vec3(wall*.23,h*.045+.3,7.)).g, damp=smoothstep(.22,.58,streak);
-        float edge=min(h,ceiling-h);
-        float stain=(1.-smoothstep(.0,.10+.75*damp*damp+.25*s1.g,edge))*(.35+.5*damp);      // damp that has crept in: wide soft tongues, not hairs
+        // Damp that has crept in from the slab above and the floor below: wide soft tongues with the dark line where they dried. Read from a blurred level of the sheet: single stretched pixels look like hairs
+        float upper=step(ceiling*.5,h), edge=min(h,ceiling-h), damp=smoothstep(.35,.47,textureLod(uAlb,vec3(wall*.071+upper*.37,.3+upper*.4,4.),4.).g), rag=textureLod(uAlb,vec3(wall*.33,h*.21,4.),3.).g;
+        float reach=(.05+.62*damp*damp)*(.5+rag*1.25)*mix(.55,1.,upper), tongue=edge/reach, stain=(1.-smoothstep(.45,1.,tongue))*(.38+.3*damp)+exp(-pow((tongue-.93)*6.,2.))*.30*damp;
         t.rgb*=mix(vec3(1.),vec3(.57,.49,.40),stain);
         t.rgb*=.78+.22*smoothstep(0.,.18,edge);
 #ifdef RICH
         // Forty years of paint on plaster: never quite flat, a dull sheen, knocked and rubbed where carts and shoulders pass
-        vec2 pw=vec2(wall,h); float near=smoothstep(11.,3.,dist), knock=texture(uAlb,vec3(pw*vec2(.83,1.9)+.21,11.)).g, rub=texture(uAlb,vec3(pw*vec2(.31,1.1)+.6,2.)).g, belt=exp(-pow((h-1.12)*2.6,2.))+.8*exp(-h*3.2);
+        vec2 pw=vec2(wall,h); float near=smoothstep(11.,3.,dist), knock=texture(uAlb,vec3(pw*vec2(.83,1.9)+.21,11.)).g, rub=textureLod(uAlb,vec3(pw*vec2(.17,.43)+.6,4.),2.5).g*.75+texture(uAlb,vec3(pw*vec2(.9,3.1)+.2,4.)).g*.25, belt=exp(-pow((h-1.12)*2.6,2.))+.8*exp(-h*3.2);
         m.xy+=(texture(uNrm,vec3(pw*.21+.13,7.)).xy-.5)*.55+(texture(uNrm,vec3(pw*1.7,29.)).xy-.5)*.45*near;
-        float mark=belt*smoothstep(.40,.62,rub)*.5; t.rgb*=mix(vec3(1.),vec3(.70,.66,.60),mark); m.z=clamp(.50+(s1.g-.36)*.5+mark*.3+(knock-.4)*.2,.32,.9);
+        float mark=belt*smoothstep(.38,.50,rub)*.34; t.rgb*=mix(vec3(1.),vec3(.70,.66,.60),mark); m.z=clamp(.50+(s1.g-.36)*.5+mark*.3+(knock-.4)*.2,.32,.9);
 #endif
         if(vW.y>35. && abs(vW.z)<1.16){
           float stripe=abs(h-2.24);

@@ -216,8 +216,9 @@ def twig(g, z, h, n=7):
     def leaf(p, d, l):
         """Pointed, folded along its rib and rolled in at the tip, as fig leaves dry."""
         d = d.normalized(); sd = d.cross(V3(U(-.3, .3), U(-.3, .3), 1)); sd = sd.normalized() if sd.length > .05 else V3(1, 0, 0); up = sd.cross(d).normalized(); sd = (sd + up * U(-.7, .7)).normalized(); up = sd.cross(d).normalized(); w, f, c = l * U(.17, .24), U(.25, .7), U(.05, .3)
-        rib = [p, p + d * l * .3 + up * l * .04, p + d * l * .68, p + d * l * .97 - up * l * c]; e = [[rib[k] + sd * x * w * v + up * w * f * v for k, v in ((1, 1), (2, .72))] for x in (-1, 1)]; P = [g.at(*v) for v in rib + e[0] + e[1]]
-        T = q.random(); k = U(.5, .85); paint(*[v * k for v in ((.62, .47, .27) if T < .5 else (.50, .36, .20) if T < .8 else (.50, .50, .26))]); F = [(0, 1, 4), (1, 2, 5, 4), (2, 3, 5), (0, 6, 1), (1, 6, 7, 2), (2, 7, 3)]; put(list(P), F, 'drywall', True); put(list(P), [v[::-1] for v in F], 'drywall', True)
+        ST = ((0, .05, 0), (.14, .55, .02), (.34, .98, .045), (.56, .92, .03), (.76, .52, -.02), (.90, .17, -.55), (1., 0, -1.))      # along the rib: how wide, and how it bends; the last tenth is the drip tip
+        rib = [p + d * l * a + up * l * (b if b > 0 else -b * -c) for a, _, b in ST]; e = [[rib[k] + sd * x * w * ST[k][1] + up * w * f * ST[k][1] ** 2 * (1 + .35 * math.sin(k * 2.1 + x)) for k in range(6)] for x in (-1, 1)]; P = [g.at(*v) for v in rib + e[0] + e[1]]
+        T = q.random(); k = U(.5, .85); paint(*[v * k for v in ((.62, .47, .27) if T < .5 else (.50, .36, .20) if T < .8 else (.50, .50, .26))]); F = [(k, k + 1, 8 + k, 7 + k) for k in range(5)] + [(k + 1, k, 13 + k, 14 + k) for k in range(5)] + [(5, 6, 12), (6, 5, 18)]; put(list(P), F, 'drywall', True); put(list(P), [v[::-1] for v in F], 'drywall', True)
     def limb(p, d, l, rad, fall, k=5, side=5):
         P = [p]; d = d.normalized()
         for i in range(k): d = (d + V3(U(-.16, .16), U(-.16, .16), U(-.10, .10) - fall * (i / k))).normalized(); P.append(P[-1] + d * l / k)
