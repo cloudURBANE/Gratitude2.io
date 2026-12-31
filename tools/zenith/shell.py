@@ -176,6 +176,6 @@ def lamps(lit=()):
         z5=lambda: B(((-18.5, 5.5), (-18.5, -5.5), (-5.5, 0), (-10, 5.5), (-12, -5.5), (0, -5.5), (4.5, 0), (4.5, 5.4), (12, 5.5), (17.5, 0), (11, -5.5)), DEEP + 2.6, WARM, 1.2),
         z6=lambda: B(((-14, -14), (-14, -26), (-8, -20), (8, -14), (8, -27), (17, -28), (17, -14)), DEEP + 2.8, WARM, 1.6),
         z9=lambda: B(((-16, 5), (-5.5, 5), (5.5, 5), (16, 5), (-16, -5), (-7, -5), (7, -5), (15, -5), (-14, 0), (-2, 0), (10, 0)), HIGH + 2.3, WARM, 1.4), z10=lambda: [B(((-14, -4), (14, 4), (0, 4)), TOP + 3, (.42, .56, 1.), 2.4), paint(1., .1, .04), box((6.2, -1.3, TOP + 3.6), (.16, .12, .22), 'lamp', bev=0, snow=0), paint(), light((6.5, -1.0, TOP + 3.6), (1., .08, .04), 5), halo((6.3, -1.2, TOP + 3.6), (1., .1, .05), 1.0)],      # blue dusk, and the red beacon on the lift house
-        street=lambda: [(light((x, y, 7.6), STREETLED, 26, (0, 0, -1), STREETCUT), halo((x, y, 7.55), STREETLED, 1.7)) for x in (-24, -8, 8, 24, 38) for y in (13.5, 24.5)],
+        street=lambda: [(light((x, y, 7.6), STREETLED, 26, (0, .36, -.93) if y < 20 else (0, -.18, -.98), STREETCUT), halo((x, y, 7.55), STREETLED, 1.7)) for x in (-24, -8, 8, 24, 38) for y in (13.5, 24.5)],      # shielded on the house side, as the city fits them: the light goes to the road, not into the bedrooms
         lot=lambda: [(light((x, y, LOW + 7), STREETLED, 11), halo((x, y, LOW + 6.95), STREETLED, 1.7)) for x, y in ((-20, -12), (-4, -12), (12, -13), (-18, -28), (4, -29), (20, -28), (34, -20), (36, -6))]).items():
         if c not in lit: zone(c); go()

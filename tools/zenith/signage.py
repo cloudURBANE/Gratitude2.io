@@ -100,7 +100,11 @@ def crossing():
         for k in (0, pi): Q = M @ Matrix.Rotation(k, 4, 'Y'); pic(n, Q @ T_((0, 0, .026)), w, h)
         b(M, (0, 0, 0), (w - .01, h - .01, .014), 'metal', STEEL, 0); paint(.3, .3, .31); [pipe([M @ Vector((s * w * .36, h / 2, 0)), M @ Vector((s * w * .36, h / 2 + .2, 0))], .012, 'metal', 4) for s in (-1, 1)]; paint()
     hung('sixth', 26.2 - .02, 23.4, 5.36, W_); hung('superior', 28.6, 8.1, 5.46, S_)
-    def flag(n, x, y, z, face, w, h): M = facing((x, y, z), face); b(M, (0, 0, 0), (w, h, .012), 'metal', STEEL, 0); pic(n, M @ T_((0, 0, .026)), w, h)
+    def flag(n, x, y, z, face, w, h):
+        M = facing((x, y, z), face); b(M, (0, 0, 0), (w, h, .012), 'metal', (.46, .47, .48), 0); pic(n, M @ T_((0, 0, .026)), w, h)
+        # the back: bare aluminium with two rails, their bolts and the sticker that says when it was put up
+        for s in (-1, 1): b(M, (0, s * h * .30, -.017), (w * .9, .036, .022), 'metal', (.60, .61, .62), .004); [b(M, (k * w * .30, s * h * .30, -.031), (.020, .020, .008), 'metal', (.22, .22, .23), 0) for k in (-1, 1)]
+        b(M, (w * .34, -h * .43, -.0075), (.052, .036, .002), 'drywall', (.95, .93, .82), 0)
     # the way to the library: on the lamp at the corner and on the lit mast across the street
     px = 24 - 1.55; flag('symbol', px, 13.5 - .125, 2.62, S_, .61, .76); flag('symbol', px - .125, 13.5, 3.5, W_, .61, .76); flag('way', px - .13, 24.5, 3.1, W_, 1.65, .48); px = 38 - 1.55; flag('symbol', px - .12, 13.5, 2.9, W_, .61, .76); paint(.2, .2, .21); [box((px, 13.5 - .5, h), (.03, .95, .03), 'metal', bev=0, snow=0) for h in (4.0, 6.12)]; paint(); pic('banner', facing((px - .014, 13.5 - .56, 5.06), W_), .86, 2.04); pic('banner', facing((px + .014, 13.5 - .56, 5.06), E), .86, 2.04)
     for x, y, f in ((-14.4, 25.9, S_), (6.6, 25.9, S_)): post(x, y, .02, 2.75); flag('snow', x, y - .034, 2.36, f, .46, .69)
