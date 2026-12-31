@@ -172,6 +172,7 @@ void main(){
 const FRAG = `
 precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
 uniform sampler2DArray uAlb,uNrm; uniform sampler3D uVol,uDir; uniform sampler2D uSky; uniform sampler2DShadow uSh,uShD; uniform mat4 uShM,uShDM;
+bool aloft(vec3 p){ float q=p.x<0.?-p.z:p.z; return abs(p.x)<21.95&&p.y>36.1&&p.y<39.1&&q>-8.35&&q<11.5; }      // inside the fourteenth floor, whose two wings stand three metres further out, each on its own side
 uniform vec3 uVo,uVs,uSun,uSunC,uEye; uniform vec4 uFlash; uniform vec2 uRes; uniform float uExp,uT,uSkyRot,uFine; uniform sampler2D uMask; uniform vec4 uLamp;
 #if defined(ZENITH)&&!defined(SKIN)&&!defined(GUN)
 uniform sampler2D uSign; uniform vec4 uLp[8];
@@ -228,7 +229,7 @@ vec3 salon(vec3 p,vec3 r){
   return a*L; }
 #endif
 #if defined(ZENITH)&&defined(RICH)&&!defined(GUN)&&!defined(SKIN)
-bool open_(){ return abs(vW.x)>22.6||abs(vW.z)>9.; }
+bool open_(){ return (abs(vW.x)>22.6||abs(vW.z)>9.)&&!aloft(vW); }
 // Behind the glass of the four cars one can walk up to. No geometry: the eye's ray is followed through the cabin to the seats, the dashboard, the wheel, or out by the far window
 // Seats are upholstery, so their shapes are round: the ray walks towards the nearest surface. One half is the mirror image of the other
 float pad_(vec3 p,vec3 h,float r){ vec3 q=abs(p)-h+r; return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r; }
@@ -349,7 +350,7 @@ void main(){
       t.rgb*=mix(1.,.38+fur*.95,.45+.55*near); t.rgb=mix(t.rgb,vec3(.40,.43,.38)*(.5+f2),smoothstep(.40,.60,f3)*.35*smoothstep(-.2,.7,-N.x)); m.z=.92; m.xy+=(texture(uNrm,vec3(a*1.3,vW.y*.9+vW.x,18.)).xy-.5)*1.4*near; }
 #endif
 #ifndef LOW
-    bool open=abs(vW.x)>22.6||abs(vW.z)>9.; float g0=vW.y<-2.5?-4.:0.;
+    bool open=(abs(vW.x)>22.6||abs(vW.z)>9.)&&!aloft(vW); float g0=vW.y<-2.5?-4.:0.;
     // Road paint: ground away by tyres and plows, first where the stones stand up
     if(vL==29.&&N.y>.9&&open&&vW.y-g0<.035&&vW.y-g0>-.01&&dot(tint,tint)>1.){
       float st=texture(uAlb,vec3(vW.xz*.2,18.)).g, old=texture(uAlb,vec3(vW.xz*.07+.3,7.)).g, old2=texture(uAlb,vec3(vW.xz*.31,4.)).g, w=(old-.37)*2.2+(old2-.5)*1.1+(st-.3)*1.7;
@@ -383,7 +384,7 @@ void main(){
     // A dried pool: brown where it is thin, still with a skin on it
     if(vL==29. && N.y>.9 && tint.r>=.32 && tint.r<.42 && tint.r>3.*tint.g){ float clot=texture(uAlb,vec3(vW.xz*.9,7.)).g; t.rgb*=vec3(.95,.85,.8)*(.35+1.1*clot); m.xy=mix(vec2(.5),m.xy,.3); m.z=.30+.35*smoothstep(.3,.55,clot); }
     // Paint above the chair rails weathers at the ceiling and along the kick line, inside the tower only: the mural across the street has no ceiling.
-    if(vL==29. && abs(N.y)<.25 && abs(vW.x)<22.6 && abs(vW.z)<9.){
+    if(vL==29. && abs(N.y)<.25 && (abs(vW.x)<22.6 && abs(vW.z)<9. || aloft(vW))){
       float h=vW.y-(vW.y>35.?36.2:0.), ceiling=vW.y>35.?2.62:3.28;
       if(h>=0. && h<ceiling){
         float wall=vW.x+vW.z;
@@ -405,6 +406,14 @@ void main(){
         }
       }
     }
+#ifndef LOW
+    // The fitness corner lies on rubber tiles two feet square: black crumb with grey and blue flecks, dust trodden into it, seams that have opened a little
+    if(vL==24.&&N.y>.9&&vW.x>9.&&vW.x<21.8&&vW.z>.2&&vW.z<8.3&&vW.y<.03&&vW.y>-.1){
+      vec2 g=vW.xz/.61, c=floor(g), e=abs(fract(g)-.5); float k=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453), edge=max(e.x,e.y), px=fwidth(g.x)+fwidth(g.y), seam=smoothstep(.489-px*.5,.497,edge)*smoothstep(.35,.05,px); vec2 q=vW.xz*2.1+k*7.;
+      float f1=texture(uAlb,vec3(q,30.)).g, f2=texture(uAlb,vec3(q.yx*1.37+.3,30.)).g, dust=smoothstep(.36,.50,textureLod(uAlb,vec3(vW.xz*.11+.7,4.),3.).g), grit=texture(uAlb,vec3(vW.xz*1.9,18.)).g;
+      t.rgb=vec3(.40,.40,.41)*(.86+.24*k)*(.75+grit*.8); t.rgb=mix(t.rgb,vec3(.86,.88,.90),smoothstep(.66,.76,f1)*.5); t.rgb=mix(t.rgb,vec3(.40,.62,1.),smoothstep(.70,.77,f2)*.5);
+      t.rgb=mix(t.rgb,vec3(.80,.78,.74),dust*.26*(.6+grit)); t.rgb*=1.-.7*seam; m=vec3(mix(vec2(.5),texture(uNrm,vec3(vW.xz*1.9,18.)).xy,.35),.62+.25*dust+.1*k); t.a=0.; }
+#endif
     // Flatten the nap where feet wear a track down the corridor.
     if(vL==24. && abs(vW.y-36.2)<.035 && N.y>.9 && abs(vW.z)<1.05){
       float track=1.-smoothstep(.13,.68,abs(vW.z)+.22*(s1.g-.36));
@@ -666,7 +675,7 @@ void main(){
 #endif
 #if defined(ZENITH)&&!defined(GUN)&&!defined(SKIN)
   // Under a roof there is no sky to mirror
-  bool roofed=abs(wp.x)<21.95&&abs(wp.z)<8.35&&(wp.y<3.7||wp.y>36.1&&wp.y<39.1)||wp.y<-4.45; if(roofed) ins=1.;
+  bool roofed=abs(wp.x)<21.95&&abs(wp.z)<8.35&&wp.y<3.7||aloft(wp)||wp.y<-4.45; if(roofed) ins=1.;
 #ifndef LOW
   if(roofed) room*=max(.25,1.+1.2*dot(D,R));
 #ifdef RICH

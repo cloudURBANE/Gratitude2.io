@@ -91,6 +91,17 @@ def tube(p, L=1.2, rz=0, rgb=COOL, power=2., on=True, body=True):
     if body: box(p + Vector((0, 0, -.04)), (L, .16, .08), 'metal', rz, bev=.01, snow=0)
     was = NOW[1]; paint(*(rgb if on else (.25, .25, .25))); box(p + Vector((0, 0, -.095)), (L * .96, .1, .03), 'glow' if on else 'glassdark', rz, bev=0, snow=0); paint(*was)
     if on: light(p + Vector((0, 0, -.22)), rgb, power, r=.25)
+def shard(M, sx, sy, th, q, rough=1.):
+    """A broken piece of slab: an uneven outline, an edge that crumbled away above, a ragged break below it. Its top is worn, the break is darker."""
+    # a wedge split off along cracks that ran out from the hole: narrow inside, broad outside, long straight breaks, and somewhere a corner gone
+    a, b, c, d = (q.uniform(*v) for v in ((.16, .34), (.16, .34), (.40, .58), (.40, .58))); t = lambda w: q.uniform(-w, w); O = [(-.5 + t(.09), -a), (t(.2), -(a + c) / 2 + t(.05)), (.5 + t(.10), -c), (.5 + t(.13), t(.2)), (.5 + t(.10), d), (t(.2), (b + d) / 2 + t(.05)), (-.5 + t(.09), b)]
+    if q.random() < .6: k = q.choice((2, 4)); O[k] = (O[k][0] - q.uniform(.12, .26), O[k][1] * q.uniform(.8, .95))
+    if q.random() < .5: O.pop(q.choice((1, 5)))
+    O = [(u * sx, v * sy) for u, v in O]; n = len(O)
+    g = min(sx, sy); ring = lambda f, h, w: [(x * f + q.uniform(-w, w) * g, y * f + q.uniform(-w, w) * g, h + q.uniform(-.09, .09) * th * rough) for x, y in O]
+    top, lip, low = ring(.965, th / 2, .010), ring(1., th * .34, .006), ring(.96, -th / 2, .045); was = NOW[1]
+    me = bpy.data.meshes.new('s'); me.from_pydata(top + lip + [(0, 0, th / 2)], [], [(i, (i + 1) % n, 2 * n) for i in range(n)] + [(n + i, n + (i + 1) % n, (i + 1) % n, i) for i in range(n)]); me.update(); add(me, 'concrete', M, 0)
+    paint(*[v * .74 for v in was]); me = bpy.data.meshes.new('s'); me.from_pydata(lip + low, [], [(n + i, n + (i + 1) % n, (i + 1) % n, i) for i in range(n)]); me.update(); add(me, 'concrete', M, 0); paint(*was)
 def burrow(x, y, z, kind='slab'):
     """Where the dead come up. slab: concrete broken upward round a hole of dark earth. grate: a manhole with its lid thrown aside. Flat enough to walk over."""
     if kind == 'grate':
@@ -101,5 +112,13 @@ def burrow(x, y, z, kind='slab'):
     for ring, h in ((.5, .1), (.95, .012)): o.append([bm.verts.new((x + math.cos(i * 2 * pi / n) * ring * R.uniform(.85, 1.1), y + math.sin(i * 2 * pi / n) * ring * R.uniform(.85, 1.1), z + h * R.uniform(.6, 1.2))) for i in range(n)])
     for i in range(n): bm.faces.new((c, o[0][i], o[0][(i + 1) % n])); bm.faces.new((o[0][i], o[1][i], o[1][(i + 1) % n], o[0][(i + 1) % n]))
     add(frombm(bm), 'earth', Matrix(), 0, True)
-    for i in range(11): a = i * 2 * pi / 11 + R.uniform(-.2, .2); d = R.uniform(.85, 1.1); s = R.uniform(.25, .5); box((x + math.cos(a) * d, y + math.sin(a) * d, z + .06), (s, s * R.uniform(.7, 1.3), .09), 'concrete', a + R.uniform(-.4, .4), ry=-R.uniform(.08, .32), snow=0, bev=0)
-    for i in range(10): a = R.random() * 6.28; d = 1.1 * math.sqrt(R.random()); s = R.uniform(.05, .14); box((x + math.cos(a) * d, y + math.sin(a) * d, z + .08), (s, s, s * .7), 'concrete', a, snow=0, bev=0)
+    q = random.Random(int(x * 100) * 7 + int(y * 100)); at_ = lambda X, Y, Z, rz, ry=0, rx=0: Matrix.Translation((X, Y, Z)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rx, 4, 'X')
+    was = NOW[1]; paint(*[v * k for v, k in zip(was, (.80, .77, .73))])      # raw concrete with the earth still on it
+    for i in range(11): a = i * 2 * pi / 11 + R.uniform(-.2, .2); d = R.uniform(.85, 1.1); s = R.uniform(.25, .5); w = s * R.uniform(.7, 1.3); rz = a + R.uniform(-.4, .4); shard(at_(x + math.cos(a) * d, y + math.sin(a) * d, z + .06, rz, -R.uniform(.08, .32), q.uniform(-.1, .1)), s, w, .09, q)
+    for i in range(10): a = R.random() * 6.28; d = 1.1 * math.sqrt(R.random()); s = R.uniform(.05, .14); shard(at_(x + math.cos(a) * d, y + math.sin(a) * d, z + .07, a, q.uniform(-.5, .5), q.uniform(-.5, .5)), s, s * q.uniform(.7, 1.), s * .7, q, 1.6)
+    for i in range(16): a = q.random() * 6.28; d = q.uniform(.9, 1.3); s = q.uniform(.010, .034) ; k = q.uniform(.55, .8); paint(*[v * k for v in was]); box((x + math.cos(a) * d, y + math.sin(a) * d, z + s * .3), (s, s * .8, s * .6), 'concrete', a, rx=q.uniform(-.5, .5), snow=0, bev=0)      # crumbs thrown outward
+    paint(.62, .5, .42)
+    for i in range(4):      # the bars that were in it, bent upward
+        a = i * 1.6 + q.uniform(-.4, .4); p = Vector((x + math.cos(a) * q.uniform(.72, .86), y + math.sin(a) * .8, z + .07)); v = Vector((-math.cos(a) * .9, -math.sin(a) * .9, q.uniform(.05, .2)))
+        for k in range(3): v = (v + Vector((q.uniform(-.2, .2), q.uniform(-.2, .2), q.uniform(.0, .22)))).normalized(); L = q.uniform(.06, .10); cyl((0, 0, 0), .006, .006, L, 'rust', 5, True, 0, Matrix.Translation(p) @ v.to_track_quat('Z', 'Y').to_matrix().to_4x4()); p = p + v * L
+    paint(*was)

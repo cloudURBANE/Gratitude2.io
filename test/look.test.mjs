@@ -43,3 +43,20 @@ test('On the weakest phone the kitchens on the 14th floor keep their worktops', 
 test('The low sun does not shine through the inner walls of the 14th floor', () => {
   const cut = new RegExp(text('client/view.js').match(/parts\.filter\(n => !\/(_\([^/]*\)\$)\/\.test\(n\) \|\| !__ZENITH__/)[1]); for (const n of ['s_z9', 's_tower']) assert.ok(!cut.test(n), n + ' casts a shadow'); assert.ok(cut.test('s_city') && cut.test('s_panes'));
 });
+
+test('Both wings of the 14th floor count as indoors, right up to their outer walls', () => {
+  const src = readFileSync(new URL('../client/gfx.js', import.meta.url), 'utf8'), body = src.match(/bool aloft\(vec3 p\)\{ (.*?) \}/)[1];
+  const aloft = new Function('x', 'y', 'z', 'const p={x,y,z}, abs=Math.abs; ' + body.replace('float q', 'const q'));
+  // the wings as tools/zenith/shell.py builds them: the west one out over the street, the east one out over the lot
+  for (const [x, z] of [[-6, -10.5], [6, 10.5], [-20, 8], [20, -8], [0.5, 0]]) assert.ok(aloft(x, 37.8, z), `a room at ${x}, ${z} is lit as if it lay outdoors`);
+  for (const [x, y, z] of [[6, 37.8, -10.5], [-6, 37.8, 10.5], [-6, 37.8, -12], [6, 30, 10.5], [24, 37.8, 0]]) assert.ok(!aloft(x, y, z), `the open air at ${x}, ${y}, ${z} is lit as a room`);
+  for (const use of ['bool roofed=', 'bool open_()', 'bool open=', 'if(vL==29. && abs(N.y)<.25']) assert.match(src.slice(src.indexOf(use), src.indexOf(use) + 200), /aloft\(/, use + ' has a limit of its own again');
+});
+test('On the weakest phone a pool of blood is not cut down to a red triangle', async () => {
+  const { MeshoptDecoder: D } = await import('meshoptimizer'); await D.ready; const b = read('maps/zenith/world.bin'), n = b.readUInt32LE(0), { mesh } = JSON.parse(b.toString('utf8', 4, 4 + n)), at = q => b.subarray(4 + n + q[0], 4 + n + q[0] + q[1]);
+  for (const k of ['s_z0', 's_z1', 's_z2']) {
+    const h = mesh[k], C = new Uint8Array(h.n * 4); D.decodeVertexBuffer(C, h.n, 4, at(h.C));
+    const red = (q, i) => { const o = new Uint8Array(i * h.sz); D.decodeIndexBuffer(o, i, h.sz, at(q)); const I = h.sz === 2 ? new Uint16Array(o.buffer) : new Uint32Array(o.buffer); let s = 0; for (let t = 0; t < i; t += 3) { const a = I[t] * 4; s += (C[a + 3] & 31) === 29 && C[a] < 54 && C[a] > 2 * C[a + 1]; } return s; };
+    const all = red(h.I, h.i); assert.ok(all > 20, `${k} has ${all}`); assert.equal(red(h.J, h.f), all, k); assert.ok(h.f < h.i * 0.75, k + ' is still lighter');
+  }
+});

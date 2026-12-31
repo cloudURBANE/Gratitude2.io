@@ -27,9 +27,9 @@ def flat(x0, z0, x1, z1, y, m, st=1.3, down=False, cut=()):
 def splat(x, z, r, t=(.36, .075, .06), n=18, sx=1., rz=0., y=.0165):
     """Blood that has dried: a pool with a wandering edge, drops thrown out along it."""
     g = at(x, z, rz, y); k = R.random() * 90; paint(*t)
-    def pool(cx, cy, r, sx, n): put([g.at(cx + math.cos(b) * q * sx, cy + math.sin(b) * q, 0) for b, q in [(i * 2 * pi / n, r * (.8 + .55 * noise.noise((math.cos(i * 2 * pi / n) * 1.6 + k, math.sin(i * 2 * pi / n) * 1.6, r)))) for i in range(n)]], [tuple(range(n))], 'drywall')
-    pool(0, 0, r, sx, n)
-    for _ in range(6): a = R.random() * 6.3; q = r * R.uniform(1.05, 1.7); pool(math.cos(a) * q * sx, math.sin(a) * q, r * R.uniform(.04, .13), sx, 6)
+    def pool(cx, cy, r, sx, n): put([g.at(cx + math.cos(b) * q * sx, cy + math.sin(b) * q, 0) for b, q in [(i * 2 * pi / n, r * (.8 + .55 * noise.noise((math.cos(i * 2 * pi / n) * 1.6 + k, math.sin(i * 2 * pi / n) * 1.6, r)) + .10 * noise.noise((math.cos(i * 2 * pi / n) * 5 + k, math.sin(i * 2 * pi / n) * 5, r)))) for i in range(n)]], [tuple(range(n))], 'drywall')
+    pool(0, 0, r, sx, n * 3)      # liquid finds a round edge
+    for _ in range(6): a = R.random() * 6.3; q = r * R.uniform(1.05, 1.7); pool(math.cos(a) * q * sx, math.sin(a) * q, r * R.uniform(.04, .13), sx, 11)
     paint()
 
 # ---------- walls and ceilings ----------
@@ -222,7 +222,8 @@ def twig(g, z, h, n=7):
     def limb(p, d, l, rad, fall, k=5, side=5):
         P = [p]; d = d.normalized()
         for i in range(k): d = (d + V3(U(-.16, .16), U(-.16, .16), U(-.10, .10) - fall * (i / k))).normalized(); P.append(P[-1] + d * l / k)
-        paint(*BARK); g.tube(P, [rad * (1 - .72 * i / k) for i in range(k + 1)], 'wood', side); return P
+        E = [P[0]] + P + [P[-1]]; Q = [(E[i + 1] * 1.125 + E[i + 2] * 1.125 - E[i] * .125 - E[i + 3] * .125) / 2 for i in range(k)]; L = [v for i in range(k) for v in (P[i], Q[i])] + [P[-1]]      # wood bends, it does not kink
+        paint(*BARK); g.tube(L, [rad * (1 - .36 * i / k) for i in range(2 * k + 1)], 'wood', side); return P
     T = limb(V3(0, 0, z - .03), V3(.05, .02, 1), h, .036, 0, 9, 8); paint(*BARK); g.lathe((0, 0, z - .02), [(.062, 0), (.045, .035), (.036, .08)], 'wood', 8, caps=False)
     for i in range(n + 2):
         t = .34 + .62 * i / (n + 1); j = t * 9; b = T[int(j)].lerp(T[min(int(j) + 1, 9)], j % 1); a = i * 2.4 + U(-.3, .3); L = U(.42, .62) * (1.25 - .65 * t); B_ = limb(b, V3(math.cos(a), math.sin(a), 1.1 + t), L, .013 * (1.35 - .6 * t), .55)
