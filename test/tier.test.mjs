@@ -45,6 +45,11 @@ test('A phone that drops to 30 and lowers its clock gets out within two seconds,
   assert.ok(out < 23.5, 'still slow at ' + out); assert.equal(s.rich, true); assert.ok(s.res > 1.3, 'sharpness ' + s.res);
 });
 test('A phone keeps something in reserve by itself, and only gets every last pixel when Ultra is picked by hand', () => { const by = keep => { const g = new Governor(pro); g.set(rich, keep); let s = g.s; for (let i = 0; i < 3000; i++) s = g.feed(1 / 60) || s; return s.res; }, most = sharpness(pro, true).most; assert.ok(by(false) < most * 0.9 && by(false) > rich.res); assert.ok(by(true) > most * 0.97); });
+test('It does not sit at 52 frames a second when a little less sharpness gives 60 (iPad M4, Ultra by hand, 30 December 2026: 16 s at 1.79x)', () => {
+  const d = pad(970, 1408), most = sharpness(d, true).most, run = cost => { const g = new Governor(d); g.set({ rich: true, low: false, res: most }, true); let t = 0, n = 0, s = g.s, slow = 0; while (t < 60) { n = (n + 0.618) % 1; const ms = n < cost(s) ? 33.3 : 16.67; t += ms / 1000; if (ms > 20 && t > 14) slow++; s = g.feed(ms / 1000) || s; } return { s, slow }; };
+  const a = run(s => s.res > most * 0.9 ? 0.24 : 0); assert.ok(a.slow < 30, a.slow + ' late frames after the first quarter minute'); assert.ok(a.s.rich && a.s.res > most * 0.8, 'res ' + a.s.res);
+  const b = run(() => 0.24); assert.ok(b.s.rich && b.s.res > most * 0.98, 'the picture is given back when it was not the reason: ' + b.s.res);
+});
 test('It settles: no more than a few changes in ten minutes', () => { for (const o of [{ gpu: 9 }, { code: 22 }, { gpu: 5 }]) { const r = play(pro, rich, 600, o); assert.ok(r.log.filter((_, i) => i).length < 30, JSON.stringify(o) + ' ' + r.log.length); const last = r.log.slice(-6).map(q => q.rich + '' + q.low); assert.ok(new Set(last).size < 2, 'tiers go back and forth ' + last); } });
 test('The top tier and the plainest lighting never go together, and every state stays in its limits', () => {
   assert.match(view, /tier\(rich, low = false\) \{ setRich\(rich && !low\); setLow\(low\)/); for (const o of [{ gpu: 40 }, { gpu: 9 }, { gpu: 2 }]) for (const s of play(pro, rich, 90, o).log) { assert.ok(!(s.rich && s.low)); assert.ok(s.res >= 0.6 && s.res <= 3 && s.res <= sharpness(pro, s.rich).most + 1e-9); }

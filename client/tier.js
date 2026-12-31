@@ -25,8 +25,8 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export class Governor {
   constructor(d) { this.d = d; this.pace = 16; this.set({ rich: false, low: false, res: 1 }); }
   // keep: the tier was picked by hand, only the sharpness may move
-  set(s, keep) { this.keep = !!keep; this.s = { ...s }; this.was = this.trial = null; this.capped = false; this.tries = this.cuts = this.hold = this.again = this.easy = this.spared = this.roof = this.bad = this.good = 0; this.w = []; this.t = this.calm = this.span = 0; }
-  rest(sec) { this.calm = Math.max(this.calm, this.t + sec); this.w.length = 0; this.span = this.bad = 0; }      // loading, new shaders, the first seconds of a match: nothing to learn from those
+  set(s, keep) { this.keep = !!keep; this.s = { ...s }; this.was = this.trial = null; this.capped = false; this.tries = this.cuts = this.hold = this.again = this.easy = this.spared = this.roof = this.bad = this.good = this.near = 0; this.w = []; this.t = this.calm = this.span = 0; }
+  rest(sec) { this.calm = Math.max(this.calm, this.t + sec); this.w.length = 0; this.span = this.bad = this.near = 0; }      // loading, new shaders, the first seconds of a match: nothing to learn from those
   plainer(k) { const s = this.s, f = this.keep ? 0.8 : floor(s, this.d); if (s.res > f * 1.02) return { ...s, res: Math.max(f, s.res * k) }; return s.low ? null : this.lower(); }
   // How sharp it may get by itself. A handheld at its very limit falls to 30 at the first pane of glass, so it keeps a fifth of its pixels in reserve
   top(rich) { const q = sharpness(this.d, rich); return rich && this.d.coarse && !this.keep ? Math.max(q.first, q.most * 0.88) : q.most; }
@@ -45,6 +45,8 @@ export class Governor {
     if (this.t > this.until) this.hold = 0;
     const slow = ms > Math.max(this.capped ? 38 : 20.5, this.hold); this.bad = slow ? this.bad + (ms > 28 ? 2 : 1) : 0; this.good = ms < 17.6 ? this.good + 1 : 0;
     if (this.bad > 1) { const s = this.plainer(ms > 28 ? 0.72 : 0.84); this.bad = 0; if (!s) return null; this.cuts++; this.was = { s: this.s, ms }; return this.go(s); }
+    // Not slow, never quite in time: after some six seconds of that a little sharpness is offered for a steady picture, but no looks, and it comes back if it bought nothing
+    this.near = ms > 17.6 && !slow && !this.capped && !this.hold ? this.near + 1 : 0; if (this.near > 4) { const s = this.s, res = s.res * 0.87; this.near = 0; if (res > (this.keep ? 0.8 : floor(s, this.d))) { this.cuts++; this.was = { s, ms }; return this.go({ ...s, res }); } }
     if (ms > 17.6) this.easy = 0; else if (this.cuts && ++this.easy > 14 * 3 ** this.spared) { this.easy = 0; this.spared++; this.cuts = Math.max(0, Math.min(this.cuts, 4) - 1); this.roofTo = Math.min(this.roofTo || 0, this.t + 60); }      // a quarter of a minute without one slow window: what was slow has passed, so a cut is forgotten, each time after three times as long
     if (this.good > 1 && this.cuts < 4) { const s = this.s, res = Math.min(clamp(s.res * 1.08, 0.6, this.top(s.rich)), this.t < this.roofTo ? this.roof : 9); this.good = 0; if (res > s.res + 0.03) return this.go({ ...s, res }); }
     return null;

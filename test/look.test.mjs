@@ -33,3 +33,13 @@ test('On the weakest phone the city keeps every triangle of its signs and lit le
     const all = signs(h.I, h.i); assert.ok(all > 50, k); assert.equal(signs(h.J, h.f), all, k); assert.ok(h.f < h.i * 0.75, k + ' is still lighter');
   }
 });
+// 31 December 2026: on plain phones the worktop of a kitchen stood up like a tent, because the lighter list of triangles could move a corner half a metre
+test('On the weakest phone the kitchens on the 14th floor keep their worktops', async () => {
+  const { MeshoptDecoder: D } = await import('meshoptimizer'); await D.ready; const b = read('maps/zenith/world.bin'), n = b.readUInt32LE(0), { mesh } = JSON.parse(b.toString('utf8', 4, 4 + n)), at = q => b.subarray(4 + n + q[0], 4 + n + q[0] + q[1]), h = mesh.s_z9;
+  const raw = new Uint8Array(h.n * 8); D.decodeVertexBuffer(raw, h.n, 8, at(h.P)); const Q = new Int16Array(raw.buffer), p = i => [0, 1, 2].map(k => Q[i * 4 + k] / 32767 * h.s + h.c[k]);
+  const top = (q, i) => { const o = new Uint8Array(i * h.sz); D.decodeIndexBuffer(o, i, h.sz, at(q)); const I = h.sz === 2 ? new Uint16Array(o.buffer) : new Uint32Array(o.buffer); let s = 0; for (let t = 0; t < i; t += 3) { const [u, v, w] = [0, 1, 2].map(k => p(I[t + k])); if ([u, v, w].every(c => Math.abs(c[1] - 37.12) < .015 && c[0] > -17 && c[0] < -13.5 && c[2] > -1.85 && c[2] < -1.1)) s += Math.abs((v[0] - u[0]) * (w[2] - u[2]) - (w[0] - u[0]) * (v[2] - u[2])) / 2; } return s; };
+  const all = top(h.I, h.i); assert.ok(all > 1, 'worktop ' + all); assert.ok(top(h.J, h.f) > all * .75, `${top(h.J, h.f).toFixed(2)} of ${all.toFixed(2)} square metres`);
+});
+test('The low sun does not shine through the inner walls of the 14th floor', () => {
+  const cut = new RegExp(text('client/view.js').match(/parts\.filter\(n => !\/(_\([^/]*\)\$)\/\.test\(n\) \|\| !__ZENITH__/)[1]); for (const n of ['s_z9', 's_tower']) assert.ok(!cut.test(n), n + ' casts a shadow'); assert.ok(cut.test('s_city') && cut.test('s_panes'));
+});

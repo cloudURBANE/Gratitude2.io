@@ -163,10 +163,10 @@ log('kept', kept, 'of', n, 'triangles');
 for (const [k, m] of Object.entries(w)) {
   if (!m.t.length) delete w[k];
   else if (!/door|pane|car|stage|win/.test(k)) {
-    // Bound the mobile target for furnished rooms. The Bowery has the densest trim.
+    // Bound the mobile target for furnished rooms. The Bowery has the densest trim; the flats on the 14th floor are the most furnished.
     const room = /^z[0-9]$/.test(k);
-    m.lod = Math.min(room ? 8500 : Infinity, Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
-    m.slip = k === 'z6' ? 0.022 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
+    m.lod = Math.min(k === 'z9' ? 14000 : room ? 8500 : Infinity, Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
+    m.slip = k === 'z6' ? 0.022 : k === 'z9' ? 0.005 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
     if (/^(far|city|street|ave|lot)$/.test(k)) m.whole = (layer, flag) => layer === 31 || flag === 3 || (k === 'city' && layer === 29);      // signs, lit letters and the painted ring on Lake Hall keep their shape on the weakest phone too
   } else m.slip = 0.0001;
 }
