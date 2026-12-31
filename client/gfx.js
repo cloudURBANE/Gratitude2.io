@@ -371,7 +371,7 @@ void main(){
       m.xy=mix(vec2(.5),m.xy,.45);
 #ifdef RICH
       float walked=smoothstep(.31,.46,textureLod(uAlb,vec3(vW.xz*.09+.4,4.),3.).g);      // the wax holds along the edges and is worn dull where people walk
-      if(N.y>.9&&vW.y<.05){ wax=mix(.66,.2,walked); m.z=mix(m.z*.8,m.z*1.05,walked); t.rgb*=mix(1.02,.90,walked); }
+      if(N.y>.9&&vW.y<.05){ wax=.66*(1.-walked); { float g=1.-normalize(uEye-vW).y; if(wax*(.07+.82*g*g*g)<.06) wax=0.; }      /* worn off or seen from above: nothing for post.js to do there */ m.z=mix(m.z*.8,m.z*1.05,walked); t.rgb*=mix(1.02,.90,walked); }
 #endif
     }
     // Dried drag marks use dark red plaster decals in the city bake.
