@@ -96,6 +96,12 @@ class Geo:
             pr = [a, b] if sharp else prof; T = [unit(A(q[0] - p[0], q[1] - p[1])) for p, q in zip(pr, pr[1:])]; nr = [unit(T[max(i - 1, 0)] + T[min(i, len(T) - 1)]) for i in range(len(pr))]
             P = [[c + A(math.cos(t) * r, y, math.sin(t) * r) for r, y in pr] for t in (k * 2 * pi / n for k in range(n + 1))]; N = [[A(math.cos(t) * -q[1], q[0], math.sin(t) * -q[1]) * flip for q in nr] for t in (k * 2 * pi / n for k in range(n + 1))]; s.grid(key, P, N, both)
 
+# The plates carry three letters and four figures, drawn with seven strokes each: across the top, the middle and the foot, then up the left and the right side, upper and lower half
+STROKES = ((0, 1, .024, .0065), (0, 0, .024, .0065), (0, -1, .024, .0065), (-1, .5, .0060, .033), (1, .5, .0060, .033), (-1, -.5, .0060, .033), (1, -.5, .0060, .033))
+GLYPH = {'0': (0, 2, 3, 4, 5, 6), '1': (4, 6), '2': (0, 1, 2, 4, 5), '3': (0, 1, 2, 4, 6), '4': (1, 3, 4, 6), '5': (0, 1, 2, 3, 6), '6': (0, 1, 2, 3, 5, 6), '7': (0, 4, 6), '8': (0, 1, 2, 3, 4, 5, 6), '9': (0, 1, 2, 3, 4, 6),
+  'A': (0, 1, 3, 4, 5, 6), 'C': (0, 2, 3, 5), 'E': (0, 1, 2, 3, 5), 'F': (0, 1, 3, 5), 'H': (1, 3, 4, 5, 6), 'J': (2, 4, 5, 6), 'L': (2, 3, 5), 'P': (0, 1, 3, 4, 5), 'U': (2, 3, 4, 5, 6)}
+TAG = dict(sedan='HJL4072', suv='CPA2936', pickup='FUH5184', hatch='LHC6350', van='JLP7429')
+
 class Body:
     """The sheets of one kind of car as functions."""
     def __init__(s, D):
@@ -152,7 +158,7 @@ def model(kind, near):
     D = KINDS[kind]; B = Body(D); G = Geo(); wr, Ra, sill = D['wr'], D['wr'] + D['arch'], D['sill']; B.mid = (D['cab'][0][0][0] + D['cab'][-1][0][0]) / 2; AT = B.AT; fine = 1 if near else 0; bed = D.get('bed')
     # ---- the flank ----
     st = ([0, .16, .32, .46, .58, .69, .80, .92, 1.06, 1.24] if near else [0, .40, .70, 1.05]); xs = [B.xy(a)[0][0] for a in st]; A1 = B.ax(D['axles'][0]); A2 = B.ax(D['axles'][1]); mids = np.linspace(A1 + Ra + .05, A2 - Ra - .05, 9 if near else 3); cols = st + [float(m) for m in mids] + [AT - a for a in st[::-1]]
-    na = 12 if near else 6; outer = []; lowa = lambda a: B.L(B.xy(a)[0][0])
+    na = 22 if near else 6; outer = []; lowa = lambda a: B.L(B.xy(a)[0][0])
     for A0, x0 in ((None, None),): pass
     def arch(x0): return [(B.ax(x0 + math.cos(pi * i / na) * Ra), wr + math.sin(pi * i / na) * Ra) for i in range(na + 1)]
     f0, f1 = B.ax(D['axles'][0] + Ra), B.ax(D['axles'][0] - Ra); r0, r1 = B.ax(D['axles'][1] + Ra), B.ax(D['axles'][1] - Ra)
@@ -203,8 +209,8 @@ def model(kind, near):
         for q, r in ((.34, .040), (.62, .036)): a = la + (lb - la) * q; z = (lo_(a) + hi_(a)) / 2 - .004; r = min(r, (hi_(a) - lo_(a)) * .40); n = B.N(a, z) * .4 + A(.9, .1, 0); c = at(a, z, .008); ringed('mirror', c, n, r * .55, r, .020, 12); disc('lens', c, n, r * .6, 10, .012)
         X = [la + .03 + (lb - la - .08) * i / 6 for i in range(7)]; G.ribbon('white', [at(a, lo_(a) + .016, .034) for a in X], [B.N(a, lo_(a)) for a in X], .013, 0); a = lb - .055; disc('amber', at(a, (lo_(a) + hi_(a)) / 2, .02), B.N(a, .8), .017, 8, .004)
         at = pocket(tail, .022 if kind != 'pickup' else .010, 'black', 'red', .95); ra, rb = D['rear'][0][0], D['rear'][-1][0]; lo_, hi_ = ease([(a, l) for a, l, _ in D['rear']]), ease([(a, h) for a, _, h in D['rear']]); tall = kind == 'pickup'
-        for q in (.30, .72): X = [ra + .035 + (rb - ra - .075) * i / 5 for i in range(6)]; G.ribbon('red2', [at(AT - a, lo_(a) + (hi_(a) - lo_(a)) * q, .010) for a in X], [B.N(AT - a, lo_(a)) for a in X], .030, 0)
-        X = [ra + .03 + (rb - ra - .06) * i / 3 for i in range(4 if not tall else 3)]; G.ribbon('white2', [at(AT - a, (lo_(a) + hi_(a)) / 2, .014) for a in X], [B.N(AT - a, .9) for a in X], .030, 0)
+        for q in (.30, .72): X = [ra + .035 + (rb - ra - .075) * i / 9 for i in range(10)]; G.ribbon('red2', [at(AT - a, lo_(a) + (hi_(a) - lo_(a)) * q, .010) for a in X], [B.N(AT - a, lo_(a)) for a in X], .030, 0)
+        X = [ra + .03 + (rb - ra - .06) * i / 9 for i in range(10 if not tall else 7)]; G.ribbon('white2', [at(AT - a, (lo_(a) + hi_(a)) / 2, .014) for a in X], [B.N(AT - a, .9) for a in X], .030, 0)
         at = pocket(gr, .040, 'black', 'black'); g0, g1 = ease([(a, l) for a, l, _ in D['grille']]), ease([(a, h) for a, _, h in D['grille']]); ga = D['grille'][-1][0]; n = 4 if kind != 'pickup' else 3
         for i in range(1, n + 1): X = [ga * .95 * k / 5 for k in range(6)]; G.ribbon('chrome' if kind == 'pickup' else 'trim2', [at(a, g0(a) + (g1(a) - g0(a)) * i / (n + 1), .028) for a in X], [unit(B.N(a, .6) + A(0, 0, .35)) for a in X], .016 if n > 3 else .040, 0)
         if kind == 'pickup': [G.box('chrome', at(a, (g0(a) + g1(a)) / 2, .024), (.02, .035, g1(a) - g0(a) - .02), a > 0) for a in (0, .30)]
@@ -214,7 +220,7 @@ def model(kind, near):
         a = ia + .11; z = (i0 + i1) / 2 + .02; ringed('black', B.P(a, z) + B.N(a, z) * .003, B.N(a, z), .034, .056, .004, 12); disc('lens', B.P(a, z) + B.N(a, z) * .002, B.N(a, z), .036, 10, .010)
         c = B.P(0, i0 + (i1 - i0) * .72) + A(.012, 0, 0); G.box('trim', c, (.012, .33, .175), False); G.box('plate', c + A(.007, 0, 0), (.006, .305, .152), False)
         at = pocket(platehole, .030, 'dirt1' if kind != 'pickup' else 'chrome', 'black'); c = at(AT, pz, .008 if kind != 'sedan' else .024); G.box('plate', c, (.008, .305, .152), False)
-        for sg, c0 in ((1, B.P(0, i0 + (i1 - i0) * .72) + A(.0235, 0, 0)), (-1, c - A(.006, 0, 0))): flat = lambda k_, y, z_, w, h: G.add(k_, [c0 + A(sg * .002, y + a * w / 2, z_ + b * h / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [A(sg, 0, 0)] * 4, [(0, 1, 2, 3)], False); [flat('ink', sg * (.036 * (k - 3) + (.012 if k > 2 else -.012)), -.004, (.024, .016, .022, .024, .02, .024, .018)[k], .062) for k in range(7)]; flat('ink2', 0, .060, .15, .012)
+        for sg, c0 in ((1, B.P(0, i0 + (i1 - i0) * .72) + A(.0235, 0, 0)), (-1, c - A(.006, 0, 0))): flat = lambda k_, y, z_, w, h: G.add(k_, [c0 + A(sg * .002, y + a * w / 2, z_ + b * h / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [A(sg, 0, 0)] * 4, [(0, 1, 2, 3)], False); [flat('ink', sg * (.036 * (k - 3) + (.012 if k > 2 else -.012) + dx * .0095), -.004 + dz * .0275, w, h) for k, ch in enumerate(TAG[kind]) for e, (dx, dz, w, h) in enumerate(STROKES) if e in GLYPH[ch]]; flat('ink2', 0, .060, .15, .012)
         # shut lines, handles, the side marker, the fuel flap
         zt = lambda x, t: (B.ax(x), sill + (B.T(x) - sill) * t)
         def smooth(L): f = ease([(t, x) for x, t in L]); return [zt(f(t), t) for t in np.linspace(L[-1][1], L[0][1], 10 if abs(L[0][0] - L[-1][0]) > .05 else 5)]
@@ -223,7 +229,7 @@ def model(kind, near):
         for x in D['handles']:
             a, z = zt(x, .775 if kind != 'pickup' else .79); along([(a - .085 + .17 * k / 3, z - .004) for k in range(4)], .046, 'ink'); p, n = B.P(a, z), B.N(a, z); r = [(-.095, .001), (-.080, .024), (-.03, .032), (.05, .032), (.085, .024), (.10, .001)]
             G.grid('paint', [[p + A(u, 0, e * .013) + n * (d if abs(e) < .5 else max(d - .010, 0)) for e in (-1.2, -.35, .35, 1.2)] for u, d in r], [[unit(n * (1.2 if abs(e) < .5 else .5) + A((u > .06) * .6 - (u < -.06) * .6, 0, e * (.3 if abs(e) < .5 else 1.))) for e in (-1.2, -.35, .35, 1.2)] for u, d in r])
-        x = D['axles'][1] - .10; a, z = zt(x, .80); along([(a + math.cos(t) * .085, z + math.sin(t) * .075) for t in np.linspace(0, 2 * pi, 13)], .005, 'ink') if kind != 'pickup' else None
+        x = D['axles'][1] - .10; a, z = zt(x, .80); along([(a + math.cos(t) * .085, z + math.sin(t) * .075) for t in np.linspace(0, 2 * pi, 33)], .005, 'ink') if kind != 'pickup' else None
         a = B.ax(B.xf - .13 - (.05 if kind == 'pickup' else 0)); along([(AT - .60 + .13 * k, B.D['sill'] + .17) for k in range(2)], .030, 'red2')
         if bed: along([zt(-1.17, 1.), zt(-1.17, .5), zt(-1.17, .06)], .018, 'ink')
         zb = {'sedan': .575, 'suv': .50, 'hatch': .50, 'van': .50, 'pickup': .345}[kind]
@@ -254,14 +260,14 @@ def model(kind, near):
         L = [(.17 + .0 * i, 0) for i in range(1)]; f = lambda x, y: (A(x, y, B.h(x, y)), B.hn(x, y)); yh = B.W * .80; X = np.linspace(hx - .04, B.xf - .17, 9); Y = lambda x: min(yh, yh - max(0, x - (B.xf - .62)) ** 2 * .75); p = [f(x, Y(x)) for x in X]; G.ribbon('ink', [q[0] for q in p], [q[1] for q in p], .007); p = [f(B.xf - .165 + (Y(X[-1]) - y) * .055, y) for y in np.linspace(Y(X[-1]), 0, 6)]; G.ribbon('ink', [q[0] for q in p], [q[1] for q in p], .007)
         if kind == 'sedan': yd = B.W * .70; p = [f(x, yd) for x in np.linspace(tx + .02, B.xr + .10, 6)]; G.ribbon('ink', [q[0] for q in p], [q[1] for q in p], .007)
     # ---- the cabin ----
-    sub = {0: 2, 1: 3, 2: 2, 3: 4, 4: 1, 5: 4, 6: 3, 7: 2, 8: 2} if near else {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1, 8: 1}; hatchy = kind != 'sedan'; UU, KK = [], []; e = .10
+    sub = {0: 3, 1: 5, 2: 4, 3: 6, 4: 1, 5: 6, 6: 5, 7: 4, 8: 3} if near else {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1, 8: 1}; hatchy = kind != 'sedan'; UU, KK = [], []; e = .10
     marks = [(0, 1.94, 'glass'), (1.94, 2.0, 'black'), (2.0, 2.78, 'paint'), (2.78, 3.0, 'black'), (3.0, 3.96, 'glass'), (3.96, 5.04, 'black'), (5.04, 5.94, 'glass'), (5.94, 6.06, 'black')] + ([(6.06, 6.93, 'paint'), (6.93, 7.0, 'black'), (7.0, 9, 'glass')] if kind != 'pickup' else [(6.06, 7.25, 'paint'), (7.25, 9, 'glass')])
     if kind in ('suv', 'hatch', 'van'): marks[6:9] = [(5.04, 6., 'glass'), (6., 6.93, 'paint')]
     if not near: marks = [(0, 2., 'glass'), (2., 2.85, 'paint'), (2.85, 3.98, 'glass'), (3.98, 5.02, 'black'), (5.02, 6., 'glass'), (6., 7., 'paint'), (7., 9, 'glass')]
     for a, b, k in marks:
         n = max(1, round((b - a) * (2.4 if near else 1.))) if k != 'black' else 1
         for i in range(n): UU.append(a + (b - a) * i / n); KK.append(k)
-    UU.append(9.); TT = (0, .05, .36, .68, .925, 1.) if near else (0, .5, .93, 1.); P_ = [[B.cab(u, t) for t in TT] for u in UU]; N_ = [[B.cabn(u, t) for t in TT] for u in UU]
+    UU.append(9.); TT = (0, .05, .22, .42, .62, .79, .925, 1.) if near else (0, .5, .93, 1.); P_ = [[B.cab(u, t) for t in TT] for u in UU]; N_ = [[B.cabn(u, t) for t in TT] for u in UU]
     for i, u in enumerate(UU): p = P_[i][-1]; N_[i][-1] = unit(N_[i][-1] + B.rn(p[0], p[1]))
     G.grid(lambda i, j: ('black' if KK[i] != 'paint' else 'paint') if near and j == 0 else 'paint' if j == len(TT) - 2 and (2 <= UU[i] < 7 or not near) else 'black' if j == len(TT) - 2 else KK[i], P_, N_)
     ends = [r[-1] for r in P_]; x0, x1 = ends[0][0], ends[-1][0]; RP, RN = [], []; qs = (0, .14, .48, 1.) if near else (0, .3, 1.)
@@ -282,16 +288,20 @@ def model(kind, near):
     else:
         c = B.cab(3.0, .06) + A(.05, .12, .05); G.box('paint', c, (.08, .17, .10), taper=(.6, .8))
         for a in (D['lamp'][1][0], D['lamp'][2][0] + .05): z = (D['lamp'][1][1] + D['lamp'][2][2]) / 2; n = B.N(a, z); G.add('lens', [B.P(a, z) + n * .012 + t * .045 for t in (np.cross(n, A(0, 0, 1)), A(0, 0, 1), -np.cross(n, A(0, 0, 1)), A(0, 0, -1))], [n] * 4, [(0, 1, 2, 3)])
+    if not near:      # the plate in its hollow, and the bright band in each tail lamp
+        G.box('plate', B.P(AT, pz) + A(-.006, 0, 0), (.008, .305, .152), False)
+        ra, rb = D['rear'][0][0], D['rear'][-1][0]; lo_, hi_ = ease([(a, l) for a, l, _ in D['rear']]), ease([(a, h) for a, _, h in D['rear']]); X = [ra + .03 + (rb - ra - .06) * i / 2 for i in range(3)]
+        for q, k, w in ((.28, 'red2', .034), (.52, 'white2', .026), (.76, 'red2', .034)): G.ribbon(k, [B.P(AT - a, lo_(a) + (hi_(a) - lo_(a)) * q) for a in X], [B.N(AT - a, lo_(a)) for a in X], w, .007)
     # ---- wheels in their houses ----
-    seg = 20 if near else 10
+    seg = 40 if near else 10
     for x0 in D['axles']:
         yb = B.P(B.ax(x0), wr)[1]; yo = yb - .028; c = A(x0, yo, wr); T = [pi * i / na for i in range(na + 1)]; S_ = [B.P(B.ax(x0 + math.cos(t) * Ra), wr + math.sin(t) * Ra) for t in T]
         G.grid('well', [[p, A(p[0], yb - .30, p[2])] for p in S_], [[A(-math.cos(t), 0, -math.sin(t))] * 2 for t in T]); G.add('well', [A(x0 + math.cos(t) * Ra, yb - .30, wr + math.sin(t) * Ra) for t in T] + [A(x0 - Ra, yb - .30, sill + .02), A(x0 + Ra, yb - .30, sill + .02)], [A(0, 1, 0)] * (na + 3), [tuple(range(na + 3))])
         if near: G.grid('trim' if D['cladding'] else 'dirt2', [[p + A(0, .001, 0), A(x0 + math.cos(t) * (Ra - .012), p[1] - .018, wr + math.sin(t) * (Ra - .012))] for p, t in zip(S_, T)], [[A(-math.cos(t) * .5, .8, -math.sin(t) * .5)] * 2 for t in T])
         r = wr; rr = .665 * r if kind != 'pickup' else .60 * r
         if near:
-            G.lathe('tyre', c, [(rr - .004, -.012), (rr + .014, .006), (r * .93, .006), (r * .99, -.022)], seg); G.lathe('tread', c, [(r * .99, -.022), (r, -.05), (r, -.19)], seg); G.add('tread', [c + A(math.cos(i * 2 * pi / 12) * r * .985, -.19, math.sin(i * 2 * pi / 12) * r * .985) for i in range(12)], [A(0, -1, 0)] * 12, [tuple(range(12))])
-            G.lathe('rim', c, [(rr * .955, -.030), (rr * .965, -.004), (rr + .002, -.002)], seg); G.lathe('rim2', c, [(rr * .90, -.15), (rr * .94, -.03)], seg, flip=1); disc_ = lambda k, d, q, n: G.add(k, [c + A(0, d, 0)] + [c + A(math.cos(i * 2 * pi / n) * q, d, math.sin(i * 2 * pi / n) * q) for i in range(n)], [A(0, 1, 0)] * (n + 1), [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]); disc_('ink', -.14, rr * .93, 16); disc_('disc', -.105, rr * .70, 18)
+            G.lathe('tyre', c, [(rr - .004, -.012), (rr + .014, .006), (r * .93, .006), (r * .99, -.022)], seg); G.lathe('tread', c, [(r * .99, -.022), (r, -.05), (r, -.19)], seg); G.add('tread', [c + A(math.cos(i * 2 * pi / 20) * r * .985, -.19, math.sin(i * 2 * pi / 20) * r * .985) for i in range(20)], [A(0, -1, 0)] * 20, [tuple(range(20))])
+            G.lathe('rim', c, [(rr * .955, -.030), (rr * .965, -.004), (rr + .002, -.002)], seg); G.lathe('rim2', c, [(rr * .90, -.15), (rr * .94, -.03)], seg, flip=1); disc_ = lambda k, d, q, n: G.add(k, [c + A(0, d, 0)] + [c + A(math.cos(i * 2 * pi / n) * q, d, math.sin(i * 2 * pi / n) * q) for i in range(n)], [A(0, 1, 0)] * (n + 1), [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]); disc_('ink', -.14, rr * .93, 28); disc_('disc', -.105, rr * .70, 18)
             ns, pair, w0, w1 = dict(five=(5, .17, .030, .021), ten=(5, .20, .026, .024), six=(6, 0, .070, .062))[D['wheel']]; k_ = r / .33
             for i in range(ns):
                 for s_ in ((-1, 1) if pair else (0,)):
@@ -301,6 +311,7 @@ def model(kind, near):
             for i in range(5): a = i * 2 * pi / 5 + .3; G.lathe('ink', c + A(math.cos(a) * rr * .175, -.012, math.sin(a) * rr * .175), [(.0105, 0), (.001, .001)], 5, flip=-1)
         else:
             G.lathe('tyre', c, [(rr, 0), (r * .97, .004), (r, -.18)], seg); G.add('ink', [c + A(math.cos(i * 2 * pi / 10) * rr, -.03, math.sin(i * 2 * pi / 10) * rr) for i in range(10)], [A(0, 1, 0)] * 10, [tuple(range(10))]); a_ = [A(math.cos(b), 0, math.sin(b)) for b in np.linspace(0, 2 * pi, 21)]
+            G.add('tread', [c + A(math.cos(i * 2 * pi / 10) * r, -.18, math.sin(i * 2 * pi / 10) * r) for i in range(10)], [A(0, -1, 0)] * 10, [tuple(range(10))])      # the side towards the car, seen under it from behind
             for i in range(5): b = i * 2 * pi / 5 + pi / 2; t = A(math.cos(b), 0, math.sin(b)); n = A(-t[2], 0, t[0]); G.add('rim', [c + n * .035, c - n * .035, c + t * rr - n * .05, c + t * rr + n * .05], [A(0, 1, 0)] * 4, [(0, 1, 2, 3)])
     # the floor of the car, dark, a hand above the road
     zf = sill + .035; G.add('well', [A(B.xf - .25, 0, zf), A(B.xf - .25, B.W * .6, zf), A(D['axles'][0] + Ra, B.W * .68, zf), A(D['axles'][0] - Ra, B.W * .68, zf), A(D['axles'][0] - Ra, B.W * .93, zf), A(D['axles'][1] + Ra, B.W * .93, zf), A(D['axles'][1] + Ra, B.W * .68, zf), A(D['axles'][1] - Ra, B.W * .68, zf), A(B.xr + .25, B.W * .6, zf), A(B.xr + .25, 0, zf)], [A(0, 0, -1)] * 10, [tuple(range(10))])
@@ -348,8 +359,9 @@ def white(B, D, kind, near, deep, snow=1.):
             L.append(r)
         sheet(L)
     return V, N, F
-def car(kind, x, y, z, rz=0, color=(.5, .5, .5), rx=0, snow=1., lights=False, coll=True, drift=.1):
-    near = bool(coll); q = MODELS.get((kind, near)) or MODELS.setdefault((kind, near), model(kind, near)); G, B, D = q; M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Rotation(rx, 4, 'Y'); was = NOW[1]
+def car(kind, x, y, z, rz=0, color=(.5, .5, .5), rx=0, snow=1., lights=False, coll=True, drift=.1, near=None):
+    """near: the full model or the plain one for the distance; without it, whatever one can walk up to is full."""
+    near = bool(coll) if near is None else near; q = MODELS.get((kind, near)) or MODELS.setdefault((kind, near), model(kind, near)); G, B, D = q; M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Rotation(rx, 4, 'Y'); was = NOW[1]
     for k, (V, N, F) in G.g.items(): lay(k, V, N, F, M, color)
     if drift and snow: V, N, F = white(B, D, kind, near, drift * .6); lay(None, V, N, F, M, color, 1., 'snow', (.95, .97, 1.))
     if lights:

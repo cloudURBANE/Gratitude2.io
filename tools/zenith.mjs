@@ -70,19 +70,27 @@ const extra = new Map(); if (!process.env.AREA) {
   log('looked again from', shut, 'places:', saved, 'faces the baker would have thrown away');
 }
 
+// A pillow is made of pieces smaller than the gaps between those looks, so one the rays missed is a hole in it: a small face with two of its three sides against faces in sight, on the same smooth skin, is drawn too; for cloth and leather one side is enough.
+{ const id = new Map(), at = i => { const k = [0, 1, 2].map(q => Math.round(P[i * 3 + q] * 1000)).join() + '|' + [0, 1, 2].map(q => Math.round(N[i * 3 + q] * 8)).join(); let v = id.get(k); if (v === undefined) id.set(k, v = id.size); return v; }, small = [], edges = [];
+  for (let i = 0; i < n; i++) { if (chunk[i] >= D0 || FAR.includes(chunk[i])) continue; const q = i * 9, u = [0, 1, 2].map(k => P[q + 3 + k] - P[q + k]), v = [0, 1, 2].map(k => P[q + 6 + k] - P[q + k]); if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2 > 0.03) continue;
+    const p = [0, 1, 2].map(k => at(i * 3 + k)); small.push(i); edges.push([0, 1, 2].map(k => { const a = p[k], b = p[(k + 1) % 3]; return (a < b ? a * 4294967 + b : b * 4294967 + a); })); }
+  let filled = 0; for (let ring = 0; ring < 4; ring++) { const lit = new Set(); small.forEach((i, k) => { if (vis[i]) for (const e of edges[k]) lit.add(e); }); small.forEach((i, k) => { if (!vis[i] && edges[k].filter(e => lit.has(e)).length > (['cloth', 'leather', 'drywall'].includes(nm(i)) ? 0 : 1)) { vis[i] = 1; filled++; } }); } log('holes filled in small round things:', filled); }
+
 /* ---------- the sheet of light ---------- */
 // Flat pieces become charts: triangles in one plane that share edges. Bevels and other slivers borrow the light of the flat piece they touch.
 const SIDE = +process.env.SHEET || (draft ? 1024 : 2048), lm = new Float32Array(n * 6).fill(-1); let charts = []; {
   const base = [], id = new Map(), pid = new Int32Array(n * 3); for (let i = 0; i < n * 3; i++) { const k = Math.round(P[i * 3] * 200) + ',' + Math.round(P[i * 3 + 1] * 200) + ',' + Math.round(P[i * 3 + 2] * 200); let q = id.get(k); if (q === undefined) id.set(k, q = id.size); pid[i] = q; }
   const up = new Int32Array(n).map((_, i) => i), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, FN = new Float32Array(n * 3), area = new Float32Array(n), use = new Uint8Array(n), edge = new Map();
-  for (let i = 0; i < n; i++) { const a = i * 9, u = [0, 1, 2].map(k => P[a + 3 + k] - P[a + k]), v = [0, 1, 2].map(k => P[a + 6 + k] - P[a + k]), c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...c); area[i] = l / 2; for (let k = 0; k < 3; k++) FN[a / 3 + k] = c[k] / (l || 1); use[i] = +(vis[i] && !lit(i) && nm(i) !== 'gloss' && !MOVES(chunk[i]) && chunk[i] !== PANE && chunk[i] !== FAR[0] && nm(i) !== 'win' && (nm(i) !== 'snow' || Math.abs(c[1]) > l * .9995) && l > 1e-6 && [0, 1, 2].every(e => N[a + e * 3] * c[0] + N[a + e * 3 + 1] * c[1] + N[a + e * 3 + 2] * c[2] > l * 0.985)); }      // what is rounded takes its light from the air
+  // The broad face of a cushion, a sheet or a curtain is one swell of cloth: a flat chart in its middle would show as a patch
+  const bent = i => ['cloth', 'leather', 'drywall'].includes(nm(i)) && [0, 3, 6].some(q => FN[i * 3] * N[i * 9 + q] + FN[i * 3 + 1] * N[i * 9 + q + 1] + FN[i * 3 + 2] * N[i * 9 + q + 2] < .9998);
+  for (let i = 0; i < n; i++) { const a = i * 9, u = [0, 1, 2].map(k => P[a + 3 + k] - P[a + k]), v = [0, 1, 2].map(k => P[a + 6 + k] - P[a + k]), c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...c); area[i] = l / 2; for (let k = 0; k < 3; k++) FN[a / 3 + k] = c[k] / (l || 1); use[i] = +(vis[i] && !bent(i) && !lit(i) && nm(i) !== 'gloss' && !MOVES(chunk[i]) && chunk[i] !== PANE && chunk[i] !== FAR[0] && nm(i) !== 'win' && (nm(i) !== 'snow' || Math.abs(c[1]) > l * .9995) && l > 1e-6 && [0, 1, 2].every(e => N[a + e * 3] * c[0] + N[a + e * 3 + 1] * c[1] + N[a + e * 3 + 2] * c[2] > l * 0.985)); }      // what is rounded takes its light from the air
   const key = i => [0, 1, 2].map(k => Math.round(FN[i * 3 + k] * 50)).join() + '|' + Math.round((FN[i * 3] * P[i * 9] + FN[i * 3 + 1] * P[i * 9 + 1] + FN[i * 3 + 2] * P[i * 9 + 2]) * 50);
   for (let i = 0; i < n; i++) if (use[i]) { const k = key(i); for (let e = 0; e < 3; e++) { const a = pid[i * 3 + e], b = pid[i * 3 + (e + 1) % 3], q = (a < b ? a + '_' + b : b + '_' + a) + k, w = edge.get(q); if (w === undefined) edge.set(q, i); else up[find(i)] = find(w); } }
   const groups = new Map(); for (let i = 0; i < n; i++) if (use[i]) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(i); }
   const mk = scale => { const L = []; for (const T of groups.values()) {
-    const S = T.reduce((s, i) => s + area[i], 0); if (S < (chunk[T[0]] === FAR[1] ? 5 : 0.05)) continue; const i0 = T[0], F = [FN[i0 * 3], FN[i0 * 3 + 1], FN[i0 * 3 + 2]], flat = Math.abs(F[1]) > 0.9, hl = Math.hypot(F[0], F[2]) || 1, U = flat ? [F[1] / Math.hypot(F[0], F[1]), -F[0] / Math.hypot(F[0], F[1]), 0] : [F[2] / hl, 0, -F[0] / hl], W = [F[1] * U[2] - F[2] * U[1], F[2] * U[0] - F[0] * U[2], F[0] * U[1] - F[1] * U[0]];
+    const S = T.reduce((s, i) => s + area[i], 0); const sg = nm(T[0]) === 'sign'; if (S < (chunk[T[0]] === FAR[1] ? sg ? 0.4 : 5 : 0.05)) continue; const i0 = T[0], F = [FN[i0 * 3], FN[i0 * 3 + 1], FN[i0 * 3 + 2]], flat = Math.abs(F[1]) > 0.9, hl = Math.hypot(F[0], F[2]) || 1, U = flat ? [F[1] / Math.hypot(F[0], F[1]), -F[0] / Math.hypot(F[0], F[1]), 0] : [F[2] / hl, 0, -F[0] / hl], W = [F[1] * U[2] - F[2] * U[1], F[2] * U[0] - F[0] * U[2], F[0] * U[1] - F[1] * U[0]];
     let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const i of T) for (let e = 0; e < 3; e++) { const p = i * 9 + e * 3, a = P[p] * U[0] + P[p + 1] * U[1] + P[p + 2] * U[2], b = P[p] * W[0] + P[p + 1] * W[1] + P[p + 2] * W[2]; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
-    const m = [P[i0 * 9], P[i0 * 9 + 1], P[i0 * 9 + 2]], z = zoneOf(m[0], m[2], m[1]), c = chunks[chunk[i0]], tower = c === 'tower', high = tower && m[1] > 7 && m[1] < 35, r = (c === 'city' ? 1.6 : tower ? high ? 3.2 : 5 : c === 'street' || c === 'ave' || c === 'lot' || c === 'z10' ? 5.5 : 10) * scale; void z;
+    const m = [P[i0 * 9], P[i0 * 9 + 1], P[i0 * 9 + 2]], z = zoneOf(m[0], m[2], m[1]), c = chunks[chunk[i0]], tower = c === 'tower', high = tower && m[1] > 7 && m[1] < 35, r = (c === 'city' ? sg ? 5 : 1.6 : tower ? high ? 3.2 : 5 : c === 'street' || c === 'ave' || c === 'lot' ? 10 : c === 'z10' ? 5.5 : c === 'z6' || c === 'z9' ? 8 : 10) * scale; void z;
     L.push({ T, F, U, W, a0, b0, r, w: Math.max(2, Math.ceil((a1 - a0) * r) + 1) + 2, h: Math.max(2, Math.ceil((b1 - b0) * r) + 1) + 2 }); } return L; };
   // Skyline packing: each chart goes as low as it can. If the sheet is full, everything is drawn a little coarser
   let L, scale = 1; for (;; scale *= 0.94) { L = mk(scale * SIDE / 2048).sort((p, q) => q.h - p.h || q.w - p.w); let ok = true, sky = [[0, 0, SIDE]]; for (const c of L) { let best = null; for (let s = 0; s < sky.length; s++) { let x = sky[s][0], y = 0, w = c.w, k = s; if (x + c.w > SIDE) break; while (w > 0) { y = Math.max(y, sky[k][1]); w -= sky[k][2]; k++; } if (y + c.h <= SIDE && (!best || y < best[1])) best = [x, y]; } if (!best) { ok = false; break; } [c.x, c.y] = best; const nx = c.x + c.w, S = []; for (const [x, y, w] of sky) { if (x + w <= c.x || x >= nx) S.push([x, y, w]); else { if (x < c.x) S.push([x, y, c.x - x]); if (x + w > nx) S.push([nx, y, x + w - nx]); } } S.push([c.x, c.y + c.h, c.w]); S.sort((p, q) => p[0] - q[0]); sky = S.reduce((o, s) => { const l = o.at(-1); if (l && l[1] === s[1]) l[2] += s[2]; else o.push(s); return o; }, []); } if (ok) break; }
@@ -112,7 +120,8 @@ for _ in range(6):
     new=(~ok)&(w[...,0]>0); c[new]=(s/np.maximum(w,1))[new]; ok=ok|new
 r=np.sqrt(c); y=r.mean(2,keepdims=True); s=r.copy(); w=np.ones((S,S,1),np.float32)
 for d in D: q=sh(r,*d); k=np.exp(-((sh(y,*d)-y)/(.035+.12*y))**2)*(.7 if abs(d[0])+abs(d[1])==1 else .45); s+=q*k; w+=k
-r=s/w; Image.fromarray((np.clip(r/np.sqrt(5.),0,1)*255+np.random.default_rng(3).random(r.shape)).clip(0,255).astype(np.uint8)).save(sys.argv[3],quality=int(sys.argv[4]),method=6)`, tmp + '/spots', SIDE, out + 'lightmap.webp', 90); log('lightmap.webp', statSync(out + 'lightmap.webp').size >> 10, 'KB');
+r=s/w; r=np.clip(r/np.sqrt(5.),0,1)**(2/3)      # the cube root: fine steps where it is dark. Kept without loss: ordinary WebP halves and blocks the colour, which left pink and green clouds on every wall and let one room's light bleed into the next
+Image.fromarray((r*255+np.random.default_rng(3).random((S,S,1))).clip(0,255).astype(np.uint8)).save(sys.argv[3],lossless=True,quality=80,method=6)`, tmp + '/spots', SIDE, out + 'lightmap.webp'); log('lightmap.webp', statSync(out + 'lightmap.webp').size >> 10, 'KB');
   }
 }
 if (!existsSync(out + 'lightmap.webp')) throw new Error('No sheet of light yet: run without quick');
@@ -162,10 +171,12 @@ log('kept', kept, 'of', n, 'triangles');
 for (const [k, m] of Object.entries(w)) {
   if (!m.t.length) delete w[k];
   else if (!/door|pane|car|stage|win/.test(k)) {
-    // Bound the mobile target for furnished rooms. The Bowery has the densest trim.
+    // Bound the mobile target for furnished rooms. The Bowery has the densest trim; the flats on the 14th floor are the most furnished. The community room and the salon are full of thin chairs, which tear into triangles below this.
     const room = /^z[0-9]$/.test(k);
-    m.lod = Math.min(room ? 8500 : Infinity, Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
-    m.slip = k === 'z6' ? 0.022 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
+    m.lod = Math.min({ z9: 28000, z1: 15000, z2: 14000 }[k] || (room ? 8500 : Infinity), Math.round(m.tris * (k === 'far' ? 0.6 : 0.4)));
+    m.slip = k === 'z6' ? 0.022 : k === 'z9' ? 0.005 : room ? 0.012 : k === 'far' ? 0.0003 : k === 'city' ? 0.002 : 0.004;      // a share of the piece's size: the far city is three kilometres wide, and the Lift Bridge must keep its struts
+    if (/^(far|city|street|ave|lot)$/.test(k)) m.whole = (layer, flag) => layer === 31 || flag === 3 || (k === 'city' && layer === 29);      // signs, lit letters and the painted ring on Lake Hall keep their shape on the weakest phone too
+    if (room) m.whole = (layer, flag, r, g) => layer === 29 && (r < 54 && r > 2 * g || k === 'z9' && r === 116 && g === 112);      // so do the pools, trails and handprints: a pool thinned out is a red triangle, a sofa under its dust sheet (floor14.py: dressed) a boulder
   } else m.slip = 0.0001;
 }
 // Double doors are two leaves, each about its own hinge; what rolls up is one piece about its middle

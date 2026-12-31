@@ -44,32 +44,47 @@ def tree(x,y,z,h=5.,seed=0,guard=True,depth=4):
             for k in range(n): a = k*2*pi/n; V.append(p+(u*math.cos(a)+v*math.sin(a))*w); SN.append(lie)
         for i in range(len(P)-1):
             for k in range(n): a, b = o+i*n+k, o+i*n+(k+1)%n; F.append((a,b,o+(i+1)*n) if rad[i+1] == 0 else (a,b,b+n,a+n))
-    def limb(p,d,L,w,k):
-        P, m = [p], (4 if k == depth else 3 if k > 1 else 2 if k else 1)
+    def limb(p,d,L,w,k,w0=0):
+        d0 = d; P, m = [p], (4 if k == depth else 3 if k > 1 else 2 if k else 1)
         for i in range(m): d = (d+Vector((r.uniform(-.16,.16),r.uniform(-.16,.16),r.uniform(-.02,.12)))).normalized(); P.append(P[-1]+d*L/m)
         rad = [w*(1-.36*i/m) for i in range(m+1)]
         if k == depth: rad[0] *= 1.45; rad[1] *= 1.04      # the foot flares into the ground
         if not k: rad[-1] = 0
-        tube(P,rad,8 if k == depth else 5 if k > 2 else 4 if k > 1 else 3)
+        if w0: rad[0] = w0; P[0] = P[0]-d0*w0*.5      # the leader grows on from the end of its parent, as thick as that was: no stump where a limb forks
+        tube(P,rad,12 if k == depth else 7 if k > 2 and depth > 3 else 5 if k > 2 else 4 if k > 1 else 3)
         if not k: return
         a0 = r.random()*6.28; c = 3 if k > 1 else 4
         for i in range(c):
             a = a0+i*2*pi/c+r.uniform(-.5,.5); t = r.uniform(.42,.82) if i else r.uniform(.12,.4); u = d.orthogonal().normalized(); v = d.cross(u); s = 1 if not i else r.uniform(.45,.97); q = s*(len(P)-1); j = min(int(q),len(P)-2)
-            limb(P[j].lerp(P[j+1],q-j),(d*math.cos(t)+(u*math.cos(a)+v*math.sin(a))*math.sin(t)+Vector((0,0,.24))).normalized(),L*r.uniform(.58,.80),max(.0045,rad[-1]*r.uniform(.55,.82)),k-1)
+            limb(P[j].lerp(P[j+1],q-j),(d*math.cos(t)+(u*math.cos(a)+v*math.sin(a))*math.sin(t)+Vector((0,0,.24))).normalized(),L*r.uniform(.58,.80),max(.0045,rad[-1]*r.uniform(.55,.82)),k-1,0 if i else rad[-1])
     limb(Vector((x,y,z-.03)),Vector((0,0,1)),h*.34,h*.0155,depth); me = bpy.data.meshes.new('tree'); me.from_pydata(V,[],F); me.update(); g = r.uniform(.50,.60); paint(g,g*.92,g*.85); o = add(me,'leather',Matrix(),0,True); q = np.ones(len(V)*4,np.float32); q[::4] = SN; o.data.color_attributes['snow'].data.foreach_set('color',q); paint()
     if guard: paint(.36,.25,.2); box((x,y,z+.012),(1.25,1.25,.03),'rust',bev=0,snow=.3); paint(); col((x,y,z+1.2),(.26,.26,2.4))
 
 def bank(x0,y0,x1,y1,z,w=1.0,h=.42,dirt=.25):
     """Snow thrown up by the plow: a broken ridge with old crust on the side of the street."""
-    a, b = Vector((x0,y0)), Vector((x1,y1)); L = (b-a).length; d = (b-a)/L; n = Vector((-d.y,d.x)); N, K = max(3,int(L/.42)), 7; V, F = [], []; s = R.random()*90
+    a, b = Vector((x0,y0)), Vector((x1,y1)); L = (b-a).length; d = (b-a)/L; n = Vector((-d.y,d.x)); N, K = max(6,int(L/.17)), 11; V, F = [], []; s = R.random()*90; r = random.Random(int(s*1e4))      # its own dice: the rest of the street stays as it was
     for i in range(N+1):
-        t = i/N; e = min(1,t*L/.9,(1-t)*L/.9)
+        t = i/N; l = t*L; e = min(1,l/1.5,(L-l)/1.5); e = e*e*(3-2*e); e *= .62+.62*noise.noise((l*.33,s,7)) if e == 1 else .62
+        wl, wr = (max(.12,e+.1)*(1+.42*noise.noise((l*1.1,s,q))+.2*noise.noise((l*3.7,s,q+4))) for q in (0,9))
         for k in range(K+1):
-            u = k/K*2-1; q = a+d*(t*L)+n*(u*w*.5*(.85+.3*noise.noise((t*L*.7,s,0)))); m = max(0,1-u*u)**.7; g = m*e*h*(.72+.55*noise.noise((t*L*.55+s,u*.8,0))+.35*noise.noise((t*L*1.9,u*2.2,s)))
+            u = k/K*2-1; q = a+d*(l+.05*noise.noise((l*5,u*4,s)))+n*(u*w*.56*min(1.25,max(.3,wl if u < 0 else wr))); m = max(0,1-abs(u)**1.7); p = Vector((q.x,q.y,s)); clod = 1-min(1,noise.voronoi(p*3.4)[0][0]*1.7); fine = noise.noise(p*9)
+            g = m*h*(1.28*e*(.8+.4*noise.noise(p*1.1))+.34*clod*(.35+m)+.10*fine)
             V.append((q.x,q.y,z-.03+max(0,g)))
     for i in range(N):
         for k in range(K): o = i*(K+1)+k; F.append((o,o+1,o+K+2,o+K+1) if n.dot(Vector((-d.y,d.x))) < 0 else (o,o+K+1,o+K+2,o+1))
-    me = bpy.data.meshes.new('bank'); me.from_pydata(V,[],F); me.update(); paint(.93,.95,.98); add(me,'snow',Matrix(),1,True); paint()
+    me = bpy.data.meshes.new('bank'); me.from_pydata(V,[],F); me.update(); paint(.93,.95,.98); add(me,'snow',Matrix(),1,True)
+    for _ in range(int(L*1.7)):      # lumps that rolled off the blade
+        k = r.choice((-1,1)); q = a+d*r.uniform(.2,L-.2)+n*(k*w*r.uniform(.44,.86)); c = r.uniform(.03,.10)*(1.5 if r.random() < .12 else 1); bm = bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=2,radius=c); o = Vector((r.random()*50,0,0))
+        for v in bm.verts: v.co *= 1+.6*noise.noise(v.co*(.9/c)+o)+.3*noise.noise(v.co*(2.6/c)+o); v.co.z *= .62
+        add(frombm(bm),'snow',Matrix.Translation((q.x,q.y,z+c*.35)) @ Matrix.Rotation(r.random()*6.28,4,'Z'),1,True)
+    paint()
+
+def kerb(x0,x1,y,side,z=0):
+    """A granite kerb along the street, in stones, a little uneven, rubbed by plows. side: +1 the walk lies to the north."""
+    r = random.Random(int(x0*31+y*17)); x = x0
+    while x < x1-.1:
+        L = min(r.uniform(1.5,2.4),x1-x); g = r.uniform(.84,1.02); paint(g*.90,g*.95,g*1.02); box((x+L/2,y+side*.09+r.uniform(-.006,.006),z-.036+r.uniform(-.003,.003)),(L-.012,.18,.13),'concrete',r.uniform(-.0016,.0016),bev=.018,snow=.35); x += L
+    paint()
 
 def jersey(x,y,z,rz=0,L=3.):
     M = Matrix.Translation((x,y,z)) @ Matrix.Rotation(rz,4,'Z'); p = [(-.30,0),(.30,0),(.30,.08),(.13,.33),(.075,.81),(-.075,.81),(-.13,.33),(-.30,.08)]; V = [(sx*L/2,a,b) for sx in (-1,1) for a,b in p]; n = len(p)
@@ -97,6 +112,7 @@ def build():
         for y in (18.58,18.86): line(x,y,.008,R.uniform(4.2,4.96),.11,YELLOW)
     for x in (-21,-11,-1,9,19):      # parking bays along both curbs
         for y in (13.4,24.0): line(x,y+.0,.008,.1,1.9)
+    kerb(-30.5,23.2,12.4,-1); kerb(-30.5,23.4,25,1)
     # crosswalks over both legs, as painted at Sixth Avenue
     for i in range(9): line(25.,13.2+1.32*i,.01,2.7,.62)
     for i in range(9): line(28.0+1.62*i,10.6,.01,.66,2.6)

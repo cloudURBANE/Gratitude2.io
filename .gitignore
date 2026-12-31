@@ -14,3 +14,4 @@ __pycache__/
 public/*.png
 public/*.jpg
 .zen/
+tools/zenith/.scans/

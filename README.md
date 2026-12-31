@@ -48,6 +48,8 @@ Pause has three ways to shoot (Easy, Standard, Pro), a left-handed layout and "M
 - Frostbell is the same client and the same rules built a second time with `shared/school.js` (its rooms, doors, stairs, rounds) in place of `shared/world.js`, and `client/school.js` in place of `client/scenery.js`. Its files come from the KV store, and its rooms run in the `FrostRoom` object (Zenith City's in `ZenithRoom`).
 - `tools/school/` models that map in Blender's Python and `node tools/school.mjs` bakes it into `maps/frostbell/` (add `quick` to keep the last light, `solid` for the walls only). `node tools/tour.mjs out.png "x,y,z,yaw,pitch"` takes pictures of it in the real game.
 - Zenith City works the same way: `shared/zenith.js` (rooms, doors, the elevator and the stage), `client/zenith.js`, and one file for each part of the city in `tools/zenith/`. `client/horizon.js` draws what lies beyond the walkable streets: a room behind every apartment window, downtown, the hill, the harbor with its ice, and every far-off lamp. It takes no part in the baked light. `node tools/zenith.mjs` bakes the map into `maps/zenith/` in about ten minutes (`draft` for a rough one in three; never commit a draft), `tools/zenith/look.sh` bakes one place and takes pictures of it, `python3 tools/zenith/tex.py` makes its surfaces, signs and sky.
+- `tools/zenith/signage.py` puts up the city's signs and `signage_art.py` draws them (`python3 tools/zenith/tex.py signs` writes the sheet, `maps/zenith/signs.webp`); what is known about the real ones is in `tools/zenith/duluth.md`.
+- Computers fetch a second, close-up set of surfaces after the start (`hi_*.webp` in `maps/`, 1024 pixels each and with height, so joints and bricks have real depth). Phones never load it. `python3 tools/zenith/tex.py hi` draws the city's, `python3 tools/fine.py bunker|frostbell` the others'; `PLAIN=1` with `tools/tour.mjs` shows a map without it.
 - `node tools/guns.mjs` builds the guns again and puts them into every map.
 - `tools/bake.mjs` builds everything in `assets/` from the scans. You only need it to change the art.
 
@@ -77,13 +79,15 @@ The Elder Ice Dragon lives in `shared/frost.js` (its attacks) and `client/frost.
 
 Agents working on this game must read `.claude/skills/game-quality/SKILL.md` first.
 
+Graphics has four settings. **Auto** guesses from the screen how strong a device is (`client/tier.js`), then times a few real frames behind the loading screen and picks the tier: Ultra (close-up textures, housefronts mirrored in cars, their cabins, more pixels), High, or Smoothest. While the game runs the `Governor` in the same file watches the frames: stutters do not count, sharpness goes first, then Ultra, then the costly lighting, and a cut that makes nothing faster is taken back. A device that really cannot keep up is remembered for two weeks. A tier picked by hand stays, only its sharpness still moves. `?fps` in the address shows frames per second, sharpness, the tier, what the code takes of a frame, the time measured at the start and the screen size: send a picture of that line when a phone is slow.
+
 Phones with room to spare also get `client/post.js`: sunlight and moonlight hanging in the air (walked through the sun shadow map), shade in corners, rippled reflections on wet floors, sharpening, blur when the view swings, grain, and a jolt when hit. Add `?fps` to the address to see speed, sharpness and whether it is on (`full`).
 
 Useful tools: `node tools/patch.mjs <model>` rebuilds single models without the scans, `node tools/layout-check.mjs` checks the controls on every screen size, `node tools/smoke.mjs` plays every map in a real browser, and `node tools/cast.mjs out.png` lines up all the characters.
 
 ## Credits
 
-Photo-scanned textures, sky and several models are from [Poly Haven](https://polyhaven.com) (CC0). Rendering uses [three.js](https://threejs.org) and [meshoptimizer](https://meshoptimizer.org) (MIT).
+Photo-scanned textures, sky and several models are from [Poly Haven](https://polyhaven.com) (CC0). The lettering of the signs uses Archivo, Overpass, Oswald and Bebas Neue (SIL Open Font License) and Yellowtail (Apache License), see `tools/zenith/fonts/`. Rendering uses [three.js](https://threejs.org) and [meshoptimizer](https://meshoptimizer.org) (MIT).
 
 Zenith City building footprints and street alignments © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the [Duluth location references](tools/zenith/duluth.md).
 

@@ -7,7 +7,7 @@ def draw(d, k, font, im):
         if rule: d.rectangle(D(x + 1.5, y + 1.5, x + w - 1.5, y + h - 1.5), outline=ink, width=max(1, int(k * .7)))
         d.text(D(x + w / 2 + .7, y + h / 2 + .9), text, font=f, fill=shade, anchor='mm'); d.text(D(x + w / 2, y + h / 2), text, font=f, fill=ink, anchor='mm')
         for _ in range(int(wear * w * h / 1000)):                                       # flaked paint and damp
-            a, b, s = x + r.random() * w, y + r.random() * h, r.random() ** 3 * 3.2 + .3; c = tuple(int(v * r.uniform(.7, 1.25)) for v in back); d.ellipse(D(a, b, min(a + s, x + w), min(b + s * .7, y + h)), fill=c)
+            a, b, s = x + r.random() * w, y + r.random() * h, r.random() ** 3 * 3.2 + .3; c = tuple(min(255, int(v * r.uniform(.7, 1.25))) for v in back); d.ellipse(D(a, b, min(a + s, x + w), min(b + s * .7, y + h)), fill=c)
     board(0, 0, 160, 22, (26, 34, 28), 'HARBOR SALOON', 14, GOLD)
     board(0, 22, 110, 16, (44, 20, 16), 'MONEY TO LOAN', 10, GOLD)
     board(0, 38, 110, 14, (60, 46, 26), 'CIGARS & TOBACCO', 8.6, CREAM)

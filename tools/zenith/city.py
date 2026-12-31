@@ -2,10 +2,11 @@
 downtown to the east, the hill to the north, and toward the lake the rail yard, the freeway, the arena, the aquarium, the harbor and the Aerial Lift Bridge.
 city: what stands close, lit like the streets. far: the rest, drawn and lit by client/zenith.js, which also puts windows into walls of block, brick and tile."""
 from kit import *
-from street import jersey, tree, bank, line, YELLOW
+from street import kerb, jersey, tree, bank, line, YELLOW
 from tower import text
 from vehicles import car, tiny
 SEA = -11.
+L0 = 45.6      # the bow of the library; its name is in signage.py
 def star(x, y, z, rgb=(1., .80, .55), p=1.): LAMPS.append(dict(k='star', p=[round(x, 1), round(y, 1), round(z, 1)], c=list(rgb), w=p))      # a lamp too far off to see anything but its light. p below 0: a red beacon that comes and goes
 def wins(x, y, z, count, rows, step, n, w=1.4, h=1.6, rise=3.2, kind=0, frame=True, snow=1):
     """Windows in a wall at (x, y, z), the middle of the first one. n: the way out (x, y). Each has a room behind it."""
@@ -26,13 +27,14 @@ def near():
     zone('city'); paint()
     # Superior Street and the avenue go on past the barriers
     pave(42.5, 12.4, 118, 25, 0, 'asphalt'); pave(42.5, 8.4, 118, 12.4, .02, 'sidewalk'); pave(42.5, 25, 118, 29.5, .02, 'sidewalk'); pave(-92, 12.4, -30.5, 25, 0, 'asphalt'); pave(-92, 25, -30.5, 29.5, .02, 'sidewalk'); pave(-92, 8.4, -30.5, 12.4, .02, 'sidewalk')
-    for x in (58, 76, 94): [(pole_(x, y), light((x, y, 7.6), STREETLED, 11), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
-    for x in (-42, -60): [(pole_(x, y), light((x, y, 7.6), STREETLED, 11), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
+    for x in (58, 76, 94): [(pole_(x, y), light((x, y, 7.6), STREETLED, 24, (0, 0, -1), STREETCUT), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
+    for x in (-42, -60): [(pole_(x, y), light((x, y, 7.6), STREETLED, 24, (0, 0, -1), STREETCUT), halo((x, y, 7.55), STREETLED, 1.7)) for y in (13.5, 24.5)]
+    kerb(45.6, 118, 12.4, -1); kerb(45.6, 118, 25, 1); kerb(-92, -31, 12.4, -1); kerb(-92, -31, 25, 1)
     for x in (*range(-88, -30, 5), *range(46, 116, 5)): line(x, 18.58, .008, 4.6, .11, YELLOW); line(x, 18.86, .008, 4.6, .11, YELLOW)
     car('sedan', 52, 14.9, 0, 0, (.75, .76, .77), coll=False); car('van', 66, 23.1, 0, pi, (.20, .24, .30), coll=False); car('sedan', -38, 23., 0, pi + .05, (.24, .25, .27), coll=False); car('suv', 82, 14.9, 0, .02, (.62, .62, .60), coll=False)
     M = rise_(30, 122, 26.8, 42.5, 'asphalt', 0); rise_(30, 122, 24.2, 26.8, 'sidewalk', .03); rise_(30, 122, 42.5, 45.2, 'sidewalk', .03)
-    for y in (42, 62, 84): z = up(y); pole_(28.3, y, z); light((28.3, y, z + 7.4), STREETLED, 11); halo((28.3, y, z + 7.5), STREETLED, 1.7); pole_(43.6, y + 9, z + 1); light((43.6, y + 9, z + 8.4), STREETLED, 10); halo((43.6, y + 9, z + 8.5), STREETLED, 1.7)
-    car('sedan', 30.6, 38, up(38), pi / 2, (.50, .13, .12), rx=-.10, coll=False); car('sedan', 40.4, 52, up(52), -pi / 2, (.34, .38, .42), rx=.10, coll=False)
+    for y in (42, 62, 84): z = up(y); pole_(28.3, y, z); light((28.3, y, z + 7.4), STREETLED, 24, (0, 0, -1), STREETCUT); halo((28.3, y, z + 7.5), STREETLED, 1.7); pole_(43.6, y + 9, z + 1); light((43.6, y + 9, z + 8.4), STREETLED, 22, (0, 0, -1), STREETCUT); halo((43.6, y + 9, z + 8.5), STREETLED, 1.7)
+    car('sedan', 30.6, 38, up(38), pi / 2, (.50, .13, .12), rx=-.10, coll=False, near=True); car('sedan', 40.4, 52, up(52), -pi / 2, (.34, .38, .42), rx=.10, coll=False, near=True)
     for y in range(45, 118, 5): [line(x, y, up(y) + .014, .11, 4.5, YELLOW, math.atan(.1)) for x in (34.5, 34.78)]
     pave(-70, 29.5, 23.6, 30.45, .02, 'sidewalk')      # the walk reaches the walls
     mural(); brown(); library(); corner()
@@ -58,6 +60,19 @@ def mural():
         for k in (0, 1): a = [P(t / 28, k) for t in range(29)]; b = [(p[0], p[1] + (.62 if k else .4) * (1 - i / 34)) for i, p in enumerate(a)]; strip(F, *((a, b) if s > 0 else (b, a)), 'drywall', .012)
     paint(.12, .13, .16); hull = [(c - 1.6, z - .1), (c - 1.35, z - .62), (c + 1.35, z - .62), (c + 1.62, z - .02)]; plate([hull], .01, 'metal', F @ Matrix.Translation((0, 0, .022)), 0, 0)
     for a, w, t in ((-1.3, .42, .62), (.95, .5, .5), (1.05, .14, .85)): plate([rect(c + a, z - .08, c + a + w, z - .08 + t)], .01, 'metal', F @ Matrix.Translation((0, 0, .022)), 0, 0)
+    # what a wall like this carries: a plinth, the joints between its slabs, rain pipes with their brackets, a louvre with ice under it, the frame and the closer of the door
+    paint(.52, .55, .58); box(((x0 + x1) / 2, y0 - .02, .19), (x1 - x0, .10, .38), 'concrete', bev=.02)
+    for i in range(1, 8): x = x0 + (x1 - x0) * i / 8; paint(.16, .18, .19); box((x, y0 - .012, 3.5), (.022, .012, 6.2), 'metal', bev=0, snow=0)
+    for x in (-12.55, -4.1, 9.4, 22.9):
+        paint(.23, .26, .27); pipe([(x, y0 - .13, 6.35), (x, y0 - .13, .42), (x, y0 - .30, .16)], .055, 'metal', 8); box((x, y0 - .15, 6.42), (.30, .24, .26), 'metal', bev=.02)
+        for z_ in (1.4, 3.1, 4.8): box((x, y0 - .10, z_), (.17, .16, .035), 'metal', bev=0)
+    paint(.20, .21, .22); box((14.6, y0 - .04, 2.55), (1.7, .10, 1.0), 'metal', bev=.01); paint(.34, .36, .37)
+    for i in range(8): box((14.6, y0 - .10, 2.14 + i * .115), (1.56, .09, .018), 'metal', bev=0, rx=.6, snow=0)
+    paint(.42, .44, .46); pipe([(-8.2, y0 - .05, .35), (-8.2, y0 - .05, 2.9), (-9.7, y0 - .05, 2.9)], .017, 'metal', 6); box((-8.2, y0 - .07, 1.35), (.16, .10, .24), 'metal', bev=.01)
+    paint(.17, .18, .19)
+    for s in (-1, 1): box((-10 + s * 1.0, y0 - .05, 1.27), (.10, .16, 2.58), 'metal', bev=.008)
+    box((-10, y0 - .05, 2.56), (2.1, .16, .10), 'metal', bev=.008); box((-10, y0 - .075, 1.25), (.02, .03, 2.46), 'metal', bev=0, snow=0)
+    for s in (-1, 1): box((-10 + s * .14, y0 - .10, 1.08), (.035, .06, .34), 'steel', bev=0, snow=0); box((-10 + s * .48, y0 - .078, .24), (.86, .012, .30), 'steel', bev=0, snow=0)
     paint(.3, .3, .32); box((-10, y0 - .02, 1.25), (1.9, .1, 2.5), 'metal', bev=0); wins(18.5, y0, 1.0, 1, 1, 2.6, (0, -1), 2.6, 1.9, kind=2); paint(.6, .62, .64)
     for x in (-8, 2, 12, 19): box((x, y0 + 8, h + 1.1), (1.7, 1.3, 1.), 'metal', bev=.03)
     paint()
@@ -73,17 +88,33 @@ def brown():
     for i, c in enumerate((-11.6, -8.4, -4.2, -1., 3.2, 6.4, 10.6)): wins(X + c, Y, 5.4, 1, 13, 1, (0, -1), 1.9 if i % 2 == 0 else 1.2, 1.35, 2.76, frame=(1.2, 1.2, 1.18))
     for i in range(5): wins(X + 13.42 + 4.4, Y + 3 + i * 2.6, 5.4, 1, 13, 1, (1, 0), 1., 1.3, 2.76)
     wins(X - 9, Y - .3, 1.3, 4, 1, 6, (0, -1), 4.4, 2., kind=2)
-    for i, (x, k, c) in enumerate(((-54, 'suv', (.7, .71, .72)), (-49.6, 'hatch', (.3, .1, .1)), (-41, 'sedan', (.62, .63, .65)), (-32.6, 'suv', (.16, .2, .3)), (-24, 'pickup', (.35, .36, .38)))): car(k, x, 41.6, up(41.6) + .02, pi / 2 + R.uniform(-.05, .05), c, rx=-.09, coll=False)
+    for i, (x, k, c) in enumerate(((-54, 'suv', (.7, .71, .72)), (-49.6, 'hatch', (.3, .1, .1)), (-41, 'sedan', (.62, .63, .65)), (-32.6, 'suv', (.16, .2, .3)), (-24, 'pickup', (.35, .36, .38)))): car(k, x, 41.6, up(41.6) + .02, pi / 2 + R.uniform(-.05, .05), c, rx=-.09, coll=False, near=k in ('pickup', 'suv') and x > -40)
     # the bank of blasted rock along the walk
-    hb = lambda x, y: up(y) + .95 * math.sin(min(1, max(0, (y - 30.2) / 2.9)) * pi / 2) * (1 - max(0, y - 34.4) / 3.4) * (.86 + .3 * noise.noise((x * .3, y * .5, 2))); nx, ny = 44, 7; X = [-68 + 54.6 * i / nx for i in range(nx + 1)]; Y = [30.1, 30.9, 31.8, 32.8, 33.8, 34.8, 36.2, 37.8]; paint(.8, .78, .78); mesh([(x, y, hb(x, y) + .02 - (.1 if y in (30.1, 37.8) else 0)) for x in X for y in Y], [(i * 8 + j, i * 8 + 8 + j, i * 8 + 9 + j, i * 8 + 1 + j) for i in range(nx) for j in range(ny)], 'gravel', .8, True)
+    hb = lambda x, y: up(y) + .95 * math.sin(min(1, max(0, (y - 30.2) / 2.9)) * pi / 2) * (1 - max(0, y - 34.4) / 3.4) * (.86 + .3 * noise.noise((x * .3, y * .5, 2))); ROCKS = []
+    Q = random.Random(41)      # worn boulders, sunk to the middle and blown half clear, so each one reads whole against the white
     for i in range(130):
-        s = R.uniform(.24, .66) * (1.35 if i % 9 == 0 else 1); x, y = R.uniform(-67, -14.5), R.uniform(30.3, 34.9); bm = bmesh.new()
-        for k in range(14): v = Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1))).normalized() * R.uniform(.86, 1.); bm.verts.new((v.x * s * .62, v.y * s * .5, v.z * s * .42))
-        q = bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=list({g for g in q['geom_interior'] + q['geom_unused'] if isinstance(g, bmesh.types.BMVert)}), context='VERTS'); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); g = R.uniform(.50, .78); paint(g * .93, g * .97, g * 1.03); add(frombm(bm), 'concrete', Matrix.Translation((x, y, hb(x, y) + s * .10)) @ Matrix.Rotation(R.random() * 6, 4, 'Z'), .75)
+        s = R.uniform(.24, .66) * (1.35 if i % 9 == 0 else 1); x, y = R.uniform(-67, -14.5), R.uniform(30.3, 34.9); [R.gauss(0, 1) for _ in range(42)]; [R.random() for _ in range(14)]; g = R.uniform(.50, .78); a = R.random() * 6
+        if i % 2: continue
+        s *= 1.25; y = min(y, 34.6); w = Vector((Q.uniform(.5, .74), Q.uniform(.42, .56), Q.uniform(.36, .52))) * s; off = Vector((i * 3.7, i * 1.3, 5)); fine = x > -37 and w.x > .22; floor = hb(x, y)
+        # broken out of the hill along a dozen planes, then worn: the nearest planes share the edge between them, so it is round
+        cuts = [(Vector((Q.gauss(0, 1), Q.gauss(0, 1), Q.gauss(0, 1) + .25)).normalized(), Q.uniform(.74, .98)) for _ in range(13)]; bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4 if fine and x > -29 and y < 32.6 and w.x > .4 else 3 if fine else 2, radius=1)
+        for q in bm.verts:
+            v = q.co.normalized(); t = sum(max(0, v @ n / d) ** 14 for n, d in cuts); r = min(1.18, t ** (-1 / 14) if t > 1e-6 else 1.18); r *= 1 + .07 * noise.noise(v * 2.3 + off) + .035 * noise.noise(v * 6 + off) + (.016 * noise.noise(v * 15 + off) if fine else 0); q.co = Vector((v.x * w.x, v.y * w.y, v.z * w.z)) * r
+        M = Matrix.Translation((x, y, floor - w.z * .02)) @ Matrix.Rotation(a, 4, 'Z'); paint(g * .93, g * .97, g * 1.03); add(frombm(bm), 'concrete', M, .62, True)
+        ROCKS.append((x, y, a, w, i))
+    # the snow over the bank, and blown against the foot of every boulder, higher on the side the wind left alone: one sheet, so no drift has an edge
+    def drift(x, y):
+        d = 0
+        for rx, ry, a, w, i in ROCKS:
+            if abs(x - rx) > 2.2 or abs(y - ry) > 2.2: continue
+            c, s_ = math.cos(a), math.sin(a); u, v = ((x - rx) * c + (y - ry) * s_) / w.x, ((y - ry) * c - (x - rx) * s_) / w.y; q = math.hypot(u, v); lee = .66 + .34 * math.cos(math.atan2(y - ry, x - rx) - 2.2); t = max(0, 1 - max(0, q - .75) / 1.6); d = max(d, w.z * .46 * lee * t * t * (3 - 2 * t))
+        return d
+    X = [-68 + i for i in range(32)] + [-36 + 22.6 * i / 70 for i in range(71)]; Y = [30.1 + 7.7 * j / 22 for j in range(23)]; ny = len(Y); paint(.8, .78, .78)
+    mesh([(x, y, hb(x, y) + .02 + drift(x, y) - (.1 if j in (0, ny - 1) else 0)) for x in X for j, y in enumerate(Y)], [(i * ny + j, i * ny + ny + j, i * ny + ny + 1 + j, i * ny + 1 + j) for i in range(len(X) - 1) for j in range(ny - 1)], 'gravel', .8, True)
     paint(); [tree(x, 36.5, up(36.5), R.uniform(5, 6.4), 30 + i, False, 3) for i, x in enumerate((-20, -34))]
 def library():
     """Duluth Public Library, built long and low like an ore boat: grey metal over a dark glass ground floor, the roof in three steps, its bow to the avenue."""
-    G = (.60, .63, .66); L0, L1 = 45.6, 112; m, L = (L0 + L1) / 2, L1 - L0
+    G = (.60, .63, .66); L1 = 112; m, L = (L0 + L1) / 2, L1 - L0
     paint(.24, .25, .27); box((m + 2.5, -3, 0), (L - 6, 15, 9.2), 'concrete', bev=0)
     paint(*G); prof = [(-12.4, 3.9), (8.2, 3.9), (8.2, 10.4), (2.6, 10.4), (2.6, 12.), (-4.6, 12.), (-4.6, 13.4), (-13.4, 13.4), (-14.4, 6.2)]      # seen from the avenue: y, z
     F = Matrix.Translation((L0, 0, 0)) @ Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))); plate([[(-y, z) for y, z in prof]], .3, 'metal', F, 0, 0)
@@ -93,11 +124,13 @@ def library():
     for y in range(-13, 9, 2): hz = 13.4 if y < -4.6 else 12 if y < 2.6 else 10.4; box((L0 - .16, y, (3.9 + hz) / 2), (.03, .05, hz - 4), 'metal', bev=0, snow=0)
     for z in (6.2, 8.4): box((L0 - .16, -2.6, z), (.03, 21, .05), 'metal', bev=0, snow=0)
     for i in range(23): box((L0 + 2 + i * 3, 8.22, 7.2), (.05, .04, 6.3), 'metal', bev=0, snow=0)
-    wins(L1 - 3, 8.2, 6.2, 21, 1, 3., (0, 1), 2.8, 1.35, kind=1); wins(L0 - .15, 6.6, 6.5, 6, 1, 2.35, (-1, 0), 2.2, 1.2, kind=1); wins(L1 - 3, 2.6, 10.75, 21, 1, 3., (0, 1), 2.8, .9, kind=1); wins(L1 - 5, 4.55, .8, 13, 1, 4.6, (0, 1), 4.2, 2.6, kind=1); wins(L0 + .55 + 1.95, 3.2, .8, 3, 1, 4.4, (-1, 0), 4., 2.6, kind=1)
-    paint(1.3, 1.32, 1.34); text('Duluth Public Library', facing((L0 - .17, -8.6, 9.6), -pi / 2), .92, 'metal', .06, False)
+    wins(L1 - 3, 8.2, 6.2, 21, 1, 3., (0, 1), 2.8, 1.35, kind=1); wins(L0 - .15, 6.6, 6.5, 6, 1, 2.35, (-1, 0), 2.2, 1.2, kind=1); wins(L1 - 3, 2.6, 10.75, 21, 1, 3., (0, 1), 2.8, .9, kind=1); wins(L1 - 5, 4.55, .8, 12, 1, 4.6, (0, 1), 4.2, 2.6, kind=1); wins(51.1, -2.6, .8, 2, 1, 4.6, (-1, 0), 4., 2.6, kind=1)
     paint(.3, .3, .32); pave(45.2, -14.5, L1, 12.4, -.0, 'sidewalk')
     for x in (49, 57, 65): light((x, 9.6, 3.6), WHITE, 3, r=.2); paint(1., .96, .9); box((x, 7.6, 3.86), (1.2, .3, .04), 'lamp', bev=0)
-    paint(); [tree(x, 10.6, .02, 5.2, 50 + i, True, 3) for i, x in enumerate((50, 62, 74))]; [box((44.4, y, hill(y) - 2.), (2.6, 5, 4.), 'concrete', bev=0) for y in (-9, -4)]
+    paint(); [tree(x, 10.6, .02, 5.2, 50 + i, True, 3) for i, x in enumerate((50, 62, 74))]
+    # the forecourt ends in a wall over the avenue, which falls away to the lake beside it, with a railing on the edge
+    paint(.92, .93, .94); box((43.9, -3.05, -2.62), (2.8, 22.9, 5.2), 'concrete', bev=0, snow=0); paint(); pave(42.5, -14.5, 45.2, 8.4, 0, 'sidewalk'); box((42.62, -3.05, .06), (.26, 22.9, .16), 'concrete', bev=.02); paint(.22, .23, .24)
+    [pipe([(42.62, 8.2 - i * 1.6, .1), (42.62, 8.2 - i * 1.6, 1.12)], .024, 'metal', 6) for i in range(15)]; [pipe([(42.62, 8.2, z), (42.62, -14.2, z)], r, 'metal', 6) for z, r in ((1.12, .028), (.78, .012), (.46, .012))]; paint()
     bank(46, 12.2, 60, 12.1, 0, 1., .4); box((78, -10, -3.45), (71, 16, 6.8), 'concrete', bev=0)
 def corner():
     """Uphill at the crossing: brick shops with offices over them, left and right of the avenue as it climbs."""
@@ -249,7 +282,10 @@ def freeway():
     for off in (0, 17.5):
         for lo, hi, zt, th, m, t in ((-6.6, 6.6, -1.6, 1.5, 'asphalt', (.80, .80, .82)), (-7., -6.6, -.6, 2.6, 'concrete', (.95, .95, .93)), (6.6, 7., -.6, 2.6, 'concrete', (.95, .95, .93))):
             V = [p for x in X for y in (c(x) - off,) for p in ((x, y + lo, zt), (x, y + hi, zt), (x, y + hi, zt - th), (x, y + lo, zt - th))]; paint(*t); mesh(V, [(i * 4 + a, i * 4 + b, i * 4 + b + 4, i * 4 + a + 4) for i in range(N) for a, b in ((1, 0), (2, 1), (3, 2), (0, 3))], m, .35)
-        for x in range(-545, 610, 26): y = c(x) - off; paint(.85, .85, .83); box((x, y, -3.7), (1.6, 12, 1.4), 'concrete', bev=0); [cyl((x, y + s * 3.6, -10), .75, .75, 5.8, 'concrete', 6) for s in (-1, 1)]
+        for x in range(-545, 610, 26):
+            y = c(x) - off; P = [(-5.9, -3.05), (5.9, -3.05), (6.3, -3.6), (4.6, -4.75), (-4.6, -4.75), (-6.3, -3.6)]; V = [(x + a, y + p, q) for a in (-.8, .8) for p, q in P]      # a pier cap drawn in below, its ends black from what the joints have let through
+            paint(.80, .79, .76); mesh(V, [tuple(range(6))[::-1], tuple(range(6, 12))] + [(i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6) for i in (1, 3, 5)], 'concrete', 0); paint(.46, .44, .42); mesh(V, [(i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6) for i in (2, 4)], 'concrete', 0)
+            for s in (-1, 1): paint(.80, .79, .76); cyl((x, y + s * 3.6, -8.2), .75, .75, 3.6, 'concrete', 9); paint(.52, .50, .48); cyl((x, y + s * 3.6, -10), .80, .80, 1.8, 'concrete', 9)      # salt and slush to the height of the ploughs
         D = [(x, c(x) - off) for x in range(-520, 600, 9)]; paint(1.2, 1.2, 1.15); mesh([(x + a, y + b, -1.56) for x, y in D for a, b in ((-1.5, -.09), (1.5, -.09), (1.5, .09), (-1.5, .09))], [tuple(range(i * 4, i * 4 + 4)) for i in range(len(D))], 'drywall', 0)
         # nobody drives any more: a jam that never cleared, some lights still on
         for i in range(34):

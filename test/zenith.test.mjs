@@ -1,7 +1,7 @@
 // Zenith City: every room on every level can be reached when its doors are open and not before, the rides carry people and nothing else, and rounds can be played out.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { bundle } from '../tools/maps.mjs';
 const dir = mkdtempSync(tmpdir() + '/zenith-'); await bundle('shared/all.js', dir + '/sim.mjs', 'zenith'); const G = await import(dir + '/sim.mjs');
@@ -22,6 +22,22 @@ test('shut doors really shut: a room opens only by way of open doors, for feet a
 test('every door joins the two rooms it names', () => { for (const d of W.DOORS) if (d.gate === undefined && !d.sw) { const s = [-1, 1].map(k => near({ x: d.x + (d.axis === 'z' ? k * 1.6 : 0), z: d.z + (d.axis === 'x' ? k * 1.6 : 0) }, d.f)); assert.ok(s[0] && s[1], d.name); const z = s.map(q => W.zoneOf(q.x, q.z, q.y)); assert.ok(z.some(q => d.zones.includes(q)), `${d.name} ${z}`); } });
 test('dragons have room: pads and perches are clear and under open sky', () => {
   for (const z of [W.STREET, W.LOT]) assert.ok(PADS.filter(p => p.zone === z).length >= 3, `${PADS.filter(p => p.zone === z).length} pads in ${z}`); for (const p of [...PADS, ...PERCHES]) assert.ok(W.outside(p.x, p.z, p.y) && W.zoneOf(p.x, p.z, p.y) === p.zone); for (const p of PERCHES) assert.ok(W.walkable(p.x, p.z, p.y)); assert.ok(clearance(0, 0, 5) > 38 && clearance(-10, -20, 4) < 20);
+});
+test('nobody walks through the street turret, and it stops no shot', () => {
+  const T = W.TURRET_AT, open = W.solids(ALL & ~W.GATES, 0); for (let a = 0; a < 6.28; a += 0.1) {
+    const b = { x: T.x + Math.cos(a) * 2, y: T.y, z: T.z + Math.sin(a) * 2 }; for (let k = 0; k < 60; k++) { b.x -= Math.cos(a) * 0.05; b.z -= Math.sin(a) * 0.05; W.pushOut(b, open); assert.ok(Math.hypot(b.x - T.x, b.z - T.z) > 1, 'the eye is inside the gun'); }
+    // the gunner stands behind it and shoots across it, at the dead close by as well
+    const s = [Math.cos(a), Math.sin(a)], eye = [T.x - s[0] * 0.95, T.y + W.EYE, T.z - s[1] * 0.95]; for (const down of [0, 0.3, 0.6]) { const c = Math.sqrt(1 - down * down), far = down ? W.EYE / down - 0.1 : 1.8; assert.ok(W.raycast(...eye, s[0] * c, -down, s[1] * c, Math.min(far, 1.8), open) >= Math.min(far, 1.8) - 1e-6, 'the turret catches its own shot'); }
+  }
+  for (const [x, z] of [[T.x - 3, T.z], [T.x + 3, T.z], [T.x, T.z + 3]]) assert.ok(reach(W.SPAWN, near({ x, z, f: 0 }), ALL), 'the way round it is shut');
+});
+test('the tower\'s soft shadow follows the light the city was baked with', async () => {
+  const { readFileSync } = await import('node:fs'), { readWorld } = await import('../tools/bake/world.mjs'), sun = readWorld(new URL('../maps/zenith/world.bin', import.meta.url).pathname).meta.sun, l = Math.hypot(sun[0], sun[2]), src = readFileSync(new URL('../client/gfx.js', import.meta.url), 'utf8'), m = src.match(/HV=vec2\((-?[\d.]+),(-?[\d.]+)\), HU=vec2\((-?[\d.]+),(-?[\d.]+)\)/), rise = +src.match(/wp\.y\+away\*([\d.]+)-44/)[1];
+  assert.ok(m, 'the tower cuts a hard edge across Lake Hall'); const [vx, vz, ux, uz] = m.slice(1).map(Number); assert.ok(Math.hypot(vx - sun[0] / l, vz - sun[2] / l) < 0.01 && Math.abs(rise - sun[1] / l) < 0.01, 'the light has moved'); assert.ok(Math.abs(vx * ux + vz * uz) < 0.001);
+});
+test('the baked light is stored without loss, and read the way it was written', async () => {      // ordinary WebP left pink and green clouds on every wall
+  const { readFileSync } = await import('node:fs'), at = f => new URL('../' + f, import.meta.url); assert.equal(readFileSync(at('maps/zenith/lightmap.webp')).subarray(12, 16).toString(), 'VP8L');
+  assert.match(readFileSync(at('tools/zenith.mjs'), 'utf8'), /np\.sqrt\(5\.\),0,1\)\*\*\(2\/3\)/); assert.match(readFileSync(at('client/gfx.js'), 'utf8'), /lm=texture\(uLm,vLm\)\.rgb; lm\*=lm\*lm\*5\.;/);
 });
 test('nobody can stand in a wall or leave the city', () => {
   const r = W.rng(9), mask = W.solids(ALL & ~W.GATES, 0), P = W.paths(); for (let i = 0; i < 5000; i++) { const n = r() * P.count | 0, b = { y: P.walk[n] }; if (P.doorOf[n] >= 0 && W.GATES >> P.doorOf[n] & 1) continue; /* the floor of a lift that is not there */ [b.x, b.z] = W.cellPos(n); const y0 = b.y, a = r() * 6.28; for (let k = 0; k < 160; k++) { b.x += Math.cos(a) * 0.19; b.z += Math.sin(a) * 0.19; W.pushOut(b, mask); b.y = Math.max(W.ground(b.x, b.z, b.y, mask), b.y - 0.4); } assert.ok(b.x > -31 && b.x < 43 && b.z > -30 && b.z < 33 && b.y > -8.7, `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}`); if (y0 > 30) assert.ok(b.y > 30, `fell from the tower at ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); }
@@ -265,4 +281,12 @@ test('A dragon keeps clear of the machine room and resumes flight outside the ra
     for(let i=0;i<25;i++) protectFlight(e,size,.05);
     assert.ok(e.vx<0 && e.vz<0 && e.vy>0);
   }
+});
+
+test('the salon and gym mirrors are recognised by the shader that shows the room in them', () => {
+  const lobby = readFileSync(new URL('../tools/zenith/lobby.py', import.meta.url), 'utf8'), gfx = readFileSync(new URL('../client/gfx.js', import.meta.url), 'utf8');
+  const [, r, b] = gfx.match(/bool mirror_=.*?vTint\.r<([\d.]+)&&vTint\.b>([\d.]+)&&/).map(Number);
+  const glass = [...lobby.matchAll(/paint\(([\d.]+), ([\d.]+), ([\d.]+)\);(?: at\([^;]*?\)| g)\.b\([^;]*'glassdark', skip='k'\)/g)].map(m => [m[1] * .16, m[2] * .19, m[3] * .24]).filter(t => t[2] > .3);
+  assert.ok(glass.length >= 2, `${glass.length} mirrors found`);
+  for (const t of glass) assert.ok(t[0] < r - .005 && t[2] > b + .005, `mirror glass ${t} falls outside r<${r}, b>${b}`);
 });

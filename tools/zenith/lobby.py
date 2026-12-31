@@ -3,6 +3,7 @@ Places are given in the game's metres, x and z (south), by at(x, z, turn, height
 from kit import *
 import importlib.util
 import vending
+COLUMNS = []      # x, y, radius: make.py lays one sheet of surface round each
 from doors import handprint, trail, wallm, gouges
 _s = importlib.util.spec_from_file_location('rooms_west', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../school/rooms_west.py')); rw = importlib.util.module_from_spec(_s); _s.loader.exec_module(rw)
 G, put, flush, O, free, wb, spillsnow = rw.G, rw.put, rw.flush, rw.O, rw.free, rw.wb, rw.snowbank
@@ -26,9 +27,9 @@ def flat(x0, z0, x1, z1, y, m, st=1.3, down=False, cut=()):
 def splat(x, z, r, t=(.36, .075, .06), n=18, sx=1., rz=0., y=.0165):
     """Blood that has dried: a pool with a wandering edge, drops thrown out along it."""
     g = at(x, z, rz, y); k = R.random() * 90; paint(*t)
-    def pool(cx, cy, r, sx, n): put([g.at(cx + math.cos(b) * q * sx, cy + math.sin(b) * q, 0) for b, q in [(i * 2 * pi / n, r * (.8 + .55 * noise.noise((math.cos(i * 2 * pi / n) * 1.6 + k, math.sin(i * 2 * pi / n) * 1.6, r)))) for i in range(n)]], [tuple(range(n))], 'drywall')
-    pool(0, 0, r, sx, n)
-    for _ in range(6): a = R.random() * 6.3; q = r * R.uniform(1.05, 1.7); pool(math.cos(a) * q * sx, math.sin(a) * q, r * R.uniform(.04, .13), sx, 6)
+    def pool(cx, cy, r, sx, n): put([g.at(cx + math.cos(b) * q * sx, cy + math.sin(b) * q, 0) for b, q in [(i * 2 * pi / n, r * (.8 + .55 * noise.noise((math.cos(i * 2 * pi / n) * 1.6 + k, math.sin(i * 2 * pi / n) * 1.6, r)) + .10 * noise.noise((math.cos(i * 2 * pi / n) * 5 + k, math.sin(i * 2 * pi / n) * 5, r)))) for i in range(n)]], [tuple(range(n))], 'drywall')
+    pool(0, 0, r, sx, n * 3)      # liquid finds a round edge
+    for _ in range(6): a = R.random() * 6.3; q = r * R.uniform(1.05, 1.7); pool(math.cos(a) * q * sx, math.sin(a) * q, r * R.uniform(.04, .13), sx, 11)
     paint()
 
 # ---------- walls and ceilings ----------
@@ -149,11 +150,12 @@ def walker(g, tb=True):
         if tb: paint(.85, .9, .3); [g.b((s * .285, q, .035), (.055, .055, .06), 'cloth', .02) for q in (-.24, .22)]
         paint(.95, .95, .97)
     g.tube([(-.27, .2, .62), (.27, .2, .62)], .012, 'steel', 4); g.tube([(-.275, .21, .36), (.275, .21, .36)], .012, 'steel', 4); paint()
+def pad(g, c, z, m, rx=0, rz=0, crown=.0, n=16): upholster(g.M @ Matrix.Translation(c) @ rw.rot(rz, rx), z, m, crown, n)
 def chair(g, c=WINE, m='leather'):
     """A stacking chair as they stand there: black sled legs, wine-red pads."""
     paint(*BLACK)
     for s in (-1, 1): g.tube([(s * .2, .2, .44), (s * .24, -.24, .43), (s * .24, -.27, .012), (s * .24, .29, .012), (s * .21, .17, .46), (s * .19, .25, .84)], .011, 'metal', 4)
-    paint(*[v * 1.5 for v in c]); g.b((0, -.03, .46), (.46, .44, .055), m, .02); g.b((0, .235, .73), (.44, .045, .27), m, .02, rx=-.16); paint()
+    paint(*[v * 1.5 for v in c]); pad(g, (0, -.03, .462), (.46, .44, .06), m, crown=.012); pad(g, (0, .232, .73), (.44, .28, .05), m, rx=pi / 2 - .16, crown=.01); paint()
 def folding(x, z, rz, L=2.4, w=.76, t=(1.35, 1.2, 1.), solid=True, h=.74):
     g = at(x, z, rz); paint(*t); g.b((0, 0, h - .015), (L, w, .03), 'gloss', .01); paint(.5, .5, .52); g.b((0, 0, h - .05), (L - .1, w - .1, .035), 'metal', skip='u')
     for s in (-1, 1):
@@ -167,8 +169,8 @@ def papers(g, w, d, n):
 def mug(g, x, y, c=(.8, .78, .72)): paint(*c); g.lathe((x, y, 0), [(.035, 0), (.04, .09)], 'gloss', 7); paint()
 def bottle(g, x, y, h=.2, c=(.5, .3, .25), r=.03): paint(*c); g.lathe((x, y, 0), [(r, 0), (r, h * .7), (r * .45, h * .82), (r * .45, h)], 'gloss', 6); paint()
 def carton(x, z, rz, w=.45, d=.35, h=.3, y=0, open_=False, c=(1.25, 1.02, .72)):
-    g = at(x, z, rz, y); paint(*c); g.b((0, 0, h / 2), (w, d, h), 'bone', skip='d'); paint(.9, .8, .6); g.b((0, 0, h + .001), (w + .002, .05, .003), 'gloss', skip='d')
-    if open_: paint(*c); [g.b((0, s * (d / 2 + .06), h + .03), (w, .15, .006), 'bone', rx=s * -.6) for s in (-1, 1)]
+    c = [v * .75 for v in c]; g = at(x, z, rz, y); paint(*c); g.b((0, 0, h / 2), (w, d, h), 'drywall', skip='d'); paint(.9, .8, .6); g.b((0, 0, h + .001), (w + .002, .05, .003), 'gloss', skip='d')
+    if open_: paint(*c); [g.b((0, s * (d / 2 + .06), h + .03), (w, .15, .006), 'drywall', rx=s * -.6) for s in (-1, 1)]
     paint(); return g
 def cot(g, c, blanket=1, pillow=True, strewn=0):
     """A camp bed as the city hands them out: canvas on a steel frame, a gray blanket."""
@@ -184,7 +186,7 @@ def cot(g, c, blanket=1, pillow=True, strewn=0):
         g.sheet(f, 8, 6, 'cloth')
     paint()
 def armchair(g, c, w=.78, solid=True):
-    paint(*c); g.b((0, 0, .27), (w, .74, .24), 'leather', .03); g.b((0, -.03, .43), (w - .26, .62, .12), 'leather', .04); g.b((0, .32, .62), (w, .16, .5), 'leather', .05, rx=-.12); [g.b((s * (w / 2 - .06), -.02, .5), (.13, .7, .22), 'leather', .04) for s in (-1, 1)]; paint(.5, .4, .3); [g.b((a * (w / 2 - .08), b * .3, .075), (.05, .05, .15), 'wood') for a in (-1, 1) for b in (-1, 1)]; paint()
+    paint(*c); g.b((0, 0, .27), (w, .74, .24), 'leather', .03); pad(g, (0, -.04, .44), (w - .24, .64, .15), 'leather', crown=.02, n=24); pad(g, (0, .31, .62), (w, .56, .17), 'leather', rx=pi / 2 - .12, crown=.015, n=24); [pad(g, (s * (w / 2 - .06), -.02, .49), (.15, .74, .26), 'leather') for s in (-1, 1)]; paint(.5, .4, .3); [g.b((a * (w / 2 - .08), b * .3, .075), (.05, .05, .15), 'wood') for a in (-1, 1) for b in (-1, 1)]; paint()
     if solid: g.solid((0, .02, .4), (w, .8, .8))
 def bag(x, z, y, rz, L=.52):
     c = R.uniform(.8, 1.); paint(.98 * c, .88 * c, .66 * c); g = at(x, z, rz + pi / 2, y); g.soft([(-L / 2, .06), (-L / 4, .085), (L / 4, .085), (L / 2, .06)], .3, .16, 'cloth'); paint()
@@ -208,12 +210,28 @@ def tape(pts, h=.075, sag=.0):
                 for j, (s, t) in enumerate(((u, 163.5), (u + 35, 163.5), (u + 35, 150.5), (u, 150.5))): uv.data[j].uv = (s / 512, 1 - t / 512)
                 me.update(); add(me, 'sign', Matrix(), 0)
 def twig(g, z, h, n=7):
-    """A room tree that has had no water for a long while."""
-    paint(.6, .5, .42); g.tube([(0, 0, z), (.04, .02, z + h * .35), (-.03, .05, z + h * .7), (.02, 0, z + h)], [.035, .028, .02, .008], 'wood', 5)
-    for i in range(n):
-        a = i * 2.4; s = z + h * (.35 + .6 * i / n); l = R.uniform(.35, .6) * (1.2 - .5 * i / n); d = Vector((math.cos(a), math.sin(a), 0)); paint(.6, .5, .42); P = [Vector((0, .03, s)), Vector((0, .03, s + l * .5)) + d * l * .5, Vector((0, .03, s + l * .62)) + d * l]; g.tube(P, [.013, .009, .004], 'wood', 3)
-        paint(.62, .5, .24)
-        for j in range(5): p = P[1].lerp(P[2], j / 4) + Vector((R.uniform(-.07, .07), R.uniform(-.07, .07), -.05)); q = Vector((R.uniform(-.05, .05), R.uniform(-.05, .05), -.13)); k = q.cross(Vector((0, 0, 1))).normalized() * .035; put([g.at(*p), g.at(*(p + q * .5 + k)), g.at(*(p + q)), g.at(*(p + q * .5 - k))], [(0, 1, 2, 3), (3, 2, 1, 0)], 'cloth')
+    """A weeping fig that has had no water for a long while: a forked trunk, thin hanging twigs, the last leaves dry and curled, the rest on the soil under it."""
+    for _ in range(n * 21): R.random()      # what stands after it in the room keeps its place
+    q = random.Random(int(h * 1000) + n); U = q.uniform; BARK = (.60, .66, .66); V3 = lambda *a: Vector(a)
+    def leaf(p, d, l):
+        """Pointed, folded along its rib and rolled in at the tip, as fig leaves dry."""
+        d = d.normalized(); sd = d.cross(V3(U(-.3, .3), U(-.3, .3), 1)); sd = sd.normalized() if sd.length > .05 else V3(1, 0, 0); up = sd.cross(d).normalized(); sd = (sd + up * U(-.7, .7)).normalized(); up = sd.cross(d).normalized(); w, f, c = l * U(.17, .24), U(.25, .7), U(.05, .3)
+        ST = ((0, .05, 0), (.14, .55, .02), (.34, .98, .045), (.56, .92, .03), (.76, .52, -.02), (.90, .17, -.55), (1., 0, -1.))      # along the rib: how wide, and how it bends; the last tenth is the drip tip
+        rib = [p + d * l * a + up * l * (b if b > 0 else -b * -c) for a, _, b in ST]; e = [[rib[k] + sd * x * w * ST[k][1] + up * w * f * ST[k][1] ** 2 * (1 + .35 * math.sin(k * 2.1 + x)) for k in range(6)] for x in (-1, 1)]; P = [g.at(*v) for v in rib + e[0] + e[1]]
+        T = q.random(); k = U(.5, .85); paint(*[v * k for v in ((.62, .47, .27) if T < .5 else (.50, .36, .20) if T < .8 else (.50, .50, .26))]); F = [(k, k + 1, 8 + k, 7 + k) for k in range(5)] + [(k + 1, k, 13 + k, 14 + k) for k in range(5)] + [(5, 6, 12), (6, 5, 18)]; put(list(P), F, 'drywall', True); put(list(P), [v[::-1] for v in F], 'drywall', True)
+    def limb(p, d, l, rad, fall, k=5, side=5):
+        P = [p]; d = d.normalized()
+        for i in range(k): d = (d + V3(U(-.16, .16), U(-.16, .16), U(-.10, .10) - fall * (i / k))).normalized(); P.append(P[-1] + d * l / k)
+        E = [P[0]] + P + [P[-1]]; Q = [(E[i + 1] * 1.125 + E[i + 2] * 1.125 - E[i] * .125 - E[i + 3] * .125) / 2 for i in range(k)]; L = [v for i in range(k) for v in (P[i], Q[i])] + [P[-1]]      # wood bends, it does not kink
+        paint(*BARK); g.tube(L, [rad * (1 - .36 * i / k) for i in range(2 * k + 1)], 'wood', side); return P
+    T = limb(V3(0, 0, z - .03), V3(.05, .02, 1), h, .036, 0, 9, 8); paint(*BARK); g.lathe((0, 0, z - .02), [(.062, 0), (.045, .035), (.036, .08)], 'wood', 8, caps=False)
+    for i in range(n + 2):
+        t = .34 + .62 * i / (n + 1); j = t * 9; b = T[int(j)].lerp(T[min(int(j) + 1, 9)], j % 1); a = i * 2.4 + U(-.3, .3); L = U(.42, .62) * (1.25 - .65 * t); B_ = limb(b, V3(math.cos(a), math.sin(a), 1.1 + t), L, .013 * (1.35 - .6 * t), .55)
+        for m_ in range(4):
+            u = 1.6 + m_ * 1.1; c = B_[int(u)].lerp(B_[min(int(u) + 1, 5)], u % 1); a2 = a + (-1) ** m_ * U(.5, 1.1); C = limb(c, V3(math.cos(a2), math.sin(a2), U(.1, .6)), U(.16, .3), .0042, 1.3, 4, 3)
+            for v in range(1, 5):
+                if q.random() < .62: leaf(C[v], (C[v] - C[v - 1]).normalized() * .5 + V3(U(-.5, .5), U(-.5, .5), -1), U(.065, .10))
+    for _ in range(16): a, d = U(0, 6.3), U(.08, .3); leaf(V3(math.cos(a) * d, math.sin(a) * d, z + .022), V3(U(-1, 1), U(-1, 1), U(-.05, .05)), U(.06, .09))
     paint()
 
 # ---------- the lobby ----------
@@ -263,7 +281,7 @@ def desk():
     for i, z in enumerate((-.35, .35)): m = G(8.86, -z - .35 + .3, 2.62, Wt, .0); paint(*BLACK); m.b((0, -.16, 0), (.62, .05, .4), 'metal', .012); m.b((0, -.07, 0), (.06, .16, .06), 'metal'); paint(.5, .55, .6); m.b((0, -.188, 0), (.57, .006, .35), 'glassdark', skip='k')
     paint()
 def office(g):
-    paint(*BLACK); [g.b((math.cos(a) * .16, math.sin(a) * .16, .06), (.32, .045, .035), 'metal', rz=a) for a in [i * 2 * pi / 5 for i in range(5)]]; g.lathe((0, 0, .06), [(.03, 0), (.025, .36)], 'steel', 6); paint(.26, .3, .34); g.b((0, 0, .46), (.48, .46, .08), 'cloth', .03); g.b((0, .25, .78), (.44, .06, .5), 'cloth', .025, rx=-.12); paint(*BLACK); [g.b((s * .27, .02, .62), (.05, .26, .03), 'leather') for s in (-1, 1)]; [g.b((s * .27, .06, .53), (.03, .05, .18), 'metal') for s in (-1, 1)]; paint()
+    paint(*BLACK); [g.b((math.cos(a) * .16, math.sin(a) * .16, .06), (.32, .045, .035), 'metal', rz=a) for a in [i * 2 * pi / 5 for i in range(5)]]; g.lathe((0, 0, .06), [(.03, 0), (.025, .36)], 'steel', 6); paint(.26, .3, .34); pad(g, (0, 0, .46), (.49, .47, .09), 'cloth', crown=.012); pad(g, (0, .25, .78), (.44, .5, .07), 'cloth', rx=pi / 2 - .12, crown=.012); paint(*BLACK); [g.b((s * .27, .02, .62), (.05, .26, .03), 'leather') for s in (-1, 1)]; [g.b((s * .27, .06, .53), (.03, .05, .18), 'metal') for s in (-1, 1)]; paint()
 def mail():
     """The mail lounge: brushed aluminium units, each in a frame of its own, a small door for every apartment and larger lockers for parcels."""
     x, z0 = -6.868, 1.55; W, H, B = 2.85, 1.42, .52; g = G(x, -(z0 + W / 2), B, E); AL = (.86, .87, .88)
@@ -362,7 +380,7 @@ def lobby():
     plateon(.13, 1.15, 1.06, N, .13, .3); framed(-2.78, 1.6, 1.05, N, .45, .6, (0, 16, 48, 64), STEEL); pic(.1, 1.62, 1.045, N, .28, .36, (192, 16, 28, 36), 0, 0, .06)
     # two columns: one in a planter, one with the Guard's sandbags at its foot
     def column(x, z, r=.29):
-        g = at(x, z); paint(*SLATE); g.lathe((0, 0, 0), [(r, 0), (r, 3.6)], 'metal', 14, caps=False); paint(*RUBBER); g.lathe((0, 0, 0), [(r + .02, 0), (r + .02, .14), (r, .14)], 'metal', 14, caps=False); paint(*STEEL); g.lathe((0, 0, 3.4), [(r + .03, 0), (r + .03, .2)], 'steel', 14); [g.lathe((0, 0, q), [(r + .006, 0), (r + .006, .02)], 'steel', 14, caps=False) for q in (1.2, 2.4)]
+        g = at(x, z); COLUMNS.append((x, -z, r)); paint(*SLATE); g.lathe((0, 0, 0), [(r, 0), (r, 3.6)], 'metal', 32, caps=False); paint(*RUBBER); g.lathe((0, 0, 0), [(r + .02, 0), (r + .02, .14), (r, .14)], 'metal', 32, caps=False); paint(*STEEL); g.lathe((0, 0, 3.4), [(r + .03, 0), (r + .03, .2)], 'steel', 32); [g.lathe((0, 0, q), [(r + .006, 0), (r + .006, .02)], 'steel', 32, caps=False) for q in (1.2, 2.4)]
     column(-3.2, -2.2); column(4.6, -3.4); col((4.6, 3.4, 1.8), (.6, .6, 3.6)); col((-3.2, 2.2, 1.8), (.6, .6, 3.6)); col((-3.2, 2.2, .26), (1.7, 1.7, .52)); g = at(-3.2, -2.2)
     paint(.7, .72, .75)
     for s in (-1, 1): g.b((s * .78, 0, .26), (.14, 1.7, .52), 'terrazzo', .015); g.b((0, s * .78, .26), (1.43, .14, .52), 'terrazzo', .015)
@@ -373,7 +391,7 @@ def lobby():
     col((5.95, 3.42, .36), (2.05, .42, .72)); bag(7.35, -3.75, 0, .9); g = at(5.6, -2.85, .3); paint(.42, .46, .3); g.b((0, 0, .1), (.32, .18, .2), 'metal', .01); g.b((0, .12, .2), (.32, .02, .18), 'metal', rx=-.4)
     for i in range(26): paint(1.4, 1.1, .5); at(5.6 + R.gauss(0, .5), -2.7 + R.gauss(0, .35), R.random() * 6, .02).b((0, 0, 0), (.045, .009, .009), 'steel', skip='d')
     # a sofa, a low table; walkers and bags left at the door
-    s = at(-6.42, .2, E); paint(.34, .4, .46); s.b((0, 0, .26), (1.9, .8, .22), 'cloth', .03); s.b((0, .3, .6), (1.9, .2, .52), 'cloth', .05, rx=-.1); [s.b((k * .88, -.02, .46), (.16, .78, .3), 'cloth', .04) for k in (-1, 1)]; [s.b((k * .39, -.06, .42), (.76, .62, .14), 'cloth', .04, rz=k * .02) for k in (-1, 1)]; s.solid((0, 0, .42), (1.9, .84, .84)); rag(s.sub((.3, -.2, .49), .4), (.62, .3, .28), .7, .6); framed(-6.865, 1.95, .2, E, 1.05, .66, (108, 102, 56, 36), WALNUT, .035)
+    s = at(-6.42, .2, E); paint(.34, .4, .46); s.b((0, 0, .26), (1.9, .8, .22), 'cloth', .03); [pad(s, (k * .39, .27, .62), (.79, .52, .2), 'cloth', rx=pi / 2 - .1, crown=.02, n=24) for k in (-1, 1)]; s.b((0, .35, .52), (1.86, .07, .6), 'cloth', .03, rx=-.1); [pad(s, (k * .88, -.02, .44), (.19, .82, .36), 'cloth', n=20) for k in (-1, 1)]; [pad(s, (k * .39, -.07, .43), (.78, .66, .17), 'cloth', rz=k * .02, crown=.02, n=24) for k in (-1, 1)]; s.solid((0, 0, .42), (1.9, .84, .84)); rag(s.sub((.3, -.2, .49), .4), (.62, .3, .28), .7, .6); framed(-6.865, 1.95, .2, E, 1.05, .66, (108, 102, 56, 36), WALNUT, .035)
     walker(at(-1.75, -7.75, .2)); walker(at(-2.5, -7.8, -.1)); col((-2.12, 7.8, .45), (1.4, .6, .9)); q = at(-1.2, -1.0, .6, .27, 0, pi / 2); walker(q)
     for a in ((3.55, -7.85, .1, (.55, .4, .32)), (4.15, -7.8, -.15, (.3, .36, .42)), (4.75, -7.85, .05, (.62, .3, .26))): suitcase(*a)
     suitcase(3.7, -7.8, .2, (.34, .4, .34), .56, .38, .18, y=.45); suitcase(4.4, -7.35, .5, (.5, .46, .4), .5, .36, .18); col((4.2, 7.75, .42), (1.75, .8, .84)); suitcase(3.0, -5.2, .8, (.42, .34, .3), .6, .4, .2, lie=True, y=.11); rag(at(3.35, -5.55, .3, .01), (.5, .52, .6), .7, .5); rag(at(2.75, -4.75, 1.3, .01), (.75, .7, .62), .5, .45)
@@ -509,12 +527,13 @@ def lantern_(x, z, y=0, p=1.):
 # ---------- the salon and the fitness corner ----------
 PINK, TEAL = (1.0, .72, .7), (.8, 1., .98)
 def styling(x, z, rz):
-    g = at(x, z, rz); paint(*STEEL); g.lathe((0, 0, 0), [(.28, 0), (.27, .03), (.06, .06), (.05, .4)], 'steel', 14); paint(.62, .24, .26); g.b((0, 0, .48), (.52, .5, .13), 'leather', .04); g.b((0, .27, .78), (.5, .1, .5), 'leather', .04, rx=-.14); paint(*STEEL)
-    for s in (-1, 1): g.tube([(s * .29, .22, .5), (s * .29, .2, .7), (s * .29, -.2, .72), (s * .29, -.24, .5)], .014, 'steel', 5)
+    g = at(x, z, rz); paint(*STEEL); g.lathe((0, 0, 0), [(.29, 0), (.29, .012), (.27, .028), (.12, .045), (.062, .07), (.056, .2)], 'steel', 28, caps=False); g.lathe((0, 0, .2), [(.036, 0), (.036, .18)], 'steel', 14, caps=False); paint(*BLACK); g.lathe((0, 0, .2), [(.06, 0), (.06, .02), (.036, .03)], 'metal', 16, caps=False); g.b((0, 0, .395), (.4, .38, .03), 'metal', .01); [g.b((s * .17, .27, .5), (.035, .03, .3), 'metal', .008, rx=-.14) for s in (-1, 1)]
+    paint(.62, .24, .26); pad(g, (0, -.01, .475), (.52, .5, .14), 'leather', crown=.018, n=24); pad(g, (0, .275, .79), (.5, .5, .10), 'leather', rx=pi / 2 - .14, crown=.018, n=24); paint(*STEEL)
+    for s in (-1, 1): g.tube([(s * .24, .2, .42), (s * .285, .215, .47), (s * .295, .215, .66), (s * .295, .18, .695), (s * .295, -.17, .705), (s * .295, -.215, .675), (s * .285, -.215, .47), (s * .24, -.2, .42)], .012, 'steel', 8); paint(*BLACK); pad(g, (s * .295, 0, .722), (.055, .32, .034), 'leather', n=12); paint(*STEEL)
     g.tube([(-.16, -.2, .42), (-.16, -.4, .16), (.16, -.4, .16), (.16, -.2, .42)], .012, 'steel', 4); paint(*BLACK); g.b((0, -.4, .175), (.3, .08, .02), 'leather'); paint()
 def dryer(x, z, rz, tilt=0, down=0):
-    g = at(x, z, rz); paint(*STEEL); [g.b((s * .28, -.0, .2), (.03, .6, .4), 'steel') for s in (-1, 1)]; paint(*TEAL); g.b((0, -.03, .42), (.58, .58, .16), 'leather', .04); g.b((0, .27, .8), (.58, .13, .66), 'leather', .045, rx=-.12); [g.b((s * .32, -.04, .62), (.08, .5, .07), 'leather', .025) for s in (-1, 1)]; paint(*STEEL)
-    g.tube([(0, .36, .3), (0, .4, 1.55), (0, .3, 1.76)], .02, 'steel', 6); h = g.sub((0, .1, 1.4 - down), 0, .12 + tilt); paint(.9, .84, .74); h.lathe((0, 0, 0), [(.225, 0), (.25, .03), (.245, .17), (.19, .3), (.08, .375), (.01, .385)], 'gloss', 14); paint(.25, .25, .26); h.lathe((0, 0, .004), [(.215, 0), (.03, .14)], 'metal', 12, caps=False); paint(*STEEL); h.lathe((0, 0, .03), [(.253, 0), (.253, .025)], 'steel', 14, caps=False); paint(*BLACK); h.b((.0, -.245, .1), (.1, .03, .06), 'metal', .008); paint()
+    g = at(x, z, rz); paint(*STEEL); [g.b((s * .28, -.0, .2), (.03, .6, .4), 'steel') for s in (-1, 1)]; paint(*TEAL); pad(g, (0, -.03, .42), (.58, .58, .17), 'leather', crown=.02, n=24); pad(g, (0, .27, .8), (.58, .66, .13), 'leather', rx=pi / 2 - .12, crown=.02, n=24); [pad(g, (s * .32, -.04, .62), (.085, .5, .07), 'leather', n=12) for s in (-1, 1)]; paint(*STEEL)
+    g.tube([(0, .36, .3), (0, .4, 1.55), (0, .3, 1.76)], .02, 'steel', 6); h = g.sub((0, .1, 1.4 - down), 0, .12 + tilt); paint(.9, .84, .74); h.lathe((0, 0, 0), [(.225, 0), (.25, .03), (.252, .10), (.243, .17), (.222, .24), (.185, .305), (.135, .35), (.07, .378), (.01, .386)], 'gloss', 28); paint(.25, .25, .26); h.lathe((0, 0, .004), [(.215, 0), (.03, .14)], 'metal', 12, caps=False); paint(*STEEL); h.lathe((0, 0, .03), [(.2545, 0), (.2545, .025)], 'steel', 28, caps=False); paint(*BLACK); h.b((.0, -.245, .1), (.1, .03, .06), 'metal', .008); paint()
 def island():
     """The mirrors: three places in a row on a tiled wall, bulbs round the glass, just as they were in 1972."""
     x0, x1, z = 12.2, 17.2, -1.55; cx = (x0 + x1) / 2; g = at(cx, z, N); w = x1 - x0; paint(*PINK); g.b((0, 0, .55), (w, .16, 1.1), 'tile', skip='du'); paint(*CREAM); g.b((0, 0, 1.68), (w, .155, 1.16), 'drywall', skip='du'); paint(.3, .28, .3); g.b((0, 0, 1.1), (w + .02, .18, .05), 'tile'); g.b((0, 0, 2.28), (w + .03, .2, .05), 'wood'); [g.b((s * w / 2, 0, 1.14), (.05, .2, 2.28), 'wood') for s in (-1, 1)]
@@ -522,7 +541,7 @@ def island():
         paint(.86, .8, .72); g.b((x, -.26, .78), (1.3, .36, .05), 'gloss', .012); paint(*HONEY); g.b((x, -.22, .64), (1.2, .28, .22), 'wood', skip='u'); paint(*STEEL); [g.b((x + s * .3, -.37, .64), (.14, .02, .02), 'steel') for s in (-1, 1)]
         paint(.8, .78, .74); g.b((x, -.105, 1.54), (1.12, .05, 1.02), 'gloss', .01); paint(1.5, 1.6, 1.7); g.b((x, -.134, 1.54), (.84, .01, .74), 'glassdark', skip='k')
         for a, b in [(sx * .49, -.38 + j * .19) for sx in (-1, 1) for j in range(5)] + [(-.25 + .25 * j, .44) for j in range(3)]:
-            dead = R.random() < (.2 if i == 0 else .92); paint(.5, .48, .45) if dead else paint(1., .82, .58); g.lathe((x + a, -.13, 1.54 + b), [(.018, 0), (.036, .03), (.03, .055), (.004, .07)], 'gloss' if dead else 'glow', 7, rx=pi / 2)
+            dead = R.random() < (.2 if i == 0 else .92); paint(.5, .48, .45) if dead else paint(1., .82, .58); g.lathe((x + a, -.13, 1.54 + b), [(.018, 0), (.034, .022), (.037, .038), (.033, .056), (.019, .068), (.004, .072)], 'gloss' if dead else 'glow', 12, rx=pi / 2)
         if i == 0: light(tuple(g.at(x, -.42, 1.62)), (1., .72, .46), 2.4, tuple(g.at(x, -1.42, .85) - g.at(x, -.42, 1.62)), .35, .4)
         t = g.sub((x, -.26, .806)); [bottle(t, R.uniform(-.55, .55), R.uniform(-.02, .12), R.uniform(.12, .22), R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6), (.8, .8, .8)))) for _ in range(5)]; paint(.35, .5, .6); t.lathe((-.3, -.06, 0), [(.035, 0), (.035, .15)], 'gloss', 7); paint(*BLACK); [t.b((-.3 + .012 * k, -.06, .16), (.008, .02, .1), 'metal', ry=.15 * k) for k in (-1, 0, 1)]; t.b((.25, -.08, .02), (.2, .035, .03), 'metal', .01, rz=.5)
         styling(cx - x + (0, .12, -.1)[i], z - 1.18, (pi + pi, pi + .6, pi - .5)[i] + (0 if i else 0))
@@ -544,7 +563,7 @@ def salon():
     g = at(15.0, -7.86, S); paint(*HONEY); g.b((0, 0, .4), (2.2, .6, .78), 'wood', skip='du'); paint(.8, .74, .68); g.b((0, 0, .81), (2.26, .66, .05), 'gloss', .012)
     for s_ in (-1, 1):
         x = s_ * .55; paint(.92, .88, .82); g.lathe((x, -.12, .8), [(.2, 0), (.27, .1), (.28, .14), (.25, .14), (.16, .05), (.02, .04)], 'gloss', 14); paint(*STEEL); g.tube([(x, .18, .83), (x, .18, 1.05), (x, .08, 1.12), (x, -.02, 1.06)], .014, 'steel', 6); g.tube([(x + .1, .16, .84), (x + .16, .05, .98), (x + .2, -.16, .97)], .01, 'steel', 4)
-        q = at(15 + x, -7.05, S); paint(.62, .24, .26); q.b((0, -.05, .4), (.52, .55, .13), 'leather', .04); q.b((0, .22, .72), (.5, .1, .55), 'leather', .04, rx=-.35); paint(*STEEL); q.b((0, -.05, .17), (.4, .42, .34), 'steel')
+        q = at(15 + x, -7.05, S); paint(.62, .24, .26); pad(q, (0, -.05, .4), (.52, .55, .14), 'leather', crown=.018, n=24); pad(q, (0, .22, .72), (.5, .55, .1), 'leather', rx=pi / 2 - .35, crown=.018, n=24); paint(*STEEL); q.b((0, -.05, .17), (.4, .42, .34), 'steel')
     paint(.9, .84, .74); [bottle(g.sub((0, .2, .835)), -.14 + i * .09, 0, .2, R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6)))) for i in range(4)]; g.solid((0, -.35, .5), (2.3, 1.35, 1.)); paint(*HONEY); g.b((0, .2, 1.62), (2.1, .24, .04), 'wood'); [bottle(g.sub((0, .18, 1.64)), -.95 + i * .13, 0, R.uniform(.14, .24), R.choice(((.72, .4, .42), (.4, .5, .5), (.85, .8, .6), (.3, .24, .3)))) for i in range(15) if R.random() < .8]
     pic(15, 2.45, -8.183, S, 1.9, .58, (0, 80, 72, 22)); can(14.3, -7.55, lo, WARM, .25, (.15, -.8, -.45), cone=.6); can(15.7, -7.55, lo, WARM, .25, (-.15, -.8, -.45), cone=.6)
     # the corner by the door: where one waited and paid
@@ -562,7 +581,7 @@ def salon():
     for x, z in ((13.1, -3.6), (16.6, -3.4)): rag(at(x, z, R.random() * 6, .012), (.36, .3, .32), .7, .7, 6)
     pic(21.683, 1.95, -2.2, Wt, .62, .82, (36, 102, 36, 48)); pic(21.683, 1.95, -1.3, Wt, .62, .82, (72, 102, 36, 48)); plateon(9.135, 1.62, -4.65, E); thermostat(9.135, 1.72, -1.25, E)
     # ---- fitness: two treadmills at the lake windows, a bench, weights ----
-    tread(12.3, 6.75); tread(17.75, 6.75, .06); g = at(15.2, 1.85, pi / 2); paint(.24, .25, .27); g.b((0, 0, .45), (.28, 1.15, .09), 'leather', .025); paint(.55, .57, .6); g.b((0, 0, .36), (.07, 1.2, .07), 'metal'); [g.b((0, s_ * .5, .17), (.45, .07, .05), 'metal') or g.b((0, s_ * .5, .25), (.07, .07, .2), 'metal') for s_ in (-1, 1)]
+    tread(12.3, 6.75); tread(17.75, 6.75, .06); g = at(15.2, 1.85, pi / 2); paint(.24, .25, .27); pad(g, (0, 0, .45), (.29, 1.16, .09), 'leather', crown=.008, n=20); paint(.55, .57, .6); g.b((0, 0, .36), (.07, 1.2, .07), 'metal'); [g.b((0, s_ * .5, .17), (.45, .07, .05), 'metal') or g.b((0, s_ * .5, .25), (.07, .07, .2), 'metal') for s_ in (-1, 1)]
     for s_ in (-1, 1): g.b((s_ * .5, .5, .5), (.06, .06, 1.), 'metal'); g.b((s_ * .5, .42, .02), (.06, .7, .05), 'metal'); g.b((s_ * .5, .44, 1.0), (.05, .12, .06), 'metal')
     g.b((0, .54, .3), (1., .05, .05), 'metal'); paint(*STEEL); g.lathe((-.9, .43, 1.06), [(.014, 0), (.014, 1.8)], 'steel', 6, ry=pi / 2); paint(*BLACK)
     for s_ in (-1, 1): g.lathe((s_ * .68 - .02, .43, 1.06), [(.21, 0), (.21, .045)], 'metal', 14, ry=pi / 2); g.lathe((s_ * .74 - .02, .43, 1.06), [(.15, 0), (.15, .035)], 'metal', 12, ry=pi / 2)

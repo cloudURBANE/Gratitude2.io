@@ -93,6 +93,12 @@ def bowery():
     zone('lot')
     for y in (-20.4, -22.8): inner((13.4, y), (20, y), LOW, 2.6, .2).build('brick')
     inner((13.4, -20.4), (13.4, -22.8), LOW, 2.6, .2).build('brick'); W = WALLS['w_cellar'] = inner((20, -22.8), (20, -20.4), LOW, 2.6, .2); door(W, 1.2, 2.2, 2.2); W.build('brick'); slab(13.3, -22.9, 20.1, -20.3, LOW + 2.75, 'gravel', .15, coll=False); col((16.7, -21.6, LOW + 2.68), (6.8, 2.6, .16), k='roof')
+    # the hut is finished like a building: a concrete coping with a drip edge, tin under it, a pipe for the melt water, a vent, a plinth stained by salt
+    t = LOW + 2.76; paint(.80, .78, .74); [box((16.7, y, t), (7.0, .34, .13), 'concrete', bev=.012) for y in (-20.36, -22.84)]; [box((x, -21.6, t), (.34, 2.14, .13), 'concrete', bev=.012) for x in (13.37, 20.03)]
+    paint(); box((16.7, -21.6, t + .0), (6.5, 2.2, .16), 'snow', bev=.03, snow=0)
+    paint(.34, .36, .38); [box((16.7, y, t - .1), (6.86, .03, .09), 'metal', bev=0, snow=0) for y in (-20.285, -22.915)]; box((13.285, -21.6, t - .1), (.03, 2.63, .09), 'metal', bev=0, snow=0)
+    paint(.42, .44, .45); cyl((13.62, -20.24, LOW + .16), .042, .042, 2.5, 'metal', 8); [box((13.62, -20.27, LOW + h), (.13, .05, .035), 'metal', bev=0, snow=0) for h in (.6, 1.5, 2.35)]; cyl((15.2, -21.9, t), .11, .11, .42, 'metal', 10); cyl((15.2, -21.9, t + .42), .19, .05, .12, 'metal', 10)
+    paint(.60, .58, .55); [box((16.7, y, LOW + .11), (6.72, .05, .24), 'concrete', bev=.012, snow=0) for y in (-20.29, -22.91)]; box((13.29, -21.6, LOW + .11), (.05, 2.62, .24), 'concrete', bev=.012, snow=0); paint()
 HOLE = ((-2.2, -23, 4.2, -17), (13.8, -22.6, 19., -20.6))
 def streets():
     zone('street'); slab(-30.5, 12.4, 26.8, 25, -.0, 'asphalt', .5); slab(-30.5, 8.5, 26.8, 12.4, 0.02, 'sidewalk', .5); slab(-30.5, 25, 42.5, 29.5, 0.02, 'sidewalk', .5)
@@ -176,6 +182,6 @@ def lamps(lit=()):
         z5=lambda: B(((-18.5, 5.5), (-18.5, -5.5), (-5.5, 0), (-10, 5.5), (-12, -5.5), (0, -5.5), (4.5, 0), (4.5, 5.4), (12, 5.5), (17.5, 0), (11, -5.5)), DEEP + 2.6, WARM, 1.2),
         z6=lambda: B(((-14, -14), (-14, -26), (-8, -20), (8, -14), (8, -27), (17, -28), (17, -14)), DEEP + 2.8, WARM, 1.6),
         z9=lambda: B(((-16, 5), (-5.5, 5), (5.5, 5), (16, 5), (-16, -5), (-7, -5), (7, -5), (15, -5), (-14, 0), (-2, 0), (10, 0)), HIGH + 2.3, WARM, 1.4), z10=lambda: [B(((-14, -4), (14, 4), (0, 4)), TOP + 3, (.42, .56, 1.), 2.4), paint(1., .1, .04), box((6.2, -1.3, TOP + 3.6), (.16, .12, .22), 'lamp', bev=0, snow=0), paint(), light((6.5, -1.0, TOP + 3.6), (1., .08, .04), 5), halo((6.3, -1.2, TOP + 3.6), (1., .1, .05), 1.0)],      # blue dusk, and the red beacon on the lift house
-        street=lambda: [(light((x, y, 7.6), STREETLED, 13), halo((x, y, 7.55), STREETLED, 1.7)) for x in (-24, -8, 8, 24, 38) for y in (13.5, 24.5)],
+        street=lambda: [(light((x, y, 7.6), STREETLED, 26, (0, .36, -.93) if y < 20 else (0, -.18, -.98), STREETCUT), halo((x, y, 7.55), STREETLED, 1.7)) for x in (-24, -8, 8, 24, 38) for y in (13.5, 24.5)],      # shielded on the house side, as the city fits them: the light goes to the road, not into the bedrooms
         lot=lambda: [(light((x, y, LOW + 7), STREETLED, 11), halo((x, y, LOW + 6.95), STREETLED, 1.7)) for x, y in ((-20, -12), (-4, -12), (12, -13), (-18, -28), (4, -29), (20, -28), (34, -20), (36, -6))]).items():
         if c not in lit: zone(c); go()
