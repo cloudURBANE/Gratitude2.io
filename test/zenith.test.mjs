@@ -415,9 +415,28 @@ test('Forge Shock follows the finishing weapon and only knocks down exposed near
   assert.ok(behind.kx < 0);
 });
 
+const venuesOpen = W.DOORS.reduce((mask,d,i)=>d.venue?mask|1<<i:mask,4);
+test('Venue doors charge one teammate once and independently open two-way routes',()=>{
+  const street={x:1.5,y:0,z:-18.5};
+  for(const [i,d] of W.DOORS.entries()) if(d.venue){
+    const {g,a,b}=watchParty();g.open=4;
+    const lib=d.axis==='z',inside=lib?{x:53,z:-3.2,y:.04}:{x:-10,z:-33,y:.04};
+    const at={x:d.x-(lib?1.6:0),z:d.z+(lib?0:1.6),y:.04};
+    Object.assign(a,at,{pts:d.cost-1});Object.assign(b,at,{pts:d.cost});
+    const buy=p=>g.message(p.id,['u','door',i]);
+    buy(a);assert.equal(g.open,4);assert.ok(!reach(street,inside,g.open));
+    assert.ok(reach(street,at,g.open));
+    a.pts++;buy(a);buy(b);
+    assert.equal(a.pts,0);assert.equal(b.pts,d.cost);
+    assert.equal(g.open,4|1<<i);
+    assert.ok(reach(street,inside,g.open)&&reach(inside,street,g.open));
+    assert.ok(!g.zoneOpen(lib?W.INCLINE:W.LIBRARY));
+  }
+});
+
 test('Both Superior Street interiors share street access, cover and a return route', () => {
   const start = {x:1.5,z:-18.5,y:0};
-  const street = W.flow(W.newField(), [start], W.solids(4,-1));
+  const street = W.flow(W.newField(), [start], W.solids(venuesOpen,-1));
   for(let n=0;n<W.paths().count;n++){
     const [x,z]=W.cellPos(n);
     if (z < -29.5 || x > 42.5) assert.ok(street[n]<1e8, 'Stranded venue tile '+x+','+z);
@@ -425,20 +444,36 @@ test('Both Superior Street interiors share street access, cover and a return rou
   for (const [x,z] of [[-10,-32],[14,-48],[52,8],[57.5,6]]) {
     const end = {x,z,y:.04};
     assert.equal(W.allowed(x,z,0),false);
-    assert.equal(W.allowed(x,z,4),true);
+    assert.equal(W.allowed(x,z,venuesOpen),true);
     assert.equal(W.outside(x,z,.04),false);
-    assert.ok(reach(start,end,4) && reach(end,start,4), x+','+z);
+    assert.ok(reach(start,end,venuesOpen) && reach(end,start,venuesOpen), x+','+z);
     assert.ok(W.ceiling(x,z,1.6) < 5);
     assert.equal(W.ground(x,z,.1),.04);
   }
   assert.ok(W.raycast(54,1,-1.5,0,0,1,3) < 1);
-  assert.ok(W.raycast(-10,1,-28,0,0,-1,5) === 5);
-  assert.ok(W.raycast(49,1,-3.2,1,0,0,5) === 5);
+  assert.ok(W.raycast(-10,1,-28,0,0,-1,5) < 5);
+  assert.equal(W.raycast(-10,1,-28,0,0,-1,5,venuesOpen),5);
+  assert.ok(W.raycast(49,1,-3.2,1,0,0,5) < 5);
+  assert.equal(W.raycast(49,1,-3.2,1,0,0,5,venuesOpen),5);
+});
+
+test('Walk through the library crossing, turn by the sign and return to the street',()=>{
+  const p={x:39,y:0,z:-10},mask=W.solids(venuesOpen,-1);
+  const walk=(x,z)=>{
+    const dx=(x-p.x)/120,dz=(z-p.z)/120;
+    for(let i=0;i<120;i++){
+      p.x+=dx;p.z+=dz;W.pushOut(p,mask);p.y=W.ground(p.x,p.z,p.y,mask);
+      assert.ok(W.allowed(p.x,p.z,venuesOpen,p.y)&&Math.abs(p.y)<.1);
+    }
+    assert.ok(Math.hypot(p.x-x,p.z-z)<.01,JSON.stringify(p));
+  };
+  walk(43.7,-10);walk(43.7,-3.2);walk(54,-3.2);
+  walk(43.7,-3.2);walk(43.7,-10);walk(39,-10);
 });
 
 test('Library flights connect both ways without teleporting',()=>{
   for(const [z,end] of [[-4.5,-3.96],[5.5,4.04]]){
-    const p={x:59.4,y:.04,z},mask=W.solids(4,-1);
+    const p={x:59.4,y:.04,z},mask=W.solids(venuesOpen,-1);
     for(const step of [.06,-.06]){
       for(let i=0;i<160;i++){p.x+=step;W.pushOut(p,mask);p.y=W.ground(p.x,p.z,p.y,mask);}
       assert.ok(Math.abs(p.y-(step>0?end:.04))<.001);
@@ -456,7 +491,7 @@ test('Superior Street party shares breaker, forge, paused balcony and patio hold
     g.message(p.id,['u','city',i,p.guns[0].g]);
   };
   use(a,0);assert.ok(!g.watch.libraryOn);
-  g.open=4;use(a,0,true);use(b,3);assert.ok(!g.watch.libraryOn&&!g.watch.inclineOn);
+  g.open=venuesOpen;use(a,0,true);use(b,3);assert.ok(!g.watch.libraryOn&&!g.watch.inclineOn);
   use(a,0);assert.ok(g.watch.libraryOn);use(b,1);assert.equal(b.guns[0].up,1);
   run(.3);assert.equal(g.watch.cityHold,0);
   Object.assign(a,{x:69,z:0,y:4.04});run(.3);assert.ok(g.watch.cityHold>0);
@@ -468,7 +503,7 @@ test('Superior Street party shares breaker, forge, paused balcony and patio hold
 });
 
 test('Venue pickups clear the pin deck, cooler bank and upper glass',()=>{
-  const {g}=watchParty();g.open=4;
+  const {g}=watchParty();g.open=venuesOpen;
   for(const [x,z,y] of [[16,-42,.04],[-26,-55,.04],[96,3,4.04],[76,1,-3.96]]){
     g.drop(x,z,'ammo',false,y+.6);
     const b=g.drops.at(-1);
@@ -479,7 +514,7 @@ test('Venue pickups clear the pin deck, cooler bank and upper glass',()=>{
 });
 
 test('Venue wall weapons reject a turned back and a different floor',()=>{
-  const {g,a}=watchParty();g.open=4;a.pts=1e5;
+  const {g,a}=watchParty();g.open=venuesOpen;a.pts=1e5;
   for(const [i,w] of W.WALLBUYS.entries())if(w.venue){
     Object.assign(a,{x:w.x+Math.sin(w.rot),z:w.z+Math.cos(w.rot),yaw:w.rot+Math.PI,y:w.f});
     g.use(a,'wall',i,0);

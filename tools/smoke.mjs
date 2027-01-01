@@ -15,8 +15,15 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 async function play(map) {
   const bad = [], p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage(), once = s => { if (!bad.includes(s)) bad.push(s); };
   p.on('pageerror', e => once('error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' '))); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) once('error: ' + m.text().split('\n').slice(0, 3).join(' ')); });
-  await p.addInitScript(() => {
-    Element.prototype.requestFullscreen = undefined; localStorage.setItem('nvd.opt', JSON.stringify({ preset: 'standard', gfx: 'low', sound: true })); window.heard = 0;
+  await p.addInitScript(quiet => {
+    if (quiet) {
+      window.audioContexts = [];
+      window.AudioContext = class extends AudioContext {
+        constructor(...args) { super(...args); window.audioContexts.push(this); }
+      };
+      Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } });
+    }
+    Element.prototype.requestFullscreen = undefined; localStorage.setItem('nvd.opt', JSON.stringify({ preset: 'standard', gfx: 'low', sound: !quiet })); window.heard = 0;
     // Track actual decoded voice buffers separately from synthesized effects.
     const decoded = new WeakSet(), decode = BaseAudioContext.prototype.decodeAudioData;
     BaseAudioContext.prototype.decodeAudioData = function (...args) {
@@ -26,8 +33,28 @@ async function play(map) {
     };
     window.spoken = 0;
     for (const C of [AudioScheduledSourceNode, AudioBufferSourceNode]) { const s = C.prototype.start; C.prototype.start = function (...a) { window.heard++; if (C === AudioBufferSourceNode && decoded.has(this.buffer)) window.spoken++; return s.apply(this, a); }; }
-  });
+  }, map === "zenith");
   await p.goto(`http://127.0.0.1:${srv.address().port}/${map === 'bunker' ? '' : map + '/'}`); await p.waitForFunction(() => window.__game, null, { timeout: 60000, polling: 100 }); await p.evaluate(() => __game.start(true, false, true)); await p.waitForFunction(() => __game.latest, null, { timeout: 60000, polling: 100 });
+  if (map === 'zenith') {
+    await p.evaluate(() => {
+      if (audioContexts.length || navigator.audioSession.type !== 'auto') throw Error('Muted launch claimed audio');
+      document.getElementById('sound').click();
+    });
+    await p.waitForFunction(() => audioContexts[0]?.state === 'running');
+    await p.evaluate(() => {
+      if (navigator.audioSession.type !== 'ambient') throw Error('Game requested exclusive sound');
+      document.getElementById('sound').click();
+    });
+    await p.waitForFunction(() => audioContexts[0].state === 'suspended');
+    await p.evaluate(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('touchend'));
+      await new Promise(resolve => setTimeout(resolve, 100));
+      if (audioContexts.length !== 1 || audioContexts[0].state !== 'suspended') throw Error('Mute lost on wake');
+      document.getElementById('sound').click();
+    });
+    await p.waitForFunction(() => audioContexts[0].state === 'running');
+  }
   bad.push(...await p.evaluate(async () => {
     const G = __game, q = G.net.game, me = G.me, P = q.players.get(1), bad = [], wait = ms => new Promise(r => setTimeout(r, ms));
     // SwiftShader can take seconds per frame on the city map. Keep a wall

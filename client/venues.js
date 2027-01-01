@@ -58,11 +58,11 @@ function placards() {
 }
 
 function finish(sheet,shop) {
-  return new T.ShaderMaterial({uniforms:{...U,pools:{value:lightMap()},contact:{value:venueShade()},signs:{value:sheet},lettering:{value:shop.tex},gridPower:{value:new T.Vector2()},pinHit:{value:new T.Vector2(-200,-10)}},vertexShader:`
-    uniform vec2 pinHit; uniform float uT;
+  return new T.ShaderMaterial({uniforms:{...U,pools:{value:lightMap()},contact:{value:venueShade()},signs:{value:sheet},lettering:{value:shop.tex},relay:{value:0},gridPower:{value:new T.Vector2()},pinHit:{value:new T.Vector2(-200,-10)}},vertexShader:`
+    uniform vec2 pinHit; uniform float uT,relay;
     attribute vec4 paint;
     varying vec3 w,n; varying vec4 tint; varying vec2 st;
-    void main(){w=position;n=normal;
+    void main(){w=position+modelMatrix[3].xyz;n=normal;
     float age=mod(uT-pinHit.y+1000.,1000.);
     if(position.x>15.3 && position.x<16.4 && position.y<.46 && position.y>.0635 && abs(position.z-pinHit.x)<.72 && paint.a==29. && age<2.5){
       float h=floor((position.x-15.3)/.26), t=min(age,.58)*(1.-smoothstep(2.,2.5,age));
@@ -71,7 +71,14 @@ function finish(sheet,shop) {
       w.y=max(.07,.09+r*cos(spin)+max(0.,t*(2.45-5.*t)));
       w.z+=t*(.25+.05*h)*sin(h*7.);
     }
-    tint=paint;st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}
+    tint=paint;
+    // Cabinet pilot lights follow the shared objective even for late joiners.
+    if(paint.a< -3.5){
+      float station=-paint.a-4.;
+      tint=vec4(station<relay?vec3(.06,.82,.56):station>relay?vec3(.08,.11,.12):
+        vec3(1.,.54,.09)*(.78+.22*sin(uT*4.)), -1.);
+    }
+    st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}
   `,fragmentShader:`
     precision highp sampler2DArray;
     uniform sampler2DArray uAlb,uNrm; uniform sampler2D pools,lettering; uniform vec2 gridPower; uniform float uT; uniform sampler2D signs,uSky,contact;
@@ -420,6 +427,8 @@ function bowling(b) {
 
 function readingRoom(b) {
   const {put:q,sign,drum}=b, rand=rng(520);
+  // Cover the old snow-closure LED with a direction to the new entrance.
+  b.print('ENTRY    →',45.01,3.49,-10.615,1.45,.47,-half+.42);
   // Entrance beneath the library's existing yellow soffit.
   q(46.735,.025,-6.5,8.59,.03,11,0xa6a4a3,27);
   for(const z of [-12,-1]){
@@ -509,16 +518,55 @@ function readingRoom(b) {
   return b.done();
 }
 
+// One draw per sliding leaf. Match the street-side mullions and tuck the
+// leaves into the wall pockets using the same motor as the tower lifts.
+function entryDoors(view,material,shop){
+  for(const door of view.doors){
+    const d=door.d;
+    if(!d.venue)continue;
+    const library=d.axis==='z', yaw=library?-half:0;
+    const h=library?2.30:2.48, paint=library?0x963638:0x14717c;
+    for(const side of [-1,1]){
+      const root=new T.Group(), b=batch(root,material,shop);
+      const panel=(u,y,v,w,height,depth,color,id=22)=>{
+        b.put(u*side,y,v,w,height,depth,color,id);
+      };
+      panel(d.w/2,h/2,0,d.w,h,.078,steel);
+      panel(d.w/2,h*.61,.045,d.w-.14,h*.65,.025,0x344f60,11);
+      for(const x of [.04,d.w-.04])panel(x,h/2,.055,.076,h,.065,black);
+      for(const y of [.11,.74,h-.06])panel(d.w/2,y,.058,d.w,.105,.068,steel);
+      panel(d.w/2,1.01,.07,d.w-.15,.095,.03,paint);
+      panel(d.w/2,h-.16,.075,d.w-.15,.016,.018,0xf8cc82,-1);
+      for(const y of [1,1.48])panel(.13,y,.11,.035,.04,.095,steel);
+      panel(.13,1.24,.16,.035,.52,.035,0xc4b399,11);
+      b.print(side<0?'ENTRY':d.cost+' PTS',side*d.w/2,1.54,.084,d.w-.42,.16,0);
+      b.done();
+      const leaf=root.children[0];
+      leaf.geometry.rotateY(yaw);
+      leaf.geometry.translate(library?0:-side*d.w,0,library?-side*d.w:0);
+      leaf.position.set(d.x,d.f,d.z);
+      leaf.position[d.axis]+=side*d.w;
+      leaf.side=side;
+      door.parts.push(leaf);
+      view.scene.add(leaf);
+    }
+  }
+}
+
 export function venues(view) {
+  // The first Jersey divider is in the baked street, separate from the city shell.
+  openCity(view.stat.s_street,`if(abs(vW.x-42.75)<.33 && abs(vW.z+10.)<1.53 && vW.y>.025 && vW.y<.85) discard;`);
   openCity(view.stat.s_city);
   const shop=printShop(), material=finish(placards(),shop);
   const alley=bowling(batch(view.scene,material,shop)), books=readingRoom(batch(view.scene,material,shop));
   const [shell,club,main,upper,basement]=['shell','club','main','upper','basement'].map(part=>furnish(batch(view.scene,material,shop),part));
   openCity(view.stat.s_z5,`if(vW.x>18.21 && vW.x<21.1 && abs(abs(vW.z)-4.95)<1.2 && vW.y> -8.39 && vW.y< -5.94) discard;`);
   const tunnels=pumpHouse(batch(view.scene,material,shop));
+  entryDoors(view,material,shop);
   shell(true);
   view.pinImpact=(x,z)=>{if(x>15 && x<17 && z< -32.5 && z> -68.5) material.uniforms.pinHit.value.set(-33.25-1.5*Math.round((-33.25-z)/1.5),U.uT.value);};
   return (eye,watch)=>{
+    material.uniforms.relay.value=Math.min(3,watch?.relay||0);
     material.uniforms.gridPower.value.set(+!!watch?.libraryOn,+!!watch?.inclineOn);
     tunnels(eye.y< -4 && eye.x> -6);
     if(eye.x>18 && eye.y< -4.9 && eye.z<7)view.stat.s_z5.visible=true;

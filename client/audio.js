@@ -3,10 +3,12 @@ import { shot as fire, tail, part, hand, hasHand, SHOT } from './shots.js';
 import { grit, TAKES, RATE } from './grit.js';
 import { GUNS } from '../shared/guns.js';
 import { piece as begin, whole, setSwaps, PIECES, AIR } from './pieces.js';
-try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}      // iOS: a game's sound should not hang on the ring switch
+// Ambient mixes with other apps on iOS. Don't claim an audio session on page load.
 let ac, out, wet, noiseBuf, whir, on = true, heat = 0;
 export function unlock() {
+  if (!on) return;
   if (!ac) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
     ac = new A(); const lim = ac.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; out = ac.createGain(); out.gain.value = on ? 0.8 : 0; out.connect(lim); lim.connect(ac.destination);
     // Canyon echo: a short synthetic impulse response. This is what makes gunshots sound outdoors.
@@ -18,10 +20,16 @@ export function unlock() {
   if (ac.state !== 'running') ac.resume().catch(() => {});
 }
 // iOS stops the sound for a call, Siri, the lock screen or unplugged headphones, and only lets it back on after a touch. Now and then it claims to be running while its clock stands still.
-const revive = () => { if (ac && ac.state !== 'running' && ac.state !== 'closed' && !document.hidden) ac.resume().catch(() => {}); };
+const revive = () => { if (on && ac && ac.state !== 'running' && ac.state !== 'closed' && !document.hidden) ac.resume().catch(() => {}); };
 const mind = () => { for (const n of ['touchend', 'click', 'keydown']) addEventListener(n, revive, { capture: true, passive: true }); document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend().catch(() => {}); else revive(); }); };
-let clock = -1, still = 0; const pulse = () => { if (document.hidden || ac.state !== 'running') return; still = ac.currentTime === clock ? still + 1 : 0; clock = ac.currentTime; if (still > 5) { still = 0; ac.suspend().then(() => ac.resume()).catch(() => {}); } };
-export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.8 : 0; }
+let clock = -1, still = 0; const pulse = () => { if (!on || document.hidden || ac.state !== 'running') return; still = ac.currentTime === clock ? still + 1 : 0; clock = ac.currentTime; if (still > 5) { still = 0; ac.suspend().then(revive).catch(() => {}); } };
+export function setSound(v) {
+  const enabling = v && !on;
+  on = v;
+  if (out) out.gain.value = v ? 0.8 : 0;
+  if (!v && ac) ac.suspend().catch(() => {});
+  if (enabling) unlock();
+}
 export function setHeat(v) { heat = v; }
 export const bus = () => ac && { ac, out, noise: noiseBuf };      // for score.js
 let spun = 0; export function spin(v) { if (!whir || v === spun) return; spun = v;      // only changes: a lasting node remembers every one it was ever sent

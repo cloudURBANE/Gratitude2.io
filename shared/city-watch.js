@@ -1,5 +1,7 @@
 // Side route from Superior Street. No change to Gateway's garage seal.
 import { sees } from './space.js';
+export const LIBRARY=11, INCLINE=12;
+export const cityZone=step=>step<3?LIBRARY:INCLINE;
 const half=Math.PI/2;
 export const stops=[
   {x:95.57,f:-3.96,z:.5,rot:-half,label:'Boiler power'},
@@ -20,7 +22,7 @@ export function availableCity(w){
 }
 export function useCity(g,p,i,slot){
   const w=g.watch;
-  if(!availableCity(w)||p.away||g.phase==='over'||!g.zoneOpen(7)||i!==(w.city||0)||![0,1,3,4].includes(i)||!facing(p,stops[i],g.mask))return;
+  if(!availableCity(w)||p.away||g.phase==='over'||!g.zoneOpen(cityZone(i))||i!==(w.city||0)||![0,1,3,4].includes(i)||!facing(p,stops[i],g.mask))return;
   if(i===0)w.libraryOn=true;
   else if(i===3)w.inclineOn=true;
   else {
@@ -32,7 +34,7 @@ export function useCity(g,p,i,slot){
 }
 export function tickCity(g,players,dt,surge){
   const w=g.watch,q=stops[w.city];
-  if(!availableCity(w)||!q?.duration)return;
+  if(!availableCity(w)||!q?.duration||!g.zoneOpen(cityZone(w.city)))return;
   const balcony=w.city===2;
   if(!players.some(p=>Math.abs(p.y-q.f)<.65 && (balcony?
     p.x>=68&&p.x<=80&&Math.abs(p.z)<3.7:p.x> -27.8&&p.x< -12&&p.z< -63&&p.z> -68.8)))return;

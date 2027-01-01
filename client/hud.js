@@ -1,6 +1,6 @@
 import { relays } from "../shared/undertow.js";
 const under=()=>me.y< -6 && me.z<8 && zoneOpen(5,me.open) && (me.watch.relay||0)<4;
-import { facing, stops, availableCity } from '../shared/city-watch.js';
+import { facing, stops, availableCity, cityZone, LIBRARY } from '../shared/city-watch.js';
 import { prompt as watchPrompt, status } from './watch.js';
 import { canCollectEcho, watchEchoes } from '../shared/watch-audio.js';
 import { sees as seesEcho } from '../shared/world.js';
@@ -50,7 +50,10 @@ function drawMap(view) {
     const q=relays[Math.min(2,me.watch.relay||0)]; dot(q.x,q.z,8,"#5bffe1");
   }
   if (__ZENITH__ && me.watch && availableCity(me.watch) && zoneOpen(7,me.open)){
-    const q=stops[me.watch.city||0];
+    const step=me.watch.city||0, zone=cityZone(step);
+    // Guide the team through the gap in the street dividers before the door.
+    const q=zone===LIBRARY && me.x<42.4 ? {x:43.6,z:-10} :
+      zoneOpen(zone,me.open)?stops[step]:DOORS.find(d=>d.venue&&d.zones[1]===zone);
     if(q)dot(q.x,q.z,9,'#ffc263');
   }
   if (__ZENITH__ && me.watch) for (const i of goal(me.watch, me.y)) { const [u, v] = at(stations[i][0], stations[i][2], true); c.beginPath(); c.moveTo(u, v - 14); c.lineTo(u + 11, v); c.lineTo(u, v + 14); c.lineTo(u - 11, v); c.closePath(); c.fillStyle = '#fff3d0'; c.fill(); c.strokeStyle = '#1a1410'; c.lineWidth = 2.5; c.stroke(); }
@@ -108,7 +111,7 @@ export function usable(view, latest, solo) {
     const iRelay=me.watch.relay||0,q=relays[iRelay];
     if(under() && q && facing(me,q,me.mask))return {label:q.label,note:"Undertow",msg:["u","relay",iRelay]};
     const step=me.watch.city||0,stop=stops[step];
-    if(availableCity(me.watch)&&stop&&!stop.duration&&facing(me,stop,me.mask)&&zoneOpen(7,me.open))
+    if(availableCity(me.watch)&&stop&&!stop.duration&&facing(me,stop,me.mask)&&zoneOpen(cityZone(step),me.open))
       return {label:stop.label,msg:['u','city',step,slot]};
     const watchUse = watchPrompt(me,me.watch,{end:m[10][0][0],t:m[10][0][1]});
     const i = watchEchoes.findIndex((_, i) => canCollectEcho(me, me.watch, i, q => seesEcho(me.x, me.y + 1.6, me.z, q.x, q.y + .09, q.z, me.mask)));

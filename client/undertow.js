@@ -78,7 +78,7 @@ export function pumpHouse({put,print,drum,done}){
     for(const d of [-.36,0,.36]){
       pipe(x+d,1.59,z+s*.13,.28,.1,half,brass);
       box(x+d,1.59,z+s*.186,.022,.18,.018,0xffdfae,-1);
-      box(x+d,1.23,z+s*.12,.19,.065,.04,0x55ffcf,-1);
+      box(x+d,1.23,z+s*.12,.19,.065,.04,0x55ffcf,-4-i);
     }
     for(let j=0;j<6;j++)box(x,.5+j*.065,z+s*.025,.96,.035,.05);
     print(['1411   /   WATCH LOG','02   /   INTAKE','03   /   LIBRARY'][i],x,-6.4,z+s*.07,1.28,.24,rot);

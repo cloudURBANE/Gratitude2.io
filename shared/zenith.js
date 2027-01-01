@@ -1,3 +1,5 @@
+import { LIBRARY, INCLINE } from './city-watch.js';
+export { LIBRARY, INCLINE };
 import { galleries } from "./undertow.js";
 // Zenith City: the Gateway Tower in Duluth, Minnesota, the night after a storm. Three levels: the fourteenth floor and the roof, the
 // lobby and Superior Street, and below them the garage, the steam tunnels and the old Bowery the lot has sunk into. It has the same
@@ -34,6 +36,9 @@ export const DOORS = [
   { x: -1.5, z: 1.2, axis: 'x', w: 0.9, f: HIGH, gate: 0, end: 1, cost: 0, zones: [FLOOR14, FLOOR14], name: 'the elevator', k: 'slide' },
   { x: 22.2, z: -4.5, axis: 'z', w: 1.2, f: TOP, gate: 1, end: 0, cost: 0, zones: [ROOF, ROOF], name: 'the work lift', k: 'slide' },
   { x: 24.7, z: -6.2, axis: 'z', w: 0.65, f: 0, gate: 1, end: 1, cost: 0, zones: [STREET, STREET], name: 'the work lift', k: 'slide' },
+  // Append so the ride gate bits and existing saves keep their meanings.
+  { x: 50.8, z: -3.2, axis: 'z', w: 1.3, f: .04, cost: 1000, zones: [STREET, LIBRARY], name: 'Duluth Public Library', k: 'slide', venue: true },
+  { x: -10, z: -30.21, axis: 'x', w: 1.2, f: .04, cost: 1250, zones: [STREET, INCLINE], name: 'Incline Station', k: 'slide', venue: true },
 ].map(d => ({ w: 1.3, f: 0, ...d, late: d.gate !== undefined ? 1 : 0 }));
 export const SWITCH = DOORS.findIndex(d => d.sw), GATES = DOORS.reduce((m, d, i) => m | (d.gate !== undefined ? 1 << i : 0), 0);
 // What carries people. from: the floor at each end. The lift is a closed car: it shuts, travels and opens on another floor. The work lift
@@ -62,8 +67,8 @@ export const WALLBUYS = [
   { gun: 'ak', x: 21.66, z: -4, f: LOW, rot: -Math.PI / 2, zone: GARAGE }, { gun: 'ppsh', x: -20.94, z: 21, f: DEEP, rot: Math.PI / 2, zone: BOWERY }, { gun: 'ar', x: 6, z: 1.04, f: HIGH, rot: Math.PI, zone: FLOOR14 }, { gun: 'sniper', x: 6.06, z: 5, f: TOP, rot: Math.PI / 2, zone: ROOF },
   // The clear parking bay under the working tube, opposite the garage exit.
   { gun: 'scar', x: 14.8, z: -8.13, f: LOW, rot: 0, zone: GARAGE },
-  { gun:'shotgun', x:95.61,z:0,f:.04,rot:-Math.PI/2,zone:STREET,venue:true },
-  { gun:'scar', x:-11.62,z:-38,f:.04,rot:Math.PI/2,zone:STREET,venue:true },
+  { gun:'shotgun', x:95.61,z:0,f:.04,rot:-Math.PI/2,zone:LIBRARY,venue:true },
+  { gun:'scar', x:-11.62,z:-38,f:.04,rot:Math.PI/2,zone:INCLINE,venue:true },
 ].map(w => ({ ...w, y: w.f + 1.55 }));
 export const SHRINES = [
   { perk: 3, x: 8.35, z: 3.4, f: 0, rot: -Math.PI / 2, zone: LOBBY }, { perk: 1, x: 9.65, z: 5.2, f: 0, rot: Math.PI / 2, zone: SALON }, { perk: 2, x: 24.6, z: -10.2, f: 0, rot: Math.PI, zone: STREET }, { perk: 0, x: -21.35, z: -2, f: LOW, rot: Math.PI / 2, zone: BOILER },
@@ -77,7 +82,7 @@ export const SPAWN = { x: 1, y: 0, z: -5.5, yaw: Math.PI };
 export const START = LOBBY, LEVELS = true;
 
 export function zoneOf(x, z, y = 0) {
-  if (extension(x,z)) return STREET;
+  if (extension(x,z)) return z < -30.21 ? INCLINE : x > 50.8 ? LIBRARY : STREET;
   if (y > 30) return y > TOP - 1.1 || x > 22.1 ? ROOF : FLOOR14;
   if (Math.abs(x) < 22.3 && z > -8.6 && z < 8.8) return y < LOW - 1.2 ? TUNNEL : y < -1 ? (x < 2 ? BOILER : GARAGE) : x < -7 ? COMMUNITY : x > 9 ? SALON : LOBBY;
   if (y < LOW - 1.2) return z < 9.6 ? TUNNEL : BOWERY;
@@ -86,7 +91,7 @@ export function zoneOf(x, z, y = 0) {
 // A room is open when open doors lead there from the lobby. Two ways lead one way only: the hole in the lot down to the Bowery, and the work lift from the roof to the street.
 let zo = -1, zm = 0;
 export function zoneOpen(z, open) {
-  if (open !== zo) { zo = open; zm = 1; for (let k = 0; k < 11; k++) { DOORS.forEach((d, i) => { if (open >> i & 1 && (zm >> d.zones[0] & 1 || zm >> d.zones[1] & 1)) zm |= 1 << d.zones[0] | 1 << d.zones[1]; }); if (zm >> LOT & 1) zm |= 1 << BOWERY; if (zm >> ROOF & 1) zm |= 1 << STREET; } }
+  if (open !== zo) { zo = open; zm = 1; for (let k = 0; k <= INCLINE; k++) { DOORS.forEach((d, i) => { if (open >> i & 1 && (zm >> d.zones[0] & 1 || zm >> d.zones[1] & 1)) zm |= 1 << d.zones[0] | 1 << d.zones[1]; }); if (zm >> LOT & 1) zm |= 1 << BOWERY; if (zm >> ROOF & 1) zm |= 1 << STREET; } }
   return (zm >> z & 1) === 1;
 }
 const inShell = (x, z) => extension(x,z) || (Math.abs(x) < 22.3 && z > -8.8 && z < 8.8) || (x > -30.3 && x < 42.3 && z > -29.3 && z < -8.4) || (x > 21.9 && x < 42.3 && z > -9 && z < 32.3) || (x > -28.3 && x < 42.3 && z > 8.4 && z < 32.3);
