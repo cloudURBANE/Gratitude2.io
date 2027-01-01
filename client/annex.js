@@ -9,6 +9,16 @@ export function furnish(b,part){
   const post=(x,y,z,d,h,color,l=22)=>q(x,y,z,d,h,d,color,l,0,drum);
   const pipe=(x,y,z,L,d,color)=>q(x,y,z,d,L,d,color,11,0,drum,half);
   const plaque=(s,x,y,z,w,rot=0)=>print(s,x,y,z,w,w*.192,rot);
+  const footRing=new T.TorusGeometry(.172,.013,5,16);
+  function stool(x,y,z){
+    post(x,y+.024,z,.395,.048,ebony);
+    post(x,y+.06,z,.17,.048,steel);
+    post(x,y+.37,z,.083,.66,brass,11);
+    q(x,y+.258,z,1,1,1,brass,11,0,footRing,half);
+    q(x,y+.258,z,.329,.019,.019,brass,11);
+    post(x,y+.666,z,.33,.054,ebony);
+    post(x,y+.729,z,.413,.087,wood,7);
+  }
   function chair(x,y,z,dir,c){
     q(x,y+.45,z,.45,.064,.44,c,24);
     q(x,y+.72,z+dir*.192,.45,.35,.056,c,24,0,undefined,dir*.09);
@@ -83,7 +93,7 @@ export function furnish(b,part){
       post(x,y+H*.5,z,.126,H,steel);post(x,y+.045,z,.55,.09,steel);
       q(x,y+H,z,wide?2.24:1.07,.075,wide?1.36:1.07,bar?wood:white,bar?7:29,0,drum);
       for(const side of [-1,1]){
-        if(bar){post(x,y+.35,z+.78*side,.09,.7,brass);post(x,y+.72,z+.78*side,.41,.105,wood,7);}
+        if(bar)stool(x,y,z+.78*side);
         else if(wide)for(const j of [-.71,0,.71])chair(x+j,y,z+side*.92,side,steel);
         else if(k==='reading'){
           const Z=z+side*.76;
@@ -178,7 +188,7 @@ export function furnish(b,part){
     pipe(-24.22,.26,-56,9.95,.062,brass);
     for(let j=0;j<8;j++){
       const z=-60.65+j*1.33;
-      post(-23.8,.386,z,.09,.71,steel);post(-23.8,.77,z,.43,.12,wood,7);
+      stool(-23.8,.04,z);
       q(-27.62,1.17,z,.28,2.27,1.25,ebony,22);
       for(let k=0;k<4;k++){
         q(-27.26,.42+k*.38,z,.53,.045,1.23,steel,11);
@@ -220,7 +230,25 @@ export function furnish(b,part){
         for(const s of [-1,1])post(X,3.63,z+s*1.14,.207,.121,0xffe6c0,-1);
       }
     }
-    for(const x of [70.3,83.7])for(const z of [4.2,7.8])post(x,1.91,z,.4,3.74,0x2f5d46);
+    // Acoustic fabric panels sit clear of both openings and above the kick plate.
+    for(const [lo,hi,z] of [[69.18,71,2.79],[74,81,2.79],[84,84.99,2.79],[69.18,84.99,9.37]]){
+      const count=Math.ceil((hi-lo)/1.45), width=(hi-lo)/count;
+      for(let i=0;i<count;i++)for(let j=0;j<3;j++){
+        const shade=[0x738e79,0x91a990,0x617d68,0x829d87][(i*3+j*7)%4];
+        q(lo+(i+.5)*width,.74+j*1.075,z,width-.018,1.061,.056,shade,24);
+      }
+    }
+    for(const x of [70.3,83.7])for(const z of [3.04,9.08]){
+      post(x,1.91,z,.42,3.74,0x344f40);
+      post(x,.13,z,.44,.18,ebony);
+      post(x,3.71,z,.46,.12,steel);
+    }
+    // Recessed trims and two rows of perimeter downlights.
+    for(let i=0;i<8;i++)for(const z of [3.38,8.8]){
+      const x=70.9+i*1.9;
+      post(x,3.71,z,.24,.056,ebony);
+      post(x,3.677,z,.144,.016,0xfff5dc,-1);
+    }
     for(let i=0;i<11;i++)q(69.52+i,.04+1.85,-7.375,.027,3.65,.039,0x976732,22);
     q(84.83,1.99,5.98,.09,2.04,3.61,ebony,22);q(84.771,2,5.98,.034,1.92,3.47,0xb5c2bc);
     q(84.45,.57,8.72,.65,1.11,.84,wood,7);
@@ -234,6 +262,14 @@ export function furnish(b,part){
     q(78.87,2.16,-7.255,.018,.16,.021,ebony);
     q(78.94,2.08,-7.255,.14,.017,.021,ebony);
     q(72.1,1.85,-7.33,3.58,1.41,.11,white,11);q(77.3,1.92,-7.32,1.97,1.08,.13,ebony,22);
+    for(const side of [-1,1]){
+      q(72.1+side*1.79,1.85,-7.26,.034,1.46,.038,steel,11);
+      q(72.1,1.85+side*.71,-7.26,3.61,.036,.038,steel,11);
+    }
+    q(72.1,1.115,-7.196,1.45,.025,.16,steel,11);
+    for(const [i,c] of [red,ebony,0x315c91].entries())q(71.66+i*.21,1.143,-7.18,.142,.024,.026,c);
+    q(77.3,1.92,-7.247,1.902,1.01,.019,0x28303b,11);
+    q(78.17,1.414,-7.23,.018,.009,.006,0xff5432,-1);
     for(const x of [70,84]){
       const z=x===70?6:-5;
       q(x,3.62,z,1.4,.13,1.1,ebony,22);

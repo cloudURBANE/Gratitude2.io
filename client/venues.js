@@ -1,3 +1,4 @@
+import { venueShade } from './venue-shade.js';
 import { printShop } from './venue-art.js';
 import { furnish } from './annex.js';
 // One merged mesh per room. Reuse the city's scan array, exposure and flash.
@@ -56,7 +57,7 @@ function placards() {
 }
 
 function finish(sheet,shop) {
-  return new T.ShaderMaterial({uniforms:{...U,signs:{value:sheet},lettering:{value:shop.tex},gridPower:{value:new T.Vector2()},pinHit:{value:new T.Vector2(-200,-10)}},vertexShader:`
+  return new T.ShaderMaterial({uniforms:{...U,contact:{value:venueShade()},signs:{value:sheet},lettering:{value:shop.tex},gridPower:{value:new T.Vector2()},pinHit:{value:new T.Vector2(-200,-10)}},vertexShader:`
     uniform vec2 pinHit; uniform float uT;
     attribute vec4 paint;
     varying vec3 w,n; varying vec4 tint; varying vec2 st;
@@ -72,7 +73,7 @@ function finish(sheet,shop) {
     tint=paint;st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}
   `,fragmentShader:`
     precision highp sampler2DArray;
-    uniform sampler2DArray uAlb,uNrm; uniform sampler2D lettering; uniform vec2 gridPower; uniform float uT; uniform sampler2D signs,uSky;
+    uniform sampler2DArray uAlb,uNrm; uniform sampler2D lettering; uniform vec2 gridPower; uniform float uT; uniform sampler2D signs,uSky,contact;
     uniform vec3 uEye,uSun; uniform vec2 uRes; uniform float uExp,uSkyRot; uniform vec4 uFlash;
     varying vec3 w,n; varying vec4 tint; varying vec2 st;
     ${COMMON}
@@ -123,8 +124,8 @@ function finish(sheet,shop) {
         light*=.78+.4*gridPower.x;
       }
       if(w.x< -12. && w.z< -30.){
-        light*=w.z< -63.?vec3(.24,.48,.8):w.z< -49.?vec3(.69,.38,.23):w.z< -40.?vec3(.35,.33,.65):vec3(.92,.72,.61);
-        if(w.z< -49. && w.z> -63.)light+=vec3(.95,.42,.12)*exp(-.47*abs(w.x+25.1)-.9*abs(mod(w.z+60.08+1.33,2.66)-1.33));
+        light*=w.z< -62.9?vec3(.24,.48,.8):w.z< -48.9?vec3(.69,.38,.23):w.z< -39.9?vec3(.35,.33,.65):vec3(.92,.72,.61);
+        if(w.z< -48.9 && w.z> -62.9)light+=vec3(.95,.42,.12)*exp(-.47*abs(w.x+25.1)-.9*abs(mod(w.z+60.08+1.33,2.66)-1.33));
         light*=.86+.36*gridPower.y;
       }
       if(w.x>58.4 && w.y>0. && w.y<3.81){
@@ -135,14 +136,21 @@ function finish(sheet,shop) {
         }else if(w.x>69.){
           float pool=length(vec2(mod(w.x-69.11,1.75)-.875,abs(w.z-(w.z>0.?6.:-5.))-1.14));
           light*=.57+.62/(.44+pool*pool);
+          if(w.z>2.76 && w.x<85.){
+            vec3 spot=vec3(mod(w.x-69.95,1.9)-.95,3.68-w.y,min(abs(w.z-3.38),abs(w.z-8.8)));
+            float cone=.065+.27*spot.y*spot.y;
+            light+=vec3(.64,.68,.55)*exp(-dot(spot.xz,spot.xz)/cone)/(.65+spot.y*spot.y);
+          }
           float side=min(abs(bay-2.76),abs(w.z-(w.z>0.?9.4:-7.4)));
           ao*=.45+.55*smoothstep(0.,.68,side+max(0.,w.y-.06));
-          if(w.z>3.&&w.x<85.&&w.y<.07)ao*=.44+.56*smoothstep(.39,1.4,abs(abs(w.z-6.)-2.07));
+
         }
       }
-      if(w.x< -12. && w.y<.15){
-        ao*=.42+.58*smoothstep(0.,1.,min(abs(w.x+24.4),abs(w.z+47.34)));
-        if(w.z< -49. && w.z> -63.)ao*=.37+.63*smoothstep(.48,1.49,length(vec2(abs(w.x+17.5)-2.5,mod(w.z+62.,4.)-2.)));
+      float level=lanes?0.:clamp(floor(w.y*.25+.5),-1.,1.);
+      float height=w.y-level*4.;
+      if(height>=.025 && height<.48 && (lanes?w.z< -30.:w.x>51.)){
+        vec2 uv=(w.xz+(lanes?vec2(28.5,69.5):vec2(-50.,69.+20.*level)))/vec2(48.,100.);
+        ao*=mix(texture2D(contact,uv).r,1.,smoothstep(.07,.48,height));
       }
       light*=ao;
       if(w.y<.095 && lanes && w.x> -3. && w.z< -32.5) light*=.72;
@@ -156,7 +164,8 @@ function finish(sheet,shop) {
         vec3 tex=texture(uAlb,vec3(st,layer)).rgb;
         vec2 relief=texture(uNrm,vec3(st,layer)).xy-.5;
         vec3 tangent=abs(N.x)>.7?vec3(0.,0.,1.):vec3(1.,0.,0.);
-        vec3 normal=normalize(N+.23*(tangent*relief.x+cross(N,tangent)*relief.y));
+        bool maple=lanes && id==7. && w.x> -3.85 && w.z< -32.5 && w.y<.08 && N.y>.99;
+        vec3 normal=normalize(N+(maple?.026:.23)*(tangent*relief.x+cross(N,tangent)*relief.y));
         R=reflect(-V,normal);
         light*=clamp(1.+dot(normal-N,vec3(.42,.89,.66)),.72,1.22);
         if(id==28.){
@@ -172,8 +181,8 @@ function finish(sheet,shop) {
         if(id==29. && w.y<.17 && w.y>0. && w.x<15.)base*=.41;
         if(id==29. && w.x>15.3 && w.x<16.4 && w.y<.45 && w.z< -33. && w.z> -69.)
           base*=mix(vec3(1.),vec3(.8,.08,.04),1.-smoothstep(.005,.01,abs(abs(w.y-.323)-.016)));
-        if(id==7.){
-          float board=w.z*24.;
+        if(maple){
+          float board=w.z*36.;
           float seam=abs(fract(board)-.5);
           float resolve=1.-smoothstep(.18,.84,fwidth(board));
           base*=.93+(.074*sin(floor(board)*73.)-.17*(1.-smoothstep(.01,.05,seam)))*resolve;
@@ -188,7 +197,7 @@ function finish(sheet,shop) {
             c+=vec3(.78,.83,.86)*pow(max(0.,dot(R,normalize(vec3(.4,1.,.31)))),90.);
           }
         }
-        if(id==31. && w.z< -63. && w.x< -12.){
+        if(id==31. && w.z< -62.9 && w.x< -12.){
           vec3 ray=normalize(w-uEye);
           vec2 pane=vec2(atan(ray.x,-ray.z),ray.y);
           float col=floor(pane.x*33.);
@@ -213,14 +222,23 @@ function finish(sheet,shop) {
         }
         vec3 fl=uFlash.xyz-w;
         c+=base*vec3(1.,.61,.27)*uFlash.w*max(0.,dot(N,fl))*inversesqrt(.01+dot(fl,fl))/(.7+dot(fl,fl));
-        if(gloss>.1 && R.y>.08){
+        if(gloss>.1 && R.y>.025){
           vec2 hit=w.xz+R.xz*((lanes?4.:3.65)-w.y)/R.y;
           vec2 off=abs(mod(hit-center+.5*grid,grid)-.5*grid);
           off=max(off-(lanes?vec2(1.35,.145):vec2(.32,.86)),vec2(0.));
           float fres=.035+.24*pow(clamp(1.-dot(V,N),0.,1.),4.);
           float shine=exp(-dot(off,off)*5.)*smoothstep(.09,.32,R.y);
           c+=vec3(.94,.96,1.)*fres*gloss*shine*ao*(.16+tex.r);
-          if(lanes && id==7. && R.x>.25 && w.z< -32.5){
+          if(maple){
+            // Project the actual fluorescent strips onto the oil film.
+            // Fade at the end walls and broaden the image along the grain.
+            float bounds=smoothstep(-11.,-8.,hit.x)*(1.-smoothstep(16.,18.,hit.x))
+              *smoothstep(-69.,-67.,hit.y)*(1.-smoothstep(-33.,-31.,hit.y));
+            vec2 blur=off*vec2(1.05,3.3)*(.49+R.y);
+            float streak=exp(-dot(blur,blur))*bounds;
+            c+=vec3(1.,.93,.79)*streak*fres*ao*(.72+tex.r);
+          }
+          if(maple && R.x>.25){
             vec2 pinwall=w.yz+R.yz*(16.9-w.x)/R.x;
             float mask=smoothstep(-68.8,-68.,pinwall.y)*(1.-smoothstep(-33.,-32.5,pinwall.y));
             c=mix(c,vec3(.024,.105,.124)*ao,mask*.36*(1.-smoothstep(2.,4.,pinwall.x)));
