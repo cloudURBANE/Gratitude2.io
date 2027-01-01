@@ -74,6 +74,7 @@ function report(a) {
   menu.report(a,p?[p[8],p[9],p[19]]:[0,0,0]);
 }
 function onSnap(m) {
+  const previousRelay=latest?.g===m.g ? latest.watch?.relay||0 : undefined;
   const priorWatchStage = latest?.g === m.g ? latest.watch?.stage : undefined;
   if (!net) return; const t0 = performance.now(); if (!net.solo) world.feed(m.T, t0);
   if (run && m.g !== run) { if (__ZENITH__) { clearWatchClips(); watchCueSeen.clear(); } outfit(); spawnMe(); wave = -1; view.marks.m.count = 0; } run = m.g; if (!latest && !same && m.ph === 'over') { late = told = true; banner('Next match', 'Starts in a moment'); } else if (m.ph !== 'over') late = false;      // a new match: back in the bunker, whose gate has just shut, with a full pistol
@@ -81,6 +82,15 @@ function onSnap(m) {
   if (!net.solo) for (const p of m.p) { const n = p[0] !== me.id && view.ninjas.get(p[0]); if (!n) continue; const t = m.T - p[20], c = n.clock ||= new Clock(); if (c.last !== null && t < c.last - 1500) { c.reset(); n.path = null; } if (c.feed(t, t0)) { (n.path ||= []).push({ t, p }); if (n.path.length > 24) n.path.shift(); } }
   if (__ZENITH__) {
     me.watch = m.watch;
+    const relay=m.watch?.relay;
+    if(relay && previousRelay!==undefined && relay>previousRelay){
+      const [title,line]=[null,
+        ["1411 · Last entry","We led the dragon away from the children. Reverse the east intake."],
+        ["Intake reversed","They made it to the library. Send the all-clear from the west relay."],
+        ["Channel open","Stay near the west transmitter for 18 seconds."],
+        ["Library · Received","All twelve accounted for. Double points for 30 seconds."]][relay];
+      banner(title,line,"",5); snd.play(relay===4?"clear":"click");
+    }
     if (net.solo && m.watch?.seal && !store.get(GATEWAY_SEAL, false)) store.set(GATEWAY_SEAL, true);
   }
   me.open = m.m[0]; me.mask = solids(m.m[0], m.m[2]); me.boards = m.m[1]; if (RIDES.length) heard(m.m[10]); view.sync(m); me.turret = m.m[7] === me.id;

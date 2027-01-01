@@ -275,6 +275,7 @@ export class Game {
     if (p.down) return; const no = why => this.ev('?', p.id, why), pay = (n, why) => { if (p.pts < n) { no('poor'); return false; } p.pts -= n; this.ev('$', p.id, -n, why); return true; };
     if (this.watch) {
       if (kind === 'city') return useCity(this,p,i,slot);
+      if (kind === 'relay') return quest.relay(this,p,i);
       if (kind === 'watch') return quest.useWatch(this, p, i);
       if (kind === 'watchEcho') return collectEcho(this, p, i, q => sees(p.x, p.y + 1.6, p.z, q.x, q.y + .09, q.z, this.mask));
       if (kind === 'ride' && !i && this.watch.stage === 3) return;

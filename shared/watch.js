@@ -1,3 +1,5 @@
+import { relays, defending } from "./undertow.js";
+import { facing } from "./city-watch.js";
 import { tickCity } from './city-watch.js';
 // The Last Watch. Only Zenith installs these rules. Both sides use the same
 // landing coordinates and interaction radii. The match owns every transition.
@@ -113,6 +115,14 @@ export function tickWatch(g,dt) {
   const w=g.watch, players=g.live();
   if(!players.length) return;
   tickCity(g,players,dt,surge);
+  if(w.relay===3 && g.phase!=="over" && players.some(defending)){
+    w.transmit+=dt;
+    if(w.transmit>=18-1e-6){
+      w.relay=4;
+      for(const p of players)g.earn(p,1250);
+      g.double=Math.max(g.double,30);
+    }
+  }
   w.elapsed+=dt; w.powered=!!(g.open>>12&1);
   if(w.stage===6 && (w.timer-=dt)<=0){
     stage(g,7);
@@ -158,4 +168,15 @@ export function protectFlight(e,size,dt) {
       e.stalled=0;
     }
   } else e.stalled=0;
+}
+
+export function relay(g,p,i){
+  const w=g.watch,q=relays[i];
+  if(!q || i!==(w.relay||0) || !g.zoneOpen(5) || p.down || p.away ||
+    g.phase==='over' || !facing(p,q,g.mask))return;
+  w.relay=i+1;
+  if(i===2){
+    w.transmit=0;
+    surge(g,'teacher',6*g.crowd());
+  }
 }

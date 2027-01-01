@@ -1,3 +1,4 @@
+import { galleries } from "./undertow.js";
 // Zenith City: the Gateway Tower in Duluth, Minnesota, the night after a storm. Three levels: the fourteenth floor and the roof, the
 // lobby and Superior Street, and below them the garage, the steam tunnels and the old Bowery the lot has sunk into. It has the same
 // exports as world.js; the build puts it in its place for the game at /zenith/ (tools/maps.mjs). Walls, floors and stairs come from
@@ -52,7 +53,7 @@ export const BOARDS = 5;
 // zone, x, z, floor
 export const BURROWS = [
   [LOBBY, 1.65, 2.7, 0], [COMMUNITY, -13.5, 6, 0], [SALON, 15, 6, 0], [GARAGE, 16.5, -5.5, LOW], [GARAGE, 6, 5.8, LOW], [BOILER, -17, -5, LOW], [BOILER, -8, 5.8, LOW],
-  [TUNNEL, -17, -5.5, DEEP], [TUNNEL, 15, -5.5, DEEP], [TUNNEL, 13, 5.5, DEEP], [TUNNEL, 0, 5.5, DEEP], [BOWERY, -17, 14, DEEP], [BOWERY, 18, 13, DEEP], [BOWERY, -14, 27, DEEP], [BOWERY, 9, 27, DEEP],
+  [TUNNEL, 22, -16, DEEP], [TUNNEL, 40, -10, DEEP], [TUNNEL, 32, -24, DEEP], [TUNNEL, -17, -5.5, DEEP], [TUNNEL, 15, -5.5, DEEP], [TUNNEL, 13, 5.5, DEEP], [TUNNEL, 0, 5.5, DEEP], [BOWERY, -17, 14, DEEP], [BOWERY, 18, 13, DEEP], [BOWERY, -14, 27, DEEP], [BOWERY, 9, 27, DEEP],
   [STREET, -25, -22, 0], [STREET, 12, -26, 0], [STREET, 34, -20, 0], [STREET, -4, -20, 0], [STREET, 31, -4, 0], [LOT, -22, 14, LOW], [LOT, -20, 29, LOW], [LOT, 8, 29.5, LOW], [LOT, 32, 26, LOW], [LOT, 20, 15, LOW],
   [FLOOR14, -17, -5, HIGH], [FLOOR14, 7, -5, HIGH], [FLOOR14, -15, 5, HIGH], [FLOOR14, 12, 5, HIGH], [ROOF, -17, 4, TOP], [ROOF, 14, -4, TOP], [ROOF, -2, -5.5, TOP],
 ];
@@ -112,7 +113,7 @@ const at = e => DOORS.findIndex(d => d.gate === 1 && d.end === e), LAND = [
   [1, 23.4, -4.5, 1.32, 3.05, -1.8, 0.02, 0], [3, 23.4, -1.4, 1.35, 0.05, -1.8, 6, 0], [3, 23.4, -7.6, 1.35, 0.05, -1.8, 6, 0], [3, 24.7, -7.23, 0.05, 0.37, -1.8, 6, 0], [3, 24.7, -3.48, 0.05, 2.07, -1.8, 6, 0],
   [3, TURRET_AT.x, TURRET_AT.z, 0.7, 0.7, 0, 2.2, 0],      // the street turret: bodies walk round it, shots go over and past it, the gunner's own above all
 ];
-export const { perched, cellPos, cellOf, walkable, flow, newField, downhill, paths } = floorsOf({ SOLID: [...venueSolids(SOLID), ...LAND], DOORS, WINDOWS, SHRINES, BOXES, NAV, deep: -12, lid, inShell });
+export const { perched, cellPos, cellOf, walkable, flow, newField, downhill, paths } = floorsOf({ SOLID: [...venueSolids(galleries(SOLID)), ...LAND], DOORS, WINDOWS, SHRINES, BOXES, NAV, deep: -12, lid, inShell });
 export const dropTop = () => 1.9;
 export const outside = (x, z, y) => { const q = zoneOf(x, z, y); return q === STREET && !indoor(x,z) || q === LOT || q === ROOF; };
 

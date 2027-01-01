@@ -1,3 +1,5 @@
+import { relays } from "../shared/undertow.js";
+const under=()=>me.y< -6 && me.z<8 && zoneOpen(5,me.open) && (me.watch.relay||0)<4;
 import { facing, stops, availableCity } from '../shared/city-watch.js';
 import { prompt as watchPrompt, status } from './watch.js';
 import { canCollectEcho, watchEchoes } from '../shared/watch-audio.js';
@@ -44,6 +46,9 @@ function drawMap(view) {
   const dot = (x, z, r, col) => { const [u, v] = at(x, z, true); c.beginPath(); c.arc(u, v, r, 0, 7); c.fillStyle = col; c.fill(); };
   const b = BOXES[view.box.at]; if (b) { const [u, v] = at(b.x, b.z, true); c.fillStyle = '#e8b84a'; c.fillRect(u - 5, v - 5, 10, 10); }
   DOORS.forEach((d, i) => { if (!(me.open >> i & 1) && d.gate === undefined && (!__ZENITH__ || Math.abs(me.y - (d.f || 0)) < 3)) { const [u, v] = at(d.x, d.z, true); c.fillStyle = '#7fd0ff'; c.fillRect(u - 4, v - 4, 8, 8); } });
+  if (__ZENITH__ && me.watch && under()){
+    const q=relays[Math.min(2,me.watch.relay||0)]; dot(q.x,q.z,8,"#5bffe1");
+  }
   if (__ZENITH__ && me.watch && availableCity(me.watch) && zoneOpen(7,me.open)){
     const q=stops[me.watch.city||0];
     if(q)dot(q.x,q.z,9,'#ffc263');
@@ -81,7 +86,7 @@ function board(view, latest, roster) {
     for (const r of [...rows].sort((a, b) => b[4] - a[4])) { const d = document.createElement('div'); for (const v of [r[1], r[4], r[7], ...(__ZENITH__?[r[8]]:[]), r[3]]) { const s = document.createElement('span'); s.textContent = v; d.append(s); } d.firstChild.style.color = css(NINJA[r[2]]); end.append(d); }
   }
   const boss = [...view.enemies.values()].find(e => isHuge(e.k)); tog('boss', 'on', !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', boss.k === 'frost' ? 'Elder Ice Dragon' : `Mega Dragon, ${ELEMENTS[Math.max(0, boss.el)]}`); }
-  text('left', latest.ph === 'over' ? (latest.tm > 0 ? `Next match in ${Math.ceil(latest.tm)}` : '') : __ZENITH__ && latest.watch && (latest.watch.city || latest.watch.stage > 0 || latest.w < 2) ? status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
+  text('left', latest.ph === 'over' ? (latest.tm > 0 ? `Next match in ${Math.ceil(latest.tm)}` : '') : __ZENITH__ && me.watch && under() && me.x>19 ? (me.watch.relay===3?'Hold west '+Math.ceil(18-me.watch.transmit)+'s':relays[me.watch.relay||0].label) : __ZENITH__ && latest.watch && (latest.watch.city || latest.watch.stage > 0 || latest.w < 2) ? status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
   const m = latest.m, death = Math.ceil(me.death); powerIcons([0, m[8], m[9], 0, death]); crowd = !!boss || m[8] > 0 || m[9] > 0 || death > 0; tog('hud', 'crowd', crowd);
 }
 
@@ -100,6 +105,8 @@ export function usable(view, latest, solo) {
   if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Street turret' : 'Tower turret', note: 'Unlocks at round 10' };
   if (__ZENITH__ && me.watch) {
     if (r?.msg?.[1] === 'ride' && !r.msg[2] && me.watch.stage===3) r={label:'Lockdown',note:'Use the stairs'};
+    const iRelay=me.watch.relay||0,q=relays[iRelay];
+    if(under() && q && facing(me,q,me.mask))return {label:q.label,note:"Undertow",msg:["u","relay",iRelay]};
     const step=me.watch.city||0,stop=stops[step];
     if(availableCity(me.watch)&&stop&&!stop.duration&&facing(me,stop,me.mask)&&zoneOpen(7,me.open))
       return {label:stop.label,msg:['u','city',step,slot]};

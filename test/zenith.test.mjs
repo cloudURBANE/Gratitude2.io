@@ -51,7 +51,7 @@ function play(seed, wave, open, spot, secs) {
   for (let t = 0; t < secs; t += TICK) { Object.assign(p, { x: spot.x, y: spot.y, z: spot.z, hp: 100, down: 0, seen: g.time }); g.step(TICK); for (const e of g.enemies) { assert.ok(Number.isFinite(e.x + e.y + e.z)); if (KINDS.indexOf(e.k) >= 4) { trace.dragons++; assert.ok(e.y > -4, 'dragon under the ground'); continue; } assert.ok(e.y > -8.7 && e.y < 40.5, `${e.k} at height ${e.y}`); if (Math.hypot(e.x - p.x, e.z - p.z) < 2 && Math.abs(e.y - p.y) < 2) trace.near++; } if (g.time % 3 < TICK) for (const e of [...g.enemies]) if (Math.hypot(e.x - p.x, e.z - p.z) < 3 && Math.abs(e.y - p.y) < 2) g.kill(e, p, 0, 0); }
   return trace;
 }
-const HERE = { bowling: [10, -42, .04], library: [57, 6, .04], lobby: [1, -4, 0], community: [-14, 2, 0], salon: [15, 2, 0], garage: [12, 2, W.LOW], boiler: [-14, 0, W.LOW], tunnel: [4.5, 0, W.DEEP], bowery: [-5, 24, W.DEEP], street: [0, -18, 0], avenue: [30, -4, 0], lot: [-8, 20, W.LOW], 'the fourteenth floor': [-6, 0, W.HIGH], roof: [-14, -3, W.TOP] };
+const HERE = { pumpHouse: [22,-23,W.DEEP], bowling: [10, -42, .04], library: [57, 6, .04], lobby: [1, -4, 0], community: [-14, 2, 0], salon: [15, 2, 0], garage: [12, 2, W.LOW], boiler: [-14, 0, W.LOW], tunnel: [4.5, 0, W.DEEP], bowery: [-5, 24, W.DEEP], street: [0, -18, 0], avenue: [30, -4, 0], lot: [-8, 20, W.LOW], 'the fourteenth floor': [-6, 0, W.HIGH], roof: [-14, -3, W.TOP] };
 for (const [name, [x, z, y]] of Object.entries(HERE)) test(`the dead reach you in the ${name}`, () => { const q = near({ x, z, f: y }); assert.ok(q, 'a place to stand'); const t = play(3, 6, ALL & ~W.GATES, q, 75); assert.ok(t.near > 20, `only ${t.near} close`); });
 test('dragons come over the street and the lot, and a boss lands', () => { for (const s of [{ x: 0, y: 0, z: -18 }, { x: -8, y: W.LOW, z: 20 }]) { const t = play(5, 10, ALL & ~W.GATES, s, 60); assert.ok(t.dragons > 200); } });
 const rider = (open, at, pts = 1000) => { const g = new Game(W.rng(4)), p = g.addPlayer(1, 'A', 0); g.wave = 1; g.timer = 1e3; g.open = open; Object.assign(p, at, { pts }); return { g, p, run: s => { for (let t = 0; t < s; t += TICK) { g.queue.length = 0; p.seen = g.time; g.step(TICK); } } }; };
@@ -486,4 +486,29 @@ test('Venue wall weapons reject a turned back and a different floor',()=>{
     a.y+=4;a.yaw=w.rot;g.use(a,'wall',i,0);
     assert.equal(a.pts,1e5);
   }
+});
+
+test('Undertow connects both steam mains and shares a single pausable transmission',async()=>{
+  const {relays}=await import('../shared/undertow.js');
+  const {g,a,b,run}=watchParty();
+  const use=(p,i,turn=0)=>{
+    const q=relays[i];
+    Object.assign(p,{x:q.x,z:q.z+Math.cos(q.rot),yaw:q.rot+turn,y:q.f});
+    g.message(p.id,['u','relay',i]);
+  };
+  use(a,0);assert.ok(!g.watch.relay);
+  g.open=ALL;
+  for(const z of [-4.95,4.95])for(let x=17;x<24;x+=.2){
+    const p={x,z,y:W.DEEP};W.pushOut(p,g.mask);
+    assert.ok(Math.hypot(x-p.x,z-p.z)<.001);
+    assert.ok(Math.abs(W.ground(x,z,W.DEEP,g.mask)-W.DEEP)<.01);
+  }
+  use(b,1);use(a,0,Math.PI);assert.ok(!g.watch.relay);
+  use(a,0);use(b,1);use(a,2);assert.equal(g.watch.relay,3);
+  run(.3);assert.ok(g.watch.transmit>0);
+  a.z=-16;const t=g.watch.transmit;run(.3);assert.equal(g.watch.transmit,t);
+  Object.assign(b,{x:22,z:-23});g.watch.transmit=17.9;
+  const pts=b.pts;run(.3);use(a,2);run(.1);
+  assert.equal(g.watch.relay,4);assert.equal(b.pts,pts+1250);assert.ok(g.double>29);
+  assert.equal(g.watch.stage,0);assert.equal(g.save().watch.relay,4);
 });

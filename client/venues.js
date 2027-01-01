@@ -1,3 +1,4 @@
+import { pumpHouse, lightMap } from './undertow.js';
 import { venueShade } from './venue-shade.js';
 import { printShop } from './venue-art.js';
 import { furnish } from './annex.js';
@@ -12,13 +13,13 @@ const cut = `
  if((vW.z< -30.01 && vW.z> -69. && vW.x> -28. && vW.x<19. && vW.y<4.13 && vW.y>-.1) || (vW.z< -30.01 && vW.z> -31. && vW.x> -12.2 && vW.x<19.2 && vW.y<6.4 && vW.y>.025)
  ||(vW.x>50.05 && vW.x<96. && vW.z> -7.6 && vW.z<9.6 && vW.y> -4. && vW.y<7.81)) discard;
 `;
-function openCity(city) {
+function openCity(city,opening=cut) {
   // The depth prepass must cut the identical openings or it occludes the rooms.
   for(const obj of [city,...city.children]) {
     const m=obj.material;
     if(!m?.isShaderMaterial) continue;
     const header=m.colorWrite?'':'varying vec3 vW;\n';
-    m.fragmentShader=header+m.fragmentShader.replace('void main(){','void main(){'+cut);
+    m.fragmentShader=header+m.fragmentShader.replace('void main(){','void main(){'+opening);
     m.needsUpdate=true;
   }
 }
@@ -57,7 +58,7 @@ function placards() {
 }
 
 function finish(sheet,shop) {
-  return new T.ShaderMaterial({uniforms:{...U,contact:{value:venueShade()},signs:{value:sheet},lettering:{value:shop.tex},gridPower:{value:new T.Vector2()},pinHit:{value:new T.Vector2(-200,-10)}},vertexShader:`
+  return new T.ShaderMaterial({uniforms:{...U,pools:{value:lightMap()},contact:{value:venueShade()},signs:{value:sheet},lettering:{value:shop.tex},gridPower:{value:new T.Vector2()},pinHit:{value:new T.Vector2(-200,-10)}},vertexShader:`
     uniform vec2 pinHit; uniform float uT;
     attribute vec4 paint;
     varying vec3 w,n; varying vec4 tint; varying vec2 st;
@@ -73,7 +74,7 @@ function finish(sheet,shop) {
     tint=paint;st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}
   `,fragmentShader:`
     precision highp sampler2DArray;
-    uniform sampler2DArray uAlb,uNrm; uniform sampler2D lettering; uniform vec2 gridPower; uniform float uT; uniform sampler2D signs,uSky,contact;
+    uniform sampler2DArray uAlb,uNrm; uniform sampler2D pools,lettering; uniform vec2 gridPower; uniform float uT; uniform sampler2D signs,uSky,contact;
     uniform vec3 uEye,uSun; uniform vec2 uRes; uniform float uExp,uSkyRot; uniform vec4 uFlash;
     varying vec3 w,n; varying vec4 tint; varying vec2 st;
     ${COMMON}
@@ -155,6 +156,15 @@ function finish(sheet,shop) {
       light*=ao;
       if(w.y<.095 && lanes && w.x> -3. && w.z< -32.5) light*=.72;
       if(lanes && w.z> -30.) light=vec3(.23,.27,.33);
+      if(w.y< -4.9){
+        vec3 pool=texture2D(pools,(w.xz-vec2(16.,-27.))/vec2(28.,36.)).rgb;
+        float h=w.y+8.4;
+        ao=mix(.31,1.,smoothstep(0.,.8,N.y>.8?pool.b:h));
+        light=vec3(.042,.051,.072)+
+          (pool.r*vec3(1.,.45,.15)+pool.g*vec3(.37,.68,.89))*(.52+.19*h+.25*N.y);
+        light*=ao*(.14+.31*max(pool.r,pool.g))*(.7+.3*smoothstep(.0,.45,3.2-h));
+        if(id==2. && N.y>.8)base*=.55;
+      }
       vec3 c;
       if(id< -2.5){vec3 a=texture2D(lettering,st).rgb;c=a*a*base;}
       else if(id< -1.5){vec3 a=texture2D(signs,st).rgb;c=a*a*base;}
@@ -244,6 +254,11 @@ function finish(sheet,shop) {
             c=mix(c,vec3(.024,.105,.124)*ao,mask*.36*(1.-smoothstep(2.,4.,pinwall.x)));
           }
         }
+      }
+      if(w.y< -8.36 && R.y>.03 && N.y>.9){
+        vec2 spot=w.xz+R.xz*3./R.y;
+        vec2 glow=texture2D(pools,(spot-vec2(16.,-27.))/vec2(28.,36.)).rg;
+        c+=(vec3(1.,.45,.16)*glow.r+vec3(.33,.76,1.)*glow.g)*.075*max(glow.r,glow.g)*ao;
       }
       gl_FragColor=vec4(film(fogged(c,w)),1.);
     }`});
@@ -499,10 +514,14 @@ export function venues(view) {
   const shop=printShop(), material=finish(placards(),shop);
   const alley=bowling(batch(view.scene,material,shop)), books=readingRoom(batch(view.scene,material,shop));
   const [shell,club,main,upper,basement]=['shell','club','main','upper','basement'].map(part=>furnish(batch(view.scene,material,shop),part));
+  openCity(view.stat.s_z5,`if(vW.x>18.21 && vW.x<21.1 && abs(abs(vW.z)-4.95)<1.2 && vW.y> -8.39 && vW.y< -5.94) discard;`);
+  const tunnels=pumpHouse(batch(view.scene,material,shop));
   shell(true);
   view.pinImpact=(x,z)=>{if(x>15 && x<17 && z< -32.5 && z> -68.5) material.uniforms.pinHit.value.set(-33.25-1.5*Math.round((-33.25-z)/1.5),U.uT.value);};
   return (eye,watch)=>{
     material.uniforms.gridPower.value.set(+!!watch?.libraryOn,+!!watch?.inclineOn);
+    tunnels(eye.y< -4 && eye.x> -6);
+    if(eye.x>18 && eye.y< -4.9 && eye.z<7)view.stat.s_z5.visible=true;
     club(eye.z< -12 && eye.x<20 && eye.y<6);
     main(eye.x>43 && eye.y<9);
     upper(eye.x>54 && eye.y>0 && eye.y<10);

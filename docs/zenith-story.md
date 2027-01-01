@@ -49,3 +49,17 @@ Size in all: about 120 lines of rules, 80 on the phone, 100 of tests, plus the a
 3. **Rounds that stall underground.** When a dragon cannot see an indoor player it attacks the Bowery hole instead (`stepDragon`, `HOLE`), so a team in the boiler room or tunnels is safe from it, cannot shoot it, and the round does not end. Nothing on screen says why. Fix: when only dragons are left, say "They are waiting outside" after 30 s.
 4. **Revive and pick up through walls.** `stepDown()` and the drop pickup in `stepHazards()` measure distance (2.4 m, 1.7 m) with no `sees()`. Fix: require sight.
 5. **Nuke eats the swarm's Max Ammo.** The last robot "always leaves a Max Ammo" (`kill()`), but `power('nuke')` removes robots without calling it, so a nuke that clears a swarm round leaves none. Fix: drop it from the nuke branch too.
+
+### Undertow · optional steam tunnel transmission
+
+Open the steam tunnels below the Boiler Room. Either east passage marked
+**06 / Pump House** leads into the galleries. Follow the teal radar marker
+to the south log cabinet, then the northeast intake and northwest radio.
+The entry from 1411 explains how the Watch diverted a dragon while twelve
+children escaped to the library. Reversing the intake opens the return
+channel. Triggering the all-clear calls a wave into the tunnels. Keep a
+living player at the west transmitter for 18 seconds total. Leaving pauses
+the broadcast, and a teammate can finish it. Each living player earns 1,250
+base points and the party gets 30 seconds of double points. The reward
+can only trigger once per run. Gateway and Superior Street keep their own
+progress and endings.
