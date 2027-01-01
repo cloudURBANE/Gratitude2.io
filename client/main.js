@@ -134,6 +134,13 @@ function event(v) {
     feed([['Precision streak', '#f1c27a'], [`  +${b}`]]);
     snd.play('clear');
   }
+  else if (__ZENITH__ && t === 'forgeShock') {
+    view.forgeShock(b, c, d, e);
+    const distance = far(b, c, d);
+    snd.play('boom', distance, .55);
+    jolt(distance, 7, .27);
+    if (mine && f) feed([['Forge shock', '#8fe3ff'], [`  ${f} knocked down`]]);
+  }
   else if (__ZENITH__ && t === 'vent') signal(12, () => {});
   else if (__ZENITH__ && t === 'landing' && mine) {
     Object.assign(me, { x:b, y:c, z:d, vx:0, vy:0, vz:0, good:[b,c,d], yaw:c===-4?Math.PI:0 });
@@ -164,7 +171,7 @@ function event(v) {
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
   else if (t === 'Y') { if (mine) { const own = latest.pm.get(me.id)[18].map(q => q >> 1); gotGun(b, own, 0); snd.play('buy'); } }
   else if (t === 'M') { if (mine) { fill(b); snd.play('buy'); } }
-  else if (t === 'F') { view.power.reward(FORGE_AT, 0, [0.35, 0.75, 1]); if (mine) { gun.up[b] = 1; fill(b); banner(GUNS[b].forged, forgeNote(b), 'power'); } snd.play('power', mine ? 0 : 20); }
+  else if (t === 'F') { view.power.reward(FORGE_AT, 0, [0.35, 0.75, 1]); if (mine) { gun.up[b] = 1; fill(b); banner(GUNS[b].forged, __ZENITH__ && !GUNS[b].cone && !GUNS[b].pull ? '3 headshot kills trigger Forge Shock' : forgeNote(b), 'power'); } snd.play('power', mine ? 0 : 20); }
   else if (t === 'S') { const o = SHRINES.find(q => q.perk === b); if (o) view.power.reward(o, 1, PERKS[b].color); if (mine) banner(PERKS[b].name, PERKS[b].note, 'gold'); snd.play('perk', mine ? 0 : 16); }
   else if (t === 'O!' && a > 90) { snd.play('door'); snd.play('boom', 14); fx.shake = Math.max(fx.shake, 0.8); DOORS.forEach((d, i) => { if (d.late) view.puffDoor(i); }); feed([['The yard is open', '#8fe3ff']]); }
   else if (__ZENITH__ && t === 'O!' && DOORS[a].sw) { snd.play('power'); banner('Power on', 'The elevator runs to the fourteenth floor', 'power'); feed([[nm(b), col(b)], [' turned on the power']]); }

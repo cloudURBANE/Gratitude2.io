@@ -194,6 +194,22 @@ export class Game {
     if (isDragon(e.k)) { if (crit && d > 400 && e.mode === 'aim' && !isHuge(e.k)) { this.rest(e, 2.5); this.ev('Q', e.id); } }
     else if (d > e.max * 0.34 && e.mode !== 'rise' && e.mode !== 'climb' && !(e.stunCd > 0)) { if (e.mode === 'tear') e.t = Math.max(e.t, 0.42); else { e.mode = 'stun'; e.t = 0.42; } e.stunCd = 1.4; e.speed *= 0.3; }
   }
+  // The finishing shot vents the forge at the target. Use the same collision
+  // mask and knockdown as the Lodestone, without dealing secondary damage.
+  forgeShock(p, origin) {
+    const { x, y, z } = origin, radius = 3.6, mask = this.mask;
+    let count = 0;
+    for (const e of this.enemies) {
+      if (isDragon(e.k) || outdoors(e) || away(e) || e.haul || e.mode === 'fell' || e.ride !== origin.ride && (e.ride || origin.ride)) continue;
+      const dx = e.x - x, dy = e.y - y, dz = e.z - z, d = Math.hypot(dx, dy, dz);
+      if (Math.abs(dy) > 1 || d >= radius) continue;
+      if (d > .001 && raycast(x, y + 1, z, dx / d, dy / d, dz / d, d, mask) < d) continue;
+      const kick = (5 - d) / Math.max(.25, d);
+      this.floor(e, dx * kick, dz * kick, 1.25);
+      count++;
+    }
+    this.ev('forgeShock', p.id, x, y, z, radius, count);
+  }
   kill(e, p, crit, gun) {
     const drag = isDragon(e.k), pts = isHuge(e.k) ? PTS.mega : drag ? PTS.dragon : gun === 100 ? PTS.blade : crit ? PTS.head : PTS.body;
     if (isHuge(e.k)) for (const q of this.players.values()) this.earn(q, PTS.mega); else this.earn(p, pts);
@@ -208,6 +224,7 @@ export class Game {
           p.precision = 0;
           p.pts += 150;
           this.ev('precision', p.id, 150);
+          if (p.guns.some(q => q.g === gun && q.up)) this.forgeShock(p, e);
         }
       }
     }

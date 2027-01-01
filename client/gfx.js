@@ -808,6 +808,27 @@ void main(){
     c+=alb*min(L0,vec3(.8))*ao*(.052+.41*grazing*grazing);
   }
 #endif
+#ifndef LOW
+  // A moving flash is a small area source. Broaden its specular lobe on
+  // rough paint and at close range, with a bounded peak on polished trim.
+  if(uFlash.w>0. && fd<64. && rough<.8 && roofed && flag<1.5){
+    vec3 toFlash=fl*inversesqrt(max(fd,.0001));
+    float spread=max(.012, a2q+.024/(fd+.12));
+    float delta=1.-clamp(dot(R,toFlash),0.,1.);
+    float lobe=spread/(spread+delta);
+    c+=pt*Fe*ao*lobe*lobe*min(8.,.44/spread)*(1.-smoothstep(36.,64.,fd));
+  }
+  // Vertical brushing spreads the lobby downlights into long, soft streaks.
+  // Project onto the actual bank of three cans above the lift (lobby.py).
+  if(vL==11. && metal>.3 && Nw.z<-.9 && abs(wp.z-1.15)<.32 &&
+     abs(wp.x)<3.4 && wp.y>0. && wp.y<2.6 && R.y>.08){
+    vec2 ceiling=wp.xz+R.xz*((3.54-wp.y)/R.y);
+    float x=.2+2.4*clamp(floor((ceiling.x-.2)/2.4+.5),-1.,1.);
+    vec2 miss=(ceiling-vec2(x,-.35))/vec2(.14+rough*.75,.46+rough*2.);
+    float highlight=1./(1.+dot(miss,miss));
+    c+=vec3(1.,.74,.48)*highlight*highlight*ao*metal*(1.-rough)*.62;
+  }
+#endif
   // Broken reflections of the real ceiling fixtures in the waxed entry floor.
   // Intersect the reflected ray with the light plane, without a second camera.
   if(vL==30. && abs(wp.y)<.03 && Nw.y>.95 && flag<.5){
@@ -818,6 +839,15 @@ void main(){
     vec2 spot=vec2(dx,hit.y+.35);
     vec3 fixture=vec3(.60,.72,.83)*exp(-dot(panel,panel)*3.8)
                 +vec3(1.,.64,.28)*exp(-dot(spot,spot)*6.);
+#ifndef LOW
+    // Preserve the bright diffuser within the broad haze on intact wax.
+    // Let roughness soften its outline and break up the radial glints.
+    float clarity=1.-smoothstep(.22,.54,rough);
+    float width=.065+.24*(1.-clarity);
+    float lampCore=exp(-dot(panel,panel)/(width*width));
+    float canCore=exp(-dot(spot,spot)/(.022+width*width));
+    fixture+=clarity*(vec3(.74,.88,1.)*lampCore+vec3(1.,.72,.44)*canCore)*1.65;
+#endif
     c+=fixture*(.09+.33*polish)*ao*smoothstep(.15,.6,R.y);
   }
   if(flag==1. && vL==11. && abs(nw.y)<.8){

@@ -156,6 +156,17 @@ export class View {
   arc(ax, ay, az, bx, by, bz, w) { let p = [ax, ay, az]; const d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(4, Math.min(14, d / 1.2 | 0)), j = Math.min(0.55, d * 0.05); for (let i = 1; i <= n; i++) { const u = i / n, q = [ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u].map(v => (i === n ? v : v + (R() - 0.5) * j * 2)); this.beams.add(...p, ...q, 0.05 * w, [0.75, 0.9, 1], 0.2); this.beams.add(...p, ...q, 0.13 * w, [0.1, 0.28, 0.85], 0.28); p = q; } this.fx.burst(bx, by, bz, 7, 5, [0.5, 0.8, 1], 0.1, 0.3, { kind: SPARK, grav: 6 }); this.fx.add(bx, by, bz, 0, 0, 0, [0.4, 0.65, 1], 1.5, 0.14); }
   zone(x, y, z, r, t) { const q = this.zones.find(o => !o.on) || this.zones[0]; Object.assign(q, { on: true, t, max: t, x, y, z, r }); }
   bolt(x, y, z) { let px = x + 3, py = y + 34, pz = z - 2; for (let i = 1; i <= 9; i++) { const u = i / 9, nx = i === 9 ? x : x + (1 - u) * 3 + (R() - 0.5) * 3, ny = y + 34 * (1 - u), nz = i === 9 ? z : z + (R() - 0.5) * 3; this.beams.add(px, py, pz, nx, ny, nz, 0.14, [1, 0.97, 0.9], 0.3); this.beams.add(px, py, pz, nx, ny, nz, 0.9, [0.3, 0.3, 0.85], 0.24); px = nx; py = ny; pz = nz; } this.fx.add(x, y + 0.5, z, 0, 0, 0, [0.8, 0.85, 1], 6, 0.16); this.fx.burst(x, y + 0.2, z, 16, 9, [0.9, 0.9, 1], 0.14, 0.5, { grav: 9, kind: SPARK }); this.dustAt(x, y, z, 6, 1.2); this.marks.mark(x, y, z, [0, 1, 0], 2.4, 1, 1); this.light(x, y + 1, z, 12); }
+  forgeShock(x, y, z, radius) {
+    // A low fan of hot scale, distinct from the dragon's damaging ring.
+    const n = LOW ? 8 : 20, phase = R() * 6.283;
+    for (let i = 0; i < n; i++) {
+      const a = phase + i * 6.283 / n, v = radius * (1.8 + R() * .9);
+      this.fx.add(x, y + .22, z, Math.cos(a) * v, 1 + R() * 2, Math.sin(a) * v,
+        i % 3 ? [1, .47, .12] : [1, .84, .53], .13, .44, { kind: SPARK, grav: 12, drag: .8 });
+    }
+    this.dustAt(x, y + .08, z, 6, 1.1);
+    this.light(x, y + .55, z, 4);
+  }
   slam(x, y, z, r) { const q = this.waves.find(o => !o.on) || this.waves[0]; Object.assign(q, { on: true, x, y, z, r: 1, max: r }); this.cloud(x, y, z, 1.5); }
   tracer(ax, ay, az, bx, by, bz, st = 0) { const d = Math.hypot(bx - ax, by - ay, bz - az); if (st === 1) { this.beams.add(ax, ay, az, bx, by, bz, 0.03, [0.5, 0.46, 0.42], 0.35); this.beams.add(ax, ay, az, bx, by, bz, 0.05, [1, 0.8, 0.5], clamp(d / 700, 0.03, 0.1), 0.5); } else this.beams.add(ax, ay, az, bx, by, bz, 0.026, st === 2 ? [0.3, 0.9, 1.4] : [1.3, 0.85, 0.4], clamp(d / 420, 0.03, 0.14), 0.35); }
   dart(ax, ay, az, bx, by, bz) { const d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.min(26, d * 1.2 | 0); this.beams.add(ax, ay, az, bx, by, bz, 0.05, [1.3, 0.55, 0.15], d / 62, 0.12); const c = lit([0.6, 0.56, 0.52], ax, ay, az); for (let i = 1; i < n; i++) { const u = i / n; this.fx.add(ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u, R() - 0.5, R() * 0.4, R() - 0.5, c, 0.08, 0.4 + u * 0.5, { glow: 0, alpha: 0.2, grow: 0.3, kind: SMOKE }); } }

@@ -385,3 +385,27 @@ test('The garage SCAR-L rack charges the buyer only, then offers ammunition at t
   assert.equal(buyer.pts, 2500 - Math.round(price / 2));
   assert.equal(buyer.guns.filter(g => g.g === scar).length, 1);
 });
+
+test('Forge Shock follows the finishing weapon and only knocks down exposed nearby attackers', () => {
+  const { g, a } = watchParty();
+  g.dropsLeft = 0;
+  const scar = G.guns.GUN.scar;
+  a.guns.push({ g: scar, up: 1 });
+  const body = (x, extra = {}) => ({ k: 'teacher', x, y: 0, z: -3, mode: 'hunt', hp: 25, ...extra });
+  const near = body(-5), far = body(-1), dragon = body(-5, { k: 'mega' });
+  const upstairs = body(-5, { y: 36.2 }), rising = body(-5, { mode: 'rise' }), behind = body(-8);
+  g.enemies.push(near, far, dragon, upstairs, rising, behind);
+  const streak = gun => { for (let i = 0; i < 3; i++) g.kill(body(-6), a, 1, gun); };
+  streak(G.guns.GUN.pistol);
+  assert.equal(near.mode, 'hunt');
+  streak(scar);
+  assert.equal(near.mode, 'fell');
+  assert.ok(near.kx > 0 && near.t === 1.25);
+  assert.equal(near.hp, 25);
+  assert.deepEqual([far, dragon, upstairs, rising, behind].map(e => e.mode), ['hunt','hunt','hunt','rise','hunt']);
+  assert.deepEqual(g.events.filter(e => e[0] === 'forgeShock'), [['forgeShock', a.id, -6, 0, -3, 3.6, 1]]);
+  g.open |= 1;
+  streak(scar);
+  assert.equal(behind.mode, 'fell');
+  assert.ok(behind.kx < 0);
+});
