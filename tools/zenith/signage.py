@@ -113,7 +113,7 @@ def crossing():
 def landmarks():
     # the depot's name on its gable, the hall across the street, and the letters round the crown of the round hotel
     zone('city'); M = facing((84 - 21 - .74, -29, -9 + 11.2), W_); channel('DULUTH UNION DEPOT', M @ T_((0, 0, .05)), .52, 'oswald', (1.0, .84, .56), .08, 1.06)
-    paint(1.02, 1.03, 1.02); letters('601', facing((-11.9, 30.38, 3.0), S_), .42, 'archivo', 'metal', .04); letters('LAKE HALL', facing((-7.0, 30.38, 5.35), S_), .52, 'archivo', 'metal', .05, space=1.12); paint(); light((-10, 29.5, 3.1), WHITE, 2.2, r=.2); paint(.9, .86, .78); box((-10, 30.28, 2.74), (.5, .2, .08), 'lamp', bev=0, snow=0); paint()
+    paint(1.02, 1.03, 1.02); letters('601', facing((-11.9, 30.38, 3.0), S_), .42, 'archivo', 'metal', .04)
     zone('far'); cx, cy, r = 122, 43, 13.75; s = 'HARBORVIEW'; paint(1.08, 1.04, .96)
     f = ImageFont.truetype(D + '/fonts/archivo.ttf', 1000); adv = [f.getlength(q) / 686 * 2.3 + .42 for q in s]
     for i, q in enumerate(s): a = pi + .30 + (sum(adv[:i]) + adv[i] / 2 - sum(adv) / 2) / r; letters(q, facing((cx + math.cos(a) * r, cy + math.sin(a) * r, 50.6), a + pi / 2), 2.3, 'archivo', 'lamp', .3, res=2)

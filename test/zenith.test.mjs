@@ -40,14 +40,18 @@ test('the baked light is stored without loss, and read the way it was written', 
   assert.match(readFileSync(at('tools/zenith.mjs'), 'utf8'), /np\.sqrt\(5\.\),0,1\)\*\*\(2\/3\)/); assert.match(readFileSync(at('client/gfx.js'), 'utf8'), /lm=texture\(uLm,vLm\)\.rgb; lm\*=lm\*lm\*5\.;/);
 });
 test('nobody can stand in a wall or leave the city', () => {
-  const r = W.rng(9), mask = W.solids(ALL & ~W.GATES, 0), P = W.paths(); for (let i = 0; i < 5000; i++) { const n = r() * P.count | 0, b = { y: P.walk[n] }; if (P.doorOf[n] >= 0 && W.GATES >> P.doorOf[n] & 1) continue; /* the floor of a lift that is not there */ [b.x, b.z] = W.cellPos(n); const y0 = b.y, a = r() * 6.28; for (let k = 0; k < 160; k++) { b.x += Math.cos(a) * 0.19; b.z += Math.sin(a) * 0.19; W.pushOut(b, mask); b.y = Math.max(W.ground(b.x, b.z, b.y, mask), b.y - 0.4); } assert.ok(b.x > -31 && b.x < 43 && b.z > -30 && b.z < 33 && b.y > -8.7, `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}`); if (y0 > 30) assert.ok(b.y > 30, `fell from the tower at ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); }
+  const inside = (x,z) => (x > -31 && x < 43 && z > -30 && z < 33) ||
+    (x > -12 && x < 19 && z > -51 && z <= -30) ||
+    (x >= 43 && x < 51.2 && z > -12 && z < -1) ||
+    (x >= 51.2 && x < 58.6 && z > -7.6 && z < 9.6);
+  const r = W.rng(9), mask = W.solids(ALL & ~W.GATES, 0), P = W.paths(); for (let i = 0; i < 5000; i++) { const n = r() * P.count | 0, b = { y: P.walk[n] }; if (P.doorOf[n] >= 0 && W.GATES >> P.doorOf[n] & 1) continue; /* the floor of a lift that is not there */ [b.x, b.z] = W.cellPos(n); const y0 = b.y, a = r() * 6.28; for (let k = 0; k < 160; k++) { b.x += Math.cos(a) * 0.19; b.z += Math.sin(a) * 0.19; W.pushOut(b, mask); b.y = Math.max(W.ground(b.x, b.z, b.y, mask), b.y - 0.4); } assert.ok(inside(b.x,b.z) && b.y > -8.7, `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}`); if (y0 > 30) assert.ok(b.y > 30, `fell from the tower at ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); }
 });
 function play(seed, wave, open, spot, secs) {
   const g = new Game(W.rng(seed)), p = g.addPlayer(1, 'A', 0); g.wave = wave - 1; g.open = open; g.timer = 0.1; const trace = { dragons: 0, near: 0, g };
   for (let t = 0; t < secs; t += TICK) { Object.assign(p, { x: spot.x, y: spot.y, z: spot.z, hp: 100, down: 0, seen: g.time }); g.step(TICK); for (const e of g.enemies) { assert.ok(Number.isFinite(e.x + e.y + e.z)); if (KINDS.indexOf(e.k) >= 4) { trace.dragons++; assert.ok(e.y > -4, 'dragon under the ground'); continue; } assert.ok(e.y > -8.7 && e.y < 40.5, `${e.k} at height ${e.y}`); if (Math.hypot(e.x - p.x, e.z - p.z) < 2 && Math.abs(e.y - p.y) < 2) trace.near++; } if (g.time % 3 < TICK) for (const e of [...g.enemies]) if (Math.hypot(e.x - p.x, e.z - p.z) < 3 && Math.abs(e.y - p.y) < 2) g.kill(e, p, 0, 0); }
   return trace;
 }
-const HERE = { lobby: [1, -4, 0], community: [-14, 2, 0], salon: [15, 2, 0], garage: [12, 2, W.LOW], boiler: [-14, 0, W.LOW], tunnel: [4.5, 0, W.DEEP], bowery: [-5, 24, W.DEEP], street: [0, -18, 0], avenue: [30, -4, 0], lot: [-8, 20, W.LOW], 'the fourteenth floor': [-6, 0, W.HIGH], roof: [-14, -3, W.TOP] };
+const HERE = { bowling: [10, -42, .04], library: [57, 6, .04], lobby: [1, -4, 0], community: [-14, 2, 0], salon: [15, 2, 0], garage: [12, 2, W.LOW], boiler: [-14, 0, W.LOW], tunnel: [4.5, 0, W.DEEP], bowery: [-5, 24, W.DEEP], street: [0, -18, 0], avenue: [30, -4, 0], lot: [-8, 20, W.LOW], 'the fourteenth floor': [-6, 0, W.HIGH], roof: [-14, -3, W.TOP] };
 for (const [name, [x, z, y]] of Object.entries(HERE)) test(`the dead reach you in the ${name}`, () => { const q = near({ x, z, f: y }); assert.ok(q, 'a place to stand'); const t = play(3, 6, ALL & ~W.GATES, q, 75); assert.ok(t.near > 20, `only ${t.near} close`); });
 test('dragons come over the street and the lot, and a boss lands', () => { for (const s of [{ x: 0, y: 0, z: -18 }, { x: -8, y: W.LOW, z: 20 }]) { const t = play(5, 10, ALL & ~W.GATES, s, 60); assert.ok(t.dragons > 200); } });
 const rider = (open, at, pts = 1000) => { const g = new Game(W.rng(4)), p = g.addPlayer(1, 'A', 0); g.wave = 1; g.timer = 1e3; g.open = open; Object.assign(p, at, { pts }); return { g, p, run: s => { for (let t = 0; t < s; t += TICK) { g.queue.length = 0; p.seen = g.time; g.step(TICK); } } }; };
@@ -408,4 +412,25 @@ test('Forge Shock follows the finishing weapon and only knocks down exposed near
   streak(scar);
   assert.equal(behind.mode, 'fell');
   assert.ok(behind.kx < 0);
+});
+
+test('Both small Superior Street interiors share street access, cover and a return route', () => {
+  const start = {x:1.5,z:-18.5,y:0};
+  const street = W.flow(W.newField(), [start], W.solids(4,-1));
+  for(let n=0;n<W.paths().count;n++){
+    const [x,z]=W.cellPos(n);
+    if (z < -29.5 || x > 42.5) assert.ok(street[n]<1e8, 'Stranded venue tile '+x+','+z);
+  }
+  for (const [x,z] of [[-10,-32],[14,-48],[52,8],[57.5,6]]) {
+    const end = {x,z,y:.04};
+    assert.equal(W.allowed(x,z,0),false);
+    assert.equal(W.allowed(x,z,4),true);
+    assert.equal(W.outside(x,z,.04),false);
+    assert.ok(reach(start,end,4) && reach(end,start,4), x+','+z);
+    assert.ok(W.ceiling(x,z,1.6) < 5);
+    assert.equal(W.ground(x,z,.1),.04);
+  }
+  assert.ok(W.raycast(54,1,-1.5,0,0,1,3) < 1);
+  assert.ok(W.raycast(-10,1,-28,0,0,-1,5) === 5);
+  assert.ok(W.raycast(49,1,-3.2,1,0,0,5) === 5);
 });

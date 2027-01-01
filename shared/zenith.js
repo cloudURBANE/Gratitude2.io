@@ -3,6 +3,7 @@
 // exports as world.js; the build puts it in its place for the game at /zenith/ (tools/maps.mjs). Walls, floors and stairs come from
 // tools/zenith by way of zenith-solid.js. x runs along Superior Street toward downtown, z toward the lake, y is up.
 import * as watch from './watch.js';
+import { indoor, extension, venueSolids } from './venues.js';
 import { SOLID } from './zenith-solid.js';
 import { floorsOf } from './floors.js';
 import { clamp } from './space.js';
@@ -73,6 +74,7 @@ export const SPAWN = { x: 1, y: 0, z: -5.5, yaw: Math.PI };
 export const START = LOBBY, LEVELS = true;
 
 export function zoneOf(x, z, y = 0) {
+  if (extension(x,z)) return STREET;
   if (y > 30) return y > TOP - 1.1 || x > 22.1 ? ROOF : FLOOR14;
   if (Math.abs(x) < 22.3 && z > -8.6 && z < 8.8) return y < LOW - 1.2 ? TUNNEL : y < -1 ? (x < 2 ? BOILER : GARAGE) : x < -7 ? COMMUNITY : x > 9 ? SALON : LOBBY;
   if (y < LOW - 1.2) return z < 9.6 ? TUNNEL : BOWERY;
@@ -84,7 +86,7 @@ export function zoneOpen(z, open) {
   if (open !== zo) { zo = open; zm = 1; for (let k = 0; k < 11; k++) { DOORS.forEach((d, i) => { if (open >> i & 1 && (zm >> d.zones[0] & 1 || zm >> d.zones[1] & 1)) zm |= 1 << d.zones[0] | 1 << d.zones[1]; }); if (zm >> LOT & 1) zm |= 1 << BOWERY; if (zm >> ROOF & 1) zm |= 1 << STREET; } }
   return (zm >> z & 1) === 1;
 }
-const inShell = (x, z) => (Math.abs(x) < 22.3 && z > -8.8 && z < 8.8) || (x > -30.3 && x < 42.3 && z > -29.3 && z < -8.4) || (x > 21.9 && x < 42.3 && z > -9 && z < 32.3) || (x > -28.3 && x < 42.3 && z > 8.4 && z < 32.3);
+const inShell = (x, z) => extension(x,z) || (Math.abs(x) < 22.3 && z > -8.8 && z < 8.8) || (x > -30.3 && x < 42.3 && z > -29.3 && z < -8.4) || (x > 21.9 && x < 42.3 && z > -9 && z < 32.3) || (x > -28.3 && x < 42.3 && z > 8.4 && z < 32.3);
 export const allowed = (x, z, open, y = 0) => inShell(x, z) && zoneOpen(zoneOf(x, z, y), open);
 
 /* ---------- rounds ---------- */
@@ -95,7 +97,7 @@ export const roundOf = (w, n) => ({ mega: w % 20 === 0, bots: w % 10 === 5, elde
 const lid = () => 60;
 export const terrain = () => -12, LOWEST = -10.5;
 export const props = [], ridges = [];
-export const NAV = { x0: -31, z0: -30, w: 74, h: 63 };
+export const NAV = { x0: -31, z0: -51, w: 90, h: 84 };
 // The work lift. Where it stands still it is a room of bars with a gate: floor, walls and cover are there exactly while that gate is open. On the street
 // it comes down into a fenced landing on a concrete base, so nobody can stand under it, and nobody can climb onto it.
 const cage = (need, y, gx, gz, w) => {
@@ -108,9 +110,9 @@ const at = e => DOORS.findIndex(d => d.gate === 1 && d.end === e), LAND = [
   [1, 23.4, -4.5, 1.32, 3.05, -1.8, 0.02, 0], [3, 23.4, -1.4, 1.35, 0.05, -1.8, 6, 0], [3, 23.4, -7.6, 1.35, 0.05, -1.8, 6, 0], [3, 24.7, -7.23, 0.05, 0.37, -1.8, 6, 0], [3, 24.7, -3.48, 0.05, 2.07, -1.8, 6, 0],
   [3, TURRET_AT.x, TURRET_AT.z, 0.7, 0.7, 0, 2.2, 0],      // the street turret: bodies walk round it, shots go over and past it, the gunner's own above all
 ];
-export const { perched, cellPos, cellOf, walkable, flow, newField, downhill, paths } = floorsOf({ SOLID: [...SOLID, ...LAND], DOORS, WINDOWS, SHRINES, BOXES, NAV, deep: -12, lid, inShell });
+export const { perched, cellPos, cellOf, walkable, flow, newField, downhill, paths } = floorsOf({ SOLID: [...venueSolids(SOLID), ...LAND], DOORS, WINDOWS, SHRINES, BOXES, NAV, deep: -12, lid, inShell });
 export const dropTop = () => 1.9;
-export const outside = (x, z, y) => { const q = zoneOf(x, z, y); return q === STREET || q === LOT || q === ROOF; };
+export const outside = (x, z, y) => { const q = zoneOf(x, z, y); return q === STREET && !indoor(x,z) || q === LOT || q === ROOF; };
 
 /* ---------- what dragons need to know (sky.js) ---------- */
 export const HOLE = { x: 1, z: 20, y: DEEP, zone: BOWERY };      // where the lot fell in: the only way a dragon can get at someone below

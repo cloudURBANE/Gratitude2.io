@@ -11,7 +11,7 @@ const root = new URL('../', import.meta.url).pathname, brotli = raw => brotliCom
 mkdirSync(root + 'public', { recursive: true });
 const hash = (...b) => { const h = createHash('sha1'); for (const q of b) h.update(q); return h.digest('hex').slice(0, 16); };
 const tree = d => readdirSync(root + d).sort().map(f => readFileSync(root + d + '/' + f)), TAGS = Object.fromEntries(readdirSync(root + 'assets').map(f => [f, hash(readFileSync(root + 'assets/' + f))]));
-const IDS = Object.keys(MAPS).filter(id => existsSync(root + 'maps/' + id + '/world.bin')), TAG = Object.fromEntries(IDS.map(id => [id, Object.fromEntries(readdirSync(root + 'maps/' + id).filter(f => /\.(bin|webp)$/.test(f)).map(f => [f, hash(readFileSync(`${root}maps/${id}/${f}`))]))]));
+const IDS = Object.keys(MAPS).filter(id => existsSync(root + 'maps/' + id + '/world.bin')), TAG = Object.fromEntries(IDS.map(id => [id, Object.fromEntries(readdirSync(root + 'maps/' + id).filter(f => /\.(bin|webp|jpg|png)$/.test(f)).map(f => [f, hash(readFileSync(`${root}maps/${id}/${f}`))]))]));
 // The desert's close-up sheet, from storage like the maps
 const FINE = Object.fromEntries(readdirSync(root + 'maps/bunker').map(f => [f, hash(readFileSync(root + 'maps/bunker/' + f))]));
 const FILM = { film: hash(readFileSync(root + 'static/film/intro.mp4')), poster: hash(readFileSync(root + 'static/film/poster.jpg')) };      // the Worker turns away any other number, so these must be the real ones
