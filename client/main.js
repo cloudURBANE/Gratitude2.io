@@ -1,7 +1,7 @@
 import { recoveryReason } from './recovery.js';
 import { signal } from './watch.js';
-import { clearWatchClips, playWatchClip, prepareWatchClip } from './watch-audio.js';
-import { watchClips, watchClipForStage } from './watch-audio-manifest.js';
+import { acceptWatchCue, clearWatchClips, playWatchClip, prepareWatchClip } from './watch-audio.js';
+import { nextWatchClip, watchClipForStage, watchRadioClip } from './watch-audio-manifest.js';
 import './compat.js';
 import { View } from './view.js';
 import { Arms } from './arms.js';
@@ -35,6 +35,7 @@ const SOLO_ONLY = !!window.SOLO_ONLY;
 
 let view, arms, inp;
 const GATEWAY_SEAL = 'act1-gateway-seal';
+const watchCueSeen = new Set();
 const world = new Clock(60, 250);      // the server's time, as this phone shows it. Never more than a quarter second late: a blow must still look like it lands when it lands
 let net = null, playing = false, paused = false, now = 0, snaps = [], latest = null, roster = new Map(), sendT = 0, use = null, useT = 0;
 
@@ -73,8 +74,9 @@ function report(a) {
   menu.report(a,p?[p[8],p[9],p[19]]:[0,0,0]);
 }
 function onSnap(m) {
+  const priorWatchStage = latest?.g === m.g ? latest.watch?.stage : undefined;
   if (!net) return; const t0 = performance.now(); if (!net.solo) world.feed(m.T, t0);
-  if (run && m.g !== run) { if (__ZENITH__) clearWatchClips(); outfit(); spawnMe(); wave = -1; view.marks.m.count = 0; } run = m.g; if (!latest && !same && m.ph === 'over') { late = told = true; banner('Next match', 'Starts in a moment'); } else if (m.ph !== 'over') late = false;      // a new match: back in the bunker, whose gate has just shut, with a full pistol
+  if (run && m.g !== run) { if (__ZENITH__) { clearWatchClips(); watchCueSeen.clear(); } outfit(); spawnMe(); wave = -1; view.marks.m.count = 0; } run = m.g; if (!latest && !same && m.ph === 'over') { late = told = true; banner('Next match', 'Starts in a moment'); } else if (m.ph !== 'over') late = false;      // a new match: back in the bunker, whose gate has just shut, with a full pistol
   latest = m; m.pm = new Map(m.p.map(p => [p[0], p])); m.em = new Map(m.e.map(e => [e[0], e])); snaps.push(m); if (snaps.length > 16) snaps.shift();
   if (!net.solo) for (const p of m.p) { const n = p[0] !== me.id && view.ninjas.get(p[0]); if (!n) continue; const t = m.T - p[20], c = n.clock ||= new Clock(); if (c.last !== null && t < c.last - 1500) { c.reset(); n.path = null; } if (c.feed(t, t0)) { (n.path ||= []).push({ t, p }); if (n.path.length > 24) n.path.shift(); } }
   if (__ZENITH__) {
@@ -90,6 +92,15 @@ function onSnap(m) {
   }
   for (const e of m.e) { let q = view.enemies.get(e[0]); if (!q) q = view.enemy(e[0], e[1], e[2], e[3], e[4], e[5]); if (e[6] < q.hp) q.shown = 3; q.hp = e[6]; q.st = e[7]; q.el = e[8]; }
   for (const v of m.ev) try { event(v); } catch (e) { oops(e); }
+  if (__ZENITH__ && m.watch && priorWatchStage !== m.watch.stage) {
+    // A snapshot can arrive without the event on a late join or reconnect.
+    const w = m.watch, id = watchClipForStage(w.stage);
+    if (id) receiveWatchClip(id, w.elapsed, 'stage:' + w.stage);
+    if (w.stage === 2 && w.radioSeq) {
+      const recent = w.elapsed - w.radioAt < 3;
+      receiveWatchClip(watchRadioClip(recent && w.radioSeq === 1), recent ? w.radioAt : w.elapsed, 'radio:' + w.radioSeq);
+    }
+  }
   for (const q of [...view.enemies.values()]) if (q.id > 0 && !m.em.has(q.id)) view.gone(q);
   if (m.w !== wave) { wave = m.w; hud.round(m.w); } if (p && inp.touch && !menu.diving() && !$('chalk').classList.contains('on')) offerPreset(me.hp < me.maxHp);
   tog('downed', 'on', me.down > 0 && m.ph !== 'over'); if (me.down) { text('downText', net.solo || m.p.length < 2 ? `Back up in ${Math.ceil(me.down)}. Self revives left: ${Math.max(0, me.lives)}` : me.rev > 0 ? 'Getting revived' : `A teammate can revive you. Respawn in ${Math.ceil(me.down)}`); sty('revfill', 'transform', `scaleX(${me.rev})`); }
@@ -105,14 +116,18 @@ function onSnap(m) {
 const far = (x, y, z) => { const dx = x - me.x, dz = z - me.z, l = Math.hypot(dx, dz); snd.from(l < 0.5 ? 0 : (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw)) / l * 0.75); return Math.hypot(dx, y - me.y, dz); }, jolt = (d, r, k = 0.8) => { fx.shake = Math.max(fx.shake, clamp(k * (1.1 - d / r), 0, k)); };
 function event(v) {
   const [t, a, b, c, d, e, f, g, h, k] = v, nm = id => roster.get(id)?.[1] || 'Ninja', col = id => css(NINJA[roster.get(id)?.[2] || 0]), mine = a === me.id;
-  if (__ZENITH__ && t === 'watch') signal(a, banner);
+  if (__ZENITH__ && t === 'watch') {
+    signal(a, banner);
+    const id=watchClipForStage(a);
+    if(id) receiveWatchClip(id,b,`stage:${a}`);
+  }
   else if (__ZENITH__ && t === 'radio' && me.watch) {
     if (b) feed([[nm(a), col(a)], [' tuned the radio in 1411']]);
-    receiveWatchClip(b ? 'apartment' : watchClipForStage(e ?? me.watch.stage), c);
+    receiveWatchClip(watchRadioClip(!!b), c, `radio:${d}`);
   }
   else if (__ZENITH__ && t === 'watchEcho') {
     feed([[nm(a), col(a)], [b ? ' restored the watchman’s recording' : ' found part of a recording']]);
-    if (b) receiveWatchClip('song', c);
+    if (b) receiveWatchClip('song', c, 'echo:complete');
     else if (mine) snd.play('click');
   }
   else if (__ZENITH__ && t === 'precision' && mine) {
@@ -176,7 +191,7 @@ function lerpWorld(dt) {
     // A friend is shown on the clock of their own phone: when they were there, not when the server happened to look
     const now = latest.pm.get(n.id); if (!now) continue; let a = now, b = now, w = 1; if (n.path?.length) { const [q0, q1, k] = between(n.path, n.clock.tick(at, dt * 1000)); a = q0.p; b = q1.p; w = k; if (a !== b && leapt(b[1] - a[1], b[2] - a[2], b[3] - a[3], q1.t - q0.t)) a = b; }
     const c = Math.min(w, 1); n.yaw = a[4] + angDiff(a[4], b[4]) * c; n.pitch = lerp(a[5], b[5], c); settle(n, lerp(a[1], b[1], w), lerp(a[2], b[2], c), lerp(a[3], b[3], w), w > 1, dt);
-    n.fl = b[6]; if (RIDES.length && n.fl & 64) n.y = deckOf(n) ?? n.y; n.down = now[11] > 0; n.g.visible = !now[14]; n.gunId = b[16]; n.wire = b[21]; n.turret = tp === n.id;
+    n.fl = b[6]; if (RIDES.length && n.fl & 64) n.y = deckOf(n) ?? n.y; n.down = now[11] > 0; n.g.visible = !now[14]; n.gunId = b[16]; n.forged=!!b[18]?.some(g=>(g>>1)===n.gunId&&(g&1)); n.wire = b[21]; n.turret = tp === n.id;
     if (n.shots === null || b[10] < n.shots) n.shots = b[10]; if (b[10] > n.shots) { n.shots = b[10]; n.fired = 1; dirFrom(n.pitch, n.yaw); const F = dirFrom(n.pitch, n.yaw), x = n.x + F.x, y = n.y + 1.38 + F.y, z = n.z + F.z, q = raycast(x, y, z, F.x, F.y, F.z, 90, me.mask); const D = [x + F.x * q, y + F.y * q, z + F.z * q]; const w = GUNS[n.gunId]; if (w.chain) view.arc(x, y, z, ...D, 1); else if (!w.cone && !w.pull) view.tracer(x, y, z, ...D, 0); if (!w.cone) view.glow(x, y, z); snd.shot(GUNS[n.gunId].id, far(x, y, z) + 7); }
   }
 }
@@ -250,14 +265,16 @@ const lost = (t, way) => { text('lostText', t); $('lost').classList.add('on'); $
 // No server: carry on alone, from the saved solo match if there is one so it is never overwritten, and say so when the others can be reached again.
 let slowT = 0;
 function alone(quiet) { start(true, store.get(SAVE)?.game?.wave > 0, quiet); feed([['No internet. Playing solo.', '#f1c27a']]); const mine = net, room = menu.room() || 'DOJO', t = setInterval(async () => { if (net !== mine) clearInterval(t); else if (navigator.onLine && await peek(room) && net === mine) { clearInterval(t); banner('Internet is back', 'Leave the match to play with friends', 'gold'); } }, 10000); }
-function receiveWatchClip(id, at) {
+function receiveWatchClip(id, at, key) {
+  if(key && !acceptWatchCue(watchCueSeen,key)) return;
+  const next=nextWatchClip(id); if(next) prepareWatchClip(next);
   const lag = net.solo || world.off === null ? 0 : Math.max(0, performance.now() + world.off - latest.T) / 1000;
-  playWatchClip(id, { age: Math.max(0, me.watch.elapsed - (at ?? me.watch.elapsed)) + lag, caption: banner });
+  playWatchClip(id, { age: Math.max(0, me.watch.elapsed - (at ?? me.watch.elapsed)) + lag, caption: (title,line,duration)=>banner(title,line,'',duration) });
 }
 
 function start(solo, cont, quiet) {
   if (playing) return; snd.unlock(); menu.hide(); say(''); const color = menu.pickedColor(); const name = myName() || 'Ninja ' + (10 + Math.random() * 89 | 0);
-  if (__ZENITH__) for (const id of Object.keys(watchClips)) prepareWatchClip(id);
+  watchCueSeen.clear(); if (__ZENITH__) prepareWatchClip('tag');
   me.color = color; arms.setColor(color); outfit(); gun.shots = arms.shots = 0; wave = -1; hud.clearBoard(); snaps = []; latest = null; world.reset(); run = 0; late = same = false; tips.reset();
   playing = true; paused = false; view.gov.rest(4); inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }

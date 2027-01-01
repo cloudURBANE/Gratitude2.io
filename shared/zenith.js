@@ -58,6 +58,8 @@ export const BURROWS = [
 export const WALLBUYS = [
   { gun: 'shotgun', x: -6.83, z: -6, f: 0, rot: Math.PI / 2, zone: LOBBY }, { gun: 'garand', x: -12, z: 8.16, f: 0, rot: Math.PI, zone: COMMUNITY }, { gun: 'smg', x: 21.66, z: -4.5, f: 0, rot: -Math.PI / 2, zone: SALON },
   { gun: 'ak', x: 21.66, z: -4, f: LOW, rot: -Math.PI / 2, zone: GARAGE }, { gun: 'ppsh', x: -20.94, z: 21, f: DEEP, rot: Math.PI / 2, zone: BOWERY }, { gun: 'ar', x: 6, z: 1.04, f: HIGH, rot: Math.PI, zone: FLOOR14 }, { gun: 'sniper', x: 6.06, z: 5, f: TOP, rot: Math.PI / 2, zone: ROOF },
+  // The clear parking bay under the working tube, opposite the garage exit.
+  { gun: 'scar', x: 14.8, z: -8.13, f: LOW, rot: 0, zone: GARAGE },
 ].map(w => ({ ...w, y: w.f + 1.55 }));
 export const SHRINES = [
   { perk: 3, x: 8.35, z: 3.4, f: 0, rot: -Math.PI / 2, zone: LOBBY }, { perk: 1, x: 9.65, z: 5.2, f: 0, rot: Math.PI / 2, zone: SALON }, { perk: 2, x: 24.6, z: -10.2, f: 0, rot: Math.PI, zone: STREET }, { perk: 0, x: -21.35, z: -2, f: LOW, rot: Math.PI / 2, zone: BOILER },

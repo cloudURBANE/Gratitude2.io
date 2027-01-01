@@ -139,7 +139,10 @@ function watchParty() {
 test('Last Watch checks proximity, connects split players and awards one ammo drop on a nuke',()=>{
   const {g,a,b,at,run}=watchParty();
   g.message(1,['u','watch',0]); assert.equal(g.watch.stage,0);
-  at(a,0); at(a,1);
+  assert.deepEqual(g.events.filter(v=>v[0]==='watch'),[]);
+  at(a,0);
+  assert.deepEqual(g.events.filter(v=>v[0]==='watch'),[['watch',1,0]]);
+  at(a,1);
   g.open |= 0x13f;
   at(b,2); at(b,3);
   assert.equal(g.watch.stage,3);
@@ -358,4 +361,27 @@ test('Zenith precision streaks reward the third timely headshot kill independent
   assert.equal(a.pts - points, 250);
   assert.deepEqual(g.events.filter(e => e[0] === 'precision'), [['precision', a.id, 150]]);
   assert.equal(a.precision, 0);
+});
+
+test('The garage SCAR-L rack charges the buyer only, then offers ammunition at the correct tier', () => {
+  const i = W.WALLBUYS.findIndex(w => w.gun === 'scar'), rack = W.WALLBUYS[i];
+  assert.equal(rack.zone, W.GARAGE);
+  const game = new Game(W.rng(1411)), buyer = game.addPlayer(1, 'one', 0), partner = game.addPlayer(2, 'two', 1);
+  const scar = G.guns.GUN.scar, price = G.guns.GUNS[scar].price;
+  game.open = ALL;
+  Object.assign(buyer, { x: rack.x, y: rack.f, z: rack.z + 1.4, pts: price - 1 });
+  game.use(buyer, 'wall', i, 0);
+  assert.ok(!buyer.guns.some(g => g.g === scar));
+  buyer.pts = price + 5000;
+  game.use(buyer, 'wall', i, 0);
+  const gun = buyer.guns.find(g => g.g === scar);
+  assert.ok(gun);
+  assert.equal(buyer.pts, 5000);
+  assert.ok(!partner.guns.some(g => g.g === scar));
+  game.use(buyer, 'wall', i, 0);
+  assert.equal(buyer.pts, 5000 - Math.round(price / 2));
+  gun.up = 1;
+  game.use(buyer, 'wall', i, 0);
+  assert.equal(buyer.pts, 2500 - Math.round(price / 2));
+  assert.equal(buyer.guns.filter(g => g.g === scar).length, 1);
 });

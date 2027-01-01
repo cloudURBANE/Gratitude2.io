@@ -21,6 +21,7 @@ export const GUNS = [
   G('ak', 'AKM', { forged: 'Red Winter', dmg: 64, gap: 0.1, mag: 30, reserve: 210, reload: 2.1, price: 1600, box: 3, hip: 0.024, ads: 0.0028, kick: [0.0122, 0.0046], heave: 17, range: 65, adsT: 0.2, cues: [0.2, 0.52, 0.84] }),
   G('gale', 'November Gale', { forged: 'White Squall', dmg: 2600, head: 1, gap: 1.1, mag: 2, reserve: 16, reload: 2.8, box: 1, auto: false, hip: 0.01, ads: 0, zoom: 0.85, kick: [0.05, 0.006], range: 15, cone: 0.52, wonder: true }),
   G('lodestone', 'Lodestone', { forged: 'Iron Range', dmg: 2400, head: 1, gap: 1.3, mag: 3, reserve: 18, reload: 3.1, box: 1, auto: false, hip: 0.008, ads: 0, zoom: 0.7, kick: [0.03, 0.004], range: 90, pull: 6.5, hold: 2.4, wonder: true }),
+  G('scar', 'SCAR-L', { forged:'Superior SCAR', dmg:52, gap:.096, mag:30, reserve:210, reload:2.15, price:1800, box:3, hip:.023, ads:.0018, zoom:.68, kick:[.009,.0035], range:80, adsT:.2, cues:[.2,.55,.83] }),
 ];
 export const GUN = Object.fromEntries(GUNS.map((g, i) => [g.id, i]));
 export const FORGE = { dmg: 2.3, mag: 1.5, reserve: 1.4, cost: 5000 };      // the Dragon Forge upgrade

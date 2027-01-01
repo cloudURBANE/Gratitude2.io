@@ -83,7 +83,7 @@ let spot = [0, 0]; export function chest(stage, dist = 0, wonder = false, taken 
   if (stage === 1) go('box'); else hush('box', stage === 3 ? 0.06 : 0.2); if (stage === 2) { go(wonder ? 'boxWonder' : 'boxWin'); go('boxBed'); } if (stage === 3) go('boxLeave'); if (stage === 0) { hush('boxBed', 0.25); go('boxShut', taken ? 0.55 : 1); }
 }
 // A gun in the hands: 1 to 3 are its cues in shared/guns.js, 4 the bolt or pump between shots. A magazine gun with rounds left needs no bolt at the end
-const MAG = new Set(['ppsh', 'ak', 'lmg']);
+const MAG = new Set(['scar', 'ppsh', 'ak', 'lmg']);
 export function cue(id, k, dry = true) { if (!live()) return; const own = hasHand(id, k); if (k === 3 && !dry && (!own || MAG.has(id))) return; if (own) voice(grip(id, k), ac.currentTime, 0.62, 0.97 + Math.random() * 0.06); else play(['magout', 'magin', 'clack', 'clack'][k - 1]); }
 // Which side the next sound comes from, -1 left to 1 right
 export function from(v) { side = v; }

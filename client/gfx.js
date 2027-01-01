@@ -122,7 +122,11 @@ attribute vec2 aLm; varying vec2 vLm;
 #ifdef SCHOOL
 attribute float aSnow; varying float vS;
 #endif
- uniform vec4 uFit; uniform float uUS,uT; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,vFlag;
+ uniform vec4 uFit; uniform float uUS,uT;
+#ifdef CAMO
+uniform float uFinish; varying vec3 vReceiver;
+#endif
+varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,vFlag;
 #ifdef SKIN
 attribute vec4 aB,aW; uniform sampler2D uBones; flat varying vec4 vC0,vC1,vC2,vC3; varying float vPh;
 vec4 bt(int i,int r){ return texelFetch(uBones,ivec2(4+i*3+r,gl_InstanceID),0); }
@@ -137,6 +141,9 @@ void main(){
   vec3 p=position*uFit.w+uFit.xyz; vec3 n=normal;
 #ifdef GUN
   vO=p;
+#endif
+#ifdef CAMO
+  vReceiver=p;
 #endif
 #ifdef SCHOOL
   vS=aSnow;
@@ -187,6 +194,9 @@ varying float vS;
 #endif
 #ifdef LM
 varying vec2 vLm; uniform sampler2D uLm;
+#endif
+#ifdef CAMO
+uniform float uFinish; varying vec3 vReceiver;
 #endif
 varying vec3 vW,vN; varying vec2 vUv; varying vec4 vTint; flat varying float vL,vFlag;
 #ifdef SKIN
@@ -624,8 +634,33 @@ void main(){
     worn=smoothstep(90.,520.,edge)*smoothstep(.12,.42,g0); alb=mix(alb,vec3(.3,.31,.33),worn*.55); metal=mix(metal,.9,worn*.8); rough=mix(rough,.26,worn*.7);      // handling has polished the finish off the edges
   }
 #endif
+#ifdef CAMO
+  float paintMask=step(vTint.b*1.12,vTint.r)*step(.2,vTint.r);
+  // Keep the dipped finish continuous around the receiver and off the optic.
+  vec2 panelUV=vec2(vReceiver.z+vReceiver.x*.64,vReceiver.y+vReceiver.x*.82);
+  vec2 grid=floor(panelUV*154.)/154.;
+  vec2 printUV=uFinish>1.5 && uFinish<2.5 ? grid : panelUV;
+  float field=texture(uAlb,vec3(printUV*3.8,7.)).g;
+  float grainC=texture(uAlb,vec3(printUV*13.5,4.)).g;
+  float pattern=field*.7+grainC*.3;
+  vec3 baseC=vec3(.31,.215,.112);
+  if(uFinish>.5){
+    vec3 darkC=uFinish<1.5 ? vec3(.026,.042,.019) : vec3(.033,.044,.053);
+    vec3 midC=uFinish<1.5 ? vec3(.097,.135,.051) : vec3(.116,.145,.151);
+    vec3 paleC=uFinish<1.5 ? vec3(.225,.2,.111) : vec3(.32,.344,.32);
+    baseC=mix(darkC,midC,smoothstep(.321,.334,pattern));
+    baseC=mix(baseC,paleC,smoothstep(.43,.447,pattern));
+    if(uFinish>2.5) baseC=mix(vec3(.023,.048,.068),vec3(.2,.34,.4),smoothstep(.35,.46,pattern));
+  }
+  alb=mix(alb,baseC*(.73+.6*grainC),paintMask*.91);
+  metal=mix(metal,uFinish>2.5?.77:.23,paintMask);
+  rough=mix(rough,.38+.18*field,paintMask);
+#endif
 #if defined(WEAPON) && defined(ZENITH)
   float temper=step(.01,uForge.z);
+#ifdef CAMO
+  temper=0.;
+#endif
 #ifdef ROTARY
   if (vL==11.) { metal=.88; rough=.32+.21*texture(uAlb,vec3(vUv*1.7,11.)).r; }
 #endif

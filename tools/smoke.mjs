@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
 const { chromium } = createRequire(import.meta.url)('playwright'), root = new URL('../', import.meta.url).pathname, asked = process.argv.slice(2), maps = asked.length ? asked : ['bunker', 'frostbell', 'zenith'];
-const TYPE = { html: 'text/html', js: 'text/javascript', webp: 'image/webp', bin: 'application/octet-stream', png: 'image/png' }, files = new Map();
+const TYPE = { mp3: 'audio/mpeg', html: 'text/html', js: 'text/javascript', webp: 'image/webp', bin: 'application/octet-stream', png: 'image/png' }, files = new Map();
 const read = p => { if (!files.has(p)) { const b = readFileSync(p); files.set(p, p.includes('dist/school') && /\.(js|bin)$/.test(p) ? brotliDecompressSync(b) : b); } return files.get(p); };
 const srv = createServer((q, r) => { let f = decodeURIComponent(q.url.split('?')[0].slice(1)); if (!f || f.endsWith('/')) f += 'index.html'; const p = [root + 'dist/school/' + f, root + 'maps/' + f, root + 'public/' + f, root + 'static/' + f].find(existsSync); if (!p) { r.writeHead(f === 'favicon.ico' ? 204 : 404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || '' }); r.end(read(p)); }).listen(0, '127.0.0.1');
 await new Promise(r => srv.on('listening', r));
@@ -17,7 +17,15 @@ async function play(map) {
   p.on('pageerror', e => once('error: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' '))); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) once('error: ' + m.text().split('\n').slice(0, 3).join(' ')); });
   await p.addInitScript(() => {
     Element.prototype.requestFullscreen = undefined; localStorage.setItem('nvd.opt', JSON.stringify({ preset: 'standard', gfx: 'low', sound: true })); window.heard = 0;
-    for (const C of [AudioScheduledSourceNode, AudioBufferSourceNode]) { const s = C.prototype.start; C.prototype.start = function (...a) { window.heard++; return s.apply(this, a); }; }
+    // Track actual decoded voice buffers separately from synthesized effects.
+    const decoded = new WeakSet(), decode = BaseAudioContext.prototype.decodeAudioData;
+    BaseAudioContext.prototype.decodeAudioData = function (...args) {
+      const pending = decode.apply(this, args);
+      pending?.then(buffer => decoded.add(buffer), () => {});
+      return pending;
+    };
+    window.spoken = 0;
+    for (const C of [AudioScheduledSourceNode, AudioBufferSourceNode]) { const s = C.prototype.start; C.prototype.start = function (...a) { window.heard++; if (C === AudioBufferSourceNode && decoded.has(this.buffer)) window.spoken++; return s.apply(this, a); }; }
   });
   await p.goto(`http://127.0.0.1:${srv.address().port}/${map === 'bunker' ? '' : map + '/'}`); await p.waitForFunction(() => window.__game, null, { timeout: 60000, polling: 100 }); await p.evaluate(() => __game.start(true, false, true)); await p.waitForFunction(() => __game.latest, null, { timeout: 60000, polling: 100 });
   bad.push(...await p.evaluate(async () => {
@@ -75,7 +83,16 @@ async function play(map) {
     }
     // every event the rules send, once, with plausible numbers
     const x = me.x, y = me.y, z = me.z; for (const v of [['P', 9001, 0, x, y + 2, z, 1, 1, 0], ['P', 9002, 3, x, y + 2, z, 1, 1, 0], ['X', 9001, 0, x, y, z], ['X', 9002, 3, x, y, z], ['E', x, y, z], ['L', x, y, z, x + 2, y, z], ['Z', x, y, z, 2, 1], ['B', x, y, z], ['R', x, y, z, 9], ['FS', x, y, z], ['D', 1, 5, x, z, 'ice'], ['D', 1, 5, x, z, 'fire'], ['N', 1], ['U', 1, 0], ['V', 1, 1], ['W', 1, 0], ['W', 5, 2], ['W', 10, 1], ['W', 11, 3], ['C'], ['10'], ['A', 1, 0, x, y, z], ['A', 1, 4, x, y, z], ['Q', 1], ['M', 1, 0], ['F', 1, 0], ['S', 1, 0], ['O!', 0, 1], ['W-', 0, 4], ['W+', 0, 5, 1], ['T', 1, 1, 0], ['T', 2, 1, 0], ['T', 3, 1, 0], ['T', 0, 1, 0], ['?', 1, 'poor'], ['$', 1, 50, 'hit'], ...[0, 1, 2, 3, 4].map(i => ['G', 1, i, x, y, z])]) q.events.push(v);
-    await wait(700); return bad;
+    await wait(700);
+    if (q.watch) {
+      const spoken = window.spoken;
+      q.watch.stage = 1;
+      q.ev('watch', 1, q.watch.elapsed);
+      const captioned = () => document.getElementById('smalltext').textContent.includes('boiler room breaker');
+      if (!await until(() => window.spoken > spoken && captioned(), 5000)) bad.push('Watchman recording or matching caption missing');
+      if (window.spoken > spoken + 1) bad.push('duplicate Watchman line from event and snapshot');
+    }
+    return bad;
   }));
   await p.close(); return bad;
 }

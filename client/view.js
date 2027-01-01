@@ -1,3 +1,4 @@
+import { finishTier } from '../shared/weapon-finishes.js';
 import { contactRadius } from './tower-effects.js';
 import { marker } from './tower-ui.js';
 // Puts the world on screen: static scenery, moving bodies, props that change, effects, and the frame itself.
@@ -11,7 +12,7 @@ import { PowerUps } from './powerups.js';
 import { Frost } from './frost.js';
 import { MysteryBox } from './box.js';
 import { Post } from './post.js';
-import { store, gun } from './state.js';
+import { store, gun, me } from './state.js';
 import { NINJA, ELEMENT } from './palette.js';
 import { GUNS } from '../shared/guns.js';
 import { SHOTS } from '../shared/sim.js';
@@ -47,7 +48,7 @@ export class View {
     this.embers = A.meta.lamps.map(l => l.p); this.layout(); this.air = new Scenery(this);
   }
   ball(c) { const q = new THREE.Mesh(this.sphere ||= new THREE.IcosahedronGeometry(1, 3), new THREE.ShaderMaterial({ uniforms: { c, uT: U.uT }, vertexShader: 'varying vec3 n,p; void main(){ p=position; n=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 n,p; uniform vec3 c; uniform float uT; void main(){ float f=max(n.z,0.),w=.5+.5*sin(p.x*6.+uT*5.+sin(p.y*7.-uT*4.)*2.+sin(p.z*5.+uT*3.)); gl_FragColor=vec4(c*c*(.25+w*.5)+c*pow(1.-f,2.)*.9+vec3(.8)*pow(w*f,4.),1.); }' })); q.visible = false; return q; }
-  gunModel(id, up, far) { const g = new THREE.Group(), D = A.meta.guns[id], mesh = n => new THREE.Mesh(geo(n), (this.skins ||= {})[n] ||= material(n)); if (far && A.mesh[id + '_l']) { g.add(mesh(id + '_l')); return g; } g.add(mesh(id)); if (A.mesh[id + '_s']) { const q = g.spin = mesh(id + '_s'); if (id === 'magnum') q.position.y = D.spinAt[1]; g.add(q); } if (A.mesh[id + '_m']) g.add(mesh(id + '_m')); void up; return g; }
+  gunModel(id, up, far) { const g = new THREE.Group(), D = A.meta.guns[id], mesh = n => new THREE.Mesh(geo(n), id==='scar'?material(n,{CAMO:''},{uFinish:(g.finish ||= {value:0})}):((this.skins ||= {})[n] ||= material(n))); if (far && A.mesh[id + '_l']) { g.add(mesh(id + '_l')); return g; } g.add(mesh(id)); if (A.mesh[id + '_s']) { const q = g.spin = mesh(id + '_s'); if (id === 'magnum') q.position.y = D.spinAt[1]; g.add(q); } if (A.mesh[id + '_m']) g.add(mesh(id + '_m')); void up; return g; }
   chalk(name, price) { const [c, x] = canvas(512, 256); x.fillStyle = 'rgba(236,228,210,.8)'; x.textAlign = 'center'; x.font = '700 74px "Chalkduster","Bradley Hand","Marker Felt",cursive'; x.fillText(name, 256, 120); x.font = '700 58px "Chalkduster","Bradley Hand","Marker Felt",cursive'; x.fillText(price, 256, 196); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { x.globalAlpha = R() * 0.5; x.fillRect(R() * 512, R() * 256, 1 + R() * 5, 1 + R() * 2); } return new THREE.CanvasTexture(c); }
   label(text, col, px = 40) { const [c, x] = canvas(256, 128); x.font = `800 ${px}px "Avenir Next Condensed",AvenirNextCondensed-Heavy,"Arial Narrow",sans-serif`; x.textAlign = 'center'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,8,6,.85)'; x.strokeText(text, 128, 78); x.fillStyle = col; x.fillText(text, 128, 78); return new THREE.CanvasTexture(c); }
   get rich() { return RICH; }
@@ -185,7 +186,7 @@ export class View {
     const l = lightAt(eye.x, eye.y, eye.z), lum = (l[0] + l[1] + l[2]) / 3, want = __SCHOOL__ ? clamp(0.5 / (0.1 + lum), 0.4, 2.7) * (outside(eye.x, eye.z, eye.y - EYE) ? 0.66 : 1) : clamp(0.74 / (0.14 + lum), 0.85, Math.abs(eye.x) < 8 && eye.z > 8 && eye.z < 20 && eye.y < 3.3 ? 2.9 : 1.45); U.uExp.value += (want - U.uExp.value) * (this.snap ? 1 : 1 - Math.exp(-2.6 * dt));
     const team = this.team ||= NINJA.map(rgb); for (const n of this.ninjas.values()) { n.on = n.g.visible; if(n.edge && !n.on) n.edge.hidden=true; n.gunName = GUNS[n.turret ? 4 : n.gunId].id; n.sprint = !!(n.fl & 2); }
     const live = eye, burn = this.zoo.frame(dt, t, this.enemies, this.ninjas, live, team, A.meta.guns, e => { this.cloud(e.x, e.y - 0.4, e.z, 1.1 * e.size); this.onThud?.(e); }); for (const [p, s, c] of burn) if (R() < 0.7) this.fx.add(p[0] + (R() - 0.5) * s, p[1] + R() * 0.4, p[2] + (R() - 0.5) * s, 0, 0.8 + R(), 0, c, 0.07 * s + 0.04, 0.8, { grav: -1, kind: SPECK });
-    for (const n of this.ninjas.values()) { if (!n.on || !n.P) continue; const id = n.gunName; for (const k in n.guns) n.guns[k].visible = false; const g = n.guns[id] ||= (() => { const q = this.gunModel(id, 0, true); q.matrixAutoUpdate = false; n.g.add(q); return q; })(); g.visible = !n.turret && !(n.down && 0); g.matrix.copy(n.gunM); g.matrixWorldNeedsUpdate = true; const d = Math.hypot(eye.x - n.x, eye.y - n.y - 2, eye.z - n.z), k = Math.max(0.4, d * 0.055); n.tag.position.set(n.x, n.y + (n.down ? 1.1 : 2.02) + k * 0.1, n.z); n.tag.scale.set(k * 2.4, k * 1.2, 1); if(n.edge) this.ally(n,eye,d,t); }
+    for (const n of this.ninjas.values()) { if (!n.on || !n.P) continue; const id = n.gunName; for (const k in n.guns) n.guns[k].visible = false; const g = n.guns[id] ||= (() => { const q = this.gunModel(id, 0, true); q.matrixAutoUpdate = false; n.g.add(q); return q; })(); if(g.finish)g.finish.value=finishTier(me.watch?.stage,n.forged); g.visible = !n.turret && !(n.down && 0); g.matrix.copy(n.gunM); g.matrixWorldNeedsUpdate = true; const d = Math.hypot(eye.x - n.x, eye.y - n.y - 2, eye.z - n.z), k = Math.max(0.4, d * 0.055); n.tag.position.set(n.x, n.y + (n.down ? 1.1 : 2.02) + k * 0.1, n.z); n.tag.scale.set(k * 2.4, k * 1.2, 1); if(n.edge) this.ally(n,eye,d,t); }
     // contact shadows
     const S = this.contact; let i = 0; const blob = (p, r, k) => { if (i >= S.n) return; const g = ground(p[0], p[2], p[1] + 0.2), h = p[1] - g; if (h > 5) return;
       if (__ZENITH__) {

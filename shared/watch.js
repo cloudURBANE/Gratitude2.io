@@ -42,7 +42,7 @@ export function goal(w,y) {
 }
 function stage(g,s,t=0) {
   g.watch.stage=s; g.watch.timer=t; g.flowT=0;
-  g.ev('watch',s);
+  g.ev('watch',s,g.watch.elapsed);
 }
 const garage=1<<6;
 function stay(g,p) {

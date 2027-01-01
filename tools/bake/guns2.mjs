@@ -1,4 +1,5 @@
 // PPSh-41, the Voyageur side by side, M1 Garand and AKM. Same table as guns.mjs: g body, s what cycles, m magazine. Friends are seen holding the same model.
+import { scar } from './scar.mjs';
 import { L, LAMP, noise3 } from './lib.mjs';
 import { Part, S, T, Q, pill, ring, at, part, figure, plank, finish, lerp } from './smith.mjs';
 import { gale, lodestone } from './wonders2.mjs';
@@ -127,6 +128,6 @@ function ak() {
 }
 
 import { Matrix4 as THREE_M } from 'three';
-export const NEW = { ppsh, double, garand, ak, gale, lodestone };
+export const NEW = { scar, ppsh, double, garand, ak, gale, lodestone };
 export function guns2(id) { return finish(NEW[id]()); }
 void LAMP; void at;

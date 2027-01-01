@@ -21,7 +21,7 @@ export const sty = memo((id, k, v) => $(id).style.setProperty(k, v));
 export const tog = memo((id, k, v) => $(id).classList.toggle(k, v));
 export const pop = (id, cls) => { const el = $(id); el.setAttribute('class', ''); void el.getBoundingClientRect().width; el.setAttribute('class', cls); };
 let bannerAt = -9e9, crowd = false; export const quiet = () => !crowd && performance.now() - bannerAt > 3000;      // nothing big on screen
-export function banner(big, small = '', cls = '') { bannerAt = performance.now(); text('bigtext', big); text('smalltext', small); pop('banner', 'show ' + cls); }
+export function banner(big, small = '', cls = '', duration = 3) { bannerAt = performance.now(); sty('banner','animation-duration',`${duration}s`); text('bigtext', big); text('smalltext', small); pop('banner', 'show ' + cls); }
 export function feed(parts) { const d = document.createElement('div'); for (const [t, c] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; d.append(s); } $('feed').prepend(d); while ($('feed').children.length > 4) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 4500); }
 export function money(n) { const el = document.createElement('i'); el.textContent = (n > 0 ? '+' : '') + n; el.className = n > 0 ? 'up' : 'dn'; el.style.setProperty('--x', (18 + Math.random() * 50 | 0) + 'px'); el.style.setProperty('--y', (-30 + Math.random() * 46 | 0) + 'px'); $('cash').append(el); if ($('cash').children.length > 9) $('cash').children[1].remove(); setTimeout(() => el.remove(), 1000); }
 // Everything that plays once would play again when the screen comes back for the next match
