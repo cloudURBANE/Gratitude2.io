@@ -339,3 +339,23 @@ test('garage push rejects early crossing and arms only after eight shared second
  run(7); assert.equal(g.watch.extractionOpen,false); run(1); assert.equal(g.watch.extractionOpen,true);
  assert.equal(g.watch.stage,9); a.z=9; run(.1); a.z=11.2; run(.1); assert.equal(g.watch.stage,11);
 });
+
+test('Zenith precision streaks reward the third timely headshot kill independently for each ninja', () => {
+  const { g, a, b } = watchParty();
+  const kill = (p, head) => g.kill({ k: 'teacher', x: 0, y: 0, z: 0 }, p, head, 0);
+  g.dropsLeft = 0;
+  kill(a, 1);
+  kill(b, 1);
+  kill(a, 1);
+  g.time += 12;
+  kill(a, 1);
+  kill(a, 0);
+  kill(a, 1);
+  kill(a, 1);
+  assert.equal(g.events.filter(e => e[0] === 'precision').length, 0);
+  const points = a.pts;
+  kill(a, 1);
+  assert.equal(a.pts - points, 250);
+  assert.deepEqual(g.events.filter(e => e[0] === 'precision'), [['precision', a.id, 150]]);
+  assert.equal(a.precision, 0);
+});

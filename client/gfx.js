@@ -365,10 +365,46 @@ void main(){
       t.rgb*=(.80+big*.62)*mix(vec3(1.),vec3(.50,.49,.46),run*.62)*mix(vec3(1.),vec3(.50,.47,.43),foot*.75); t.rgb+=vec3(.15,.15,.145)*salt/max(vec3(.5),tint); m.z=clamp(m.z+.1*foot-.16*run,.3,1.); }
 #endif
 #endif
+#ifndef LOW
+    // Lacquer follows the grain on the lobby millwork and apartment doors.
+    bool insideTower=(abs(vW.x)<22. && abs(vW.z)<8.35 && vW.y>=-.03 && vW.y<3.7) || aloft(vW);
+    if(insideTower && vL==5.){
+      float pore=texture(uAlb,vec3(vUv*vec2(2.2,1.1),5.)).g;
+      float varnish=smoothstep(.22,.53,s1.g+.27*(pore-.4));
+      m.z=mix(.32,.61,varnish);
+      m.xy=mix(vec2(.5),m.xy,.52+.34*varnish);
+      t.rgb*=mix(vec3(.92,.89,.85),vec3(1.1,1.08,1.03),varnish);
+    }
+    // Compressed carpet pile scatters less light than the raised fibres.
+    if(vL==24. && abs(vW.y-36.2)<.035 && N.y>.9){
+      vec2 nap=vW.xz*vec2(.67,1.63);
+      float pile=texture(uAlb,vec3(nap,24.)).g;
+      float worn=smoothstep(.18,.61,s1.g+.32*(pile-.38));
+      t.rgb*=mix(.81,1.18,worn);
+      m.z=mix(.69,.95,worn);
+    }
+#endif
     // The chips are ground flush and sealed under the same wax.
     if(vL==30.){
       t.rgb=mix(vec3(.39,.395,.395),t.rgb,.52);
       m.xy=mix(vec2(.5),m.xy,.45);
+#ifndef LOW
+      // Brass dividers set into poured terrazzo. Integrate the thin strip
+      // over each pixel so it fades cleanly down the hall.
+      if(N.y>.95 && abs(vW.y)<.03 && insideTower){
+        vec2 slab=vW.xz+vec2(.71,.38);
+        vec2 edge=abs(mod(slab+.915,1.83)-.915);
+        vec2 px=max(fwidth(slab),vec2(.0005));
+        vec2 line=clamp((.004+.5*px-edge)/px,vec2(0.),min(vec2(1.),.008/px));
+        float brass=max(line.x,line.y);
+        float waxWear=smoothstep(.26,.51,s1.g+.14*(t.g-.4));
+        float lip=1.-smoothstep(.004,.019,min(edge.x,edge.y)+.23*max(px.x,px.y));
+        t.rgb=mix(t.rgb*(.92+.16*waxWear-.26*lip),vec3(.56,.46,.29),brass);
+        t.a=mix(t.a,.72,brass);
+        m.z=mix(.24+.24*waxWear,.29,brass);
+        m.xy=mix(vec2(.5),m.xy,.38+.42*waxWear);
+      }
+#endif
 #ifdef RICH
       float walked=smoothstep(.31,.46,textureLod(uAlb,vec3(vW.xz*.09+.4,4.),3.).g);      // the wax holds along the edges and is worn dull where people walk
       if(N.y>.9&&vW.y<.05){ wax=.66*(1.-walked); { float g=1.-normalize(uEye-vW).y; if(wax*(.07+.82*g*g*g)<.06) wax=0.; }      /* worn off or seen from above: nothing for post.js to do there */ m.z=mix(m.z*.8,m.z*1.05,walked); t.rgb*=mix(1.02,.90,walked); }
@@ -388,6 +424,16 @@ void main(){
       float h=vW.y-(vW.y>35.?36.2:0.), ceiling=vW.y>35.?2.62:3.28;
       if(h>=0. && h<ceiling){
         float wall=vW.x+vW.z;
+#ifndef LOW
+        // Roller stipple in the paint and a softer, polished band at hand height.
+        vec2 plaster=vec2(wall,h);
+        float closePaint=1.-smoothstep(2.,8.,dist);
+        vec3 relief=texture(uNrm,vec3(plaster*2.75,29.)).xyz;
+        float rub=1.-smoothstep(.04,.48,abs(h-1.16+.18*(s1.g-.4)));
+        m.xy+=(relief.xy-.5)*closePaint*(.48-.26*rub);
+        m.z=clamp(m.z+.09-.23*rub,.34,.93);
+        t.rgb*=1.+closePaint*(relief.z-.6)*.17;
+#endif
         // Damp that has crept in from the slab above and the floor below: wide soft tongues with the dark line where they dried. Read from a blurred level of the sheet: single stretched pixels look like hairs
         float upper=step(ceiling*.5,h), edge=min(h,ceiling-h), stain=0.;
         if(edge<.78){ float damp=smoothstep(.35,.47,textureLod(uAlb,vec3(wall*.071+upper*.37,.3+upper*.4,4.),4.).g), rag=textureLod(uAlb,vec3(wall*.33,h*.21,4.),3.).g, reach=(.05+.62*damp*damp)*(.5+rag*1.25)*mix(.55,1.,upper), tongue=edge/reach; stain=(1.-smoothstep(.45,1.,tongue))*(.38+.3*damp)+exp(-pow((tongue-.93)*6.,2.))*.30*damp; }
@@ -721,6 +767,12 @@ void main(){
 #endif
 #ifdef SCHOOL
 #if !defined(SKIN)&&!defined(GUN)&&defined(ZENITH)
+#ifndef LOW
+  if(flag<.5 && roofed && vL==24. && abs(wp.y-36.2)<.035 && Nw.y>.9){
+    float grazing=1.-nv;
+    c+=alb*min(L0,vec3(.8))*ao*(.052+.41*grazing*grazing);
+  }
+#endif
   // Broken reflections of the real ceiling fixtures in the waxed entry floor.
   // Intersect the reflected ray with the light plane, without a second camera.
   if(vL==30. && abs(wp.y)<.03 && Nw.y>.95 && flag<.5){

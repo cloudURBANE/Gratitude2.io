@@ -57,7 +57,7 @@ export class Game {
     if (quest) this.watch = quest.initial();
     for (const p of this.players.values()) this.fresh(p);
   }
-  fresh(p) { Object.assign(p, { ready: false, revives: 0, cross: false, hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, lives: 2, guns: [{ g: GUN.pistol, up: this.watch && p.gatewaySeal ? 1 : 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
+  fresh(p) { Object.assign(p, { ready: false, revives: 0, cross: false, hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, precision: 0, precisionUntil: 0, lives: 2, guns: [{ g: GUN.pistol, up: this.watch && p.gatewaySeal ? 1 : 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
   // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
   save() { return { v: SAVE, run: this.run, ...(this.watch && { watch: { ...this.watch } }), wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open & ~GATES, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
   restore(s) {
@@ -199,6 +199,18 @@ export class Game {
     if (isHuge(e.k)) for (const q of this.players.values()) this.earn(q, PTS.mega); else this.earn(p, pts);
     p.kills++; if (crit) p.heads++;
     this.remove(e); this.ev('K', e.id, KINDS.indexOf(e.k), p.id, crit, e.x, e.y, e.z, pts * (this.double > 0 ? 2 : 1), gun);
+    if (this.watch && !drag) {
+      if (!crit || p.down) p.precision = 0;
+      else {
+        p.precision = (this.time < p.precisionUntil ? p.precision : 0) + 1;
+        p.precisionUntil = this.time + 12;
+        if (p.precision === 3) {
+          p.precision = 0;
+          p.pts += 150;
+          this.ev('precision', p.id, 150);
+        }
+      }
+    }
     if (this.robotReward(e)) return;
     else if (drag) this.drop(e.x, e.z, isHuge(e.k) ? 'ammo' : null, true);
     else if (this.dropsLeft > 0 && this.rand() < 0.035 && zoneOf(e.x, e.z) >= 0 && walkable(e.x, e.z, e.y)) { this.dropsLeft--; this.drop(e.x, e.z, null, false, e.y + 0.6); }
@@ -274,7 +286,7 @@ export class Game {
     if (p.down || p.away || p.safe > 0 || this.phase === 'over') return;
     if (p.easy) dmg *= 0.5;
     p.hp -= Math.round(dmg); p.hurtT = 0; this.ev('D', p.id, Math.round(dmg), sx, sz, kind);
-    if (p.hp <= 0) { p.hp = 0; p.rev = 0; p.death = 0; p.down = this.crowd() > 1 ? 22 : 4; if (this.crowd() === 1) p.lives--; if (this.turret.pid === p.id) this.turret.pid = 0; this.ev('N', p.id); }
+    if (p.hp <= 0) { p.hp = 0; p.rev = 0; p.death = 0; p.precision = 0; p.down = this.crowd() > 1 ? 22 : 4; if (this.crowd() === 1) p.lives--; if (this.turret.pid === p.id) this.turret.pid = 0; this.ev('N', p.id); }
   }
   blast(x, y, z, r, dmg, kind) { for (const p of this.live()) { const d = Math.hypot(p.x - x, p.y + 0.9 - y, p.z - z); if (d < r + 0.5 && (sees(x, y, z, p.x, p.y + 1.5, p.z, this.mask) || sees(x, y, z, p.x, p.y + 0.5, p.z, this.mask))) this.hurt(p, dmg * (d < r * 0.5 ? 1 : 0.6), x, z, kind); } }
   raise(p, how) { p.down = 0; p.rev = 0; p.hp = how ? this.maxHp(p) : 60; p.safe = 2.5; p.hurtT = 0; this.ev('U', p.id, how); }

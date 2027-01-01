@@ -1,3 +1,4 @@
+import { recoveryReason } from './recovery.js';
 import { signal } from './watch.js';
 import { clearWatchClips, playWatchClip, prepareWatchClip } from './watch-audio.js';
 import { watchClips, watchClipForStage } from './watch-audio-manifest.js';
@@ -114,6 +115,10 @@ function event(v) {
     if (b) receiveWatchClip('song', c);
     else if (mine) snd.play('click');
   }
+  else if (__ZENITH__ && t === 'precision' && mine) {
+    feed([['Precision streak', '#f1c27a'], [`  +${b}`]]);
+    snd.play('clear');
+  }
   else if (__ZENITH__ && t === 'vent') signal(12, () => {});
   else if (__ZENITH__ && t === 'landing' && mine) {
     Object.assign(me, { x:b, y:c, z:d, vx:0, vy:0, vz:0, good:[b,c,d], yaw:c===-4?Math.PI:0 });
@@ -181,7 +186,7 @@ let last = 0, bad = 0, savedT = 0;
 const oops = e => { if (bad < 5) console.error(e); };
 // One failed frame is skipped, not fatal. If they keep failing, start the page afresh and rejoin.
 let work = 0;      // what the code takes of a frame, for ?fps
-function frame(ts) { requestAnimationFrame(frame); const t0 = performance.now(); try { draw(ts); work += (performance.now() - t0 - work) * 0.05; bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; comeBack(); } } }
+function frame(ts) { requestAnimationFrame(frame); const t0 = performance.now(); try { draw(ts); work += (performance.now() - t0 - work) * 0.05; bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; retryGraphics('frames'); } } }
 let idle = 0, hooks = null;
 const meter = /[?&]fps\b/.test(location.search) && document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:99;font:600 12px monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none' }));      // ?fps in the address shows speed, sharpness and how much of the picture's finish is on
 function draw(ts) {
@@ -216,10 +221,31 @@ let gone = false;      // a reload is on its way or the page is closing: nothing
 const note = auto => gone || session.set('back', playing ? { solo: !!net?.solo, room: menu.room(), at: Date.now(), auto: !!auto, n: auto ? (session.get('back')?.n || 0) + 1 : now > 60 ? 0 : session.get('back')?.n || 0 } : null);
 const comeBack = fresh => { if (gone) return; note(true); gone = true; const u = new URL(location.href); if (fresh === true) u.searchParams.set('new', 1); setTimeout(() => fresh === true ? location.replace(u) : location.reload(), 300); };
 const saveGame = s => { store.set(SAVE, s); menu.offer(); };
-// No goodbye was written: the tab was killed, almost always for memory. That counts as a crash, so we rejoin by ourselves and ease off if it happens again.
-{ const b = session.get('back'); if (b && !b.auto && !session.get('bye')) session.set('back', { ...b, auto: true, n: (b.n || 0) + 1 }); session.set('bye', 0); }
+const failureKey = (__ZENITH__ ? 'z.' : __SCHOOL__ ? 'f.' : '') + 'graphicsFailure';
+const previous = session.get('back'), bye = session.get('bye');
+const recovery = recoveryReason({ failure: store.get(failureKey) || session.get('failure'), boot: session.get('boot'), back: previous, bye });
+function graphicsFailure(reason) {
+  const failure = { reason, at: Date.now() };
+  store.set(failureKey, failure);
+  session.set('failure', failure);
+}
+function retryGraphics(reason) {
+  if (gone) return;
+  graphicsFailure(reason);
+  const failures = (session.get('lost') || 0) + 1;
+  session.set('lost', failures);
+  if (failures <= 4) return comeBack();
+  session.set('lost', 0);
+  if (playing) leave();
+  if (window.__game) menu.hide();
+  gone = true;
+  body.classList.remove('ready', 'show3d', 'logo2');
+  window.bootStop('Graphics could not recover. Close other tabs and apps, then try again.');
+}
+if (previous && !previous.auto && !bye) session.set('back', { ...previous, auto: true, n: (previous.n || 0) + 1 });
+session.set('bye', 0);
 const left = () => { const b = session.get('back'); return b && Date.now() - b.at < 240000 ? b : null; }, crashed = b => !!b && b.auto && b.n <= 3;
-function resume(b) { if (!b.solo) menu.setRoom(b.room); if (b.n > 1) view.quality('low'); start(b.solo, b.solo, true); }      // two crashes in a row: ease off the graphics
+function resume(b) { if (!b.solo) menu.setRoom(b.room); start(b.solo, b.solo, true); }
 const lost = (t, way) => { text('lostText', t); $('lost').classList.add('on'); $('alone').hidden = !way; const w = store.get(SAVE)?.game?.wave; $('alone').textContent = w > 0 ? 'Continue solo, round ' + (w + 1) : 'Play solo'; }, unlost = () => { clearTimeout(slowT); $('lost').classList.remove('on'); };
 // No server: carry on alone, from the saved solo match if there is one so it is never overwritten, and say so when the others can be reached again.
 let slowT = 0;
@@ -236,7 +262,7 @@ function start(solo, cont, quiet) {
   playing = true; paused = false; view.gov.rest(4); inp.reset(); inp.pressed = {}; body.classList.add('playing'); body.classList.toggle('touch', inp.touch); const dived = !quiet && menu.go(); if (!dived) menu.strike(); inp.enabled = !dived; const room = menu.room() || 'DOJO'; $('invite').hidden = !!solo;
   if (!solo) { const u = new URL(location.href); if (room === 'DOJO') u.searchParams.delete('room'); else u.searchParams.set('room', room); history.replaceState(null, '', u); }
   if (solo) { net = null; net = new Solo({ name, color, easy: opt.easy, ice: iceRoom(room), save: cont ? store.get(SAVE) : null, gatewaySeal: __ZENITH__ && store.get(GATEWAY_SEAL, false) }, m => { if (!net?.solo) pending.push(m); else onNet(m); }, saveGame); pending.splice(0).forEach(onNet); } else net = new Online({ room, name, color, key: playerKey(), easy: opt.easy, back: quiet }, onNet), slowT = setTimeout(() => { if (net && !net.solo && !latest) lost('Connecting', true); }, 3500);
-  savedT = 1; if (!dived && !quiet) menu.ring();
+  note(); savedT = 1; if (!dived && !quiet) menu.ring();
   if (inp.touch && !SOLO_ONLY) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); awake(); hintTurn();
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} };
@@ -248,21 +274,40 @@ function wire() {
   $('again').onclick = () => net?.send(['again']); $('quit').onclick = $('quit2').onclick = leave; $('alone').onclick = () => { leave(); alone(true); }; $('resume').onclick = () => openMenu(false); $('gear').addEventListener('touchstart', e => { e.stopPropagation(); e.preventDefault(); openMenu(true); }, { passive: false }); $('gear').onclick = () => openMenu(true);
   wirePads(); $('sound').checked = opt.sound; $('sound').onchange = () => { opt.sound = $('sound').checked; saveOpt(); snd.setSound(opt.sound); score.sound(opt.sound); }; snd.setSound(opt.sound);
   for (const id of ['easy', 'easy2']) $(id).onchange = () => { opt.easy = $('easy').checked = $('easy2').checked = $(id).checked; saveOpt(); net?.send(['easy', opt.easy ? 1 : 0]); if (net?.q) net.q.set('easy', opt.easy ? 1 : 0); }; $('easy').checked = $('easy2').checked = !!opt.easy;
-  $('gfx').value = opt.gfx; $('gfx').onchange = () => { opt.gfx = $('gfx').value; saveOpt(); view.quality(opt.gfx); };
+  $('gfx').value = view.mode;
+  if (recovery) {
+    const msg = document.createElement('small');
+    msg.id = 'gfxRecovery';
+    const cause = { context: 'graphics reset', frames: 'frame errors', renderer: 'graphics startup failure', memory: 'memory pressure' };
+    msg.textContent = 'Smoothest after ' + (cause[recovery] || 'an interruption') + '. Choose a setting to override.';
+    $('gfx').parentElement.after(msg);
+  }
+  $('gfx').onchange = () => {
+    store.set(failureKey, null); session.set('failure', null); $('gfxRecovery')?.remove();
+    opt.gfx = $('gfx').value; saveOpt(); view.quality(opt.gfx);
+  };
   $('upright').onclick = () => { upright = true; hintTurn(); }; const fit = () => { view.resize(); hintTurn(); }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); visualViewport?.addEventListener('resize', fit);
   document.addEventListener('visibilitychange', () => { session.set('bye', document.hidden ? 1 : 0); if (!document.hidden) { last = performance.now(); net?.wake(); if (playing) { snd.unlock(); awake(); } } else { inp.reset(); if (playing && net?.solo) openMenu(true); } });
-  // Safari takes the graphics away when memory runs out. Start afresh, but do not go round in circles.
-  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); if (gone) return; const n = (session.get('lost') || 0) + 1; session.set('lost', n); if (n > 4) { session.set('lost', 0); if (playing) leave(); menu.hide(); body.classList.remove('ready', 'show3d', 'logo2'); window.bootStop('This device ran out of graphics memory. Close other tabs and apps, then try again.'); } else comeBack(); });
-  addEventListener('pagehide', e => { session.set('bye', 1); if (!e.persisted) { gone = true; view.r.forceContextLoss(); } }); addEventListener('pageshow', () => session.set('bye', 0));      // hand the memory back at once, or a reload needs room for two games
+
 }
 async function boot() {
   const back = left(), again = crashed(back); menu.early(again);
-  try { view = new View($('c')); } catch (e) { window.bootStop?.('The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'); throw e; }
-  try { await view.load(menu.progress, (session.get('back')?.n || 0) > 1 || session.get('lost') > 1); } catch (e) { window.bootFail?.(); throw e; }
-  if (__WIRE__) hooks = new WireView(view); arms = new Arms(view); arms.setColor(menu.pickedColor()); inp = new Input($('play'), () => snd.unlock()); view.wonders.onLand = o => { const q = far(...o.p); snd.play('hammer', q, 0.6); cue('lodePull', far(...o.p)); jolt(q, 7, 0.35); }; view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); if (!opt.tiers) { opt.tiers = 1; if (opt.gfx === 'high' && view.guess === 'rich') opt.gfx = 'ultra'; } if (again && back.n > 1 && opt.gfx === 'auto') view.shy(); view.quality(opt.gfx); wire();      // what used to be called Best looking is Ultra on a strong device
+  session.set('boot', Date.now());
+  // Safari takes the graphics away when memory runs out. Start afresh, but do not go round in circles.
+  $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); retryGraphics('context'); });
+  addEventListener('pagehide', e => { session.set('bye', 1); session.set('boot', null); if (!e.persisted) { gone = true; view?.r.forceContextLoss(); } }); addEventListener('pageshow', () => session.set('bye', 0));      // hand the memory back at once, or a reload needs room for two games
+  try { view = new View($('c'), !!recovery); } catch (e) { graphicsFailure('renderer'); window.bootStop?.('The 3D graphics could not start. This needs iOS 15 or newer (iPhone 6s and up). Closing other tabs can help.'); throw e; }
+  try { await view.load(menu.progress, !!recovery); } catch (e) {
+    session.set('boot', null);
+    if (e instanceof RangeError || e.name === 'QuotaExceededError') graphicsFailure('memory');
+    if (!gone) window.bootFail?.();
+    throw e;
+  }
+  if (gone) return;
+  if (__WIRE__) hooks = new WireView(view); arms = new Arms(view); arms.setColor(menu.pickedColor()); inp = new Input($('play'), () => snd.unlock()); view.wonders.onLand = o => { const q = far(...o.p); snd.play('hammer', q, 0.6); cue('lodePull', far(...o.p)); jolt(q, 7, 0.35); }; view.zoo.onHeap = e => pile(e, far(e.x, e.y, e.z)); if (!opt.tiers) { opt.tiers = 1; if (opt.gfx === 'high' && view.guess === 'rich') opt.gfx = 'ultra'; } view.quality(recovery ? 'low' : opt.gfx); wire();      // what used to be called Best looking is Ultra on a strong device
  
   menu.init({ view, on: { start, alone, landed() { inp.reset(); inp.pressed = {}; inp.enabled = playing && !paused; hintTurn(); }, round: () => latest ? latest.w + (latest.ph === 'wait' ? 1 : 0) : net?.game ? net.game.wave + 1 : 1 } });
-  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, menu, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; await view.warm(); menu.loaded(again); view.fine(); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); });
+  window.__game = { me, gun, rec, view, arms, inp, opt, aim, fx, menu, get net() { return net; }, get latest() { return latest; }, start, leave, TURRET_AT, ELEMENTS, pads: { G, hit, layout } }; await view.warm(); if (gone) return; session.set('boot', null); menu.loaded(again); view.fine(); window.bootDone?.(); requestAnimationFrame(t => { last = t - 16; frame(t); });
   if (again) resume(back); else if (back && !back.solo) say('Your match may still be going. Press Play to jump back in.');
 }
 boot();

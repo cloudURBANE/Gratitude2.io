@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { lakerWash, rescueLaker, searchlightMount } from './rescue-laker.js';
 import { me } from './state.js';
 import { kit } from './audio.js';
 import { bridgeHeight } from './horizon.js';
@@ -128,10 +129,8 @@ export function watchScene(scene) {
   const stem=new T.Mesh(new T.CylinderGeometry(.028,.028,.5,8),new T.MeshBasicMaterial({color:0x777d7b})); stem.position.y=.14; lever.add(stem); scene.add(lever);
   const spark=glow(-13,-2.6,-7.82,0xffd6a0,1.3), surgeLamp=glow(-13,-1.5,-7.7,0xb6d0df,3);
   // A small rescue laker follows the canal, with searchlights aimed back at the tower.
-  const ship=new T.Group(), steel=new T.MeshBasicMaterial({color:0x29363d,fog:true});
-  const hull=new T.Mesh(new T.BoxGeometry(58,6,11),steel); ship.add(hull);
-  const deck=new T.Mesh(new T.BoxGeometry(10,8,9),new T.MeshBasicMaterial({color:0x87908b,fog:true})); deck.position.set(-18,6,0); ship.add(deck);
-  const funnel=new T.Mesh(new T.CylinderGeometry(1.8,2,7,8),steel); funnel.position.set(-17,12,0); ship.add(funnel); scene.add(ship);
+  const ship=new T.Group(); ship.rotation.y=-Math.PI/2; scene.add(ship);
+  let wash, throttle=0;
   const searches=[0,1].map(()=>{ const light=glow(0,0,0,0xc8d5d9,5); const beam=new T.Mesh(new T.ConeGeometry(15,1,8,1,true),new T.MeshBasicMaterial({color:0xa8bdcc,transparent:true,opacity:.025,depthWrite:false,side:T.DoubleSide})); scene.add(beam); return {light,beam}; });
   const beamUp=new T.Vector3(0,1,0), beamTarget=new T.Vector3(), beamDirection=new T.Vector3();
   const {x:gateX,y:gateY,z:gateZ,halfWidth}=extractionGate;
@@ -154,11 +153,20 @@ export function watchScene(scene) {
     const age=t-flip,u=Math.min(1,Math.max(0,age/.65)); lever.rotation.x=Math.PI/2+.8-(on?1.6*u:0); lever.visible=eye.distanceTo(lever.position)<24;
     spark.visible=lever.visible&&age>=0&&age<.26; spark.material.opacity=Math.max(0,1-age/.26); surgeLamp.visible=lever.visible&&age>=0&&age<1.4; surgeLamp.material.opacity=Math.max(0,.18*(1-age/1.4));
     gate.visible=evac.visible=!!w?.extractionOpen&&eye.y<1;
-    ship.visible=s>=6&&eye.y>30; ship.position.set(160-(s>=8?60:w?.hold||0)*1.2,-5,230);
+    // The baked Lift Bridge is at (62, 522), with the piers stretching lakeward.
+    ship.visible=s>=6&&eye.y>30; ship.position.set(62,-12.2,730-(s>=8?60:w?.hold||0)*2.6);
+    if(ship.visible){
+      if(!wash){ wash=lakerWash(); ship.add(rescueLaker(),wash); }
+      throttle=T.MathUtils.damp(throttle,s===7&&w.lit?1:0,.65,dt);
+      wash.visible=throttle>.01;
+      wash.material.uniforms.power.value=throttle;
+      wash.material.uniforms.time.value=t;
+    }
     searches.forEach(({light,beam},i)=>{
       light.visible=beam.visible=ship.visible;
       if(!ship.visible) return;
-      light.position.set(ship.position.x-18,4,ship.position.z+(i?4:-4));
+      const [x,y,z]=searchlightMount;
+      light.position.set(x,y,i?z:-z).applyQuaternion(ship.quaternion).add(ship.position);
       beamTarget.set(10+Math.sin(t*.14+i)*20,40,5);
       beamDirection.subVectors(light.position,beamTarget);
       beam.scale.y=beamDirection.length();

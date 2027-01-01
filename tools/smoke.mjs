@@ -24,8 +24,8 @@ async function play(map) {
     const G = __game, q = G.net.game, me = G.me, P = q.players.get(1), bad = [], wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await wait(30); return f(); };
     Object.assign(q, { timer: 1e6, phase: 'fight', wave: 3 }); let marks = 0; new MutationObserver(() => marks++).observe(document.getElementById('hit'), { attributes: true, attributeFilter: ['class'] });
     // one enemy that stays put in front of the gun, in the room everybody starts in
-    const yaw = Math.PI / 2, only = k => { q.queue = []; q.enemies.length = 0; q.shots.length = 0; q.spawn(k); const e = q.enemies.at(-1); e.hp = e.max = 1e7; return e; }, hold = e => { Object.assign(me, { yaw, hp: 100 }); P.hp = 1e6; e.x = me.x - 2.6; e.z = me.z; e.y = me.y; e.mode = 'stun'; e.t = 9; e.cd = 9; const s = G.view.enemies.get(e.id)?.sph[1]; me.pitch = s ? Math.atan2(s[1] - me.y - 1.6, 2.6) : 0; };
-    const keep = async (e, f, ms) => { const iv = setInterval(() => hold(e), 15); hold(e); try { return await until(f, ms); } finally { clearInterval(iv); } };
+    const yaw = Math.PI / 2, only = k => { q.queue = []; q.enemies.length = 0; q.shots.length = 0; q.spawn(k); const e = q.enemies.at(-1); e.hp = e.max = 1e7; return e; }, hold = (e, distance = 2.6) => { Object.assign(me, { yaw, hp: 100 }); P.hp = 1e6; e.x = me.x - distance; e.z = me.z; e.y = me.y; e.mode = 'stun'; e.t = 9; e.cd = 9; const s = G.view.enemies.get(e.id)?.sph[1]; me.pitch = s ? Math.atan2(s[1] - me.y - 1.6, distance) : 0; };
+    const keep = async (e, f, ms, distance) => { const iv = setInterval(() => hold(e, distance), 15); hold(e, distance); try { return await until(f, ms); } finally { clearInterval(iv); } };
     let e = only('teacher'); await keep(e, () => G.view.enemies.get(e.id)?.sph[1]?.[3] > 0, 4000);
     for (let g = 0; g < P.ammoT.length; g++) {
       P.guns = [{ g, up: 0 }]; P.ammoT[g] = 9; await until(() => G.latest.pm.get(1)[18][0] >> 1 === g && G.gun.slots[0] === g, 1500); Object.assign(G.gun, { at: 0, swap: 0, reload: 0, next: 0, spin: 1, knife: false, blade: 0 }); G.gun.ammo[g] = { mag: 60, res: 90 }; await keep(e, () => false, 180);
@@ -35,7 +35,19 @@ async function play(map) {
       await keep(e, () => G.gun.shots > n0 && window.heard > h0 && (g === 15 ? q.irons.length > irons : e.hp < hp && (wide || marks > m0)), 4000); G.inp.held.fire = false; const lost = [];
       if (G.gun.shots === n0) lost.push('does not fire'); if (window.heard === h0) lost.push('is silent'); if (g === 15 ? q.irons.length <= irons : e.hp >= hp) lost.push('does no harm'); if (!wide && marks === m0) lost.push('leaves no hit mark'); if (lost.length) bad.push(`gun ${g} ${lost.join(', ')}`); q.irons.length = 0; G.view.wonders.clear();
     }
-    { P.guns = [{ g: 0, up: 0 }]; await until(() => G.gun.slots.length === 1 && G.gun.slots[0] === 0, 1500); G.gun.swap = 0; const hp = e.hp, h0 = window.heard, m0 = marks; let f = 0; await keep(e, () => { if (!(f++ % 12)) G.inp.pressed.blade = 1; return e.hp < hp && marks > m0; }, 4000); if (e.hp >= hp) bad.push('the katana does no harm'); if (window.heard === h0) bad.push('the katana is silent'); if (marks === m0) bad.push('the katana leaves no hit mark'); }
+    { P.guns = [{ g: 0, up: 0 }]; await until(() => G.gun.slots.length === 1 && G.gun.slots[0] === 0, 1500); G.gun.swap = 0;
+      // The blade smoke checks connection, damage and feedback. Put its target well inside its swing.
+      me.vx = me.vz = 0;
+      await keep(e, () => Math.hypot((G.view.enemies.get(e.id)?.x ?? Infinity) - me.x, (G.view.enemies.get(e.id)?.z ?? Infinity) - me.z) < 2, 2500, 1.55);
+      const hp = e.hp, h0 = window.heard, m0 = marks;
+      G.inp.pressed.blade = true;
+      // A swing advances on rendered frames, which can be slow in software WebGL.
+      await keep(e, () => G.gun.bladeHit && e.hp < hp && marks > m0, 12000, 1.55);
+      if (!G.gun.bladeHit) bad.push('the katana never reaches its strike frame');
+      if (e.hp >= hp) bad.push('the katana does no harm');
+      if (window.heard === h0) bad.push('the katana is silent');
+      if (marks === m0) bad.push('the katana leaves no hit mark');
+    }
     // every kind of enemy: drawn, then killed
     for (const k of ['teacher', 'sub', 'principal', 'bot', 'fire', 'ice', 'storm', 'earth', 'mega', 'frost']) { e = only(k); if (!await until(() => G.view.enemies.get(e.id)?.P, 2500)) { bad.push(k + ' is never drawn'); continue; } const id = e.id; q.wound(e, P, 1e9, 1, 0); if (!await until(() => !G.view.enemies.has(id), 2500)) bad.push(k + ' does not go when it is killed'); }
     // every event the rules send, once, with plausible numbers
