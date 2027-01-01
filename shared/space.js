@@ -1,6 +1,6 @@
 // What every map shares: sizes, small maths, solid shapes, and how bodies and rays meet them. Pure data and maths, no rendering,
 // so the server and every phone work out exactly the same thing. A map fills in `colliders` and calls setup().
-export const ARENA = 60;          // hard outer limit
+export let ARENA = 60;          // hard outer limit
 export const GRID = 112;          // terrain cells per side
 export const SIZE = 200;          // terrain width in metres
 export const STEP = 0.55;         // height a player walks up without jumping
@@ -36,7 +36,7 @@ export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math
 
 // terrain: ground height under everything. doors: how many bits of the mask are doors. lid: a ceiling bodies cannot pass, where bullets can.
 const set = { terrain: () => 0, doors: 3, lid: () => Infinity };
-export const setup = o => Object.assign(set, o);
+export const setup = o => { ARENA = o.radius ?? 60; Object.assign(set, o); };
 // The mask says what stands where right now: one bit for every open door, and above them 1 + the spot the mystery box is at (0: nowhere).
 // A collider can belong to a door, to a box spot, or be a blocker (win) that stops bodies but not bullets. need: it is only there while that door is open.
 export const solids = (open, box) => (open & (1 << set.doors) - 1) | (box + 1) << set.doors;

@@ -4,7 +4,7 @@ import { solid, colliders, STEP, insideTop, sees, around, setup } from './space.
 // solid: rows of [kind, x, z, half width, half depth, bottom, top, turn, the door it is only there with]. deep: lower than anything. lid: a ceiling for bodies. inShell: where there can be floor at all
 export function floorsOf({ SOLID, DOORS, WINDOWS, SHRINES, BOXES, NAV, deep, lid, inShell }) {
 // kind: 0 solid, 1 floor or step (walked on, and drawn on the map of paths), 2 only bodies stop here, 3 bars: bodies stop, bullets pass, 4 roof
-setup({ terrain: () => deep, doors: DOORS.length, lid });
+setup({ terrain: () => deep, doors: DOORS.length, radius: NAV.radius, lid });
 const floors = new Set();
 for (const [k, x, z, hx, hz, y0, y1, rot, need] of SOLID) { solid(false, x, z, 0, hx, hz, y0, y1, rot, { win: k === 2 || k === 3 || undefined, need }); if (k === 1) floors.add(colliders.at(-1)); }
 const box = (x, z, hx, hz, y0, y1, rot, o) => solid(false, x, z, 0, hx, hz, y0, y1, rot, o);

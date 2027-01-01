@@ -1,3 +1,5 @@
+import { printShop } from './venue-art.js';
+import { furnish } from './annex.js';
 // One merged mesh per room. Reuse the city's scan array, exposure and flash.
 // The sign sheet is local to Zenith. The street remains visible through both doors.
 import * as T from 'three';
@@ -6,8 +8,8 @@ import { stacks, returns } from '../shared/venues.js';
 import { rng } from '../shared/space.js';
 
 const cut = `
- if((vW.z< -30.01 && vW.z> -31. && vW.x> -12.2 && vW.x<19.2 && vW.y<6.4 && vW.y>.025)
- ||(vW.x>50.05 && vW.x<58.6 && vW.z> -7.6 && vW.z<9.6 && vW.y>.025 && vW.y<3.79)) discard;
+ if((vW.z< -30.01 && vW.z> -69. && vW.x> -28. && vW.x<19. && vW.y<4.13 && vW.y>-.1) || (vW.z< -30.01 && vW.z> -31. && vW.x> -12.2 && vW.x<19.2 && vW.y<6.4 && vW.y>.025)
+ ||(vW.x>50.05 && vW.x<96. && vW.z> -7.6 && vW.z<9.6 && vW.y> -4. && vW.y<7.81)) discard;
 `;
 function openCity(city) {
   // The depth prepass must cut the identical openings or it occludes the rooms.
@@ -22,7 +24,7 @@ function openCity(city) {
 
 function placards() {
   const canvas=document.createElement('canvas');
-  canvas.width=1024; canvas.height=512;
+  canvas.width=1024; canvas.height=1024;
   const ctx=canvas.getContext('2d'), map=new T.CanvasTexture(canvas);
   ctx.fillStyle='#fff';ctx.fillRect(0,0,1024,256);
   function type(s,x,y,size,color='#fff'){
@@ -35,27 +37,42 @@ function placards() {
     im.onload=()=>{ctx.fillStyle='#fff';ctx.fillRect(x,y,w,h);ctx.drawImage(im,x,y,w,h);map.needsUpdate=true;};
     im.src='/zenith/'+file+'?v='+__TAGS__[file];
   }
-  ctx.fillStyle='#142637';ctx.fillRect(0,256,1024,256);
+  ctx.fillStyle='#142637';ctx.fillRect(0,256,1024,768);
+  for(let row=0;row<2;row++){
+  ctx.save();ctx.translate(0,512*row);
   for(let j=0;j<12;j++) {
-    type(String(j+1),42+j*85,318,54,'#b5effc');
+    type(String(j+1+12*row),42+j*85,318,54,'#b5effc');
     for(let k=0;k<4;k++){
       ctx.fillStyle=['#7db5bc','#e9b45f','#98c191','#958cb7'][k];
       ctx.fillRect(85*j+5,344+k*27,77,21);
       for(let i=1;i<6;i++) {ctx.fillStyle='#152437';ctx.fillRect(85*j+i*13,344+k*27,2,21);}
+      for(let i=0;i<6;i++)type(['X','9','7','/','8','X','6'][(j+i+k*3)%7],85*j+i*13+7,360+k*27,13,'#102332');
     }
   }
-  type('THE SPOT',172,497,44);type('INFORMATION',523,497,39);type('FICTION',853,497,42);
+  ctx.restore();
+  }
+  type('SHOE RENTAL',172,497,37);type('INFORMATION',523,497,39);type('FICTION',853,497,42);
   return map;
 }
 
-function finish(sheet) {
-  return new T.ShaderMaterial({uniforms:{...U,signs:{value:sheet}},vertexShader:`
+function finish(sheet,shop) {
+  return new T.ShaderMaterial({uniforms:{...U,signs:{value:sheet},lettering:{value:shop.tex},gridPower:{value:new T.Vector2()},pinHit:{value:new T.Vector2(-200,-10)}},vertexShader:`
+    uniform vec2 pinHit; uniform float uT;
     attribute vec4 paint;
     varying vec3 w,n; varying vec4 tint; varying vec2 st;
-    void main(){w=position;n=normal;tint=paint;st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}
+    void main(){w=position;n=normal;
+    float age=mod(uT-pinHit.y+1000.,1000.);
+    if(position.x>15.3 && position.x<16.4 && position.y<.46 && position.y>.0635 && abs(position.z-pinHit.x)<.72 && paint.a==29. && age<2.5){
+      float h=floor((position.x-15.3)/.26), t=min(age,.58)*(1.-smoothstep(2.,2.5,age));
+      float spin=t*(2.2+.26*h), r=position.y-.09;
+      w.x+=r*sin(spin)+.64*t;
+      w.y=max(.07,.09+r*cos(spin)+max(0.,t*(2.45-5.*t)));
+      w.z+=t*(.25+.05*h)*sin(h*7.);
+    }
+    tint=paint;st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}
   `,fragmentShader:`
     precision highp sampler2DArray;
-    uniform sampler2DArray uAlb; uniform sampler2D signs,uSky;
+    uniform sampler2DArray uAlb,uNrm; uniform sampler2D lettering; uniform vec2 gridPower; uniform float uT; uniform sampler2D signs,uSky;
     uniform vec3 uEye,uSun; uniform vec2 uRes; uniform float uExp,uSkyRot; uniform vec4 uFlash;
     varying vec3 w,n; varying vec4 tint; varying vec2 st;
     ${COMMON}
@@ -68,16 +85,16 @@ function finish(sheet) {
       vec2 center=lanes?vec2(-1.,-34.):vec2(54.6,-.4);
       vec2 d=mod(w.xz-center+.5*grid,grid)-.5*grid;
       float fall=1./(1.+dot(d,d)*.53);
-      float edge=lanes?min(min(w.x+12.,18.8-w.x),min(w.z+51.,-30.-w.z)):min(min(w.x-51.,58.6-w.x),min(w.z+7.6,9.6-w.z));
+      float edge=lanes?min(min(w.x+28.,18.8-w.x),min(w.z+69.,-30.-w.z)):min(min(w.x-51.,96.-w.x),min(w.z+7.6,9.6-w.z));
       float ao=mix(.51,1.,smoothstep(0.,.65,w.y)) * mix(.58,1.,smoothstep(0.,.65,edge));
       if(N.y>.9) ao=mix(.49,1.,smoothstep(0.,.55,edge));
       // Contact shade under built-ins, across each shelf, and at the
       // return rails. The light sources repeat at the real fixture pitch.
-      if(lanes){
+      if(lanes && w.x> -12.){
         vec2 gap=max(abs(vec2(w.x+6.,d.y))-vec2(2.1,.3),vec2(0.));
         ao*=mix(.34,1.,smoothstep(.0,.6,length(gap)+w.y*.63));
         ao*=mix(.42,1.,smoothstep(.1,1.3,16.98-w.x+w.y*.5));
-      } else {
+      } else if(!lanes && w.x<58.4 && w.y<3.8 && w.y>0.) {
         float beside=max(abs(w.x-54.6)-1.52,0.);
         float shelf=length(vec2(beside,max(abs(d.y)-.3,0.)));
         if(w.z> -1.55 && w.z<8.3){
@@ -98,19 +115,62 @@ function finish(sheet) {
       }
       // The sloping windows spill blue lake light across the carpet.
       if(!lanes && w.z> -1.8) light+=vec3(.06,.118,.19)*exp(-max(0.,w.x-51.)*.74);
+      if(!lanes && w.x>51.){
+        if(w.y<0.)light*=w.x>78.?vec3(.94,.48,.18)*(.92+.07*sin(uT*31.)):vec3(.52,.74,.98);
+        else if(w.y<3.8 && w.x>69. && w.z>2.6)light*=vec3(.79,.92,.78);
+        else if(w.y<3.8 && w.x>69. && w.z< -2.6)light*=vec3(1.17,.93,.69);
+        else light*=vec3(.88,.98,1.14);
+        light*=.78+.4*gridPower.x;
+      }
+      if(w.x< -12. && w.z< -30.){
+        light*=w.z< -63.?vec3(.24,.48,.8):w.z< -49.?vec3(.69,.38,.23):w.z< -40.?vec3(.35,.33,.65):vec3(.92,.72,.61);
+        if(w.z< -49. && w.z> -63.)light+=vec3(.95,.42,.12)*exp(-.47*abs(w.x+25.1)-.9*abs(mod(w.z+60.08+1.33,2.66)-1.33));
+        light*=.86+.36*gridPower.y;
+      }
+      if(w.x>58.4 && w.y>0. && w.y<3.81){
+        float bay=abs(w.z);
+        if(bay<2.61){
+          light+=vec3(.25,.31,.38)*exp(-.53*bay);
+          light+=vec3(.32,.051,.029)*smoothstep(2.2,3.65,w.y);
+        }else if(w.x>69.){
+          float pool=length(vec2(mod(w.x-69.11,1.75)-.875,abs(w.z-(w.z>0.?6.:-5.))-1.14));
+          light*=.57+.62/(.44+pool*pool);
+          float side=min(abs(bay-2.76),abs(w.z-(w.z>0.?9.4:-7.4)));
+          ao*=.45+.55*smoothstep(0.,.68,side+max(0.,w.y-.06));
+          if(w.z>3.&&w.x<85.&&w.y<.07)ao*=.44+.56*smoothstep(.39,1.4,abs(abs(w.z-6.)-2.07));
+        }
+      }
+      if(w.x< -12. && w.y<.15){
+        ao*=.42+.58*smoothstep(0.,1.,min(abs(w.x+24.4),abs(w.z+47.34)));
+        if(w.z< -49. && w.z> -63.)ao*=.37+.63*smoothstep(.48,1.49,length(vec2(abs(w.x+17.5)-2.5,mod(w.z+62.,4.)-2.)));
+      }
       light*=ao;
       if(w.y<.095 && lanes && w.x> -3. && w.z< -32.5) light*=.72;
       if(lanes && w.z> -30.) light=vec3(.23,.27,.33);
       vec3 c;
-      if(id< -1.5){vec3 a=texture2D(signs,st).rgb;c=a*a*base;}
+      if(id< -2.5){vec3 a=texture2D(lettering,st).rgb;c=a*a*base;}
+      else if(id< -1.5){vec3 a=texture2D(signs,st).rgb;c=a*a*base;}
       else if(id< -.5) c=base;
       else {
-        vec3 tex=texture(uAlb,vec3(st,id)).rgb;
+        float layer=id==31.?11.:id==28.?29.:id;
+        vec3 tex=texture(uAlb,vec3(st,layer)).rgb;
+        vec2 relief=texture(uNrm,vec3(st,layer)).xy-.5;
+        vec3 tangent=abs(N.x)>.7?vec3(0.,0.,1.):vec3(1.,0.,0.);
+        vec3 normal=normalize(N+.23*(tangent*relief.x+cross(N,tangent)*relief.y));
+        R=reflect(-V,normal);
+        light*=clamp(1.+dot(normal-N,vec3(.42,.89,.66)),.72,1.22);
+        if(id==28.){
+          vec2 sp=vec2((abs(N.x)>.5?w.z:w.x)*13.,w.y*3.2);
+          float seed=fract(sin(dot(floor(sp),vec2(73.,17.)))*935.5);
+          base=mix(base,vec3(.29+.53*seed,.23+.41*fract(seed*3.),.19+.43*fract(seed*7.)),.73);
+          base*=.58+.42*smoothstep(.0,.12,fract(sp.x));
+          if(fract(sp.y)<.12 && fract(sp.x)>.17)base=vec3(.81,.76,.59);
+        }
         base*=clamp(.54+tex*1.05,.58,1.4);
         float gloss=id==7.?.85:id==11.?.67:.07;
         if(id==11.) base*=.73;
-        if(id==29. && w.y<.17 && w.x<15.)base*=.41;
-        if(id==29. && w.x>15.3 && w.x<16.4 && w.y<.45 && w.z< -33. && w.z> -50.)
+        if(id==29. && w.y<.17 && w.y>0. && w.x<15.)base*=.41;
+        if(id==29. && w.x>15.3 && w.x<16.4 && w.y<.45 && w.z< -33. && w.z> -69.)
           base*=mix(vec3(1.),vec3(.8,.08,.04),1.-smoothstep(.005,.01,abs(abs(w.y-.323)-.016)));
         if(id==7.){
           float board=w.z*24.;
@@ -128,6 +188,29 @@ function finish(sheet) {
             c+=vec3(.78,.83,.86)*pow(max(0.,dot(R,normalize(vec3(.4,1.,.31)))),90.);
           }
         }
+        if(id==31. && w.z< -63. && w.x< -12.){
+          vec3 ray=normalize(w-uEye);
+          vec2 pane=vec2(atan(ray.x,-ray.z),ray.y);
+          float col=floor(pane.x*33.);
+          float hill=.06+.06*sin(col*.07)+.035*sin(8.12*col);
+          c=mix(vec3(.014,.034,.063),vec3(.12,.23,.36),smoothstep(-.38,.05,pane.y));
+          if(pane.y>hill)c=skyC(ray,2.)*.58+vec3(.046,.086,.14);
+          else if(pane.y>-.22){
+            vec2 block=pane*vec2(138.,122.);
+            float lit=fract(sin(dot(floor(block),vec2(13.2,5.4)))*332.4);
+            c+=vec3(.82,.47,.19)*step(.82,lit)*step(.62,fract(block.x))*step(.57,fract(block.y));
+          }
+        }
+        if(id==31. && w.x>0.){
+          vec3 sky=skyC(normalize(vec3(V.x,V.y+.25,V.z)),2.);
+          float frost=smoothstep(.36,.68,tex.g);
+          c=mix(vec3(.052,.103,.18)+sky*.52,vec3(.33,.41,.47),frost*.36)+.047*fall;
+        }
+        if(id==22.||id==7.||id==11.){
+          float rough=id==7.?(w.x< -12.?.24:.16):id==11.?.28:.34;
+          float spec=pow(max(dot(R,normalize(vec3(-d.x,2.8,-d.y))),0.),2./(rough*rough));
+          c+=mix(vec3(.04),base*.42,id==22.?.64:.14)*spec*ao;
+        }
         vec3 fl=uFlash.xyz-w;
         c+=base*vec3(1.,.61,.27)*uFlash.w*max(0.,dot(N,fl))*inversesqrt(.01+dot(fl,fl))/(.7+dot(fl,fl));
         if(gloss>.1 && R.y>.08){
@@ -139,7 +222,7 @@ function finish(sheet) {
           c+=vec3(.94,.96,1.)*fres*gloss*shine*ao*(.16+tex.r);
           if(lanes && id==7. && R.x>.25 && w.z< -32.5){
             vec2 pinwall=w.yz+R.yz*(16.9-w.x)/R.x;
-            float mask=smoothstep(-50.8,-50.,pinwall.y)*(1.-smoothstep(-33.,-32.5,pinwall.y));
+            float mask=smoothstep(-68.8,-68.,pinwall.y)*(1.-smoothstep(-33.,-32.5,pinwall.y));
             c=mix(c,vec3(.024,.105,.124)*ao,mask*.36*(1.-smoothstep(2.,4.,pinwall.x)));
           }
         }
@@ -150,15 +233,15 @@ function finish(sheet) {
 
 // Bake transformed primitives into typed buffers once. Placed objects share
 // the same shader, including pin stripes, book spines and score displays.
-function batch(scene,material){
+function batch(scene,material,shop){
   let envelope;
   const pos=[],norm=[],uv=[],paint=[],index=[];
   const cube=new T.BoxGeometry(), sphere=new T.SphereGeometry(.5,12,8);
   const drum=new T.CylinderGeometry(.5,.5,1,20);
   const matrix=new T.Matrix4(), normal=new T.Matrix3(), p=new T.Vector3();
-  function put(x,y,z,a,b,c,color,layer=29,ry=0,shape=cube,rx=0,rect=null){
+  function put(x,y,z,a,b,c,color,layer=29,ry=0,shape=cube,rx=0,rect=null,rz=0){
     const start=pos.length/3, attr=shape.attributes;
-    matrix.makeRotationFromEuler(new T.Euler(rx,ry,0,'YXZ')).scale(p.set(a,b,c)).setPosition(x,y,z);
+    matrix.makeRotationFromEuler(new T.Euler(rx,ry,rz,'YXZ')).scale(p.set(a,b,c)).setPosition(x,y,z);
     normal.getNormalMatrix(matrix);
     const r=(color>>16)/255,g=((color>>8)&255)/255,blue=(color&255)/255;
     for(let i=0;i<attr.position.count;i++){
@@ -166,19 +249,21 @@ function batch(scene,material){
       const X=p.x,Y=p.y,Z=p.z;
       p.fromBufferAttribute(attr.normal,i).applyNormalMatrix(normal);norm.push(p.x,p.y,p.z);
       paint.push(r,g,blue,layer);
-      if(rect) uv.push((rect[0]+attr.uv.getX(i)*rect[2])/1024,1-(rect[1]+(1-attr.uv.getY(i))*rect[3])/512);
+      if(rect) uv.push((rect[0]+attr.uv.getX(i)*rect[2])/1024,1-(rect[1]+(1-attr.uv.getY(i))*rect[3])/1024);
       else uv.push((Math.abs(p.x)>.7?Z:X)*.54,(Math.abs(p.y)>.7?Z:Y)*.54);
     }
     for(const i of shape.index.array) index.push(start+i);
   }
   const panel=new T.PlaneGeometry();
   const sign=(x,y,z,w,h,ry,rect,color=0xbdbdbd)=>put(x,y,z,w,h,1,color,-2,ry,panel,0,rect);
-  return {put,sign,sphere,drum,shell(){envelope=index.length;},done(){
+  const print=(s,x,y,z,w,h,ry)=>put(x,y,z,w,h,1,0xb7b7b7,-3,ry,panel,0,s?shop.title(s):[2,2,1020,252]);
+  return {put,sign,print,sphere,drum,shell(){envelope=index.length;},done(){
     const geo=new T.BufferGeometry();
     for(const [k,a,s] of [['position',pos,3],['normal',norm,3],['uv',uv,2],['paint',paint,4]])
       geo.setAttribute(k,new T.Float32BufferAttribute(a,s));
     geo.setIndex(index);const m=new T.Mesh(geo,material);scene.add(m);
-    return near=>geo.setDrawRange(0,near?index.length:envelope);
+    const count=index.length;
+    return near=>{m.visible=near||!!envelope;geo.setDrawRange(0,near?count:envelope||0);};
   }};
 }
 
@@ -198,38 +283,36 @@ function bowling(b) {
   q(-10,2.57,-30.12,2.46,.13,.82,black,22);
   q(-10,2.49,-30.09,2.18,.025,.12,0xffe7bc,-1);
   q(-10,.023,-29.78,2.4,.034,.94,steel,22);
-  q(3.5,.01,-40.5,31,.06,21,0xc4ab8a,7);
-  q(3.5,4.16,-40.5,31,.12,21,white,25);
-  q(3.5,2.06,-50.9,31,4.12,.2,0x577790);
+  q(3.5,.01,-49.5,31,.06,39,0xc4ab8a,7);
+  q(3.5,4.16,-49.5,31,.12,39,white,25);
+  q(3.5,2.06,-68.9,31,4.12,.2,0x577790);
   q(5.1,2.06,-30.49,27.8,4.12,.1,0x577790);
   q(-11.6,2.06,-30.49,.8,4.12,.1,0x577790);q(-10,3.33,-30.49,2.4,1.56,.1,0x577790);
-  q(-11.9,2.06,-40.5,.2,4.12,21,0x395064,29);
-  q(-11.76,.15,-40.5,.1,.22,20.8,black,22);
-  for(const z of [-34,-37,-40,-43,-46,-49]){
-    q(-11.73,1.7,z,.1,1.25,2.07,black,22);
-    sign(-11.67,1.7,z,1.95,1.14,half,[0,255,1024,194],0x808080);
+  b.print('',5.8,2.12,-68.75,21.7,3.68,0);
+  for(const [z,s] of [[-34.5,'BANQUET'],[-45.5,'ARCADE'],[-60.5,'THE SPOT']]){
+    b.print(s,-11.74,2.92,z,2.6,.51,half);
   }
-  q(18.9,2,-40.5,.2,4.2,21,steel);q(17.88,2,-32.5,2.02,4.1,.19,steel);
+  q(18.9,2,-49.5,.2,4.2,39,steel);q(17.88,2,-32.5,2.02,4.1,.19,steel);
   b.shell();
-  for(let x=-11;x<19;x+=1.2) q(x,4.093,-40.5,.021,.018,20.75,steel,22);
-  for(let z=-50.4;z< -30.5;z+=.61) q(3.5,4.09,z,30.6,.018,.015,steel,22);
-  for(const z of [-50.77,-30.59]) {
+  for(let x=-11;x<19;x+=1.2) q(x,4.093,-49.5,.021,.018,38.75,steel,22);
+  for(let z=-68.4;z< -30.5;z+=.61) q(3.5,4.09,z,30.6,.018,.015,steel,22);
+  for(const z of [-68.77,-30.59]) {
     const x=z< -40?3.5:5.2, span=z< -40?30.7:27.6;
     q(x,.16,z,span,.24,.09,black,22);
     q(x,1.16,z,span,.09,.09,0x226077,22);
     q(x,2.86,z,span,.035,.09,0xcab37e,22);
   }
-  for(const z of [-49,-46,-43,-40,-37,-34,-31]) for(let x=-9;x<17;x+=4){
+  for(const z of [...returns,-31]) for(let x=-9;x<17;x+=4){
     q(x,4.04,z,2.88,.09,.41,steel,22);q(x,3.988,z,2.7,.018,.29,0xfff4e0,-1);
   }
-  q(17.14,2,-41.65,.45,4,18.3,0x156d7c,22);
-  for(let i=0;i<21;i++) q(16.89,2.94,-33.1-i*.86,.053,2.12,.023,0x324553,22,0,undefined,.27);
-  q(16.9,.64,-41.65,.07,1.2,18.3,black,22);
+  q(17.14,2,-50.65,.45,4,36.3,0x156d7c,22);
+  for(let i=0;i<42;i++) q(16.89,2.94,-33.1-i*.86,.053,2.12,.023,0x324553,22,0,undefined,.27);
+  q(16.9,.64,-50.65,.07,1.2,36.3,black,22);
   // One continuous turned profile per pin. The neck bands are painted
   // from height in the surface shader, without overlapping cylinders.
   const pin=new T.LatheGeometry([[.031,0],[.058,.05],[.061,.116],[.026,.236],
     [.025,.28],[.034,.333],[.027,.364],[0,.381]].map(([r,y])=>new T.Vector2(r,y)),8);
-  for(let i=0;i<12;i++){
+  for(let i=0;i<24;i++){
     const z=-33.25-i*1.5;
     q(6.5,.052,z,20.7,.022,1.08,0xe3c18e,7);
     for(const side of [-1,1]) {
@@ -238,7 +321,7 @@ function bowling(b) {
     }
     q(-2.7,.068,z,.064,.006,1.08,black,22);
     for(let j=-3;j<=3;j++) q(1.6-Math.abs(j)*.22,.068,z+j*.135,.09,.006,.035,0x644524);
-    sign(16.84,1.48,z,.56,.39,-half,[i*85,258,84,73]);
+    sign(16.84,1.48,z,.56,.39,-half,[(i%12)*85,i<12?258:770,84,73]);
     for(let j=0;j<4;j++) for(let k=0;k<=j;k++){
       const x=15.45+j*.26, dz=z+(k-j/2)*.27;
       q(x,.064,dz,1,1,1,white,29,0,pin);
@@ -261,11 +344,14 @@ function bowling(b) {
     q(-7.85,.28,z,.18,.48,.99,black,22);
     q(-3,3.67,z,.09,.76,.08,black,22);
     q(-3,3.11,z,.29,.72,1.84,black,22);
-    sign(-3.151,3.11,z,1.73,.57,-half,[i*170,257,168,196]);
+    for(const side of [0,1]){
+      const p=2*i+side;
+      sign(-3.151,3.11,z+(side-.5)*.86,.816,.57,-half,[(p%12)*85,p<12?257:769,84,196]);
+    }
   }
   q(-2.55,.54,-31.5,7.1,1.0,.96,0x663d25,7);
   q(-2.55,1.08,-31.5,7.24,.07,1.08,steel,11);
-  // The Spot: green shades, a brass foot rail, the dark back bar.
+  // Shoe rental on the concourse.
   const shade=new T.CylinderGeometry(.094,.29,.24,16);
   q(-2.55,.26,-32.11,6.94,.054,.054,0xc49c56,11);
   for(const x of [-5.78,-2.55,.68])q(x,.26,-32,.05,.05,.28,0xc49c56,11);
@@ -276,23 +362,33 @@ function bowling(b) {
     q(x,1.76,-30.63,1.72,1.32,.14,0x392519,7);
     for(const y of [1.23,1.75,2.26]){
       q(x,y,-30.81,1.76,.042,.31,0x593b28,7);
-      for(let j=-4;j<=4;j++){
-        const xx=x+j*.168, col=[0x2b5548,0x784124,0x807465,0x173e37][(j+4)%4];
-        q(xx,y+.167,-30.83,.109,.29,.109,col,11,0,drum);
-        q(xx,y+.349,-30.83,.048,.083,.048,col,11,0,drum);
-        q(xx,y+.16,-30.83,.111,.091,.111,0xc5b791,22,0,drum);
+      for(let j=-3;j<=3;j++){
+        const xx=x+j*.235;
+        for(const side of [-1,1]){
+          q(xx+side*.049,y+.04,-30.84,.092,.032,.29,white,22);
+          q(xx+side*.049,y+.097,-30.84,.091,.083,.28,side>0?red:0x254262,22);
+          q(xx+side*.049,y+.16,-30.77,.09,.08,.13,black,22);
+          q(xx+side*.049,y+.143,-30.88,.08,.014,.053,white,22);
+        }
       }
     }
   }
   sign(-2.55,2.12,-30.72,2.85,.48,Math.PI,[0,455,337,56]);
-  sign(16.825,2.85,-41.65,2.08,1.94,-half,logo);
+  for(let i=0;i<13;i++)q(16.81,3.45-i*.077,-52,.021,.077,1.9,i%2?white:0xb83228);
+  q(16.79,3.23,-52.57,.023,.528,.76,0x143456);
+  for(let i=0;i<42;i++)q(16.773,3.43-(i%6)*.078,-52.87+Math.floor(i/6)*.099,.023,.032,.032,white);
+  for(let i=0;i<8;i++){
+    const a=i*.18;
+    q(16.88-.47*(1.-Math.cos(a)),3.54+.47*Math.sin(a),-50.65,.053,.094,36,0x1e7e8c,22,0,undefined,0,null,a);
+  }
+  sign(16.58,2.79,-41.65,2.08,1.94,-half,logo);
   return b.done();
 }
 
 function readingRoom(b) {
   const {put:q,sign,drum}=b, rand=rng(520);
   // Entrance beneath the library's existing yellow soffit.
-  q(46.65,.025,-6.5,8.43,.03,11,0xa6a4a3,27);
+  q(46.735,.025,-6.5,8.59,.03,11,0xa6a4a3,27);
   for(const z of [-12,-1]){
     q(46.63,.39,z,8.4,.72,.19,0x707378,2);
     q(46.63,.77,z,8.4,.08,.22,steel,11);
@@ -300,7 +396,7 @@ function readingRoom(b) {
   for(let i=0;i<10;i++)q(50.37,1.84,-7.38+i*.29,.06,3.58,.022,black,22);
   q(54.8,.01,1,7.6,.06,17.2,0x435856,24);
   q(54.8,3.83,1,7.6,.14,17.2,0xe4e3dc,12);
-  q(58.5,1.9,1,.2,3.8,17.2,0xcec8b9);
+  q(58.5,1.9,-4.525,.2,3.8,6.15,0xcec8b9);
   for(const z of [-7.5,9.5]) q(54.8,1.9,z,7.6,3.8,.2,0xc6c4bd);
   q(50.8,1.9,-6.05,.8,3.8,3.1,steel,22);
   q(50.8,1.9,3.85,.8,3.8,11.5,steel,22);
@@ -311,7 +407,7 @@ function readingRoom(b) {
   // Deep reveals and angled panes along the reading side.
   for(let i=0;i<6;i++){
     const z=-.93+i*1.86;
-    q(51.5,1.58,z,1.81,2.26,.056,0x36485b,11,half,undefined,-.21);
+    q(51.5,1.58,z,1.81,2.26,.056,0x36485b,31,half,undefined,-.21);
     q(51.45,1.58,z+.88,.58,2.46,.075,0x9b9280,22);
   }
   q(51.54,.39,3.75,.67,.7,11.32,red,22);
@@ -369,7 +465,12 @@ function readingRoom(b) {
     for(let j=0;j<6;j++)q(x,1.49+j*.114,-7.281,.56+.14*Math.cos(j),.039,.019,0x585151);
     q(x,2.2,-7.28,.86,.16,.019,red);
   }
-  q(57.9,1.38,-3.6,.09,.49,.74,black,22);
+  q(57.88,1.153,-3.6,.37,.043,.39,steel,22);
+  q(57.9,1.25,-3.6,.081,.25,.08,steel,22);
+  q(57.65,1.159,-3.6,.16,.043,.48,black,22);
+  q(57.9,1.48,-3.6,.09,.49,.74,black,22);
+  q(57.85,1.48,-3.6,.015,.42,.65,0x224950,-1);
+  b.print('DULUTH',57.84,1.48,-3.6,.49,.1,-half);
   sign(57.33,.83,-3.2,1.73,.29,-half,[344,455,356,56]);
   sign(58.36,2.31,-3.2,2.84,1.22,-half,library);
   return b.done();
@@ -377,11 +478,18 @@ function readingRoom(b) {
 
 export function venues(view) {
   openCity(view.stat.s_city);
-  const material=finish(placards());
-  const alley=bowling(batch(view.scene,material)), books=readingRoom(batch(view.scene,material));
-  return eye=>{
-    // Keep the shells in view from the roof. Submit furniture only on approach.
-    alley(eye.z< -13 && eye.x<22 && eye.y<6);
-    books(eye.x>32 && eye.y<6);
+  const shop=printShop(), material=finish(placards(),shop);
+  const alley=bowling(batch(view.scene,material,shop)), books=readingRoom(batch(view.scene,material,shop));
+  const [shell,club,main,upper,basement]=['shell','club','main','upper','basement'].map(part=>furnish(batch(view.scene,material,shop),part));
+  shell(true);
+  view.pinImpact=(x,z)=>{if(x>15 && x<17 && z< -32.5 && z> -68.5) material.uniforms.pinHit.value.set(-33.25-1.5*Math.round((-33.25-z)/1.5),U.uT.value);};
+  return (eye,watch)=>{
+    material.uniforms.gridPower.value.set(+!!watch?.libraryOn,+!!watch?.inclineOn);
+    club(eye.z< -12 && eye.x<20 && eye.y<6);
+    main(eye.x>43 && eye.y<9);
+    upper(eye.x>54 && eye.y>0 && eye.y<10);
+    basement(eye.x>53 && eye.y<3.8);
+    alley(eye.z< -5 && eye.x<32 && eye.y<9);
+    books(eye.x>19 && eye.y<10);
   };
 }

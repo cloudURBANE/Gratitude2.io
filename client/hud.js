@@ -1,3 +1,4 @@
+import { facing, stops, availableCity } from '../shared/city-watch.js';
 import { prompt as watchPrompt, status } from './watch.js';
 import { canCollectEcho, watchEchoes } from '../shared/watch-audio.js';
 import { sees as seesEcho } from '../shared/world.js';
@@ -43,6 +44,10 @@ function drawMap(view) {
   const dot = (x, z, r, col) => { const [u, v] = at(x, z, true); c.beginPath(); c.arc(u, v, r, 0, 7); c.fillStyle = col; c.fill(); };
   const b = BOXES[view.box.at]; if (b) { const [u, v] = at(b.x, b.z, true); c.fillStyle = '#e8b84a'; c.fillRect(u - 5, v - 5, 10, 10); }
   DOORS.forEach((d, i) => { if (!(me.open >> i & 1) && d.gate === undefined && (!__ZENITH__ || Math.abs(me.y - (d.f || 0)) < 3)) { const [u, v] = at(d.x, d.z, true); c.fillStyle = '#7fd0ff'; c.fillRect(u - 4, v - 4, 8, 8); } });
+  if (__ZENITH__ && me.watch && availableCity(me.watch) && zoneOpen(7,me.open)){
+    const q=stops[me.watch.city||0];
+    if(q)dot(q.x,q.z,9,'#ffc263');
+  }
   if (__ZENITH__ && me.watch) for (const i of goal(me.watch, me.y)) { const [u, v] = at(stations[i][0], stations[i][2], true); c.beginPath(); c.moveTo(u, v - 14); c.lineTo(u + 11, v); c.lineTo(u, v + 14); c.lineTo(u - 11, v); c.closePath(); c.fillStyle = '#fff3d0'; c.fill(); c.strokeStyle = '#1a1410'; c.lineWidth = 2.5; c.stroke(); }
   for (const o of view.drops) dot(o[1], o[3], 8, css(POWER[o[4]].color)); for (const n of view.ninjas.values()) if (n.g.visible) { if (n.down) dot(n.x, n.z, 9 + 4 * Math.sin(performance.now() / 110), '#fff'); dot(n.x, n.z, 7, css(NINJA[n.ci])); }
   for (const e of view.enemies.values()) { c.globalAlpha = __SCHOOL__ && !e.dragon && Math.abs(e.y - me.y) > 2.6 ? 0.4 : 1; dot(e.x, e.z, isHuge(e.k) ? 14 : e.dragon ? 10 : 6, e.dragon ? css(ELEMENT[Math.max(0, e.el)]) : '#ff4433'); } c.globalAlpha = 1;
@@ -76,7 +81,7 @@ function board(view, latest, roster) {
     for (const r of [...rows].sort((a, b) => b[4] - a[4])) { const d = document.createElement('div'); for (const v of [r[1], r[4], r[7], ...(__ZENITH__?[r[8]]:[]), r[3]]) { const s = document.createElement('span'); s.textContent = v; d.append(s); } d.firstChild.style.color = css(NINJA[r[2]]); end.append(d); }
   }
   const boss = [...view.enemies.values()].find(e => isHuge(e.k)); tog('boss', 'on', !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', boss.k === 'frost' ? 'Elder Ice Dragon' : `Mega Dragon, ${ELEMENTS[Math.max(0, boss.el)]}`); }
-  text('left', latest.ph === 'over' ? (latest.tm > 0 ? `Next match in ${Math.ceil(latest.tm)}` : '') : __ZENITH__ && latest.watch && (latest.watch.stage > 0 || latest.w < 2) ? status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
+  text('left', latest.ph === 'over' ? (latest.tm > 0 ? `Next match in ${Math.ceil(latest.tm)}` : '') : __ZENITH__ && latest.watch && (latest.watch.city || latest.watch.stage > 0 || latest.w < 2) ? status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
   const m = latest.m, death = Math.ceil(me.death); powerIcons([0, m[8], m[9], 0, death]); crowd = !!boss || m[8] > 0 || m[9] > 0 || death > 0; tog('hud', 'crowd', crowd);
 }
 
@@ -86,7 +91,7 @@ export function usable(view, latest, solo) {
   const near = (o, d) => Math.hypot(me.x - o.x, me.z - o.z) < d && (!__SCHOOL__ || Math.abs(me.y - (o.f || 0)) < 2), slot = gun.slots[gun.at], m = latest.m; let r = null;
   WINDOWS.forEach((w, i) => { if (+me.boards[i] < BOARDS && near({ x: w.inn[0], z: w.inn[1], f: w.f }, 1.7)) r = { label: 'Hold to rebuild', msg: ['u', 'board', i], hold: true }; });
   DOORS.forEach((d, i) => { if (!(me.open >> i & 1) && near(d, 2.7)) r = d.gate !== undefined ? r : d.sw ? { label: 'Turn on the power', note: 'Starts the elevator', msg: ['u', 'door', i] } : d.late ? { label: 'Barred from outside', note: 'Gives way at round 10' } : { label: 'Open ' + d.name, cost: d.cost, msg: ['u', 'door', i] }; });
-  WALLBUYS.forEach((w, i) => { const g = GUN[w.gun]; if (near(w, 2.3) && zoneOpen(w.zone, me.open) && (__SCHOOL__ || me.y < 2)) r = gun.slots.includes(g) ? { label: nameOf(g, gun.up[g]) + ' ammo', cost: gun.up[g] ? 2500 : Math.round(GUNS[g].price / 2), msg: ['u', 'wall', i] } : { label: GUNS[g].name, cost: GUNS[g].price, msg: ['u', 'wall', i, slot] }; });
+  WALLBUYS.forEach((w, i) => { const g = GUN[w.gun]; if ((!w.venue || facing(me,w,me.mask)) && near(w, 2.3) && zoneOpen(w.zone, me.open) && (__SCHOOL__ || me.y < 2)) r = gun.slots.includes(g) ? { label: nameOf(g, gun.up[g]) + ' ammo', cost: gun.up[g] ? 2500 : Math.round(GUNS[g].price / 2), msg: ['u', 'wall', i] } : { label: GUNS[g].name, cost: GUNS[g].price, msg: ['u', 'wall', i, slot] }; });
   SHRINES.forEach((s, i) => { const p = PERKS[s.perk]; if (!has(s.perk) && near(s, 2.3) && zoneOpen(s.zone, me.open)) r = { label: p.name, note: p.note, cost: p.solo && solo ? p.solo : p.cost, msg: ['u', 'perk', i] }; });
   if (near(BOXES[m[2]], 2.5) && zoneOpen(BOXES[m[2]].zone, me.open)) r = m[3] === 0 ? { label: 'Mystery box', cost: 950, msg: ['u', 'box', 0, slot] } : m[3] === 2 && m[4] === me.id ? { label: 'Take ' + GUNS[m[5]].name, msg: ['u', 'box', 0, slot] } : r;
   if (near(FORGE_AT, 3) && !me.death) r = gun.up[slot] ? { label: 'Already forged' } : { label: 'Forge ' + GUNS[slot].name, note: forgeNote(slot), cost: FORGE.cost, msg: ['u', 'forge', 0, slot] };
@@ -95,6 +100,9 @@ export function usable(view, latest, solo) {
   if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Street turret' : 'Tower turret', note: 'Unlocks at round 10' };
   if (__ZENITH__ && me.watch) {
     if (r?.msg?.[1] === 'ride' && !r.msg[2] && me.watch.stage===3) r={label:'Lockdown',note:'Use the stairs'};
+    const step=me.watch.city||0,stop=stops[step];
+    if(availableCity(me.watch)&&stop&&!stop.duration&&facing(me,stop,me.mask)&&zoneOpen(7,me.open))
+      return {label:stop.label,msg:['u','city',step,slot]};
     const watchUse = watchPrompt(me,me.watch,{end:m[10][0][0],t:m[10][0][1]});
     const i = watchEchoes.findIndex((_, i) => canCollectEcho(me, me.watch, i, q => seesEcho(me.x, me.y + 1.6, me.z, q.x, q.y + .09, q.z, me.mask)));
     return watchUse || (i >= 0 ? { label: watchEchoes[i].label, msg: ['u', 'watchEcho', i] } : r);

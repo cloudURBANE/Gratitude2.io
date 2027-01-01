@@ -61,6 +61,8 @@ export const WALLBUYS = [
   { gun: 'ak', x: 21.66, z: -4, f: LOW, rot: -Math.PI / 2, zone: GARAGE }, { gun: 'ppsh', x: -20.94, z: 21, f: DEEP, rot: Math.PI / 2, zone: BOWERY }, { gun: 'ar', x: 6, z: 1.04, f: HIGH, rot: Math.PI, zone: FLOOR14 }, { gun: 'sniper', x: 6.06, z: 5, f: TOP, rot: Math.PI / 2, zone: ROOF },
   // The clear parking bay under the working tube, opposite the garage exit.
   { gun: 'scar', x: 14.8, z: -8.13, f: LOW, rot: 0, zone: GARAGE },
+  { gun:'shotgun', x:95.61,z:0,f:.04,rot:-Math.PI/2,zone:STREET,venue:true },
+  { gun:'scar', x:-11.62,z:-38,f:.04,rot:Math.PI/2,zone:STREET,venue:true },
 ].map(w => ({ ...w, y: w.f + 1.55 }));
 export const SHRINES = [
   { perk: 3, x: 8.35, z: 3.4, f: 0, rot: -Math.PI / 2, zone: LOBBY }, { perk: 1, x: 9.65, z: 5.2, f: 0, rot: Math.PI / 2, zone: SALON }, { perk: 2, x: 24.6, z: -10.2, f: 0, rot: Math.PI, zone: STREET }, { perk: 0, x: -21.35, z: -2, f: LOW, rot: Math.PI / 2, zone: BOILER },
@@ -97,7 +99,7 @@ export const roundOf = (w, n) => ({ mega: w % 20 === 0, bots: w % 10 === 5, elde
 const lid = () => 60;
 export const terrain = () => -12, LOWEST = -10.5;
 export const props = [], ridges = [];
-export const NAV = { x0: -31, z0: -51, w: 90, h: 84 };
+export const NAV = { x0: -31, z0: -69, w: 127, h: 102, radius: 98 };
 // The work lift. Where it stands still it is a room of bars with a gate: floor, walls and cover are there exactly while that gate is open. On the street
 // it comes down into a fenced landing on a concrete base, so nobody can stand under it, and nobody can climb onto it.
 const cage = (need, y, gx, gz, w) => {
@@ -116,7 +118,7 @@ export const outside = (x, z, y) => { const q = zoneOf(x, z, y); return q === ST
 
 /* ---------- what dragons need to know (sky.js) ---------- */
 export const HOLE = { x: 1, z: 20, y: DEEP, zone: BOWERY };      // where the lot fell in: the only way a dragon can get at someone below
-const TALL = [[-28, 1, -12.7, 9.5, 46], [0, 28, -9.5, 12.7, 46], [-60, 60, -60, -29, 15], [42.5, 60, -29, 10, 15], [-60, -30.5, -29, 32, 9]];      // the tower, the far side of the street, the library, the block to the west
+const TALL = [[-28, 1, -12.7, 9.5, 46], [0, 28, -9.5, 12.7, 46], [-60, 60, -69, -29, 15], [42.5, 96, -29, 10, 15], [-60, -30.5, -29, 32, 9]];      // the tower, the far side of the street, the library, the block to the west
 export const tall = (x, z) => { let h = 0; for (const [x0, x1, z0, z1, y] of TALL) if (x > x0 - 0.75 && x < x1 + 0.75 && z > z0 - 0.75 && z < z1 + 0.75) h = Math.max(h, y); return h; };
 // The height of the ground where a dragon may land, or false
 export const padAt = (x, z) => z > -26 && z < -13 && x > -26 && x < 38 ? 0 : z > 13 && z < 29 && x > -24 && x < 38 && Math.hypot(x - HOLE.x, z - HOLE.z) > 7 ? LOW : false;

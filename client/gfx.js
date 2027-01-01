@@ -692,7 +692,7 @@ void main(){
   vec3 lq=wp-uLamp.xyz; L0*=1.+uLamp.w/(1.+dot(lq,lq)*.05);
 #endif
 #ifdef ZENITH
-  if((wp.z< -30.&&wp.z> -51.&&wp.x> -12.&&wp.x<19.&&wp.y<4.1)||(wp.x>50.4&&wp.x<58.6&&wp.z> -7.6&&wp.z<9.6&&wp.y<3.76)) L0=vec3(.38,.355,.31);
+  if((wp.z< -30.&&wp.z> -69.&&wp.x> -28.&&wp.x<19.&&wp.y<4.1)||(wp.x>50.4&&wp.x<96.&&wp.z> -7.6&&wp.z<9.6&&wp.y<7.8)) L0=vec3(.38,.355,.31);
 #endif
   float lum=dot(L0,vec3(.34));
 #if defined(ZENITH)&&defined(GUN)

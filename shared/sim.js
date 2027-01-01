@@ -1,6 +1,7 @@
 // The referee. Runs inside the Cloudflare Durable Object for multiplayer and
 // inside the browser for solo. Owns rounds, enemies, points, purchases and damage.
 // Phones own their own movement and aim, which is what makes shooting feel instant.
+import { useCity, facing } from './city-watch.js';
 import { terrain, ground, pushOut, sees, angDiff, clamp, ARENA, raycast, DOORS, WINDOWS, BOARDS, BURROWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, SPAWN, flow, newField, downhill, walkable, zoneOf, zoneOpen, cellOf, solids, roundOf, START, dropTop, outside, orbitIn, PLAY, LEVELS, RIDES, GATES } from './world.js';
 import { rideY, aboard, gateOf, hold } from './rides.js';
 import { clearance, lane, PADS, PERCHES, HOLE } from './sky.js';
@@ -243,6 +244,22 @@ export class Game {
   drop(x, z, want, far, top = dropTop(x, z)) {
     let b = { x, z, y: 0 };
     if (far && (!walkable(x, z, top) || !this.zoneOpen(zoneOf(x, z, top)) || !(this.field[cellOf(x, z, top)] < 1e8))) { const p = this.live()[0]; if (!p) return; const a = this.rand() * 6.283; b = { x: p.x + Math.cos(a) * 2.5, z: p.z + Math.sin(a) * 2.5, y: 0 }; top = p.y + 0.6; }
+    if(this.watch && (b.x>50.4||b.z< -30)){
+      const minX=b.z< -49&&b.z> -63?-23.25:-27.3,maxX=b.z< -30?14.65:95.35;
+      b.x=clamp(b.x,minX,maxX);b.z=Math.max(-68.35,b.z);
+      // Snap a blocked or edge cell to the nearest clear grid centre on
+      // this deck. A stacked floor below the balcony is not a substitute.
+      let best=Infinity;
+      const cx=Math.floor(b.x)+.5,cz=Math.floor(b.z)+.5;
+      for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+        const u=cx+i,v=cz+j,d=i*i+j*j;
+        if(d>=best||u<minX||u>maxX||v< -68.35||!walkable(u,v,top))continue;
+        const h=ground(u,v,top,this.mask);
+        if(h>top+.05||h<top-1.95||!this.zoneOpen(zoneOf(u,v,h)))continue;
+        best=d;b={x:u,y:h,z:v};
+      }
+      if(!Number.isFinite(best))b.y=ground(b.x,b.z,top,this.mask);
+    }
     pushOut(b, this.mask); b.y = ground(b.x, b.z, top, this.mask);
     const pool = ['ammo', 'insta', 'double', 'nuke', ...(this.wave >= 10 ? ['death', 'death'] : [])], id = want || pool[(this.rand() * pool.length) | 0];
     this.drops.push({ id: this.nextId++, x: b.x, y: b.y, z: b.z, k: POWER.findIndex(q => q.id === id), t: 26 });
@@ -257,6 +274,7 @@ export class Game {
   use(p, kind, i, slot) {
     if (p.down) return; const no = why => this.ev('?', p.id, why), pay = (n, why) => { if (p.pts < n) { no('poor'); return false; } p.pts -= n; this.ev('$', p.id, -n, why); return true; };
     if (this.watch) {
+      if (kind === 'city') return useCity(this,p,i,slot);
       if (kind === 'watch') return quest.useWatch(this, p, i);
       if (kind === 'watchEcho') return collectEcho(this, p, i, q => sees(p.x, p.y + 1.6, p.z, q.x, q.y + .09, q.z, this.mask));
       if (kind === 'ride' && !i && this.watch.stage === 3) return;
@@ -264,7 +282,7 @@ export class Game {
     }
     if (kind === 'door') { const d = DOORS[i]; if (d && !d.late && !(this.open >> i & 1) && near(p, d, 3.2) && pay(d.cost, 'door')) { this.open |= 1 << i; this.flowT = 0; if (!this.box.st && !this.zoneOpen(BOXES[this.box.at].zone)) this.moveBox(); this.ev('O!', i, p.id); } }
     else if (kind === 'wall') {
-      const w = WALLBUYS[i]; if (!w || !near(p, w, 3) || !this.zoneOpen(w.zone)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
+      const w = WALLBUYS[i]; if (!w || (w.venue && !facing(p,w,this.mask)) || !near(p, w, 3) || !this.zoneOpen(w.zone)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
       if (own) { if (pay(own.up ? 2500 : Math.round(GUNS[g].price / 2), 'ammo')) this.ev('M', p.id, g); } else if (pay(GUNS[g].price, 'gun')) this.give(p, g, slot);
     } else if (kind === 'perk') { const s = SHRINES[i]; if (!s || !near(p, s, 3) || !this.zoneOpen(s.zone)) return; const q = PERKS[s.perk], cost = q.solo && this.crowd() === 1 ? q.solo : q.cost; if (!this.has(p, s.perk) && pay(cost, 'perk')) { p.perks |= 1 << s.perk; if (s.perk === 0) p.hp = 230; if (s.perk === 3 && this.crowd() === 1) p.lives++; this.ev('S', p.id, s.perk); } }
     else if (kind === 'forge') { if (!near(p, FORGE_AT, 3.4)) return; const own = p.guns.find(q => q.g === slot); if (own && !own.up && pay(FORGE.cost, 'forge')) { own.up = 1; this.ev('F', p.id, slot); } }
@@ -346,6 +364,11 @@ export class Game {
     Object.assign(e, { y: 0, ride: 0, win: -1, inside: false, next: null, speed: 0, still: 0, px: 1e9, pz: 1e9 });
     // Come from somewhere near the action: windows if anyone is in the bunker, burrows in open zones
     const zs = new Set(this.live().map(p => zoneOf(p.x, p.z, p.y))), spots = []; WINDOWS.forEach((v, i) => { if (zs.has(v.zone) || (!this.open && v.zone === START)) spots.push(['w', i], ['w', i]); }); for (const b of BURROWS) if (zs.has(b[0]) && this.zoneOpen(b[0]) && !this.live().some(p => Math.hypot(p.x - b[1], p.z - b[2]) < 6)) spots.push(['b', b]);
+    if(this.watch?.cityHold>0 && (this.watch.stage===0||this.watch.stage===10)){
+      const breach=this.watch.city===2?[[60,2,4.04],[85,2,4.04]]:[[-14,-59,.04],[-22,-51,.04],[14,-60,.04]];
+      const clear=breach.filter(([x,z])=>!this.live().some(p=>Math.hypot(p.x-x,p.z-z)<5));
+      if(clear.length)spots.splice(0,spots.length,...clear.map(b=>['b',[7,...b]]));
+    }
     if (!spots.length && LEVELS) {      // a room with no way in for them: come through the ones next to it
       const by = new Set(DOORS.flatMap((d, i) => (this.open >> i & 1 && d.zones.some(q => zs.has(q)) ? d.zones : []))); WINDOWS.forEach((v, i) => { if (by.has(v.zone)) spots.push(['w', i]); }); for (const b of BURROWS) if (by.has(b[0])) spots.push(['b', b]);
     }

@@ -1,3 +1,4 @@
+import { tickCity } from './city-watch.js';
 // The Last Watch. Only Zenith installs these rules. Both sides use the same
 // landing coordinates and interaction radii. The match owns every transition.
 export const stations = [
@@ -111,6 +112,7 @@ export function lastBot(g,e) {
 export function tickWatch(g,dt) {
   const w=g.watch, players=g.live();
   if(!players.length) return;
+  tickCity(g,players,dt,surge);
   w.elapsed+=dt; w.powered=!!(g.open>>12&1);
   if(w.stage===6 && (w.timer-=dt)<=0){
     stage(g,7);

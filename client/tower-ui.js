@@ -4,10 +4,10 @@ export function debrief(w,round,best) {
   const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   const steps=[0,0,1,1,2,2,2,3,4,4,5,5][stage];
   return {
-    title:stage===11?'WATCH COMPLETED':stage===10?'WATCH OVERRUN':'FALLEN IN THE TOWER',
-    outcome:stage===11?'Escaped via Garage':stage===10?'Kept the Watch':'Fallen',
+    title:w?.cityDone?'SUPERIOR STREET CLEARED':stage===11?'WATCH COMPLETED':stage===10?'WATCH OVERRUN':'FALLEN IN THE TOWER',
+    outcome:w?.cityDone?'Escaped via patio':stage===11?'Escaped via Garage':stage===10?'Kept the Watch':'Fallen',
     record:'Round '+round+' · '+time+' · Best on this device: Round '+best,
-    quest: 'The Last Watch · '+steps+'/5 steps',
+    quest: w?.cityDone?'Library and Incline Station · 6/6 steps':'The Last Watch · '+steps+'/5 steps',
     next: w?.seal ? 'Act I Gateway Seal earned · Act II: Duluth Public Library · Act III: Incline Station Bowling Arena' : ''
   };
 }

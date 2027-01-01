@@ -1,5 +1,6 @@
 import { kit, play } from './audio.js';
 import { stations, stationAt } from '../shared/watch.js';
+import { stops, availableCity } from '../shared/city-watch.js';
 
 const steps = [
   ['Mail wall'], ['Apartment 1411','Torn Shinobi tag: Floor 14. Power Elevator A at the Boiler Room breaker, then ride to Floor 14'],
@@ -11,6 +12,8 @@ const steps = [
   ['STAY · Overwatch','Max Ammo · Forge and Perk boost · 1.5× points'], ['Act I · Gateway Seal','Act II: Duluth Public Library · Act III: Incline Station Bowling Arena']
 ];
 export function status(w) {
+  const stop=stops[w.city];
+  if(stop && availableCity(w))return stop.label+(stop.duration?' '+Math.ceil(stop.duration-w.cityHold)+'s':'');
   const s=w.stage;
   if(s===7) return (w.lit?'Beacon ':'Paused ')+Math.floor(w.hold)+'/60';
   if(s===9) return w.extractionOpen?'EXFIL '+Math.ceil(w.timer)+'s':'Garage push '+Math.ceil(8-(w.garageHold||0))+'s';

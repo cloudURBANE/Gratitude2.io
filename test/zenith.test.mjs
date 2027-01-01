@@ -41,9 +41,9 @@ test('the baked light is stored without loss, and read the way it was written', 
 });
 test('nobody can stand in a wall or leave the city', () => {
   const inside = (x,z) => (x > -31 && x < 43 && z > -30 && z < 33) ||
-    (x > -12 && x < 19 && z > -51 && z <= -30) ||
+    (x > -28 && x < 19 && z > -69 && z <= -30) ||
     (x >= 43 && x < 51.2 && z > -12 && z < -1) ||
-    (x >= 51.2 && x < 58.6 && z > -7.6 && z < 9.6);
+    (x >= 51.2 && x < 96 && z > -7.6 && z < 9.6);
   const r = W.rng(9), mask = W.solids(ALL & ~W.GATES, 0), P = W.paths(); for (let i = 0; i < 5000; i++) { const n = r() * P.count | 0, b = { y: P.walk[n] }; if (P.doorOf[n] >= 0 && W.GATES >> P.doorOf[n] & 1) continue; /* the floor of a lift that is not there */ [b.x, b.z] = W.cellPos(n); const y0 = b.y, a = r() * 6.28; for (let k = 0; k < 160; k++) { b.x += Math.cos(a) * 0.19; b.z += Math.sin(a) * 0.19; W.pushOut(b, mask); b.y = Math.max(W.ground(b.x, b.z, b.y, mask), b.y - 0.4); } assert.ok(inside(b.x,b.z) && b.y > -8.7, `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}`); if (y0 > 30) assert.ok(b.y > 30, `fell from the tower at ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); }
 });
 function play(seed, wave, open, spot, secs) {
@@ -216,7 +216,8 @@ test('the baker looks from the city\'s own standing places: nothing it loads fir
 
 test('nothing is sold through the wall of a room still shut', () => {
   for (const [kind, list] of [['wall', W.WALLBUYS], ['perk', W.SHRINES]]) list.forEach((o, i) => { for (const open of [0, ALL]) {
-    const g = new Game(W.rng(3)), p = g.addPlayer(1, 'a', 0); g.open = open; p.pts = 1e5; Object.assign(p, { x: o.x, y: o.f, z: o.z }); g.use(p, kind, i, 1);
+    const g = new Game(W.rng(3)), p = g.addPlayer(1, 'a', 0); g.open = open; p.pts = 1e5; Object.assign(p, { x: o.x, y: o.f, z: o.z }); if(o.venue)Object.assign(p,{x:o.x+Math.sin(o.rot),z:o.z+Math.cos(o.rot),yaw:o.rot});
+    g.use(p, kind, i, 1);
     assert.equal(p.pts < 1e5, W.zoneOpen(o.zone, open), kind + i + ' ' + open); if (open) assert.ok(p.pts < 1e5, 'not for sale at all: ' + kind + i); } });
 });
 
@@ -414,7 +415,7 @@ test('Forge Shock follows the finishing weapon and only knocks down exposed near
   assert.ok(behind.kx < 0);
 });
 
-test('Both small Superior Street interiors share street access, cover and a return route', () => {
+test('Both Superior Street interiors share street access, cover and a return route', () => {
   const start = {x:1.5,z:-18.5,y:0};
   const street = W.flow(W.newField(), [start], W.solids(4,-1));
   for(let n=0;n<W.paths().count;n++){
@@ -433,4 +434,56 @@ test('Both small Superior Street interiors share street access, cover and a retu
   assert.ok(W.raycast(54,1,-1.5,0,0,1,3) < 1);
   assert.ok(W.raycast(-10,1,-28,0,0,-1,5) === 5);
   assert.ok(W.raycast(49,1,-3.2,1,0,0,5) === 5);
+});
+
+test('Library flights connect both ways without teleporting',()=>{
+  for(const [z,end] of [[-4.5,-3.96],[5.5,4.04]]){
+    const p={x:59.4,y:.04,z},mask=W.solids(4,-1);
+    for(const step of [.06,-.06]){
+      for(let i=0;i<160;i++){p.x+=step;W.pushOut(p,mask);p.y=W.ground(p.x,p.z,p.y,mask);}
+      assert.ok(Math.abs(p.y-(step>0?end:.04))<.001);
+    }
+  }
+});
+
+test('Superior Street party shares breaker, forge, paused balcony and patio holds',async()=>{
+  const {stops}=await import('../shared/city-watch.js');
+  const {g,a,b,run}=watchParty();
+  const use=(p,i,away=false)=>{
+    const q=stops[i];
+    Object.assign(p,{x:q.x+Math.sin(q.rot),z:q.z+Math.cos(q.rot),y:q.f,yaw:q.rot+(away?Math.PI:0)});
+    W.pushOut(p,g.mask);
+    g.message(p.id,['u','city',i,p.guns[0].g]);
+  };
+  use(a,0);assert.ok(!g.watch.libraryOn);
+  g.open=4;use(a,0,true);use(b,3);assert.ok(!g.watch.libraryOn&&!g.watch.inclineOn);
+  use(a,0);assert.ok(g.watch.libraryOn);use(b,1);assert.equal(b.guns[0].up,1);
+  run(.3);assert.equal(g.watch.cityHold,0);
+  Object.assign(a,{x:69,z:0,y:4.04});run(.3);assert.ok(g.watch.cityHold>0);
+  g.watch.cityHold=19.9;run(.2);assert.equal(g.watch.city,3);
+  use(b,3);assert.ok(g.watch.inclineOn);use(a,4);assert.equal(g.watch.city,5);
+  run(.3);assert.equal(g.watch.cityHold,0);
+  Object.assign(b,{x:-19,z:-66,y:.04});run(.2);assert.ok(g.watch.cityHold>0);
+  g.watch.cityHold=29.9;run(.15);assert.equal(g.phase,'over');assert.ok(g.watch.cityDone&&!g.watch.seal);
+});
+
+test('Venue pickups clear the pin deck, cooler bank and upper glass',()=>{
+  const {g}=watchParty();g.open=4;
+  for(const [x,z,y] of [[16,-42,.04],[-26,-55,.04],[96,3,4.04],[76,1,-3.96]]){
+    g.drop(x,z,'ammo',false,y+.6);
+    const b=g.drops.at(-1);
+    assert.ok(b.x<=95.35&&b.x>=-23.25&&(z!==-42||b.x<15));
+    assert.ok(Math.abs(b.y-y)<.01,JSON.stringify(b));
+    assert.ok(W.walkable(b.x,b.z,b.y));
+  }
+});
+
+test('Venue wall weapons reject a turned back and a different floor',()=>{
+  const {g,a}=watchParty();g.open=4;a.pts=1e5;
+  for(const [i,w] of W.WALLBUYS.entries())if(w.venue){
+    Object.assign(a,{x:w.x+Math.sin(w.rot),z:w.z+Math.cos(w.rot),yaw:w.rot+Math.PI,y:w.f});
+    g.use(a,'wall',i,0);
+    a.y+=4;a.yaw=w.rot;g.use(a,'wall',i,0);
+    assert.equal(a.pts,1e5);
+  }
 });
