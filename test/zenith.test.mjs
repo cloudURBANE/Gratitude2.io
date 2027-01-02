@@ -106,6 +106,14 @@ test('packed Zenith keeps the detailed streets, window layer and harbor bridge',
   const world = readWorld(new URL('../maps/zenith/world.bin', import.meta.url));
   for (const k of ['s_win', 's_street', 's_lot', 's_far']) assert.ok(world.meta.mesh[k]?.i > 0, k);
   const far = unpack(world, 's_far');
+  // The old snow quad spanned the whole lounge. Its corners were outside
+  // the room, so check triangle extents, not just individual positions.
+  for(let i=0;i<far.t.length;i+=3){
+    if(far.v[far.t[i]].layer!==19)continue;
+    const p=far.t.slice(i,i+3).map(j=>far.v[j].p);
+    if(p.every(([x,y,z])=>y>.04&&y<.8&&z> -69&&z< -30))
+      assert.ok(p.every(([x])=>x<=-28)||p.every(([x])=>x>=19),'snow crosses Incline floor');
+  }
   for (const x of [5,119]) assert.ok(far.v.some(v => Math.abs(v.p[0]-x)<7 && v.p[1]>49 && Math.abs(v.p[2]-522)<8));
 });
 
@@ -591,4 +599,19 @@ test('elemental dragon waves alternate with recovery rounds and never overlap a 
    assert.equal(!!wave.dragons,w>=7&&w%5===2);
    if(wave.dragons)assert.ok(!wave.bots&&!wave.mega&&!wave.elder);
  }
+});
+
+test('patio shots pass through open air but hit the metal railing',()=>{
+  for(const x of [-22,-18]){
+    assert.equal(W.raycast(x,1.65,-65,0,0,-1,12,venuesOpen),12);
+    assert.ok(W.raycast(x,1.28,-65,0,0,-1,12,venuesOpen)<4);
+  }
+});
+
+test('west apron has pavement below the sightline past the yellow post',()=>{
+  assert.ok(Math.abs(W.raycast(-24,-2.4,6,0,-1,0,8,venuesOpen)-1.6)<.001);
+  assert.equal(W.allowed(-24,6,venuesOpen,-4),false);
+});
+test('the garage stair opens straight through the library divider',()=>{
+  assert.equal(W.raycast(59.85,1.6,-4.5,-1,0,0,4,venuesOpen),4);
 });

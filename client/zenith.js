@@ -15,6 +15,7 @@ import * as snd from './audio.js';
 // every frame before we reject city chunks hidden behind the opaque shell.
 const portal=(...a)=>new THREE.Box3(new THREE.Vector3(...a.slice(0,3)),new THREE.Vector3(...a.slice(3)));
 const bowlingDoor=portal(-11.45,-.1,-30.7,-8.55,2.8,-29.8);
+const patioDoor=portal(-21,.04,-63.1,-18,2.43,-62.7);
 const libraryDoor=portal(50.2,-.1,-4.75,51.5,2.65,-1.65);
 const blend = { transparent: true, depthWrite: false };
 
@@ -102,7 +103,7 @@ export class Scenery extends Rooms {
     super.frame(); const e = this.v.cam.position, y = e.y - 1.6; this.venues(e,me.watch); this.watch(e,U.uT.value); this.watchPickups(me.watch); this.shine(e, y); this.lift(e); this.rides.forEach((m, i) => { if (!m) return; const q = RIDES[i], s = rides.S[i], h = rideY(i, s.end, s.t); m.position.set(q.x, h, q.z); m.visible = Math.abs(h - y) < (q.closed ? 6 : 60) && Math.hypot(e.x - q.x, e.z - q.z) < 60; }); this.cage(e, y);
     const insideBowling=e.z< -30.7 && e.x> -27.9 && e.x<18.8 && e.y<4.1;
     const insideLibrary=e.x>51.5 && e.x<95.9 && e.z> -7.5 && e.z<9.5 && e.y<7.8;
-    const enclosed=insideBowling&&!this.seen.intersectsBox(bowlingDoor) ||
+    const enclosed=insideBowling&&!(e.x< -12&&e.z< -62.8)&&!this.seen.intersectsBox(bowlingDoor)&&!this.seen.intersectsBox(patioDoor) ||
       insideLibrary&&(e.y>4.1||e.y<0||!this.seen.intersectsBox(libraryDoor));
     if(enclosed)for(const p of this.pieces)p.m.visible=false;
     this.snow.geometry.setDrawRange(0, LOW ? 220 : 700); this.zone = zoneOf(e.x, e.z, y); this.snow.visible = !enclosed && this.zone !== 5 && this.zone !== 6; this.sky.show(this.snow.visible);

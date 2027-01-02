@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {structure} from '../shared/annex.js';
+import {structure,fittings} from '../shared/annex.js';
 import {furnish} from '../client/annex.js';
 function shell(){const parts=[];furnish({put:(...a)=>parts.push(a),print(){},done(){return parts;},drum:{}},'shell');return parts;}
 test('stair slabs keep their tread without receiving a wall kickboard',()=>{
@@ -19,12 +19,21 @@ test('parapet collision and drawn top rail share a substantial guard height',()=
  const parts=shell();for(const s of structure.filter(s=>s.finish==='rail')){
  assert.ok(s.Y-s.y>=1.4);assert.ok(parts.some(p=>Math.abs(p[1]-(s.Y-.04))<1e-8&&p[4]===.065));}
 });
-test('winter roof remains an opaque finish while winter walls remain glazing',()=>{
- const parts=shell();for(const s of structure.filter(s=>s.finish==='winter'&&s.kind===4))assert.ok(parts.some(p=>p[0]===(s.x+s.X)/2&&p[1]===(s.y+s.Y)/2&&p[2]===(s.z+s.Z)/2&&p[7]===25));
+test('open terrace has no sky panel or roof, only a body boundary and steel cap',()=>{
+ const parts=shell();
+ assert.ok(structure.some(s=>s.kind===3&&s.finish==='boundary'&&s.z< -68));
+ assert.ok(!structure.some(s=>s.kind===4&&s.x< -12&&s.z< -63));
+ assert.ok(!parts.some(([x,y,z,w,h])=>x< -12&&z< -68&&w>10&&h>1));
+});
+test('local history landing and garage stairwell keep clear',()=>{
+ assert.ok(!fittings.some(s=>s.y>4&&s.z>4&&s.x>=68&&s.x-s.w/2<71));
+ const parts=[];
+ furnish({put:(...a)=>parts.push(a),print(){},done(){},drum:{}},'basement');
+ assert.ok(!parts.some(([x,y,z,w,h,d])=>x>60&&x<68&&z+d/2> -6&&z-d/2< -3&&y> -1));
 });
 test('interior shader keeps continuous city sky and contact shade by physical deck',()=>{
  const s=readFileSync(new URL('../client/venues.js',import.meta.url),'utf8');
- assert.ok(!s.includes('floor(pane.x*33.)'));assert.ok(s.includes('skyC(ray,3.)'));assert.ok(s.includes('floor((w.y-.025)/4.)'));assert.ok(s.includes('light*=max(ao,.24)'));
+ assert.ok(!s.includes('floor(pane.x*33.)'));assert.ok(!s.includes('id==31. && w.z< -62.9'));assert.ok(s.includes('floor((w.y-.025)/4.)'));assert.ok(s.includes('light*=max(ao,.24)'));
 });
 test('stairs have a screened drop above every red parapet, including the reverse landing',()=>{
  const sides=structure.filter(s=>s.finish==='red'&&s.x>=59.8&&s.X<=68.14);

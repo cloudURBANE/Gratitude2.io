@@ -40,10 +40,10 @@ export function pumpHouse({put,print,drum,done}){
     }
   }
   // Insulated, jacketed and condensate lines end before the stair voids.
-  for(const [x,z,dir] of [[-4.55,-7,1],[4.4,-7,-1],[2,7,1],[7.1,7,-1]]){
+  for(const [x,z,dir] of [[-4.78,-7,1],[4.63,-7,-1],[1.77,7,1],[7.33,7,-1]]){
     for(const [off,y,d] of [[.44,2.24,.5],[.98,2.42,.34],[.18,2.42,.12]]){
-      const t=z-Math.sign(z)*off;
-      put(x,y-8.4,t,d+.076,.105,d+.076,iron,11,0,drum,0,null,half);
+      const cap=d+.076,t=z-Math.sign(z)*off;
+      put(x,y-8.4,t,cap,.105,cap,iron,11,0,drum,0,null,half);
       put(x+dir*.06,y-8.4,t,d*.77,.038,d*.77,0x353d41,11,0,drum,0,null,half);
       box(x-dir*.22,(y+3.18)/2,t,.045,3.18-y,.05);
     }
@@ -85,7 +85,14 @@ export function pumpHouse({put,print,drum,done}){
     for(const d of [-.22,.22]){
       const end=x===40.95?-7.1:-9;
       pipe(x+d,2.58,(-25.6+end)/2,.29,25.6+end,half,d<0?0xaf6341:0xa1a697);
-      for(const cap of [-25.54,end-.035])pipe(x+d,2.58,cap,.37,.12,half,iron);
+      for(const [cap,sign] of [[-25.54,-1],[end-.06,1]]){
+        pipe(x+d,2.58,cap,.406,.12,half,iron);
+        pipe(x+d,2.58,cap+sign*.06,.282,.027,half,0x344149);
+        for(let j=0;j<6;j++){
+          const a=j*Math.PI/3;
+          pipe(x+d+.171*Math.cos(a),2.58+.171*Math.sin(a),cap+sign*.061,.031,.033,half,brass);
+        }
+      }
       for(const z of [-23,-17,-11])box(x+d,2.88,z,.04,.6,.06);
       for(let z=-24;z<end;z+=3)pipe(x+d,2.58,z,.37,.105,half,brass);
     }

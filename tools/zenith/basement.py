@@ -211,7 +211,7 @@ def garage():
     for i in range(9): b(10.6 + i * .38, -4.4, .003, .2, 1.7, .006, 'metal', (1.05, .95, .55), rz=.6)                 # keep clear, before the door
     # the cars
     sedan(T_((10.75, 5.5, z)) @ RZ(-pi / 2 - .03), (.30, .44, .46)); solid(9.88, 3.2, 11.62, 7.8, 0, 1.5); shroud(T_((5.35, 5.45, z)) @ RZ(pi / 2 + .02)); solid(4.4, 3.15, 6.3, 7.75, 0, 1.45)
-    van(T_((16.15, -3.15, z)) @ RZ(-pi / 2 - .10)); col((16.15, -3.15, z + 1.15), (5.4, 2.1, 2.3), -pi / 2 - .10); wheelchair(T_((14.0, -4.55, z)) @ RZ(-.9)); col((14.0, -4.55, z + .45), (.6, .6, .9), k='bars')
+    van(T_((16.15, -4.15, z)) @ RZ(-pi / 2 - .10)); col((16.15, -4.15, z + 1.15), (5.4, 2.1, 2.3), -pi / 2 - .10); wheelchair(T_((14.0, -5.55, z)) @ RZ(-.9)); col((14.0, -5.55, z + .45), (.6, .6, .9), k='bars')
     # trolley with a battery charger by the open hood
     b(12.0, 3.2, .42, .5, .38, .03, 'metal', (.65, .16, .12), bev=.01); b(12.0, 3.2, .78, .5, .38, .03, 'metal', (.65, .16, .12), bev=.01); [b(12.0 + sx * .23, 3.2 + sy * .17, .42, .03, .03, .78, 'metal', (.3, .3, .3)) for sx in (-1, 1) for sy in (-1, 1)]; b(12.0, 3.2, .93, .34, .24, .26, 'metal', (.75, .62, .15), bev=.02); quad(facing((12.0, 3.078, z + .95), 0), .2, .14, 'glassdark'); solid(11.72, 3.0, 12.28, 3.4, 0, 1.05)
     # the caretaker's bench on the west wall, between the boiler room door and the stair block

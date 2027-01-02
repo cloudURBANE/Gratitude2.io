@@ -116,13 +116,13 @@ def shard(M, sx, sy, th, q, rough=1.):
     g = min(sx, sy); ring = lambda f, h, w: [(x * f + q.uniform(-w, w) * g, y * f + q.uniform(-w, w) * g, h + q.uniform(-.09, .09) * th * rough) for x, y in O]
     top, lip, low = ring(.965, th / 2, .010), ring(1., th * .34, .006), ring(.96, -th / 2, .045); was = NOW[1]
     me = bpy.data.meshes.new('s'); me.from_pydata(top + lip + [(0, 0, th / 2)], [], [(i, (i + 1) % n, 2 * n) for i in range(n)] + [(n + i, n + (i + 1) % n, (i + 1) % n, i) for i in range(n)]); me.update(); add(me, 'concrete', M, 0)
-    paint(*[v * .74 for v in was]); me = bpy.data.meshes.new('s'); me.from_pydata(lip + low, [], [(n + i, n + (i + 1) % n, (i + 1) % n, i) for i in range(n)]); me.update(); add(me, 'concrete', M, 0); paint(*was)
+    paint(*[v * .74 for v in was]); me = bpy.data.meshes.new('s'); me.from_pydata(lip + low + [(0, 0, -th / 2)], [], [(n + i, n + (i + 1) % n, (i + 1) % n, i) for i in range(n)] + [(n + (i + 1) % n, n + i, 2 * n) for i in range(n)]); me.update(); add(me, 'concrete', M, 0); paint(*was)
 def burrow(x, y, z, kind='slab'):
-    """Where the dead come up. slab: concrete broken upward round a hole of dark earth. grate: a manhole with its lid thrown aside. Flat enough to walk over."""
+    """Where the dead come up. slab: concrete broken upward round a hole of dark earth. grate: a flush manhole in its iron rim. Flat enough to walk over."""
     if kind == 'grate':
-        paint(.25, .25, .26); cyl((x, y, z + .004), .52, .52, .012, 'earth', 20, False, 0); paint(.6, .6, .6)
-        for i in range(20): a = i * pi / 10; box((x + math.cos(a) * .58, y + math.sin(a) * .58, z + .02), (.13, .2, .05), 'rust', a, bev=0, snow=0)
-        cyl((0, 0, 0), .5, .5, .05, 'rust', 20, False, .3, Matrix.Translation((x + .95, y + .35, z + .05)) @ Matrix.Rotation(.12, 4, 'Y')); paint(); return
+        paint(.25, .25, .26); cyl((x, y, z - .016), .52, .52, .012, 'earth', 20, False, 0); paint(.6, .6, .6)
+        for i in range(20): a = i * pi / 10; box((x + math.cos(a) * .58, y + math.sin(a) * .58, z - .021), (.13, .2, .05), 'rust', a, bev=0, snow=0)
+        cyl((0, 0, 0), .5, .5, .05, 'rust', 20, False, 0, Matrix.Translation((x, y, z - .046))); paint(); return
     bm = bmesh.new(); c = bm.verts.new((x, y, z + .05)); n = 14; o = []
     for ring, h in ((.5, .1), (.95, .012)): o.append([bm.verts.new((x + math.cos(i * 2 * pi / n) * ring * R.uniform(.85, 1.1), y + math.sin(i * 2 * pi / n) * ring * R.uniform(.85, 1.1), z + h * R.uniform(.6, 1.2))) for i in range(n)])
     for i in range(n): bm.faces.new((c, o[0][i], o[0][(i + 1) % n])); bm.faces.new((o[0][i], o[1][i], o[1][(i + 1) % n], o[0][(i + 1) % n]))

@@ -22,6 +22,44 @@ function launcher() {
   const add = (geo, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); q.frustumCulled = false; g.add(q); }; const c = (a, b, l, n = 14) => new THREE.CylinderGeometry(a, b, l, n);
   add(c(0.011, 0.013, 0.13), 0, 0.075, -0.02, PI / 2); add(c(0.0155, 0.0155, 0.022), 0, 0.075, -0.078, PI / 2); add(c(0.027, 0.027, 0.022, 20), 0, 0.074, 0.066, 0, PI / 2); add(c(0.03, 0.03, 0.004, 20), -0.013, 0.074, 0.066, 0, PI / 2); add(c(0.03, 0.03, 0.004, 20), 0.013, 0.074, 0.066, 0, PI / 2); add(new THREE.BoxGeometry(0.03, 0.012, 0.13), 0, 0.058, 0.02); g.children.forEach(o => { o.scale.multiplyScalar(0.62); o.position.multiplyScalar(0.62); o.position.y += 0.006; }); return g;
 }
+// A restrained forged conversion for the first-person G19. It is parented to
+// the slide so the ported muzzle and receiver cuts follow its reload stroke.
+function forgePistolDetail() {
+  const pos=[],norm=[],colors=[],steel=0x30383b,edge=0x687276,dark=0x101416,brass=0xc9974e;
+  // Single draw for the machined pieces, lit independently of hands and sleeves.
+  const add=(geo,color,x,y,z,rx=0,ry=0,rz=0)=>{
+    geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx,ry,rz)).setPosition(x,y,z));
+    const a=geo.toNonIndexed().attributes,c=new THREE.Color(color);
+    pos.push(...a.position.array);norm.push(...a.normal.array);
+    for(let i=0;i<a.position.count;i++)colors.push(c.r,c.g,c.b);
+  };
+  const barrel = (r0, r1, len, z, mat) => add(new THREE.CylinderGeometry(r0, r1, len, 18), mat, 0, 0, z, PI / 2);
+  // The slide ends at -114 mm. Keep the flutes outside that envelope.
+  barrel(.0082,.0088,.024,-.125,steel);
+  barrel(.009,.009,.002,-.136,brass);
+  barrel(.0054,.0054,.0012,-.1373,dark);
+  for(let i=0;i<8;i++){
+    const a=i*PI/4;
+    add(new THREE.CylinderGeometry(.0008,.0008,.018,6),dark,cos(a)*.0084,sin(a)*.0084,-.125,PI/2);
+  }
+  // Rear selector bezel and overlapping bronze-edged slide serrations.
+  add(new THREE.TorusGeometry(.0046,.00055,6,24),brass,0,-.0009,.0692);
+  for(const side of [-1,1]){
+    add(new THREE.BoxGeometry(.0006,.0012,.081),brass,side*.0128,-.0025,-.023);
+    for(let i=0;i<7;i++){
+      const z=.054-i*.0054;
+      add(new THREE.BoxGeometry(.0018,.013,.0047),steel,side*.013,0,z,.34);
+      add(new THREE.BoxGeometry(.00195,.012,.0008),brass,side*.013,0,z+.0018,.34);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  for(const [name,v] of [['position',pos],['normal',norm],['color',colors]])geo.setAttribute(name,new THREE.Float32BufferAttribute(v,3));
+  return new THREE.Mesh(geo,new THREE.ShaderMaterial({vertexColors:true,
+    vertexShader:'varying vec3 n,c;void main(){n=normalMatrix*normal;c=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec3 n,c;void main(){vec3 N=normalize(n);float h=max(0.,dot(N,normalize(vec3(-.45,.72,.55))));gl_FragColor=vec4(sqrt(c*(.42+.58*h))+.37*pow(h,26.),1.);}'
+  }));
+
+}
 // where a part of a gun lies, in the gun's own metres
 function extent(g) { const p = g.attributes.position, f = g.fit, lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < p.count; i++) for (let k = 0; k < 3; k++) { const v = p.getComponent(i, k) * f.w + f.getComponent(k); lo[k] = min(lo[k], v); hi[k] = max(hi[k], v); } return { lo, hi, at: lo.map((v, k) => (v + hi[k]) / 2), tip: tipOf(p, f, lo, hi) }; }
 // the end of the handle: what sticks out furthest to the side
@@ -32,7 +70,7 @@ export class Arms {
       if (__ZENITH__ && /^minigun(_|$)/.test(n)) defines.ROTARY='';
       if(/^scar(_|$)/.test(n)){ defines.CAMO=''; uniforms.uFinish=this.finish; }
       const m=mesh(n,defines,uniforms); m.frustumCulled = false; return m; }; this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; view.gunScene.add(this.root); this.g = {};
-    for (const q of GUNS) { const o = new THREE.Group(), r = { o, def: A.meta.guns[q.id], body: M(q.id,'weapon') }; o.add(r.body); if(q.id==='scar'){ const dot=new THREE.Mesh(new THREE.CircleGeometry(.00165,16),new THREE.MeshBasicMaterial({color:0xff2414,depthTest:false,depthWrite:false,toneMapped:false})); dot.position.set(0,.082,-.029); dot.renderOrder=6; o.add(dot); r.dot=dot; const lens=new THREE.Mesh(new THREE.PlaneGeometry(.031,.029),new THREE.MeshBasicMaterial({color:0x678487,transparent:true,opacity:.055,depthWrite:false,side:THREE.DoubleSide}));lens.position.set(0,.082,-.03);o.add(lens); } if (A.mesh[q.id + '_s']) o.add(r.s = M(q.id + '_s','weapon')); if (A.mesh[q.id + '_m']) o.add(r.m = M(q.id + '_m','weapon')); if (r.m) r.mb = extent(A.mesh[q.id + '_m']); if (r.s) r.sb = extent(A.mesh[q.id + '_s']); o.visible = false; this.root.add(o); this.g[q.id] = r; }
+    for (const q of GUNS) { const o = new THREE.Group(), r = { o, def: A.meta.guns[q.id], body: M(q.id,'weapon') }; o.add(r.body); if(q.id==='scar'){ const dot=new THREE.Mesh(new THREE.CircleGeometry(.00165,16),new THREE.MeshBasicMaterial({color:0xff2414,depthTest:false,depthWrite:false,toneMapped:false})); dot.position.set(0,.082,-.029); dot.renderOrder=6; o.add(dot); r.dot=dot; const lens=new THREE.Mesh(new THREE.PlaneGeometry(.031,.029),new THREE.MeshBasicMaterial({color:0x678487,transparent:true,opacity:.055,depthWrite:false,side:THREE.DoubleSide}));lens.position.set(0,.082,-.03);o.add(lens); } if (A.mesh[q.id + '_s']) o.add(r.s = M(q.id + '_s','weapon')); if (A.mesh[q.id + '_m']) o.add(r.m = M(q.id + '_m','weapon')); if (r.m) r.mb = extent(A.mesh[q.id + '_m']); if (r.s) r.sb = extent(A.mesh[q.id + '_s']); if (__ZENITH__ && q.id === 'pistol' && r.s) { r.forgeDetail = forgePistolDetail(); r.forgeDetail.visible = false; r.s.add(r.forgeDetail); } o.visible = false; this.root.add(o); this.g[q.id] = r; }
     this.R = M('handR', 'arm'); this.L = M('handL', 'arm'); this.C = M('handC', 'arm'); for (const h of [this.R, this.L, this.C]) { h.rotation.order = 'YXZ'; this.root.add(h); } this.blade = new THREE.Group(); this.blade.rotation.order = 'YXZ'; const k = M('katana', 'blade'); k.rotation.x = PI / 2; k.position.y = 0.14; this.blade.add(k); this.bh = M('handR', 'arm'); this.bh.scale.setScalar(0.82); this.blade.add(this.bh); view.gunScene.add(this.blade);
     if (__WIRE__) { const arm = M('handL', 'arm'), along = new THREE.Vector3(0.3, 0.39, -0.87).normalize(), ahead = new THREE.Vector3(0, 0, -1); this.W = new THREE.Group(); this.W.add(arm); arm.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(along, ahead), 0.8); this.W.rotation.order = 'YXZ'; this.W.visible = false; this.wrist = new THREE.Vector3(); this.wd = new THREE.Vector3(); this.reelGun = launcher(); this.reelGun.quaternion.setFromUnitVectors(ahead, along); this.reelGun.position.set(-0.062, -0.088, 0.12); arm.add(this.reelGun); this.arm = arm; view.gunScene.add(this.W); }
     this.flash = this.makeFlash(); this.root.add(this.flash); this.run = 0; this.dip = 0; this.sx = this.sy = this.vx = this.vy = 0; this.tilt = 0; this.spin = 0; this.reach = 0; this.shown = null; this.raise = 0; this.hot = 0; this.climb = 0; this.puffT = 0; this.shots = 0; this.brass = new Brass(view.scene); this.wisp = this.makeWisp(); this.root.parent.add(this.wisp); this.v = new THREE.Vector3(); this.guard = [0, 0, 0, 0, 0, 0]; this.jolt = [0, 0, 0, 0, 0, 0]; this.turn = [0, 0, 0]; this.lh = [0, 0, 0]; this.left = new Float64Array(9); this.mag = [0, 0, 0, 0]; this.rh = [0, 0, 0, 0, 0, 0, 0]; this.was = -1; this.open = 0; this.turnM = 0; this.crank = 0;
@@ -55,7 +93,7 @@ void main(){ float y=v.y,x=v.x*2.-1.,a=0.; for(float i=0.;i<2.;i++){ float c=(n(
   setColor(i) { const c = NINJA[i]; this.team.value.set((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); }
   frame(dt, t, view) {
     const h = held(), id = h.def.id, r = this.g[id], D = r.def, g = h.def; for (const k in this.g) this.g[k].o.visible = k === id && !me.turret; if (this.shown !== id) { this.shown = id; this.raise = 1; } this.raise = max(0, this.raise - dt / (HAUL[id] || 0.32));
-    this.finish.value=finishTier(me.watch?.stage,h.up); if(r.dot) r.dot.visible=gun.ads>.15;
+    this.finish.value=finishTier(me.watch?.stage,h.up); if(r.dot) r.dot.visible=gun.ads>.15; if(r.forgeDetail) r.forgeDetail.visible=!!h.up;
     const run = this.run = damp(this.run, me.sprint && gun.swap <= 0 ? 1 : 0, 9, dt), z = gun.ads * gun.ads * (3 - 2 * gun.ads) * (D.spin ? 0.3 : 1), scoped = g.scope && gun.ads > 0.82; this.x.uG2W.value.copy(view.cam.matrixWorld); this.x.uForge.value.set(...(h.up ? [0.25, 0.9, 1.6] : [0, 0, 0]));
     // inertia: the gun lags behind the eye, then catches up
     const kx = clamp(look.dx / max(dt, 0.004), -7, 7) * 0.011, ky = clamp(look.dy / max(dt, 0.004), -7, 7) * 0.011; this.vx += ((kx - this.sx) * 130 - this.vx * 17) * dt; this.vy += ((ky - this.sy) * 130 - this.vy * 17) * dt; this.sx += this.vx * dt; this.sy += this.vy * dt; const sway = 1 - z * 0.78;
@@ -94,7 +132,7 @@ void main(){ float y=v.y,x=v.x*2.-1.,a=0.; for(float i=0.;i<2.;i++){ float c=(n(
     if (D.over) lr = [0.2, 0, PI];
     // Centre of the rubber carry bar, in receiver space. Keep the hand on
     // it even while interacting instead of extending through the barrels.
-    if (__ZENITH__ && id==='minigun') { lh[1]=.133; lh[2]=.018; }
+    if (__ZENITH__ && id==='minigun') { lh[1]=.133; lh[2]=0; }
      const H = cup ? this.C : this.L, o = cup ? this.L : this.C; o.visible = false; H.visible = !off; H.position.set(lh[0], lh[1] + (D.over?0:rr * 0.03), lh[2] - (D.over?0:rr * 0.12)); if (lr) H.rotation.set(lr[0], lr[1], lr[2]); else H.rotation.set(0, 0, 0);
     this.effects(dt, id, g, h, D, z, view, scoped, fast);
     if (__WIRE__) this.throwArm(dt, t, view, H, tall);

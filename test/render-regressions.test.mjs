@@ -7,6 +7,7 @@ const source = file => readFileSync(new URL(`../client/${file}`, import.meta.url
 
 test('Zenith hit and kill effects do not burst hats or bones, while robot gears remain', () => {
   const horde = source('horde.js'), creatures = source('creatures.js');
+  assert.ok(source("view.js").includes("if (!__ZENITH__ && R() < 0.3 * k) this.zoo.bones.toss"));
   assert.match(horde, /!__ZENITH__ && e\.head && !u\.pop/);
   assert.match(creatures, /if \(bot \|\| !__ZENITH__\) for \(let i = .*bag\.toss/);
 });

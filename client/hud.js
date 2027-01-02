@@ -123,7 +123,7 @@ let notice='', noticeUntil=0;
 export function prompt(u) {
   // Fade idle hints only. Looking away and back restores a purchase.
   const key=__ZENITH__ && (u?.label==='Already forged'||u?.msg?.[1]==='box'&&u.label==='Mystery box') ? u.label : '';
-  if(key!==notice){ notice=key; noticeUntil=performance.now()+2800; }
+  if(key!==notice){ notice=key; noticeUntil=performance.now()+1500; }
   if(key && performance.now()>noticeUntil){
     if(!u.msg)u=null;
     else u={...u,label:'Roll',note:''};

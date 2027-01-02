@@ -123,10 +123,16 @@ export function watchScene(scene) {
   ring.rotation.x=-Math.PI/2; ring.position.set(10.6,39.24,4.6); scene.add(ring);
   const mailLamp=glow(-6.48,1.55,3,0xffbf75,.5);
   // The main breaker is a hinged, weighted lever at the existing slate panel.
-  const lever=new T.Group(); lever.position.set(-13,-2.68,-8.02);
-  const handle=new T.Mesh(new T.BoxGeometry(.38,.065,.085),new T.MeshBasicMaterial({color:0x482b22}));
-  handle.position.y=.27; lever.add(handle);
-  const stem=new T.Mesh(new T.CylinderGeometry(.028,.028,.5,8),new T.MeshBasicMaterial({color:0x777d7b})); stem.position.y=.14; lever.add(stem); scene.add(lever);
+  const lever=new T.Group(); lever.position.set(-13,-2.68,-7.993);
+  // Both arms stop at the pivot. No stem projects back into the switchboard.
+  const pivot=new T.Mesh(new T.CylinderGeometry(.065,.065,.37,12),new T.MeshBasicMaterial({color:0x54585a}));
+  pivot.rotation.z=Math.PI/2; lever.add(pivot);
+  for(const side of [-1,1]){
+    const link=new T.Mesh(new T.BoxGeometry(.032,.27,.035),pivot.material);
+    link.position.set(side*.148,.135,0);lever.add(link);
+  }
+  const handle=new T.Mesh(new T.CylinderGeometry(.041,.041,.386,16),new T.MeshBasicMaterial({color:0x9a3720}));
+  handle.rotation.z=Math.PI/2;handle.position.y=.27;lever.add(handle);scene.add(lever);
   const spark=glow(-13,-2.6,-7.82,0xffd6a0,1.3), surgeLamp=glow(-13,-1.5,-7.7,0xb6d0df,3);
   // A small rescue laker follows the canal, with searchlights aimed back at the tower.
   const ship=new T.Group(); ship.rotation.y=-Math.PI/2; scene.add(ship);

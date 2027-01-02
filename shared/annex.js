@@ -6,10 +6,18 @@ const wall = (x,z,X,Z,y,Y,finish='plaster') => slab(0,x,z,X,Z,y,Y,finish);
 const floor = (x,z,X,Z,y,finish='carpet') => slab(1,x,z,X,Z,y-.24,y,finish);
 const item = (kind,x,y,z,w,h,d) => fittings.push({kind,x,y,z,w,h,d});
 const low=-3.96, main=.04, upper=4.04;
+// The lot ends at z=8.5. Bridge the gap to the west parking apron behind
+// the existing body boundary, so shots meet pavement instead of the lake.
+wall(-28.55,-8.5,-22,8.5,-4.48,-4,'apron');
+wall(-28.55,-8.5,-22,-8.2,-4,.02,'concrete');
 // West of the concourse. Two ways through the arcade and lounge.
-floor(-28,-69,-12,-30,main,'club');
+floor(-28,-69,-12,-63,main,'tile');
+floor(-28,-63,-12,-49,main,'walnut');
+floor(-28,-49,-12,-30,main,'club');
 wall(-28,-69,-27.8,-30,.04,4.1,'walnut');
-wall(-28,-69,-12,-68.8,.04,4.1,'winter');
+// The open edge stops bodies only. The metal cap has its own bullet collider.
+slab(3,-28,-68.72,-12,-68.58,main,4.1,'boundary');
+wall(-28,-68.72,-12,-68.58,1.234,1.358,'cap');
 wall(-28,-30.48,-12,-30,.04,4.1,'walnut');
 for(const [a,b] of [[-69,-62],[-59,-47],[-44,-36],[-33,-30]])
   wall(-12,a,-11.8,b,.04,4.1,'blue');
@@ -18,10 +26,10 @@ wall(-28,-40,-21,-39.8,main,4.1,'blue');
 wall(-18,-40,-16,-39.8,main,4.1,'blue');
 wall(-16,-40,-15.8,-35,main,4.1,'blue');
 wall(-16,-32.5,-15.8,-30,main,4.1,'blue');
-wall(-28,-63,-21,-62.8,main,4.1,'winter');
-wall(-18,-63,-12,-62.8,main,4.1,'winter');
+wall(-28,-63,-21,-62.8,main,4.1,'blue');
+wall(-18,-63,-12,-62.8,main,4.1,'blue');
 slab(4,-28,-63,-12,-30,4.1,4.32,'tile');
-slab(4,-28,-69,-12,-63,4.1,4.32,'winter');
+
 for(const x of [-25,-21,-18]) item('banquet',x,main,-35,1.65,.91,3.6);
 for(const x of [-26,-24,-22,-20,-18,-16])item('arcade',x,main,-47.95,1.45,2.3,1.35);
 item('prizes',-26.95,main,-42.5,1.45,2.3,4.1);
@@ -81,7 +89,7 @@ item('pod',94.45,main,-6,2.25,2.48,2.25);
 item('study',90.7,main,-6.4,2,.95,1.4);
 for(const x of [87,90,93])item('youth',x,main,6,1.7,.98,2.6);
 for(const x of [62,66,80,86,92])for(const z of [-1.98,1.98])item('lowStack',x,main,z,2.1,1.23,.55);
-for(const x of [54,57,70,74,78,82,86,90,94])for(const z of [-4.9,5.5])item('archive',x,upper,z,.64,1.9,3.2);
+for(const x of [54,57,70,74,78,82,86,90,94])for(const z of [-4.9,5.5])item('archive',x===70&&z>0?72:x,upper,z,.64,1.9,3.2);
 for(const x of [82,87,92])item('terminal',x,upper,.2,2.3,1.3,1.8);
 for(const x of [54,57,63,67])item('reading',x,upper,-.1,1.86,1.02,2.1);
 wall(78,-7.5,78.2,-1,low,-.2,'concrete');
