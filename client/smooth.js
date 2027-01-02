@@ -24,6 +24,15 @@ export function between(list, T, time = q => q.t) {
   if (b) return [a, b, clamp((T - time(a)) / (time(b) - time(a) || 1), 0, 1)]; const p = list[i - 1]; if (!p || T <= time(a)) return [a, a, 1];
   const gap = time(a) - time(p) || 1; return [p, a, 1 + Math.min(AHEAD, T - time(a)) / gap];
 }
+// Continue an airborne friend's last short arc only through the same
+// bounded packet gap as horizontal motion. Never extrapolate a lift.
+export function jumpY(a,b,u,ms){
+  const y=b[2];
+  if(u<=1)return a[2]+(y-a[2])*u;
+  if(!(b[6]&16)||b[6]&64||a===b||ms<10||ms>240)return y;
+  const dt=ms*.001,t=Math.min(.13,(u-1)*dt);
+  return y+clamp((y-a[2])/dt-10.25*dt,-12,8)*t-10.25*t*t;
+}
 // Too far for one step: it was put somewhere else (a lift, a new match, a burrow), so it is there at once and does not fly across the map
 export const leapt = (dx, dy, dz, ms) => Math.hypot(dx, dy, dz) > 2.5 + ms * 0.03;
 // A body that carried on by itself and was wrong is eased over to the truth instead of snapping to it. o keeps the error between frames.

@@ -547,3 +547,48 @@ test('Undertow connects both steam mains and shares a single pausable transmissi
   assert.equal(g.watch.relay,4);assert.equal(b.pts,pts+1250);assert.ok(g.double>29);
   assert.equal(g.watch.stage,0);assert.equal(g.save().watch.relay,4);
 });
+
+test('Superior vestibule glass returns guide the capsule past the two jamb pockets',()=>{
+  for(const sign of [-1,1]){
+    const mask=W.solids(4,-1),p={x:1,y:0,z:-7.39};
+    for(let i=0;i<50;i++){p.x+=sign*.04;W.pushOut(p,mask);}
+    assert.ok(Math.abs(p.x-1)<1.20,'cannot slip behind glass return');
+    for(let i=0;i<60;i++){p.z-=.05;W.pushOut(p,mask);}
+    assert.ok(p.z< -10,'slides clear of jamb');
+  }
+  const p={x:1,y:0,z:-6};
+  for(let i=0;i<70;i++){p.z-=.05; W.pushOut(p,0);}
+  assert.ok(p.z> -8,'closed door still blocks');
+});
+
+test('coincident walkers separate even before steering catches up',()=>{
+  const g=new Game(),e={x:1,y:0,z:-5.5,k:'teacher',id:51,yaw:0,speed:0,top:3,seed:1};
+  const q={...e,id:52};
+  g.enemies=[e,q];
+  g.advance(e,0,0,0,1/30);
+  assert.ok(Math.hypot(e.x-q.x,e.z-q.z)>.025);
+  const p={...q,id:53,y:4};
+  g.enemies=[q,p]; g.advance(q,0,0,0,1/30);
+  assert.equal(q.x,1); assert.equal(q.z,-5.5);
+});
+
+test('Gateway forge heats once, survives a slot change and only charges on completion',()=>{
+  const {g,p,run}=rider(ALL,{x:W.FORGE_AT.x,z:W.FORGE_AT.z-1,y:W.DEEP},10000);
+  const weapon=p.guns[0],start=p.pts;
+  const buy=()=>g.message(1,['u','forge',0,weapon.g]);
+  buy();run(1);buy();
+  assert.equal(weapon.up,0);assert.equal(p.pts,start);
+  assert.ok(g.snapshot(0).forge?.[1]>0);
+  p.guns.unshift({g:14,up:0});run(2.2);
+  assert.equal(weapon.up,1);assert.equal(p.guns[0].up,0);
+  assert.equal(p.pts,start-5000);
+  assert.equal(g.events.filter(e=>e[0]==='F').length,1);
+});
+
+test('elemental dragon waves alternate with recovery rounds and never overlap a boss or robots',()=>{
+ for(let w=1;w<=60;w++){
+   const wave=W.roundOf(w,3);
+   assert.equal(!!wave.dragons,w>=7&&w%5===2);
+   if(wave.dragons)assert.ok(!wave.bots&&!wave.mega&&!wave.elder);
+ }
+});

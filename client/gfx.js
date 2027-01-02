@@ -95,7 +95,7 @@ export function lightAt(x, y, z) { const V = A.light; if (V.fold) y = y > V.fold
 
 const v3 = () => ({ value: new THREE.Vector3() });
 export const U = {
-  uAlb: { value: null }, uNrm: { value: null }, uVol: { value: null }, uDir: { value: null }, uSky: { value: null }, uVo: v3(), uVs: v3(), uSun: v3(), uSunC: v3(), uEye: v3(), uT: { value: 0 }, uExp: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
+  uAlb: { value: null }, uNrm: { value: null }, uVol: { value: null }, uDir: { value: null }, uSky: { value: null }, uVo: v3(), uVs: v3(), uSun: v3(), uSunC: v3(), uEye: v3(), uT: { value: 0 }, uBreaker: { value: 0 }, uExp: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) },
   uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShD: { value: null }, uShDM: { value: new THREE.Matrix4() }, uFlash: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkyRot: { value: 0 },
   ...(__ZENITH__ ? { uSign: { value: null }, uLp: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) } } : {}),      // the signs; the street lamps nearest the eye, w: how strong
   uAlbH: { value: blank() }, uNrmH: { value: blank() }, uHi: { value: 0 },      // the close-up sheet and how far it has faded in
@@ -180,7 +180,7 @@ const FRAG = `
 precision highp sampler2DArray; precision highp sampler3D; precision highp sampler2DShadow;
 uniform sampler2DArray uAlb,uNrm; uniform sampler3D uVol,uDir; uniform sampler2D uSky; uniform sampler2DShadow uSh,uShD; uniform mat4 uShM,uShDM;
 bool aloft(vec3 p){ float q=p.x<0.?-p.z:p.z; return abs(p.x)<21.95&&p.y>36.1&&p.y<39.1&&q>-8.35&&q<11.5; }      // inside the fourteenth floor, whose two wings stand three metres further out, each on its own side
-uniform vec3 uVo,uVs,uSun,uSunC,uEye; uniform vec4 uFlash; uniform vec2 uRes; uniform float uExp,uT,uSkyRot,uFine; uniform sampler2D uMask; uniform vec4 uLamp;
+uniform vec3 uVo,uVs,uSun,uSunC,uEye; uniform vec4 uFlash; uniform vec2 uRes; uniform float uExp,uT,uBreaker,uSkyRot,uFine; uniform sampler2D uMask; uniform vec4 uLamp;
 #if defined(ZENITH)&&!defined(SKIN)&&!defined(GUN)
 uniform sampler2D uSign; uniform vec4 uLp[8];
 #endif
@@ -207,6 +207,8 @@ uniform mat4 uG2W; varying vec3 vO;
 #ifdef WEAPON
 uniform vec3 uForge;
 #endif
+#endif
+#if defined(GUN) || defined(CAMO)
 float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z); }
 #endif
@@ -602,6 +604,7 @@ void main(){
     if(flag==5.){ float k2=texture(uAlb,vec3(vUv*1.15+.4,2.)).g, vein=smoothstep(.3,.12,k0.g); rime=clamp(smoothstep(.5,.0,tip+(k1-.4)*.9)*.5+smoothstep(.55,.8,k2)*.08,0.,.6); t=vec4(vec3(.55+k2*.9),0.); tint=mix(mix(vC2.rgb*.8,vec3(.12,.36,.52),smoothstep(.1,1.,tip)),vec3(.66,.73,.79),max(rime,vein*.4)); rough=mix(.05+k1*.22,.62,rime); m.xy=mix(vec2(.5),m.xy,.55)+(vec2(k2,k0.g)-.4)*.22; }
     else if(flag==6.){ float h=smoothstep(.62,.86,vTint.r); rime=h*smoothstep(.3,.62,k0.g+h*.2)*.5; t.rgb=vec3(.35+t.g*1.5); tint=mix(mix(vC0.rgb*1.1,vC2.rgb,.35),vec3(.55,.64,.72),rime); rough=mix(.62,.8,rime); t.rgb*=.78; }
     else { float nose=clamp(vTint.r-1.,0.,1.); if(nose>0.){ nose*=.8; tint=mix(tint,mix(vC0.rgb,vC1.rgb,.12)*vTint.g,nose); t.rgb=mix(t.rgb,vec3(.5),nose); m.xy=mix(m.xy,vec2(.5),nose); m.z=mix(m.z,1.,nose); k0.g=mix(k0.g,.38,nose); } rime=smoothstep(.3,1.,N.y*.75+(k0.g-.38)*1.3+(t.g-.4)*1.1)*.55; rime*=1.-nose*.6; tint=mix(tint,vec3(.56,.66,.76)*(.6+t.g),rime); rough=mix(mix(rough*.72,.75,rime),.82,nose); t.rgb*=1.-nose*.35*k1; } }
+  if(vC2.a<0. && hash(floor(vUv*84.))< -vC2.a)discard;
   if(vC2.a>0.){ float d=texture(uAlb,vec3(vec2(vPh,vPh*.63)*.35,0.)).g*1.6+hash(floor(vUv*60.))*.15; if(d<vC2.a) discard; glow+=(1.-smoothstep(0.,.1,d-vC2.a))*2.; }
 #endif
 #if defined(GUN)&&defined(TINTED)
@@ -643,6 +646,9 @@ void main(){
   float field=texture(uAlb,vec3(printUV*3.8,7.)).g;
   float grainC=texture(uAlb,vec3(printUV*13.5,4.)).g;
   float pattern=field*.7+grainC*.3;
+  // Superior's lacquer follows the steel in three dimensions, including
+  // the narrow return faces where planar prints used to smear.
+  if(uFinish>2.5)pattern=.66*n3(vReceiver*32.)+.34*n3(vReceiver*112.);
   vec3 baseC=vec3(.31,.215,.112);
   if(uFinish>.5){
     vec3 darkC=uFinish<1.5 ? vec3(.026,.042,.019) : vec3(.033,.044,.053);
@@ -654,7 +660,7 @@ void main(){
   }
   alb=mix(alb,baseC*(.73+.6*grainC),paintMask*.91);
   metal=mix(metal,uFinish>2.5?.77:.23,paintMask);
-  rough=mix(rough,.38+.18*field,paintMask);
+  rough=mix(rough,uFinish>2.5?.22+.085*grainC:.38+.18*field,paintMask);
 #endif
 #if defined(WEAPON) && defined(ZENITH)
   float temper=step(.01,uForge.z);
@@ -900,6 +906,12 @@ void main(){
   c+=vec3(1.,.42,.25)*vC0.a*(.05+rim*.4);
 #endif
 #if defined(WEAPON) && defined(ZENITH)
+#ifdef CAMO
+  if(uFinish>2.5){
+    float seam=1.-smoothstep(.003,.018,abs(pattern-.435));
+    c+=paintMask*(vec3(.014,.096,.138)*seam+vec3(.036,.053,.062)*pow(1.-nv,3.));
+  }
+#endif
   c+=temper*vec3(.36,.085,.018)*etch*(.64+.12*sin(uT*1.7));
 #elif defined(WEAPON)
   c+=uForge*(pow(1.-nv,2.5)*.8+.05)*(.6+.4*sin(uT*3.+vUv.y*20.+vUv.x*9.));
@@ -909,6 +921,15 @@ void main(){
   if(flag!=3.) c*=mix(1.12,.5,smoothstep(.22,.7,lum*uExp));      // a bright lamp-lit room must not turn black steel grey
 #endif
 #ifndef GUN
+#if defined(ZENITH) && !defined(SKIN)
+  // Keep exit lighting readable on battery. Restore the warm practicals
+  // only inside Gateway, away from the street, lift shaft and venue maps.
+  if(wp.y> -4.25 && wp.y<4.1 && abs(wp.x)<22. && abs(wp.z)<8.48){
+    float room=smoothstep(0.,.6,8.48-abs(wp.z));
+    c*=mix(vec3(1.),mix(vec3(.71,.79,.89),vec3(1.09,1.04,1.),uBreaker),room);
+  }
+  if(vL==27.)wet=0.;
+#endif
   c=fogged(c,wp);
 #endif
   gl_FragColor=vec4(film(c),1.-wet);

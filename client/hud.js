@@ -7,7 +7,7 @@ import { sees as seesEcho } from '../shared/world.js';
 import { goal, stations } from '../shared/watch.js';
 // All screen furniture. DOM is only touched when a value changes.
 import { wire as line } from './wire.js';
-import { me, gun, held, has, store, armed } from './state.js';
+import { me, gun, opt, held, has, store, armed } from './state.js';
 import { GUNS, GUN, FORGE, PERKS, POWER, magOf, nameOf, forgeNote } from '../shared/guns.js';
 import { ELEMENTS, isHuge } from '../shared/sim.js';
 import { DOORS, WINDOWS, WALLBUYS, SHRINES, BOXES, FORGE_AT, TURRET_AT, BOARDS, RIDES, clamp, zoneOpen } from '../shared/world.js';
@@ -28,7 +28,7 @@ export function banner(big, small = '', cls = '', duration = 3) { bannerAt = per
 export function feed(parts) { const d = document.createElement('div'); for (const [t, c] of parts) { const s = document.createElement('span'); s.textContent = t; if (c) s.style.color = c; d.append(s); } $('feed').prepend(d); while ($('feed').children.length > 4) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 4500); }
 export function money(n) { const el = document.createElement('i'); el.textContent = (n > 0 ? '+' : '') + n; el.className = n > 0 ? 'up' : 'dn'; el.style.setProperty('--x', (18 + Math.random() * 50 | 0) + 'px'); el.style.setProperty('--y', (-30 + Math.random() * 46 | 0) + 'px'); $('cash').append(el); if ($('cash').children.length > 9) $('cash').children[1].remove(); setTimeout(() => el.remove(), 1000); }
 // Everything that plays once would play again when the screen comes back for the next match
-export function tidy() { for (const id of ['banner', 'powerBig', 'hit', 'round']) $(id)?.setAttribute('class', ''); for (const id of ['feed', 'dirs']) $(id).textContent = ''; powerIcons([0, 0, 0, 0, 0]); crowd = false; tog('hud', 'crowd', false); bannerAt = -9e9; }
+export function tidy() { notice=''; for (const id of ['banner', 'powerBig', 'hit', 'round']) $(id)?.setAttribute('class', ''); for (const id of ['feed', 'dirs']) $(id).textContent = ''; powerIcons([0, 0, 0, 0, 0]); crowd = false; tog('hud', 'crowd', false); bannerAt = -9e9; }
 export function hurtFrom(sx, sz) { const a = Math.atan2(sx - me.x, -(sz - me.z)) + me.yaw, el = document.createElement('i'); el.style.transform = `rotate(${a}rad)`; $('dirs').append(el); setTimeout(() => el.remove(), 1100); }
 
 // Round tally: scratched strokes to five, then numerals, like chalk on a cell wall.
@@ -71,7 +71,7 @@ export function frame(dt, view, aim, inp, latest, roster) {
   const scoped = !!g.scope && gun.ads > 0.82 && !me.down; tog('scope', 'on', scoped);
   tog('aimB', 'idle', steel); tog('aimB', 'lock', !!inp.held.aim); tog('pads', 'dim', me.down > 0);
   PERKS.forEach((p, i) => tog('perk' + i, 'on', has(i)));
-  if ((mapT -= dt) < 0) { mapT = 0.1; drawMap(view); blade(view); if (latest) board(view, latest, roster); }
+  if ((mapT -= dt) < 0) { mapT = 0.1; if (!__ZENITH__ || opt.showRadar) drawMap(view); blade(view); if (latest) board(view, latest, roster); }
 }
 // The katana button never moves or vanishes. It lights up when something is close enough to cut, or the gun has nothing left.
 let bladeT = 0;
@@ -88,8 +88,8 @@ function board(view, latest, roster) {
     for (const r of rows) { if (r[0] !== me.id) { const d = document.createElement('div'), b = document.createElement('b'), a = document.createElement('span'); b.textContent = r[5] ? 'down' : r[6] ? 'away' : r[3]; a.textContent = r[1]; a.style.color = css(NINJA[r[2]]); if (r[5]) d.className = 'down'; d.append(b, a); live.append(d); } }
     for (const r of [...rows].sort((a, b) => b[4] - a[4])) { const d = document.createElement('div'); for (const v of [r[1], r[4], r[7], ...(__ZENITH__?[r[8]]:[]), r[3]]) { const s = document.createElement('span'); s.textContent = v; d.append(s); } d.firstChild.style.color = css(NINJA[r[2]]); end.append(d); }
   }
-  const boss = [...view.enemies.values()].find(e => isHuge(e.k)); tog('boss', 'on', !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', boss.k === 'frost' ? 'Elder Ice Dragon' : `Mega Dragon, ${ELEMENTS[Math.max(0, boss.el)]}`); }
-  text('left', latest.ph === 'over' ? (latest.tm > 0 ? `Next match in ${Math.ceil(latest.tm)}` : '') : __ZENITH__ && me.watch && under() && me.x>19 ? (me.watch.relay===3?'Hold west '+Math.ceil(18-me.watch.transmit)+'s':relays[me.watch.relay||0].label) : __ZENITH__ && latest.watch && (latest.watch.city || latest.watch.stage > 0 || latest.w < 2) ? status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
+  const boss = [...view.enemies.values()].find(e => isHuge(e.k)); tog('boss', 'on', !__ZENITH__ && !!boss); if (boss) { sty('bossfill', 'transform', `scaleX(${boss.hp / 100})`); sty('bossfill', 'background', css(ELEMENT[Math.max(0, boss.el)])); text('bossname', boss.k === 'frost' ? 'Elder Ice Dragon' : `Mega Dragon, ${ELEMENTS[Math.max(0, boss.el)]}`); }
+  text('left', latest.ph === 'over' ? (latest.tm > 0 ? `Next match in ${Math.ceil(latest.tm)}` : '') : __ZENITH__ && me.watch && under() && (me.x>19 || me.watch.stage===4) ? (me.watch.relay===3?'Hold west '+Math.ceil(18-me.watch.transmit)+'s':relays[me.watch.relay||0].label) : __ZENITH__ && latest.watch && (latest.watch.city || latest.watch.stage > 0 || latest.w < 2) ? me.y < -2 && latest.watch.stage===4 ? 'Return to lobby' : status(latest.watch) : latest.ph === 'wait' ? `Next in ${Math.ceil(latest.tm)}` : latest.ph === 'fight' ? `${view.enemies.size + (latest.q || 0)} left` : '');
   const m = latest.m, death = Math.ceil(me.death); powerIcons([0, m[8], m[9], 0, death]); crowd = !!boss || m[8] > 0 || m[9] > 0 || death > 0; tog('hud', 'crowd', crowd);
 }
 
@@ -102,10 +102,10 @@ export function usable(view, latest, solo) {
   WALLBUYS.forEach((w, i) => { const g = GUN[w.gun]; if ((!w.venue || facing(me,w,me.mask)) && near(w, 2.3) && zoneOpen(w.zone, me.open) && (__SCHOOL__ || me.y < 2)) r = gun.slots.includes(g) ? { label: nameOf(g, gun.up[g]) + ' ammo', cost: gun.up[g] ? 2500 : Math.round(GUNS[g].price / 2), msg: ['u', 'wall', i] } : { label: GUNS[g].name, cost: GUNS[g].price, msg: ['u', 'wall', i, slot] }; });
   SHRINES.forEach((s, i) => { const p = PERKS[s.perk]; if (!has(s.perk) && near(s, 2.3) && zoneOpen(s.zone, me.open)) r = { label: p.name, note: p.note, cost: p.solo && solo ? p.solo : p.cost, msg: ['u', 'perk', i] }; });
   if (near(BOXES[m[2]], 2.5) && zoneOpen(BOXES[m[2]].zone, me.open)) r = m[3] === 0 ? { label: 'Mystery box', cost: 950, msg: ['u', 'box', 0, slot] } : m[3] === 2 && m[4] === me.id ? { label: 'Take ' + GUNS[m[5]].name, msg: ['u', 'box', 0, slot] } : r;
-  if (near(FORGE_AT, 3) && !me.death) r = gun.up[slot] ? { label: 'Already forged' } : { label: 'Forge ' + GUNS[slot].name, note: forgeNote(slot), cost: FORGE.cost, msg: ['u', 'forge', 0, slot] };
+  if (near(FORGE_AT, 3) && !me.death) r = latest.forge?.[me.id] ? {label:'Tempering · '+latest.forge[me.id]+'s'} : gun.up[slot] ? { label: 'Already forged' } : { label: 'Forge ' + GUNS[slot].name, note: forgeNote(slot), cost: FORGE.cost, msg: ['u', 'forge', 0, slot] };
   if (RIDES.length) r = offer(near, me.open) || r;
   if (m[6] && !m[7] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: 'Man the turret', msg: ['u', 'turret'] };
-  if (!m[6] && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Street turret' : 'Tower turret', note: 'Unlocks at round 10' };
+  if (!m[6] && (!__ZENITH__ || ![...view.enemies.values()].some(e=>isHuge(e.k))) && Math.hypot(me.x - TURRET_AT.x, me.z - TURRET_AT.z) < 2.2 && Math.abs(me.y - TURRET_AT.y) < 2) r = { label: __ZENITH__ ? 'Street turret' : 'Tower turret', note: 'Unlocks at round 10' };
   if (__ZENITH__ && me.watch) {
     if (r?.msg?.[1] === 'ride' && !r.msg[2] && me.watch.stage===3) r={label:'Lockdown',note:'Use the stairs'};
     const iRelay=me.watch.relay||0,q=relays[iRelay];
@@ -119,5 +119,14 @@ export function usable(view, latest, solo) {
   }
   return r;
 }
-export function prompt(u) { tog('use', 'on', !!u); if (!u) return; text('useText', u.label); text('useNote', u.note || ''); text('useCost', u.cost ? String(u.cost) : ''); tog('use', 'poor', !!u.cost && me.pts < u.cost); }
+let notice='', noticeUntil=0;
+export function prompt(u) {
+  // Fade idle hints only. Looking away and back restores a purchase.
+  const key=__ZENITH__ && (u?.label==='Already forged'||u?.msg?.[1]==='box'&&u.label==='Mystery box') ? u.label : '';
+  if(key!==notice){ notice=key; noticeUntil=performance.now()+2800; }
+  if(key && performance.now()>noticeUntil){
+    if(!u.msg)u=null;
+    else u={...u,label:'Roll',note:''};
+  }
+  tog('use', 'on', !!u); if (!u) return; text('useText', u.label); text('useNote', u.note || ''); text('useCost', u.cost ? String(u.cost) : ''); tog('use', 'poor', !!u.cost && me.pts < u.cost); }
 const BEST = __ZENITH__ ? 'best3' : __SCHOOL__ ? 'best2' : 'best'; export const best = w => { const b = Math.max(w, store.get(BEST, 0)); store.set(BEST, b); return b; };

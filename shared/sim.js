@@ -58,7 +58,7 @@ export class Game {
     if (quest) this.watch = quest.initial();
     for (const p of this.players.values()) this.fresh(p);
   }
-  fresh(p) { Object.assign(p, { ready: false, revives: 0, cross: false, hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, precision: 0, precisionUntil: 0, lives: 2, guns: [{ g: GUN.pistol, up: this.watch && p.gatewaySeal ? 1 : 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
+  fresh(p) { Object.assign(p, { forgeJob:null, ready: false, revives: 0, cross: false, hp: 100, down: 0, rev: 0, hurtT: 9, safe: 3, pts: 500, kills: 0, heads: 0, precision: 0, precisionUntil: 0, lives: 2, guns: [{ g: GUN.pistol, up: this.watch && p.gatewaySeal ? 1 : 0 }], perks: 0, death: 0, held: 0, tip: 0, ammoT: GUNS.map(() => 2), bladeT: 0 }); }
   // Enough to pick the match up again at the start of a round, after a crash, a deploy or a closed tab
   save() { return { v: SAVE, run: this.run, ...(this.watch && { watch: { ...this.watch } }), wave: this.phase === 'fight' ? this.wave - 1 : this.wave, open: this.open & ~GATES, box: this.box.at, ...(this.ice && { ice: 1 }) }; }
   restore(s) {
@@ -286,7 +286,11 @@ export class Game {
       const w = WALLBUYS[i]; if (!w || (w.venue && !facing(p,w,this.mask)) || !near(p, w, 3) || !this.zoneOpen(w.zone)) return; const g = GUN[w.gun], own = p.guns.find(q => q.g === g);
       if (own) { if (pay(own.up ? 2500 : Math.round(GUNS[g].price / 2), 'ammo')) this.ev('M', p.id, g); } else if (pay(GUNS[g].price, 'gun')) this.give(p, g, slot);
     } else if (kind === 'perk') { const s = SHRINES[i]; if (!s || !near(p, s, 3) || !this.zoneOpen(s.zone)) return; const q = PERKS[s.perk], cost = q.solo && this.crowd() === 1 ? q.solo : q.cost; if (!this.has(p, s.perk) && pay(cost, 'perk')) { p.perks |= 1 << s.perk; if (s.perk === 0) p.hp = 230; if (s.perk === 3 && this.crowd() === 1) p.lives++; this.ev('S', p.id, s.perk); } }
-    else if (kind === 'forge') { if (!near(p, FORGE_AT, 3.4)) return; const own = p.guns.find(q => q.g === slot); if (own && !own.up && pay(FORGE.cost, 'forge')) { own.up = 1; this.ev('F', p.id, slot); } }
+    else if (kind === 'forge') { if (!near(p, FORGE_AT, 3.4)) return; const own = p.guns.find(q => q.g === slot); if(this.watch){
+        if(!own||own.up||p.forgeJob)return;
+        if(p.pts<FORGE.cost)return no('poor');
+        p.forgeJob={weapon:own,left:3};
+      } else if (own && !own.up && pay(FORGE.cost, 'forge')) { own.up = 1; this.ev('F', p.id, slot); } }
     else if (kind === 'box') {
       const b = this.box; if (!near(p, BOXES[b.at], 3) || !this.zoneOpen(BOXES[b.at].zone)) return;          // nothing is sold through the wall of a room still shut
       if (b.st === 0) { if (!pay(950, 'box')) return; b.st = 1; b.t = 3.6; b.pid = p.id; b.uses++; const pool = []; GUNS.forEach((g, k) => { if (g.box && !p.guns.some(q => q.g === k)) for (let n = 0; n < g.box; n++) pool.push(k); }); b.gun = b.uses > 3 && this.rand() < 0.22 ? -1 : pool[(this.rand() * pool.length) | 0]; this.ev('T', 1, p.id); }
@@ -391,6 +395,19 @@ export class Game {
     }
     this.insta = Math.max(0, this.insta - dt); this.double = Math.max(0, this.double - dt);
     for (const p of this.players.values()) {
+      // The work order belongs to this receiver, even when the player
+      // changes slots. Dropping it cancels the job without taking points.
+      const job=p.forgeJob;
+      if(job && (job.left-=dt)<=1e-6){
+        p.forgeJob=null;
+        if(p.guns.includes(job.weapon)&&!job.weapon.up){
+          if(p.pts<FORGE.cost)this.ev('?',p.id,'poor');
+          else {
+            p.pts-=FORGE.cost; job.weapon.up=1;
+            this.ev('$',p.id,-FORGE.cost,'forge'); this.ev('F',p.id,job.weapon.g);
+          }
+        }
+      }
       p.away = this.time - p.seen > 5; p.safe = Math.max(0, p.safe - dt); p.hurtT += dt; p.death = Math.max(0, p.death - dt); p.bladeT -= dt;
       for (let i = 0; i < GUNS.length; i++) p.ammoT[i] = Math.min(Math.max(2, 1.5 / GUNS[i].gap), p.ammoT[i] + dt * 1.15 / GUNS[i].gap);
       if (!p.down && p.hurtT > (p.easy ? 2.5 : 4) && p.hp < this.maxHp(p)) p.hp = Math.min(this.maxHp(p), p.hp + 45 * dt);
@@ -464,13 +481,24 @@ export class Game {
     this.advance(e, dir[0], dir[1], d < 1.1 && up < 2.6 ? 0 : e.top, dt);
   }
   advance(e, dx, dz, top, dt) {
-    let sx = dx, sz = dz;                                                  // spread out instead of stacking up
-    for (const q of this.enemies) if (q !== e && !isDragon(q.k) && q.mode !== 'climb') { const ax = e.x - q.x, az = e.z - q.z, l = Math.hypot(ax, az), R = e.k === 'principal' || q.k === 'principal' ? 1.7 : 1.15; if (l < R && l > 0.01) { const f = (R - l) / R * 1.5; sx += ax / l * f; sz += az / l * f; } }
+    let sx = dx, sz = dz, separateX=0, separateZ=0;                                                  // spread out instead of stacking up
+    for (const q of this.enemies) if (q !== e && !isDragon(q.k) && q.mode !== 'climb' && (!RIDES.length || Math.abs(q.y-e.y)<1.15)) { const ax = e.x - q.x, az = e.z - q.z, l = Math.hypot(ax, az), R = e.k === 'principal' || q.k === 'principal' ? 1.7 : 1.15; if (RIDES.length && l<.74 && !e.ride && !(e.win>=0&&!e.inside)) {
+        // A stationary pair at a bottleneck still needs contact resolution.
+        // Never displace through walls or over a ledge: resolve before pushOut.
+        const force=(.74-l)*.5;
+        separateX+=force*(l>.001?ax/l:e.id<q.id?-1:1);
+        separateZ+=force*(l>.001?az/l:0);
+      }
+      if (l < R && l > 0.01) { const f = (R - l) / R * 1.5; sx += ax / l * f; sz += az / l * f; } }
     for (const q of this.enemies) if (q.st === ST.stand && isDragon(q.k) && q.y - e.y < 4) { const ax = e.x - q.x, az = e.z - q.z, l = Math.hypot(ax, az) || 1, R = 2.6 * STAT[q.k].size; if (l < R) { sx += ax / l * (R - l) * 2; sz += az / l * (R - l) * 2; } }      // round a landed dragon, not through it
     const want = Math.atan2(-sx, -sz), off = angDiff(e.yaw, want); e.yaw += clamp(off, -4.2 * dt, 4.2 * dt);
     const lurch = e.top < 2.4 ? 1 + 0.35 * Math.sin(this.time * 3.4 + e.seed) : 1, go = top * lurch * Math.max(0.15, Math.cos(clamp(off, -1.4, 1.4)));
     const ox = e.x, oz = e.z; e.speed += (go - e.speed) * Math.min(1, dt * 5); e.x -= Math.sin(e.yaw) * e.speed * dt; e.z -= Math.cos(e.yaw) * e.speed * dt;
     if (e.ride) { hold(e.ride - 1, e, e.y, 0.38); return; }
+    if(separateX||separateZ){
+      const amount=Math.min(1,1.65*dt/Math.hypot(separateX,separateZ));
+      e.x+=separateX*amount; e.z+=separateZ*amount;
+    }
     if (!(e.win >= 0 && !e.inside)) pushOut(e, this.mask, 0.38, 1.2);
     let g = ground(e.x, e.z, e.y, this.mask); if (LEVELS && !e.leap && g < e.y - 1.2) { const was = ground(ox, oz, e.y, this.mask); if (was > e.y - 1.2) { e.x = ox; e.z = oz; g = was; e.speed *= 0.5; } }      // jostled at the edge of a floor: keeps its feet, unless down is the way it wants to go
     e.y += clamp(g - e.y, -9 * dt, 6 * dt);
@@ -572,6 +600,7 @@ export class Game {
       e: this.enemies.map(e => [e.id, KINDS.indexOf(e.k), r2(e.x), r2(e.y), r2(e.z), r2(e.yaw), Math.ceil(e.hp / e.max * 100), e.st, ELEMENTS.indexOf(e.el)]),
       o: this.drops.map(o => [o.id, r2(o.x), r2(o.y), r2(o.z), o.k, Math.ceil(o.t)]), ev: this.events,
     };
+    for(const p of this.players.values())if(p.forgeJob)(msg.forge??={})[p.id]=Math.ceil(p.forgeJob.left);
     msg.stats = Object.fromEntries([...this.players.values()].map(p=>[p.id,[p.revives,!!p.ready]]));
     if (this.watch) {
       const w = this.watch;

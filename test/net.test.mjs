@@ -1,7 +1,7 @@
 // The network: movement stays smooth over an uneven line, a slow phone is sent less instead of falling behind, and nothing that happened is lost on the way.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Clock, between, leapt, settle } from '../client/smooth.js';
+import { Clock, between, leapt, settle, jumpY } from '../client/smooth.js';
 import { Game } from '../shared/sim.js';
 
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -35,4 +35,13 @@ test('a position from a phone keeps the time it was taken, whatever nonsense com
   const g = new Game(rng(1)), p = g.addPlayer(1, 'A', 0); for (let i = 0; i < 40; i++) g.message(1, ['s', i, 0, 0, 0, 0, 0, 0, 0, 500 + i * 50, 0], 1e6 + i * 50 + 30); assert.equal(g.snapshot(1e6 + 39 * 50 + 30).p[0][20], 0);
   g.message(1, ['s', 40, 0, 0, 0, 0, 0, 0, 0, 500 + 40 * 50, 0], 1e6 + 40 * 50 + 230); assert.ok(Math.abs(g.snapshot(1e6 + 40 * 50 + 230).p[0][20] - 200) < 5, 'held up 200 ms');
   for (const bad of [NaN, 'x', {}, -5, 1e99, null]) g.message(1, ['s', 1, 0, 0, 0, 0, 0, 0, 0, bad, bad], 1e6 + 5000); const a = g.snapshot(1e6 + 5000).p[0][20]; assert.ok(a >= 0 && a <= 6000); assert.ok(Number.isFinite(p.x));
+});
+
+test('airborne friends coast through a short packet gap while lift riders stay on deck',()=>{
+  const a=[1,0,1,0,0,0,16],b=[1,0,1.2,0,0,0,16];
+  assert.equal(jumpY(a,b,.5,50),1.1);
+  assert.ok(jumpY(a,b,2,50)>1.3);
+  assert.equal(jumpY(a,b,4,50),jumpY(a,b,99,50));
+  b[6]|=64;assert.equal(jumpY(a,b,2,50),b[2]);
+  b[6]=0;assert.equal(jumpY(a,b,2,50),b[2]);
 });

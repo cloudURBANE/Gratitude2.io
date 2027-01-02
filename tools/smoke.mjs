@@ -37,6 +37,13 @@ async function play(map) {
   await p.goto(`http://127.0.0.1:${srv.address().port}/${map === 'bunker' ? '' : map + '/'}`); await p.waitForFunction(() => window.__game, null, { timeout: 60000, polling: 100 }); await p.evaluate(() => __game.start(true, false, true)); await p.waitForFunction(() => __game.latest, null, { timeout: 60000, polling: 100 });
   if (map === 'zenith') {
     await p.evaluate(() => {
+      const radar=document.getElementById('showRadar'),streak=document.getElementById('showStreak');
+      const hidden=()=>getComputedStyle(document.getElementById('map')).display==='none';
+      if(!hidden()||radar.checked||streak.checked)throw Error('Gateway HUD defaults');
+      radar.click();
+      if(hidden())throw Error('Minimap did not enable');
+      radar.click();
+      if(!hidden())throw Error('Minimap did not hide');
       if (audioContexts.length || navigator.audioSession.type !== 'auto') throw Error('Muted launch claimed audio');
       document.getElementById('sound').click();
     });

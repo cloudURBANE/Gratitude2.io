@@ -60,18 +60,19 @@ export function furnish(b,part){
     }
   }
   if(part==='shell'){
-    for(const {x,y,z,X,Y,Z,finish} of structure){
+    for(const {x,y,z,X,Y,Z,finish,kind} of structure){
       const w=X-x,d=Z-z,h=Y-y,c=(X+x)/2,a=(Y+y)/2,t=(Z+z)/2;
       if(finish==='rail'){
-        for(let j=0;j<=Math.ceil(Math.max(w,d)/.7);j++){
-          const f=j/Math.ceil(Math.max(w,d)/.7);
+        const posts=Math.ceil(Math.max(w,d)/(h>1.7?.32:.7));
+        for(let j=0;j<=posts;j++){
+          const f=j/posts;
           post(w>d?x+w*f:c,a,w>d?t:z+d*f,.044,h,steel);
         }
-        for(const v of [.21,.57,1.04])q(c,y+v,t,w,.065,d,brass,11);
+        for(const v of [.21,.57,h-.04])q(c,y+v,t,w,.065,d,brass,11);
       }else{
-        q(c,a,t,w,h,d,...finishes[finish]);
+        q(c,a,t,w,h,d,...finishes[finish==='winter'&&kind!==0?'tile':finish]);
         if(finish==='stair')q(c,Y+.004,t,.31,.007,2.83,0x696969,22);
-        if(h>2.6&&finish!=='winter'){
+        if(kind===0&&h>2.6&&finish!=='winter'){
           q(c,y+.095,t,w+.035,.19,d+.035,0x343439,22);
           if(finish==='gold'||finish==='green')q(c,y+2.6,t,w+.03,.085,d+.03,white,22);
         }
@@ -161,7 +162,16 @@ export function furnish(b,part){
     const forge=label.includes('forge'),tone=forge?0x51cbf7:0xffb044;
     const face=(u,v,a,w,h,d,c,l)=>q(x+Math.sin(rot)*a+Math.cos(rot)*u,f+v,z+Math.cos(rot)*a-Math.sin(rot)*u,w,h,d,c,l,rot);
     face(0,1.38,-.105,.86,1.3,.23,steel,22);
-    if(forge&&x<0)face(0,.52,-.26,.77,1,.6,wood,7);
+    if(forge&&x<0){
+      // A wall-mounted induction cabinet has a supported work shelf and a
+      // guarded hot throat, rather than an unsupported luminous rectangle.
+      face(0,.52,-.26,.77,1,.6,steel,22);
+      for(const u of [-.34,.34])face(u,.12,-.1,.075,.22,.52,ebony,22);
+      face(0,1.06,-.02,.98,.085,.68,steel,11);
+      face(0,1.42,.085,.5,.54,.09,ebony,22);
+      for(let j=0;j<5;j++)face(0,1.21+j*.1,.142,.48,.026,.035,steel,11);
+      face(0,1.26,.119,.4,.036,.025,0xc88436,-1);
+    }
     face(0,1.44,.02,.68,.88,.05,ebony,22);
     for(const side of [-1,1]){
       face(.29*side,1.42,.058,.03,.73,.02,tone,-1);
@@ -181,7 +191,7 @@ export function furnish(b,part){
       post(x,3.27,-68.43,.24,.41,0xffc470,-1);
       post(x,3.51,-68.43,.32,.07,ebony);
     }
-    for(let i=0;i<22;i++)q(-20,.051,-68.6+i*.253,15.55,.02,.236,0x656469,7);
+    for(let i=0;i<22;i++)q(-20,.044,-68.6+i*.253,15.55,.008,.239,0x77716a,7);
     for(const z of [-62.68,-49.16])q(-19.5,2.414,z,3.2,.034,.08,0xffa053,-1);
     const shade=new T.CylinderGeometry(.08,.32,.27,14);
     q(-25.12,.57,-56,1.3,1.05,10.15,wood,7);q(-25.12,1.14,-56,1.54,.102,10.34,wood,7);
@@ -204,15 +214,22 @@ export function furnish(b,part){
       }
       q(-26.91,1.05,z+.46,.06,.43,.04,brass,11);
       const w=j===4?1.83:1.14;
+      q(-27.64,2.99,z,.3,.16,.19,steel,11);
       q(-27.4,2.99,z,.22,w*.58,w,ebony,22);
-      q(-27.277,2.99,z,.031,w*.51,w*.95,0x265062,-1);
+      q(-27.277,2.99,z,.031,w*.51,w*.95,0x668593,-1);
       for(let k=0;k<3;k++)q(-27.251,3.07-k*.081,z,.025,.038,w*(.32+r()*.44),k===0?0xff9a4f:0x8cbbe1,-1);
       if(!(j%2)){
         post(-25.1,3.34,z+.57,.027,1.51,ebony);q(-25.1,2.55,z+.57,1,1,1,0xd96b27,22,0,shade);
         post(-25.1,2.409,z+.57,.58,.023,0xffbb68,-1);
       }
     }
-    for(const z of [-57.2,-55.9])for(let i=0;i<6;i++)q(-12.1-i*.021,1.69,z,.021,.68-i*.108,.68-i*.108,[ebony,white,red,ebony,0x176743,red][i],11,half,drum,half);
+    for(const z of [-57.2,-55.9]){
+      q(-12.026,1.69,z,.052,.43,.43,steel,22);
+      for(let i=0;i<6;i++){
+        const d=.68-i*.108;
+        q(-12.06-i*.017,1.69,z,d,.018,d,[ebony,white,red,ebony,0x176743,red][i],29,half,drum,half);
+      }
+    }
     plaque('THE SPOT',-20,2.74,-49.15,3.8,Math.PI);
     plaque('PATIO   /   EVAC',-19.48,2.76,-62.7,2.7);
     plaque('BANQUET',-19.64,2.64,-40.13,2.6,Math.PI);

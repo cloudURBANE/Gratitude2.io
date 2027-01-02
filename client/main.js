@@ -27,7 +27,7 @@ import { iceRoom } from '../shared/frost.js';
 import { GUNS, GUN, PERKS, POWER, forgeNote } from '../shared/guns.js';
 import { EYE, SPAWN, DOORS, WINDOWS, SHRINES, FORGE_AT, TURRET_AT, raycast, solids, clamp, lerp, angDiff, LOWEST, RIDES } from '../shared/world.js';
 import { rides, heard, deckOf } from './rides.js';
-import { Clock, between, leapt, settle } from './smooth.js';
+import { Clock, between, leapt, settle, jumpY } from './smooth.js';
 const { $, css, text, sty, tog, feed, banner } = hud, body = document.body;
 import { debrief } from './tower-ui.js';
 const NICE = { teacher: 'Teacher', sub: 'Coach Rattle', principal: 'Headmaster Marrow', bot: 'Sharpener', fire: 'Fire Dragon', ice: 'Ice Dragon', storm: 'Storm Dragon', earth: 'Earth Dragon', mega: 'MEGA DRAGON', frost: 'Elder Ice Dragon' };
@@ -89,7 +89,7 @@ function onSnap(m) {
         ["Intake reversed","They made it to the library. Send the all-clear from the west relay."],
         ["Channel open","Stay near the west transmitter for 18 seconds."],
         ["Library · Received","All twelve accounted for. Double points for 30 seconds."]][relay];
-      banner(title,line,"",5); snd.play(relay===4?"clear":"click");
+      banner(title,line,"",5); snd.play("clear");
     }
     if (net.solo && m.watch?.seal && !store.get(GATEWAY_SEAL, false)) store.set(GATEWAY_SEAL, true);
   }
@@ -141,7 +141,7 @@ function event(v) {
     else if (mine) snd.play('click');
   }
   else if (__ZENITH__ && t === 'precision' && mine) {
-    feed([['Precision streak', '#f1c27a'], [`  +${b}`]]);
+    if(opt.showStreak) feed([['Precision streak', '#f1c27a'], [`  +${b}`]]);
     snd.play('clear');
   }
   else if (__ZENITH__ && t === 'forgeShock') {
@@ -175,7 +175,7 @@ function event(v) {
   else if (t === 'C') snd.play('clear');
   else if (t === '10') { banner('Round 10', __ZENITH__ ? 'Death Machine for everyone. The turret on Superior Street is live.' : __SCHOOL__ ? 'The great doors are down. Death Machine for everyone.' : 'Death Machine for everyone. The tower turret is live.', 'red'); sting('death'); }
   else if (t === 'O') { report(a); snd.play('over'); }
-  else if (t === 'G') { const p = POWER[b]; view.power.take(b, a, mine, $('cash')); powerPop(b); sting(p.id, mine ? 0 : 9); banner(p.name, p.id === 'death' ? mine ? 'Hold fire, it never runs out' : nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'death' && mine) gun.spin = 0; }
+  else if (t === 'G') { const p = POWER[b]; view.power.take(b, a, mine, $('cash')); if(!__ZENITH__) powerPop(b); sting(p.id, mine ? 0 : 9); if(__ZENITH__ && p.id!=='death') feed([[p.name,'#f1c27a']]); else banner(p.name, p.id === 'death' ? mine ? 'Hold fire, it never runs out' : nm(a) + ' has the minigun' : '', 'power'); if (p.id === 'ammo') for (const s of gun.slots) fill(s); if (p.id === 'death' && mine) gun.spin = 0; }
   else if (t === 'FS') { view.frost.spike(a, b, c); const q = far(a, b, c); snd.play('crack', q, 0.7); jolt(q, 9, 0.5); }
   else if (t === 'A') { if (b >= FIRST_DRAGON) snd.play('roar', far(c, d, e) * (isHuge(KINDS[b]) ? 0.4 : 1)); else voice(KINDS[b], 'wind', far(c, d, e)); }
   else if (t === 'Q') { if (view.enemies.has(a)) feed([['Attack interrupted', '#8fe3ff']]); }
@@ -206,8 +206,8 @@ function lerpWorld(dt) {
   const tp = latest.m[7];
   for (const n of view.ninjas.values()) {
     // A friend is shown on the clock of their own phone: when they were there, not when the server happened to look
-    const now = latest.pm.get(n.id); if (!now) continue; let a = now, b = now, w = 1; if (n.path?.length) { const [q0, q1, k] = between(n.path, n.clock.tick(at, dt * 1000)); a = q0.p; b = q1.p; w = k; if (a !== b && leapt(b[1] - a[1], b[2] - a[2], b[3] - a[3], q1.t - q0.t)) a = b; }
-    const c = Math.min(w, 1); n.yaw = a[4] + angDiff(a[4], b[4]) * c; n.pitch = lerp(a[5], b[5], c); settle(n, lerp(a[1], b[1], w), lerp(a[2], b[2], c), lerp(a[3], b[3], w), w > 1, dt);
+    const now = latest.pm.get(n.id); if (!now) continue; let a = now, b = now, w = 1, span=0; if (n.path?.length) { const [q0, q1, k] = between(n.path, n.clock.tick(at, dt * 1000)); a = q0.p; b = q1.p; w = k; span=q1.t-q0.t; if (a !== b && leapt(b[1] - a[1], b[2] - a[2], b[3] - a[3], q1.t - q0.t)) a = b; }
+    const c = Math.min(w, 1); n.yaw = a[4] + angDiff(a[4], b[4]) * c; n.pitch = lerp(a[5], b[5], c); settle(n, lerp(a[1], b[1], w), __ZENITH__ ? jumpY(a,b,w,span) : lerp(a[2], b[2], c), lerp(a[3], b[3], w), w > 1, dt);
     n.fl = b[6]; if (RIDES.length && n.fl & 64) n.y = deckOf(n) ?? n.y; n.down = now[11] > 0; n.g.visible = !now[14]; n.gunId = b[16]; n.forged=!!b[18]?.some(g=>(g>>1)===n.gunId&&(g&1)); n.wire = b[21]; n.turret = tp === n.id;
     if (n.shots === null || b[10] < n.shots) n.shots = b[10]; if (b[10] > n.shots) { n.shots = b[10]; n.fired = 1; dirFrom(n.pitch, n.yaw); const F = dirFrom(n.pitch, n.yaw), x = n.x + F.x, y = n.y + 1.38 + F.y, z = n.z + F.z, q = raycast(x, y, z, F.x, F.y, F.z, 90, me.mask); const D = [x + F.x * q, y + F.y * q, z + F.z * q]; const w = GUNS[n.gunId]; if (w.chain) view.arc(x, y, z, ...D, 1); else if (!w.cone && !w.pull) view.tracer(x, y, z, ...D, 0); if (!w.cone) view.glow(x, y, z); snd.shot(GUNS[n.gunId].id, far(x, y, z) + 7); }
   }
@@ -220,7 +220,7 @@ const oops = e => { if (bad < 5) console.error(e); };
 let work = 0;      // what the code takes of a frame, for ?fps
 function frame(ts) { requestAnimationFrame(frame); const t0 = performance.now(); try { draw(ts); work += (performance.now() - t0 - work) * 0.05; bad = Math.max(0, bad - 0.1); } catch (e) { oops(e); if (++bad > 90) { bad = -1e9; retryGraphics('frames'); } } }
 let idle = 0, hooks = null;
-const meter = /[?&]fps\b/.test(location.search) && document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:99;font:600 12px monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none' }));      // ?fps in the address shows speed, sharpness and how much of the picture's finish is on
+const meter = /[?&]fps\b/.test(location.search) && document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:8px;bottom:4px;max-width:45vw;z-index:99;font:600 12px monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none' }));      // ?fps in the address shows speed, sharpness and how much of the picture's finish is on
 function draw(ts) {
   if (paused && (idle = (idle + 1) % 4)) return;      // behind the pause sheet a quarter of the frames will do, and the phone cools down
   const raw = Math.min(0.25, (ts - last) / 1000); last = ts; if (raw <= 0) return; const still = paused && !!net?.solo, dt = still ? 0 : Math.min(raw, 0.05);      // a solo pause stops everything, reloads and falls too

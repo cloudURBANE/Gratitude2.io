@@ -9,7 +9,7 @@ export function guess(d) {
 }
 // Pixels drawn for one point of the screen, at most and to begin with. Old iPads have many pixels and few muscles
 export function sharpness(d, rich) {
-  const area = d.w * d.h, most = rich ? Math.min(d.dpr, d.coarse ? Math.min(2.5, Math.sqrt(4.4e6 / area)) : 2) : Math.min(d.dpr, 2, d.coarse ? Math.sqrt(2.6e6 / area) : 2);
+  const area = d.w * d.h, most = rich ? Math.min(d.dpr, d.coarse ? Math.min(d.zenith ? 2 : 2.5, Math.sqrt(4.4e6 / area)) : 2) : Math.min(d.dpr, 2, d.coarse ? Math.sqrt(2.6e6 / area) : 2);
   return { most, first: rich ? Math.min(most, d.coarse ? Math.max(1.35, Math.sqrt(1.5e6 / area)) : 1.5) : Math.min(most, 1.5, Math.max(1, Math.sqrt(1.1e6 / area))) };
 }
 // ms: what one frame of an empty street took. Enemies, guns, smoke and a warm phone come on top. A chip that was asleep a moment ago reads slow, so a device known by its screen keeps

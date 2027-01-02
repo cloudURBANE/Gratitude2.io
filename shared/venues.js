@@ -57,7 +57,7 @@ export function venueSolids(base) {
   for(const a of structure){
     if(a.finish==='rail'){
       rect(3,a.x,a.z,a.X,a.Z,a.y,a.Y);
-      for(const v of [.21,.57,1.04])rect(0,a.x,a.z,a.X,a.Z,a.y+v-.0325,a.y+v+.0325);
+      for(const v of [.21,.57,a.Y-a.y-.04])rect(0,a.x,a.z,a.X,a.Z,a.y+v-.0325,a.y+v+.0325);
     }else rect(a.kind,a.x,a.z,a.X,a.Z,a.y,a.Y);
   }
   for(const {x,y,z,w,h,d} of fittings)rect(0,x-w/2,z-d/2,x+w/2,z+d/2,y,y+h);

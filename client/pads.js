@@ -49,7 +49,7 @@ function place() {
     G.at.use={x,y,r:height/2};
   } else if (__ZENITH__) sty('use','width','auto');
   sty('stick', '--R', G.R + 'px'); sty('stick', '--rx', G.rest[0] + 'px'); sty('stick', '--ry', G.rest[1] + 'px');
-  body.classList.toggle('tab', G.tab); body.classList.toggle('tall', G.tall); body.classList.toggle('lefty', !!opt.lefty); body.classList.toggle('two', !!opt.fire2);
+  body.classList.toggle('radarOff', __ZENITH__ && !opt.showRadar); body.classList.toggle('tab', G.tab); body.classList.toggle('tall', G.tall); body.classList.toggle('lefty', !!opt.lefty); body.classList.toggle('two', !!opt.fire2);
 }
 // The nearest control to a finger. Areas reach past the drawn edge and meet each other, so nothing falls in a crack.
 const REACH = { fire: 26, use: 10, swap: 8, reload: 8 };
@@ -67,7 +67,7 @@ export const elOf = b => $(EL[b] || b + 'B');
 /* ---------- how much help: three presets, offered once ---------- */
 const PRESET = { easy: { auto: true, assist: true, help: 1.8, lock: false, fire2: false }, standard: { auto: false, assist: true, help: 1, lock: true, fire2: false }, pro: { auto: false, assist: true, help: 0.4, lock: true, fire2: true } };
 function paint() {
-  for (const id of ['assist', 'auto', 'invert', 'lefty']) $(id).checked = !!opt[id]; $('sens').value = opt.sens; $('size').value = opt.size;
+  for (const id of ['assist', 'auto', 'invert', 'lefty', 'showRadar', 'showStreak']) $(id).checked = !!opt[id]; $('sens').value = opt.sens; $('size').value = opt.size;
   const same = PRESET[opt.preset] && ['auto', 'assist'].every(k => PRESET[opt.preset][k] === opt[k]); for (const b of document.querySelectorAll('#preset button')) { const on = same && b.dataset.p === opt.preset; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); }
 }
 export function choose(p) { Object.assign(opt, PRESET[p], { preset: p }); saveOpt(); layout(); paint(); $('pick').classList.remove('on'); }
@@ -85,7 +85,7 @@ export function edit(on) { if (G.editing === on) return; G.editing = on; sel = g
 const scale = k => { if (!sel) return; const c = custom()[sel] ||= [0, 0, 1]; c[2] = clamp(c[2] * k, 0.75, 1.7); layout(); mark(); };
 export function wirePads() {
   layout(); paint(); const later = () => { layout(); if (G.editing) mark(); setTimeout(layout, 350); }; addEventListener('resize', later); addEventListener('orientationchange', later); visualViewport?.addEventListener('resize', later);
-  for (const id of ['assist', 'auto', 'invert', 'lefty']) $(id).onchange = () => { opt[id] = $(id).checked; saveOpt(); layout(); paint(); };
+  for (const id of ['assist', 'auto', 'invert', 'lefty', 'showRadar', 'showStreak']) $(id).onchange = () => { opt[id] = $(id).checked; saveOpt(); layout(); paint(); };
   $('sens').oninput = () => { opt.sens = +$('sens').value; saveOpt(); }; $('size').oninput = () => { opt.size = +$('size').value; layout(); saveOpt(); };
   for (const b of document.querySelectorAll('#preset button,#pick button')) b.onclick = () => choose(b.dataset.p);
   $('move').onclick = () => edit(true); $('edDone').onclick = () => edit(false); $('edSmall').onclick = () => scale(1 / 1.1); $('edBig').onclick = () => scale(1.1); $('edReset').onclick = () => { delete opt.pads[G.key]; sel = null; layout(); mark(); };

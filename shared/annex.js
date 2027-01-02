@@ -52,17 +52,21 @@ for(const [z,dir] of [[-6,-1],[4,1]]){
     const top=main+dir*(i+1)/6;
     slab(1,60+i/3,z,60+(i+1)/3,z+3,y-.18,top,'stair');
   }
-  // Close the underside to prevent crawling into a tapering wedge.
-
-  for(const edge of [z,z+3])wall(60,edge-.075,68,edge+.075,y,y+5.06,'red');
+  // Keep the landing open, with a safety grille above each solid cheek.
+  // Two jumps plus STEP can clear an ordinary waist-high parapet.
+  function guardWall(x,z,X,Z,base){
+    wall(x,z,X,Z,base,y+5.06,'red');
+    wall(x,z,X,Z,y+5.06,y+6.9,'rail');
+  }
+  for(const edge of [z,z+3])guardWall(60,edge-.075,68,edge+.075,y);
   const end=dir===1?68:59.87;
   wall(end,z,end+.13,z+3,y,y+3.76,'concrete');
   const guard=dir===1?59.87:68;
-  wall(guard,z,guard+.13,z+3,y+4,y+5.06,'red');
+  guardWall(guard,z,guard+.13,z+3,y+4);
 }
 // The lower and upper landing of each flight must be on opposite ends.
-for(const z of [-2,2])wall(70,z-.07,79,z+.07,upper,5.12,'rail');
-for(const x of [70,79])wall(x-.07,-2,x+.07,2,upper,5.12,'rail');
+for(const z of [-2,2])wall(70,z-.07,79,z+.07,upper,5.52,'rail');
+for(const x of [70,79])wall(x-.07,-2,x+.07,2,upper,5.52,'rail');
 for(const [a,b,finish] of [[69,71,'green'],[74,81,'green'],[84,87,'green'],[90,96,'green']])wall(a,2.6,b,2.76,main,3.8,finish);
 for(const [a,b,finish] of [[69,71,'gold'],[74,80,'gold'],[80,83,'plaster'],[86,91,'plaster'],[94,96,'plaster']])wall(a,-2.76,b,-2.6,main,3.8,finish);
 wall(80,-7.4,80.15,-2.6,main,3.8,'gold');
@@ -92,7 +96,8 @@ for(const [x,z] of [[-24,-49],[-16,-49],[-21,-40],[-21,-63]])
 wall(-16,-35,-15.8,-32.5,2.43,4.1,'blue');
 for(const x of [71,83,91])wall(x,-2.76,x+3,-2.6,2.48,3.8,x===71?'gold':'plaster');
 for(const x of [71,81,87])wall(x,2.6,x+3,2.76,2.48,3.8,'green');
-for(const z of [-6,4])wall(59.8,z,59.95,z+3,2.48,3.8,'red');
+// Stair entrances stay clear through standing headroom at the first tread.
+// Side cheeks carry the opening; no transverse floating lintel crosses a flight.
 wall(78,-1,78.2,2,-1.5,-.2,'concrete');
 wall(50.4,-12,51.2,-7.6,.04,4,'concrete');
 export const beams=[58.44,60.4,64,68.8,74.5,78.2,82,86.45,90.5,94.7];

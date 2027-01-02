@@ -99,7 +99,7 @@ export const allowed = (x, z, open, y = 0) => inShell(x, z) && zoneOpen(zoneOf(x
 
 /* ---------- rounds ---------- */
 // Dragons from round 7, only ever over open sky. Every tenth round has a boss: the Elder Ice Dragon off the frozen lake and the Mega Dragon in turn.
-export const roundOf = (w, n) => ({ mega: w % 20 === 0, bots: w % 10 === 5, elder: w % 20 === 10, dragons: w >= 7 ? Math.min(4, 1 + Math.floor((w - 7) / 4) + (n > 2 ? 1 : 0)) : 0, open: 0 });
+export const roundOf = (w, n) => ({ mega: w % 20 === 0, bots: w % 10 === 5, elder: w % 20 === 10, dragons: w >= 7 && w % 5 === 2 ? Math.min(4, 1 + Math.floor((w - 7) / 4) + (n > 2 ? 1 : 0)) : 0, open: 0 });
 
 /* ---------- walls, floors, stairs ---------- */
 const lid = () => 60;
@@ -114,6 +114,9 @@ const cage = (need, y, gx, gz, w) => {
   const a = q.z - q.hz, b = q.z + q.hz; for (const [m, n] of [[a, gz - w], [gz + w, b]]) out.push(bars(q.x + gx * (q.hx + 0.05), (m + n) / 2, 0.05, (n - m) / 2)); return out;
 };
 const at = e => DOORS.findIndex(d => d.gate === 1 && d.end === e), LAND = [
+  // Seal the two body-width pockets behind the Superior glass returns.
+  // Continuous inner faces leave a 2.61 m throat matching the actual opening.
+  ...[-1,1].map(s=>[3,1+s*1.72,-7.46,.415,.83,0,2.7,0]),
   ...cage(at(0), TOP, -1, -4.5, 1.2), [1, 22, -4.5, 0.4, 1.2, TOP - 0.1, TOP, 0, at(0)], ...cage(at(1), 0.1, 1, -6.2, 0.65),
   [1, 23.4, -4.5, 1.32, 3.05, -1.8, 0.02, 0], [3, 23.4, -1.4, 1.35, 0.05, -1.8, 6, 0], [3, 23.4, -7.6, 1.35, 0.05, -1.8, 6, 0], [3, 24.7, -7.23, 0.05, 0.37, -1.8, 6, 0], [3, 24.7, -3.48, 0.05, 2.07, -1.8, 6, 0],
   [3, TURRET_AT.x, TURRET_AT.z, 0.7, 0.7, 0, 2.2, 0],      // the street turret: bodies walk round it, shots go over and past it, the gunner's own above all

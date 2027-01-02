@@ -18,3 +18,14 @@ export function contactRadius(p,floor,r,mask,cast) {
 
 export const pickupScale = distance => distance < .34 ? 0 : Math.min(.8,distance*.72);
 export const pickupHeight = h => Math.min(.87,h);
+
+// The shard fan is 1.5 m across its widest radius, 2.1 m tall.
+// Constrain only the visible ice. Never change the authoritative attack.
+export function iceScale(x,y,z,size,mask,cast){
+  let s=Math.min(size,cast(x,y+.06,z,0,1,0,2.6,mask)/2.2);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    s=Math.min(s,cast(x,y+.23,z,Math.sin(a),0,Math.cos(a),1.85,mask)/1.55);
+  }
+  return s;
+}

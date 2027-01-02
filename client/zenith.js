@@ -92,6 +92,7 @@ export class Scenery extends Rooms {
   // the failing lamps and the floor indicator
   lift(e) {
     const now = performance.now(), dt = Math.min(0.1, (now - this.clock) / 1000), t = now / 1000, q = RIDES[0], s = rides.S[0], h = rideY(0, s.end, s.t), u = this.lamps.material.uniforms; this.clock = now;
+    U.uBreaker.value+=((me.open>>12&1)-U.uBreaker.value)*(1-Math.exp(-dt*5));
     u.uP.value[1].set(q.x + 0.65, h + 2.343, q.z); u.uH.value.y = h;
     const hear = (p, floor) => Math.abs(e.y - 1.6 - floor) < 2.5 ? Math.max(0, 1 - Math.hypot(e.x - p.x, e.z - p.z) / 11) : 0;
     for (let i = 0; i < 2; i++) { const p = u.uP.value[i], floor = i ? h : 0, k = this.ballast[i].step(t, dt, hear(p, floor)); u.uK.value.setComponent(i, Math.abs(e.y - 1.6 - floor) < 3 ? k : 0); }

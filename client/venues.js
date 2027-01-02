@@ -1,3 +1,5 @@
+import { SHRINES } from '../shared/world.js';
+import { PERKS } from '../shared/guns.js';
 import { pumpHouse, lightMap } from './undertow.js';
 import { venueShade } from './venue-shade.js';
 import { printShop } from './venue-art.js';
@@ -99,7 +101,7 @@ function finish(sheet,shop) {
       if(N.y>.9) ao=mix(.49,1.,smoothstep(0.,.55,edge));
       // Contact shade under built-ins, across each shelf, and at the
       // return rails. The light sources repeat at the real fixture pitch.
-      if(lanes && w.x> -12.){
+      if(lanes && w.x> -11.9){
         vec2 gap=max(abs(vec2(w.x+6.,d.y))-vec2(2.1,.3),vec2(0.));
         ao*=mix(.34,1.,smoothstep(.0,.6,length(gap)+w.y*.63));
         ao*=mix(.42,1.,smoothstep(.1,1.3,16.98-w.x+w.y*.5));
@@ -131,8 +133,8 @@ function finish(sheet,shop) {
         else light*=vec3(.88,.98,1.14);
         light*=.78+.4*gridPower.x;
       }
-      if(w.x< -12. && w.z< -30.){
-        light*=w.z< -62.9?vec3(.24,.48,.8):w.z< -48.9?vec3(.69,.38,.23):w.z< -39.9?vec3(.35,.33,.65):vec3(.92,.72,.61);
+      if(w.x< -11.9 && w.z< -30.){
+        light*=w.z< -62.9?vec3(.65,.77,.9):w.z< -48.9?vec3(.91,.68,.46):w.z< -39.9?vec3(.67,.63,.82):vec3(.92,.72,.61);
         if(w.z< -48.9 && w.z> -62.9)light+=vec3(.95,.42,.12)*exp(-.47*abs(w.x+25.1)-.9*abs(mod(w.z+60.08+1.33,2.66)-1.33));
         light*=.86+.36*gridPower.y;
       }
@@ -154,13 +156,13 @@ function finish(sheet,shop) {
 
         }
       }
-      float level=lanes?0.:clamp(floor(w.y*.25+.5),-1.,1.);
+      float level=lanes?0.:clamp(floor((w.y-.025)/4.),-1.,1.);
       float height=w.y-level*4.;
       if(height>=.025 && height<.48 && (lanes?w.z< -30.:w.x>51.)){
         vec2 uv=(w.xz+(lanes?vec2(28.5,69.5):vec2(-50.,69.+20.*level)))/vec2(48.,100.);
         ao*=mix(texture2D(contact,uv).r,1.,smoothstep(.07,.48,height));
       }
-      light*=ao;
+      light*=max(ao,.24);
       if(w.y<.095 && lanes && w.x> -3. && w.z< -32.5) light*=.72;
       if(lanes && w.z> -30.) light=vec3(.23,.27,.33);
       if(w.y< -4.9){
@@ -173,8 +175,8 @@ function finish(sheet,shop) {
         if(id==2. && N.y>.8)base*=.55;
       }
       vec3 c;
-      if(id< -2.5){vec3 a=texture2D(lettering,st).rgb;c=a*a*base;}
-      else if(id< -1.5){vec3 a=texture2D(signs,st).rgb;c=a*a*base;}
+      if(id< -2.5){vec3 a=texture2D(lettering,st).rgb;c=a*a*base*(.4+light);}
+      else if(id< -1.5){vec3 a=texture2D(signs,st).rgb;c=a*a*base*(.4+light);}
       else if(id< -.5) c=base;
       else {
         float layer=id==31.?11.:id==28.?29.:id;
@@ -214,18 +216,13 @@ function finish(sheet,shop) {
             c+=vec3(.78,.83,.86)*pow(max(0.,dot(R,normalize(vec3(.4,1.,.31)))),90.);
           }
         }
-        if(id==31. && w.z< -62.9 && w.x< -12.){
+        if(id==31. && w.z< -62.9 && w.x< -11.9){
+          // Frosted glazing uses the same distant sky as the city. No screen-space
+          // dot skyline or artificial horizon line that moves with the player.
           vec3 ray=normalize(w-uEye);
-          vec2 pane=vec2(atan(ray.x,-ray.z),ray.y);
-          float col=floor(pane.x*33.);
-          float hill=.06+.06*sin(col*.07)+.035*sin(8.12*col);
-          c=mix(vec3(.014,.034,.063),vec3(.12,.23,.36),smoothstep(-.38,.05,pane.y));
-          if(pane.y>hill)c=skyC(ray,2.)*.58+vec3(.046,.086,.14);
-          else if(pane.y>-.22){
-            vec2 block=pane*vec2(138.,122.);
-            float lit=fract(sin(dot(floor(block),vec2(13.2,5.4)))*332.4);
-            c+=vec3(.82,.47,.19)*step(.82,lit)*step(.62,fract(block.x))*step(.57,fract(block.y));
-          }
+          float frost=smoothstep(.39,.72,tex.g);
+          c=mix(skyC(ray,3.)*.42+vec3(.025,.043,.063),vec3(.13,.17,.2),frost*.38);
+
         }
         if(id==31. && w.x>0.){
           vec3 sky=skyC(normalize(vec3(V.x,V.y+.25,V.z)),2.);
@@ -233,7 +230,8 @@ function finish(sheet,shop) {
           c=mix(vec3(.052,.103,.18)+sky*.52,vec3(.33,.41,.47),frost*.36)+.047*fall;
         }
         if(id==22.||id==7.||id==11.){
-          float rough=id==7.?(w.x< -12.?.24:.16):id==11.?.28:.34;
+          float rough=id==7.?(w.x< -11.9?.28:.19):id==11.?.32:.39;
+          rough+=.09*(1.-tex.g);
           float spec=pow(max(dot(R,normalize(vec3(-d.x,2.8,-d.y))),0.),2./(rough*rough));
           c+=mix(vec3(.04),base*.42,id==22.?.64:.14)*spec*ao;
         }
@@ -553,6 +551,34 @@ function entryDoors(view,material,shop){
   }
 }
 
+// Retrofit the existing four steel lockers without moving their collision
+// footprint. A raised bezel encloses the old latch, with a lit bottle bay.
+function dispensers({put,print,drum,done}){
+  for(const {x,z,f,rot,perk} of SHRINES){
+    const {name,color}=PERKS[perk],s=Math.sin(rot),c=Math.cos(rot);
+    const part=(u,h,d,a,b,l,t,id=22,shape)=>put(x+c*u+s*d,f+h,z-s*u+c*d,a,b,l,t,id,rot,shape);
+    part(0,.97,0,.79,1.94,.59,0x434c50);
+    part(0,1,.334,.744,1.81,.102,0x252a2b);
+    for(const side of [-1,1]){
+      part(side*.36,1,.38,.036,1.81,.035,0x989286,11);
+      part(side*.322,1.21,.392,.018,1.29,.02,color,-1);
+    }
+    part(0,1.68,.408,.63,.33,.05,color,-1);
+    print(name.toUpperCase(),x+s*.438,f+1.68,z+c*.438,.59,.19,rot);
+    for(let i=-1;i<=1;i++){
+      part(i*.156-.054,1.15,.421,.12,.29,.108,color,11,drum);
+      part(i*.156-.054,1.33,.421,.052,.087,.052,steel,11,drum);
+      part(i*.156-.054,1.14,.421,.126,.06,.112,white,29,drum);
+    }
+    part(.242,1.24,.416,.078,.038,.037,color,-1);
+    part(.242,1.05,.414,.036,.094,.032,steel);
+    part(0,.69,.402,.49,.187,.041,0x11181a);
+    part(0,.59,.449,.53,.032,.14,steel,11);
+    for(let i=0;i<6;i++)part(0,.2+i*.046,.397,.54,.017,.022,steel);
+  }
+  return done();
+}
+
 export function venues(view) {
   // The first Jersey divider is in the baked street, separate from the city shell.
   openCity(view.stat.s_street,`if(abs(vW.x-42.75)<.33 && abs(vW.z+10.)<1.53 && vW.y>.025 && vW.y<.85) discard;`);
@@ -560,15 +586,20 @@ export function venues(view) {
   const shop=printShop(), material=finish(placards(),shop);
   const alley=bowling(batch(view.scene,material,shop)), books=readingRoom(batch(view.scene,material,shop));
   const [shell,club,main,upper,basement]=['shell','club','main','upper','basement'].map(part=>furnish(batch(view.scene,material,shop),part));
-  openCity(view.stat.s_z5,`if(vW.x>18.21 && vW.x<21.1 && abs(abs(vW.z)-4.95)<1.2 && vW.y> -8.39 && vW.y< -5.94) discard;`);
+  openCity(view.stat.s_z5,`if(vW.y> -6.42 && vW.y< -5.79 && abs(vW.z)>5.83 && abs(vW.z)<6.89 &&
+      ((vW.z<0. && ((vW.x> -4.55 && vW.x< -4.29)||(vW.x>4.14 && vW.x<4.4))) ||
+       (vW.z>0. && ((vW.x>2. && vW.x<2.25)||(vW.x>6.85 && vW.x<7.1))))) discard;
+    if(vW.x>18.21 && vW.x<21.1 && abs(abs(vW.z)-4.95)<1.2 && vW.y> -8.39 && vW.y< -5.94) discard;`);
   const tunnels=pumpHouse(batch(view.scene,material,shop));
   entryDoors(view,material,shop);
+  const drinks=dispensers(batch(view.scene,material,shop));
   shell(true);
   view.pinImpact=(x,z)=>{if(x>15 && x<17 && z< -32.5 && z> -68.5) material.uniforms.pinHit.value.set(-33.25-1.5*Math.round((-33.25-z)/1.5),U.uT.value);};
   return (eye,watch)=>{
     material.uniforms.relay.value=Math.min(3,watch?.relay||0);
     material.uniforms.gridPower.value.set(+!!watch?.libraryOn,+!!watch?.inclineOn);
-    tunnels(eye.y< -4 && eye.x> -6);
+    drinks(eye.y<6 && eye.y> -6 && eye.z> -28 && eye.x<43);
+    tunnels(eye.y< -4 && eye.x> -17);
     if(eye.x>18 && eye.y< -4.9 && eye.z<7)view.stat.s_z5.visible=true;
     club(eye.z< -12 && eye.x<20 && eye.y<6);
     main(eye.x>43 && eye.y<9);
